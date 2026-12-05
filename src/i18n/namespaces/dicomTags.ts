@@ -15,6 +15,8 @@ export default {
     "dcmTags.unknownGroup": "其他组",
     "dcmTags.binaryBytes": "<binary {{bytes}} bytes>",
     "dcmTags.bulkData": "<bulk data>",
+    "wadoRs.partialDownload":
+      "已下载 {{ok}} 个实例，{{failed}} 个失败（共 {{count}} 个）",
   },
   en: {
     "dcm.tagsTab": "Tags",
@@ -32,5 +34,7 @@ export default {
     "dcmTags.unknownGroup": "Other Group",
     "dcmTags.binaryBytes": "<binary {{bytes}} bytes>",
     "dcmTags.bulkData": "<bulk data>",
+    "wadoRs.partialDownload":
+      "Downloaded {{ok}} of {{count}} instances, {{failed}} failed",
   },
 };

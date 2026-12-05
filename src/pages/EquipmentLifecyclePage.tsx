@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import dayjs from "dayjs";
 import {
   Monitor,
   Wrench,
@@ -21,7 +22,7 @@ import {
 } from "../services/api/deviceMgmtApi";
 import { oeeApi, type OeeDeviceMetric } from "../services/api/oeeApi";
 import { listItems } from "../services/api/client";
-import { Card, message, Select } from "antd";
+import { Card, message, Select, Input, Modal, Button, DatePicker } from "antd";
 import type { TableColumnsType } from "antd";
 import { PageHeader } from "../components/common/PageHeader";
 import { DataTable } from "../components/common";
@@ -769,6 +770,14 @@ export default function EquipmentLifecyclePage() {
   const [deviceForm, setDeviceForm] = useState(emptyDeviceForm);
   // [G005 Wave2A P1] 报废原因 (受控)
   const [scrapReason, setScrapReason] = useState("");
+  // [v3.0.6.16-4b] 台账字段编辑: PUT /device-mgmt/equipment-lifecycle/:id
+  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState({
+    status: "ACTIVE",
+    maintenanceDate: "",
+    notes: "",
+  });
+  const [editSaving, setEditSaving] = useState(false);
   // [G005 Wave2A P1] 维保计划表单 (受控)
   const emptyMaintPlanForm = {
     deviceName: "",
@@ -890,6 +899,51 @@ export default function EquipmentLifecyclePage() {
       /* 保持现有数据 */
     }
   }, []);
+
+  // [v3.0.6.16-4b] 台账字段更新 (不动既有报废审批流程)
+  const openEditLifecycle = (d: any) => {
+    setEditTarget(d);
+    setEditForm({
+      status:
+        d.status === "维保中"
+          ? "MAINTENANCE"
+          : d.status === "已报废"
+            ? "RETIRED"
+            : "ACTIVE",
+      maintenanceDate:
+        d.nextMaint && d.nextMaint !== "-" ? d.nextMaint.slice(0, 10) : "",
+      notes: "",
+    });
+  };
+
+  const handleUpdateLifecycle = async () => {
+    if (!editTarget?.id) return;
+    setEditSaving(true);
+    try {
+      const res = await deviceMgmtApi.updateEquipmentLifecycle(
+        String(editTarget.id),
+        {
+          status: editForm.status as "ACTIVE" | "MAINTENANCE" | "RETIRED",
+          maintenanceDate: editForm.maintenanceDate || undefined,
+          notes: editForm.notes.trim() || undefined,
+        },
+      );
+      if (!res.success) {
+        message.error(res.error?.message ?? t("stage4b.equip.updateFailed"));
+        return;
+      }
+      message.success(t("stage4b.equip.updateSuccess"));
+      setEditTarget(null);
+      await loadLifecycle();
+      if (selectedDevice?.id === editTarget.id) {
+        setSelectedDevice((prev) => (prev ? { ...prev } : prev));
+      }
+    } catch (err) {
+      message.error((err as Error)?.message ?? t("stage4b.equip.updateFailed"));
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   // [G005 Wave2A P1] 保存设备: deviceMgmtApi 真实创建 → 失败回退本地列表
   const handleSaveDevice = async () => {
@@ -1573,6 +1627,17 @@ export default function EquipmentLifecyclePage() {
             <Eye size={14} />
             {t("equipLifecycle.detail")}
           </button>
+          {isApiData &&
+            d.retirementStatus !== "PENDING" &&
+            d.status !== "已报废" && (
+              <Button
+                size="small"
+                icon={<Edit3 size={13} />}
+                onClick={() => openEditLifecycle(d)}
+              >
+                {t("equipLifecycle.edit")}
+              </Button>
+            )}
           {d.retirementStatus === "PENDING" ? (
             <>
               <button
@@ -4222,6 +4287,97 @@ export default function EquipmentLifecyclePage() {
           </div>
         </div>
       )}
+
+      {/* [v3.0.6.16-4b] 台账字段编辑 (报废仍走上方审批流程) */}
+      <Modal
+        title={t("stage4b.equip.editTitle", {
+          name: editTarget?.name ?? "",
+        })}
+        open={editTarget !== null}
+        onCancel={() => setEditTarget(null)}
+        onOk={() => void handleUpdateLifecycle()}
+        confirmLoading={editSaving}
+        okText={t("stage4b.equip.save")}
+        cancelText={t("equipLifecycle.close")}
+        destroyOnClose
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-3, 12px)",
+            paddingTop: "var(--space-2, 8px)",
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: 12,
+                marginBottom: "var(--space-1, 4px)",
+              }}
+            >
+              {t("equipLifecycle.thStatus")}
+            </div>
+            <Select
+              style={{ width: "100%" }}
+              value={editForm.status}
+              onChange={(v) => setEditForm({ ...editForm, status: v })}
+              options={[
+                {
+                  value: "ACTIVE",
+                  label: t("equipLifecycle.statusActive"),
+                },
+                {
+                  value: "MAINTENANCE",
+                  label: t("equipLifecycle.statusMaint"),
+                },
+              ]}
+            />
+          </div>
+          <div>
+            <div
+              style={{
+                fontSize: 12,
+                marginBottom: "var(--space-1, 4px)",
+              }}
+            >
+              {t("stage4b.equip.nextMaintenance")}
+            </div>
+            <DatePicker
+              style={{ width: "100%" }}
+              value={
+                editForm.maintenanceDate
+                  ? dayjs(editForm.maintenanceDate)
+                  : null
+              }
+              onChange={(d) =>
+                setEditForm({
+                  ...editForm,
+                  maintenanceDate: d ? d.format("YYYY-MM-DD") : "",
+                })
+              }
+            />
+          </div>
+          <div>
+            <div
+              style={{
+                fontSize: 12,
+                marginBottom: "var(--space-1, 4px)",
+              }}
+            >
+              {t("equipLifecycle.notes")}
+            </div>
+            <Input.TextArea
+              rows={3}
+              value={editForm.notes}
+              onChange={(e) =>
+                setEditForm({ ...editForm, notes: e.target.value })
+              }
+              maxLength={500}
+            />
+          </div>
+        </div>
+      </Modal>
     </PageContainer>
   );
 }

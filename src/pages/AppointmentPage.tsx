@@ -54,6 +54,7 @@ import {
   ListChecks,
   Building2,
   Zap,
+  ClipboardList,
 } from "lucide-react";
 import { initialModalityDevices } from "../data/initialData";
 import {
@@ -63,6 +64,8 @@ import {
   type WaitlistEntryDto,
   type ReminderPlanDto,
   type GreenChannelReservationDto,
+  type SlotCapacityDto,
+  worklistApi,
 } from "../services/api";
 import { notificationsApi } from "../services/api/notificationsApi";
 import { invalidateApiCacheByPrefix } from "../services/api/client";
@@ -840,6 +843,62 @@ export default function AppointmentPage() {
     };
   }, [reloadTick]);
 
+  // [v3.0.6.16-4b] 平均等待 (GET /worklist/technician-dashboard) + 时段容量
+  //   (GET /appointments/slots/capacity) — 失败显式提示, 不回退硬编码 "12min"
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const date = formatDateObj(new Date());
+      const [dashboardRes, capacityRes] = await Promise.allSettled([
+        worklistApi.getTechnicianDashboard(),
+        appointmentApi.getSlotCapacity({ date }),
+      ]);
+      if (cancelled) return;
+      const errors: string[] = [];
+      if (
+        dashboardRes.status === "fulfilled" &&
+        dashboardRes.value.success &&
+        dashboardRes.value.data
+      ) {
+        const value = dashboardRes.value.data.totals?.avgWaitTime;
+        setAvgWaitMinutes(
+          typeof value === "number" && value >= 0 ? value : null,
+        );
+      } else {
+        errors.push(
+          dashboardRes.status === "rejected"
+            ? ((dashboardRes.reason as Error)?.message ??
+                String(dashboardRes.reason))
+            : (dashboardRes.value.error?.message ??
+                t("stage4b.appt.avgWaitLoadFailed")),
+        );
+      }
+      if (
+        capacityRes.status === "fulfilled" &&
+        capacityRes.value.success &&
+        Array.isArray(capacityRes.value.data)
+      ) {
+        setSlotCapacities(capacityRes.value.data);
+      } else {
+        errors.push(
+          capacityRes.status === "rejected"
+            ? ((capacityRes.reason as Error)?.message ??
+                String(capacityRes.reason))
+            : (capacityRes.value.error?.message ??
+                t("stage4b.appt.capacityLoadFailed")),
+        );
+      }
+      setKpiLoadError(
+        errors.length > 0
+          ? `${t("stage4b.appt.kpiLoadFailed")}: ${errors.join("；")}`
+          : null,
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
+
   // 右侧面板
   const [showForm, setShowForm] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -937,6 +996,10 @@ export default function AppointmentPage() {
     CancellationRecord[]
   >([]);
   const [tabError, setTabError] = useState<string | null>(null);
+  // [v3.0.6.16-4b] KPI 真实数据源: 技师看板平均等待 + 时段容量
+  const [avgWaitMinutes, setAvgWaitMinutes] = useState<number | null>(null);
+  const [slotCapacities, setSlotCapacities] = useState<SlotCapacityDto[]>([]);
+  const [kpiLoadError, setKpiLoadError] = useState<string | null>(null);
   const [reminderTab, setReminderTab] = useState<
     "reminders" | "reschedules" | "cancellations"
   >("reminders");
@@ -1025,8 +1088,13 @@ export default function AppointmentPage() {
       0,
     );
     const occupied = todayApts.filter((a) => a.status !== "cancelled").length;
+    // [v3.0.6.16-4b] 利用率优先用后端时段容量 (count/max), 否则沿用规则容量
+    const slotMax = slotCapacities.reduce((sum, s) => sum + (s.max || 0), 0);
+    const slotUsed = slotCapacities.reduce((sum, s) => sum + (s.count || 0), 0);
+    const denominator = slotMax > 0 ? slotMax : totalCapacity;
+    const numerator = slotMax > 0 ? slotUsed : occupied;
     const utilizationRate =
-      totalCapacity > 0 ? Math.round((occupied / totalCapacity) * 100) : 0;
+      denominator > 0 ? Math.round((numerator / denominator) * 100) : 0;
     return {
       total: todayApts.length,
       pending: todayApts.filter((a) => a.status === "pending").length,
@@ -1035,9 +1103,11 @@ export default function AppointmentPage() {
       noShow: todayApts.filter((a) => a.status === "no-show").length,
       cancelled: todayApts.filter((a) => a.status === "cancelled").length,
       utilizationRate,
-      avgWaitTime: checkedIn.length > 0 ? "12min" : "—",
+      // [v3.0.6.16-4b] 移除硬编码 "12min"
+      avgWaitTime:
+        avgWaitMinutes !== null ? `${Math.round(avgWaitMinutes)}min` : "—",
     };
-  }, [appointments, rules]);
+  }, [appointments, rules, slotCapacities, avgWaitMinutes]);
 
   // 列表视图过滤
   const filteredListAppointments = useMemo(() => {
@@ -1836,6 +1906,13 @@ export default function AppointmentPage() {
       {tabError && (
         <ErrorBanner
           message={tabError}
+          onRetry={() => setReloadTick((n) => n + 1)}
+          retryLabel={t("w9.states.retry")}
+        />
+      )}
+      {kpiLoadError && (
+        <ErrorBanner
+          message={kpiLoadError}
           onRetry={() => setReloadTick((n) => n + 1)}
           retryLabel={t("w9.states.retry")}
         />
@@ -4470,7 +4547,7 @@ export default function AppointmentPage() {
 }
 
 // ==================== [W-D8] 诊室 / 候补 / 提醒 / 绿色通道 资源面板 ====================
-type ResourceOpsTab = "waitlist" | "reminder" | "green";
+type ResourceOpsTab = "waitlist" | "reminder" | "green" | "audit";
 
 const RES_BLUE = "var(--color-primary-800)";
 const RES_BORDER = "var(--border-color)";
@@ -4516,6 +4593,22 @@ function AppointmentResourcePanel() {
   const [nextWait, setNextWait] = useState<WaitlistEntryDto | null>(null);
   const [reminders, setReminders] = useState<ReminderPlanDto[]>([]);
   const [greenList, setGreenList] = useState<GreenChannelReservationDto[]>([]);
+  // [v3.0.6.16-4b] 提醒模板 + 预约审计
+  const [reminderTemplates, setReminderTemplates] = useState<
+    Array<{ channel: ReminderPlanDto["channel"]; template: string }>
+  >([]);
+  const [templateError, setTemplateError] = useState<string | null>(null);
+  const [auditRows, setAuditRows] = useState<
+    Array<{
+      id: string;
+      appointmentId: string;
+      action: string;
+      actorId: string | null;
+      at: string;
+    }>
+  >([]);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
   const [roomOpen, setRoomOpen] = useState(false);
   const [roomForm, setRoomForm] = useState({
@@ -4540,6 +4633,7 @@ function AppointmentResourcePanel() {
     phone: "",
     channel: "SMS",
     scheduledAt: "",
+    template: "",
   });
 
   const [greenOpen, setGreenOpen] = useState(false);
@@ -4555,13 +4649,16 @@ function AppointmentResourcePanel() {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const [roomRes, waitRes, nextRes, remRes, greenRes] = await Promise.all([
-        appointmentApi.getRooms(),
-        appointmentApi.getWaitlist(),
-        appointmentApi.getNextWaitlist(),
-        appointmentApi.getReminderPlans(),
-        appointmentApi.getGreenChannel(),
-      ]);
+      const [roomRes, waitRes, nextRes, remRes, greenRes, tmplRes, auditRes] =
+        await Promise.all([
+          appointmentApi.getRooms(),
+          appointmentApi.getWaitlist(),
+          appointmentApi.getNextWaitlist(),
+          appointmentApi.getReminderPlans(),
+          appointmentApi.getGreenChannel(),
+          appointmentApi.getReminderTemplates(),
+          appointmentApi.getAudit(),
+        ]);
       if (roomRes.success && Array.isArray(roomRes.data))
         setRooms(roomRes.data);
       if (waitRes.success && Array.isArray(waitRes.data))
@@ -4571,8 +4668,28 @@ function AppointmentResourcePanel() {
         setReminders(remRes.data);
       if (greenRes.success && Array.isArray(greenRes.data))
         setGreenList(greenRes.data);
-    } catch {
-      /* 后端不可用: 保留既有数据, 面板维持空态 */
+      // [v3.0.6.16-4b] 模板/审计: 失败显示后端错误, 不本地伪造
+      if (tmplRes.success && Array.isArray(tmplRes.data)) {
+        setReminderTemplates(tmplRes.data);
+        setTemplateError(null);
+      } else {
+        setTemplateError(
+          tmplRes.error?.message ?? t("stage4b.appt.templateLoadFailed"),
+        );
+      }
+      if (auditRes.success && Array.isArray(auditRes.data)) {
+        setAuditRows(auditRes.data);
+        setAuditError(null);
+      } else {
+        setAuditError(
+          auditRes.error?.message ?? t("stage4b.appt.auditLoadFailed"),
+        );
+      }
+    } catch (err) {
+      /* 后端不可用: 保留既有数据, 面板维持空态并显示错误 */
+      const msg = (err as Error)?.message ?? String(err);
+      setTemplateError(msg);
+      setAuditError(msg);
     }
     setBusy(false);
   }, []);
@@ -4581,20 +4698,37 @@ function AppointmentResourcePanel() {
     void load();
   }, [load]);
 
-  const handleCreateRoom = async () => {
+  // [v3.0.6.16-4b] 诊室新建/编辑共用: PATCH /appointments/rooms/:id 更新
+  const handleSaveRoom = async () => {
     if (!roomForm.name.trim() || !roomForm.modality) {
       message.warning("请填写诊室名称与模态");
       return;
     }
-    const res = await appointmentApi.createRoom({
+    const payload = {
       name: roomForm.name.trim(),
       modality: roomForm.modality,
       location: roomForm.location || undefined,
       maxPerSlot: roomForm.maxPerSlot ? Number(roomForm.maxPerSlot) : undefined,
       status: roomForm.status as RoomDto["status"],
-    });
-    if (res.success) {
-      message.success("诊室已创建");
+    };
+    try {
+      const res = editingRoomId
+        ? await appointmentApi.updateRoom(editingRoomId, payload)
+        : await appointmentApi.createRoom(payload);
+      if (!res.success) {
+        message.error(
+          res.error?.message ??
+            (editingRoomId
+              ? t("stage4b.appt.roomUpdateFailed")
+              : "创建诊室失败"),
+        );
+        return;
+      }
+      message.success(
+        editingRoomId ? t("stage4b.appt.roomUpdated") : "诊室已创建",
+      );
+      setRoomOpen(false);
+      setEditingRoomId(null);
       setRoomForm({
         name: "",
         modality: "CT",
@@ -4603,8 +4737,11 @@ function AppointmentResourcePanel() {
         status: "ACTIVE",
       });
       void load();
-    } else {
-      message.error(res.error?.message ?? "创建诊室失败");
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ??
+          (editingRoomId ? t("stage4b.appt.roomUpdateFailed") : "创建诊室失败"),
+      );
     }
   };
 
@@ -4666,6 +4803,8 @@ function AppointmentResourcePanel() {
       phone: remForm.phone || undefined,
       channel: remForm.channel as ReminderPlanDto["channel"],
       scheduledAt: at,
+      // [v3.0.6.16-4b] GET /appointments/reminder-templates 的下拉选择
+      template: remForm.template || undefined,
     });
     if (res.success) {
       message.success("提醒计划已创建");
@@ -4674,6 +4813,7 @@ function AppointmentResourcePanel() {
         phone: "",
         channel: "SMS",
         scheduledAt: "",
+        template: "",
       });
       setRemOpen(false);
       void load();
@@ -4772,20 +4912,75 @@ function AppointmentResourcePanel() {
     {
       title: "操作",
       key: "action",
-      width: 80,
+      width: 140,
       render: (_v: unknown, r: RoomDto) => (
-        <Button
-          size="small"
-          danger
-          type="link"
-          disabled={!r.id}
-          onClick={() => {
-            if (r.id) void handleDeleteRoom(r.id);
-          }}
-        >
-          删除
-        </Button>
+        <Space size={0}>
+          <Button
+            size="small"
+            type="link"
+            disabled={!r.id}
+            onClick={() => {
+              if (!r.id) return;
+              setEditingRoomId(r.id);
+              setRoomForm({
+                name: r.name,
+                modality: r.modality,
+                location: r.location ?? "",
+                maxPerSlot:
+                  r.maxPerSlot === undefined || r.maxPerSlot === null
+                    ? ""
+                    : String(r.maxPerSlot),
+                status: r.status ?? "ACTIVE",
+              });
+              setRoomOpen(true);
+            }}
+          >
+            {t("stage4b.appt.editRoom")}
+          </Button>
+          <Button
+            size="small"
+            danger
+            type="link"
+            disabled={!r.id}
+            onClick={() => {
+              if (r.id) void handleDeleteRoom(r.id);
+            }}
+          >
+            删除
+          </Button>
+        </Space>
       ),
+    },
+  ];
+
+  const auditColumns: TableColumnsType<{
+    id: string;
+    appointmentId: string;
+    action: string;
+    actorId: string | null;
+    at: string;
+  }> = [
+    {
+      title: t("stage4b.appt.colAction"),
+      dataIndex: "action",
+      key: "action",
+    },
+    {
+      title: t("stage4b.appt.colAppointment"),
+      dataIndex: "appointmentId",
+      key: "appointmentId",
+    },
+    {
+      title: t("stage4b.appt.colActor"),
+      dataIndex: "actorId",
+      key: "actorId",
+      render: (v: string | null) => v ?? "-",
+    },
+    {
+      title: t("stage4b.appt.colAt"),
+      dataIndex: "at",
+      key: "at",
+      render: (v: string) => (v ? v.replace("T", " ").slice(0, 19) : "-"),
     },
   ];
 
@@ -5280,16 +5475,60 @@ function AppointmentResourcePanel() {
                   </div>
                 ),
               },
+              {
+                key: "audit",
+                label: (
+                  <span>
+                    <ClipboardList size={13} /> {t("stage4b.appt.audit")}
+                  </span>
+                ),
+                children: (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "var(--space-3, 12px)",
+                    }}
+                  >
+                    {auditError && (
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: "var(--color-error-600)",
+                        }}
+                      >
+                        {auditError}
+                      </span>
+                    )}
+                    <DataTable<{
+                      id: string;
+                      appointmentId: string;
+                      action: string;
+                      actorId: string | null;
+                      at: string;
+                    }>
+                      dataSource={auditRows}
+                      rowKey="id"
+                      columns={auditColumns}
+                      exportFileName="appointment-audit"
+                      emptyText={t("stage4b.appt.auditEmpty")}
+                    />
+                  </div>
+                ),
+              },
             ]}
           />
         </div>
       </Spin>
 
-      {/* [W-D8] 诊室管理 Modal (列表 + 新建) */}
+      {/* [W-D8] 诊室管理 Modal (列表 + 新建/编辑) */}
       <Modal
-        title="诊室管理"
+        title={editingRoomId ? t("stage4b.appt.editRoomTitle") : "诊室管理"}
         open={roomOpen}
-        onCancel={() => setRoomOpen(false)}
+        onCancel={() => {
+          setRoomOpen(false);
+          setEditingRoomId(null);
+        }}
         footer={null}
         width={860}
         destroyOnClose
@@ -5394,9 +5633,9 @@ function AppointmentResourcePanel() {
                 size="small"
                 type="primary"
                 icon={<Plus size={13} />}
-                onClick={() => void handleCreateRoom()}
+                onClick={() => void handleSaveRoom()}
               >
-                新建诊室
+                {editingRoomId ? t("stage4b.appt.saveRoom") : "新建诊室"}
               </Button>
             </div>
           </div>
@@ -5473,9 +5712,43 @@ function AppointmentResourcePanel() {
             <Select
               size="small"
               value={remForm.channel}
-              onChange={(v) => setRemForm({ ...remForm, channel: v })}
+              onChange={(v) =>
+                setRemForm({
+                  ...remForm,
+                  channel: v,
+                  template: "",
+                })
+              }
               options={REMINDER_CHANNEL_OPTIONS}
             />
+          </div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1, 4px)",
+            }}
+          >
+            <span style={RES_LABEL}>{t("stage4b.appt.template")}</span>
+            <Select
+              size="small"
+              allowClear
+              value={remForm.template || undefined}
+              onChange={(v) => setRemForm({ ...remForm, template: v ?? "" })}
+              options={[
+                ...new Set(
+                  reminderTemplates
+                    .filter((x) => x.channel === remForm.channel)
+                    .map((x) => x.template),
+                ),
+              ].map((v) => ({ value: v, label: v }))}
+              placeholder={t("stage4b.appt.templatePlaceholder")}
+            />
+            {templateError && (
+              <span style={{ fontSize: 11, color: "var(--color-error-600)" }}>
+                {templateError}
+              </span>
+            )}
           </div>
           <div
             style={{

@@ -16,9 +16,31 @@
  *   })
  *   <DataTable columns={col.visibleColumns} ... toolbar={col.toolbar} />
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Popover, Checkbox, Button, Input, Select, Tooltip, message } from "antd";
-import { ArrowDown, ArrowUp, Columns3, RotateCcw, Save, Trash2, Bookmark } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Popover,
+  Checkbox,
+  Button,
+  Input,
+  Select,
+  Tooltip,
+  message,
+} from "antd";
+import {
+  ArrowDown,
+  ArrowUp,
+  Columns3,
+  RotateCcw,
+  Save,
+  Trash2,
+  Bookmark,
+} from "lucide-react";
 // [W14-UX] 使用 appI18n 的 t
 import { t } from "../../i18n/appI18n";
 
@@ -66,10 +88,7 @@ interface PersistShape {
   views?: SavedView[];
 }
 
-export function columnKeyOf(
-  col: ColumnLike,
-  index: number,
-): string {
+export function columnKeyOf(col: ColumnLike, index: number): string {
   if (col.key !== undefined && col.key !== null && String(col.key).length > 0) {
     return String(col.key);
   }
@@ -187,7 +206,9 @@ export function useTableColumnConfig<T extends ColumnLike>(
   }, [columns, keys, order, visibility, alwaysVisible, getKey]);
 
   const hiddenCount = useMemo(
-    () => keys.filter((k) => visibility[k] === false && !alwaysVisible.includes(k)).length,
+    () =>
+      keys.filter((k) => visibility[k] === false && !alwaysVisible.includes(k))
+        .length,
     [keys, visibility, alwaysVisible],
   );
 
@@ -253,14 +274,37 @@ export function useTableColumnConfig<T extends ColumnLike>(
   );
 
   const columnPanel = (
-    <div style={{ width: 300, maxHeight: 380, overflowY: "auto" }} data-testid="column-config-panel">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 'var(--space-2, 8px)' }}>
-        <span style={{ fontWeight: 700, fontSize: 12 }}>{t("w14Ux.columns.title")}</span>
-        <Button type="link" size="small" icon={<RotateCcw size={12} />} onClick={resetColumns}>
+    <div
+      style={{ width: 300, maxHeight: 380, overflowY: "auto" }}
+      data-testid="column-config-panel"
+    >
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "var(--space-2, 8px)",
+        }}
+      >
+        <span style={{ fontWeight: 700, fontSize: 12 }}>
+          {t("w14Ux.columns.title")}
+        </span>
+        <Button
+          type="link"
+          size="small"
+          icon={<RotateCcw size={12} />}
+          onClick={resetColumns}
+        >
           {t("w14Ux.columns.reset")}
         </Button>
       </div>
-      <div style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)", marginBottom: 'var(--space-2, 8px)' }}>
+      <div
+        style={{
+          fontSize: 11,
+          color: "var(--text-muted, #94a3b8)",
+          marginBottom: "var(--space-2, 8px)",
+        }}
+      >
         {t("w14Ux.columns.dragHint")}
       </div>
       {order.map((k, i) => {
@@ -271,7 +315,7 @@ export function useTableColumnConfig<T extends ColumnLike>(
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-2, 8px)',
+              gap: "var(--space-2, 8px)",
               padding: "4px 2px",
             }}
           >
@@ -283,7 +327,17 @@ export function useTableColumnConfig<T extends ColumnLike>(
                 setVisibility((prev) => ({ ...prev, [k]: e.target.checked }))
               }
             />
-            <span style={{ flex: 1, fontSize: 12, color: "var(--text-primary, #1e293b)" }}>
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 12,
+                color: "var(--text-primary, #1e293b)",
+              }}
+            >
               {titleOf(k)}
             </span>
             <Tooltip title={t("w14Ux.columns.moveUp")}>
@@ -312,12 +366,38 @@ export function useTableColumnConfig<T extends ColumnLike>(
         );
       })}
 
-      <div style={{ borderTop: "1px solid var(--border-subtle, rgba(0,0,0,0.08))", marginTop: 10, paddingTop: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-          <Bookmark size={13} style={{ color: "var(--color-primary-600, var(--color-primary-600))" }} />
-          <span style={{ fontWeight: 700, fontSize: 12 }}>{t("w14Ux.views.title")}</span>
+      <div
+        style={{
+          borderTop: "1px solid var(--border-subtle, rgba(0,0,0,0.08))",
+          marginTop: 10,
+          paddingTop: 10,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            marginBottom: 6,
+          }}
+        >
+          <Bookmark
+            size={13}
+            style={{
+              color: "var(--color-primary-600, var(--color-primary-600))",
+            }}
+          />
+          <span style={{ fontWeight: 700, fontSize: 12 }}>
+            {t("w14Ux.views.title")}
+          </span>
         </div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 'var(--space-2, 8px)' }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 6,
+            marginBottom: "var(--space-2, 8px)",
+          }}
+        >
           <Input
             size="small"
             value={viewName}
@@ -326,7 +406,12 @@ export function useTableColumnConfig<T extends ColumnLike>(
             aria-label={t("w14Ux.views.namePlaceholder")}
             onPressEnter={saveView}
           />
-          <Button size="small" type="primary" icon={<Save size={12} />} onClick={saveView}>
+          <Button
+            size="small"
+            type="primary"
+            icon={<Save size={12} />}
+            onClick={saveView}
+          >
             {t("w14Ux.views.saveShort")}
           </Button>
         </div>
@@ -341,16 +426,34 @@ export function useTableColumnConfig<T extends ColumnLike>(
             dropdownRender={(menu) => (
               <div>
                 {menu}
-                <div style={{ borderTop: "1px solid rgba(0,0,0,0.06)", padding: 'var(--space-1, 4px)' }}>
+                <div
+                  style={{
+                    borderTop: "1px solid rgba(0,0,0,0.06)",
+                    padding: "var(--space-1, 4px)",
+                  }}
+                >
                   {savedViews.map((v) => (
                     <div
                       key={v.id}
-                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 6px" }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "2px 6px",
+                      }}
                     >
                       <button
                         type="button"
                         onClick={() => applyView(v.id)}
-                        style={{ border: "none", background: "none", cursor: "pointer", fontSize: 12, color: "var(--text-primary, #1e293b)", textAlign: "left", flex: 1 }}
+                        style={{
+                          border: "none",
+                          background: "none",
+                          cursor: "pointer",
+                          fontSize: 12,
+                          color: "var(--text-primary, #1e293b)",
+                          textAlign: "left",
+                          flex: 1,
+                        }}
                       >
                         {v.name}
                       </button>
@@ -358,7 +461,13 @@ export function useTableColumnConfig<T extends ColumnLike>(
                         type="button"
                         aria-label={`${t("w14Ux.views.delete")}: ${v.name}`}
                         onClick={() => removeView(v.id)}
-                        style={{ border: "none", background: "none", cursor: "pointer", color: "var(--color-error, var(--color-error-600))", display: "flex" }}
+                        style={{
+                          border: "none",
+                          background: "none",
+                          cursor: "pointer",
+                          color: "var(--color-error, var(--color-error-600))",
+                          display: "flex",
+                        }}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -375,10 +484,19 @@ export function useTableColumnConfig<T extends ColumnLike>(
 
   const toolbar = (
     <Popover content={columnPanel} trigger="click" placement="bottomRight">
-      <Button size="small" icon={<Columns3 size={13} />} data-testid="column-config-button">
+      <Button
+        size="small"
+        icon={<Columns3 size={13} />}
+        data-testid="column-config-button"
+      >
         {t("w14Ux.columns.configure")}
         {hiddenCount > 0 && (
-          <span style={{ color: "var(--color-warning-600, var(--color-warning-600))", marginLeft: 'var(--space-1, 4px)' }}>
+          <span
+            style={{
+              color: "var(--color-warning-600, var(--color-warning-600))",
+              marginLeft: "var(--space-1, 4px)",
+            }}
+          >
             ({hiddenCount})
           </span>
         )}

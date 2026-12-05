@@ -83,11 +83,16 @@ export function PageHeader({
 }: PageHeaderProps) {
   const headingFont = HEADING_FONT[size];
   const justifyAlign: CSSProperties["justifyContent"] =
-    align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
+    align === "center"
+      ? "center"
+      : align === "right"
+        ? "flex-end"
+        : "flex-start";
 
   const handleBack = () => {
     if (onBack) onBack();
-    else if (typeof window !== "undefined" && window.history.length > 1) window.history.back();
+    else if (typeof window !== "undefined" && window.history.length > 1)
+      window.history.back();
   };
 
   const backButton = showBack && (
@@ -168,7 +173,9 @@ export function PageHeader({
     ) : null;
 
   if (variant === "banner") {
-    const bg = bannerBg ?? "linear-gradient(135deg, var(--color-primary-800), var(--color-primary-600))";
+    const bg =
+      bannerBg ??
+      "linear-gradient(135deg, var(--color-primary-800), var(--color-primary-600))";
     return (
       <div
         data-testid={testId}
@@ -178,10 +185,10 @@ export function PageHeader({
           padding: "20px 24px",
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-4, 16px)',
+          gap: "var(--space-4, 16px)",
           color: bannerColor,
           borderRadius: 8,
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
           ...style,
         }}
       >
@@ -206,7 +213,14 @@ export function PageHeader({
           </div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <As style={{ margin: 0, fontSize: headingFont, fontWeight: 700, color: bannerColor }}>
+          <As
+            style={{
+              margin: 0,
+              fontSize: headingFont,
+              fontWeight: 700,
+              color: bannerColor,
+            }}
+          >
             {title}
           </As>
           {subtitle && (
@@ -223,7 +237,16 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div style={{ display: "flex", gap: 'var(--space-2, 8px)', flexShrink: 0 }}>{actions}</div>
+          <div
+            style={{
+              display: "flex",
+              gap: "var(--space-2, 8px)",
+              flexWrap: "wrap",
+              minWidth: 0,
+            }}
+          >
+            {actions}
+          </div>
         )}
       </div>
     );
@@ -237,8 +260,8 @@ export function PageHeader({
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-3, 12px)',
-          marginBottom: 'var(--space-4, 16px)',
+          gap: "var(--space-3, 12px)",
+          marginBottom: "var(--space-4, 16px)",
           flexWrap: "wrap",
           ...style,
         }}
@@ -257,7 +280,9 @@ export function PageHeader({
           {title}
         </As>
         {subtitle && (
-          <span style={{ fontSize: 12, color: "var(--color-gray-500, #64748b)" }}>
+          <span
+            style={{ fontSize: 12, color: "var(--color-gray-500, #64748b)" }}
+          >
             {subtitle}
           </span>
         )}
@@ -266,8 +291,10 @@ export function PageHeader({
             style={{
               marginLeft: "auto",
               display: "flex",
-              gap: 'var(--space-2, 8px)',
+              gap: "var(--space-2, 8px)",
               alignItems: "center",
+              flexWrap: "wrap",
+              minWidth: 0,
             }}
           >
             {actions}
@@ -287,8 +314,8 @@ export function PageHeader({
         display: "flex",
         justifyContent: "space-between",
         alignItems: isMinimal ? "center" : "flex-start",
-        marginBottom: 'var(--space-5, 20px)',
-        gap: 'var(--space-4, 16px)',
+        marginBottom: "var(--space-5, 20px)",
+        gap: "var(--space-4, 16px)",
         flexWrap: "wrap",
         ...style,
       }}
@@ -302,7 +329,14 @@ export function PageHeader({
         }}
       >
         {renderBreadcrumb()}
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            minWidth: 0,
+          }}
+        >
           {backButton}
           {icon}
           <div style={{ minWidth: 0 }}>
@@ -339,7 +373,7 @@ export function PageHeader({
         <div
           style={{
             display: "flex",
-            gap: 'var(--space-2, 8px)',
+            gap: "var(--space-2, 8px)",
             alignItems: "center",
             flexShrink: 0,
             flexWrap: "wrap",

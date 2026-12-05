@@ -72,7 +72,21 @@ const s = {
     overflow: "hidden",
     fontFamily: "'PingFang SC','Microsoft YaHei',sans-serif",
   },
-  body: { flex: 1, display: "flex", overflow: "hidden" },
+  body: {
+    flex: 1,
+    display: "flex",
+    overflow: "hidden",
+    minWidth: 0,
+    minHeight: 0,
+  },
+  toolbarScroll: {
+    width: 60,
+    flexShrink: 0,
+    height: "100%",
+    minHeight: 0,
+    overflowY: "auto",
+    overflowX: "hidden",
+  } as React.CSSProperties,
   statusBar: {
     display: "flex",
     alignItems: "center",
@@ -1230,22 +1244,24 @@ export default function DicomViewerPage() {
           />
         </div>
         <div style={s.body}>
-          <ToolbarSection
-            tools={tools}
-            activeTool={activeTool}
-            handleToolClick={handleToolClick}
-            zoom={zoom}
-            setZoom={setZoom}
-            rotation={rotation}
-            setRotation={setRotation}
-            pseudoColorMode={pseudoColorMode}
-            showPseudoColorPanel={showPseudoColorPanel}
-            setShowPseudoColorPanel={setShowPseudoColorPanel}
-            invert={invert}
-            setInvert={setInvert}
-            showAnnotationPanel={showAnnotationPanel}
-            setShowAnnotationPanel={setShowAnnotationPanel}
-          />
+          <div style={s.toolbarScroll}>
+            <ToolbarSection
+              tools={tools}
+              activeTool={activeTool}
+              handleToolClick={handleToolClick}
+              zoom={zoom}
+              setZoom={setZoom}
+              rotation={rotation}
+              setRotation={setRotation}
+              pseudoColorMode={pseudoColorMode}
+              showPseudoColorPanel={showPseudoColorPanel}
+              setShowPseudoColorPanel={setShowPseudoColorPanel}
+              invert={invert}
+              setInvert={setInvert}
+              showAnnotationPanel={showAnnotationPanel}
+              setShowAnnotationPanel={setShowAnnotationPanel}
+            />
+          </div>
           <ViewportArea
             exam={exam}
             seriesList={seriesList}

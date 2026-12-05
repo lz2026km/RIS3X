@@ -6,7 +6,16 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, message, Modal, Input, Tag, Typography } from "antd";
+import {
+  Button,
+  message,
+  Modal,
+  Input,
+  Tag,
+  Typography,
+  Alert,
+  Spin,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { getCurrentUser } from "../utils/auth";
 import { exportRowsToCsv } from "../utils/exportRowsToCsv";
@@ -38,6 +47,7 @@ import { extendedReportMock } from "../data/reportSubsystemMock";
 import {
   reportApi,
   type ReportRevisionContentDto,
+  type ReportRevisionDiffDto,
   type ReportSignatureDto,
 } from "../services/api/reportApi";
 import { DataTable } from "../components/common/DataTable";
@@ -186,6 +196,13 @@ export default function ReportRevisionsPage() {
   >({});
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+  // [v3.0.6.16-4b] 逐版本真实差异: GET /reports/:id/revisions/:versionId/diff
+  const [diffTarget, setDiffTarget] = useState<ReportRevision | null>(null);
+  const [diffDetail, setDiffDetail] = useState<ReportRevisionDiffDto | null>(
+    null,
+  );
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState<string | null>(null);
 
   const loadRevisions = useCallback(async () => {
     setLoading(true);
@@ -322,6 +339,28 @@ export default function ReportRevisionsPage() {
   useEffect(() => {
     void loadRevisions();
   }, [loadRevisions]);
+
+  // [v3.0.6.16-4b] 单版本比对: 调后端 diff 端点, 失败显示后端错误
+  const handleVersionDiff = async (rev: ReportRevision) => {
+    setDiffTarget(rev);
+    setDiffDetail(null);
+    setDiffError(null);
+    setDiffLoading(true);
+    try {
+      const res = await reportApi.getRevisionDiff(rev.reportId, rev.id);
+      if (!res.success || !res.data) {
+        setDiffError(res.error?.message ?? t("stage4b.revision.compareFailed"));
+        return;
+      }
+      setDiffDetail(res.data);
+    } catch (err) {
+      setDiffError(
+        (err as Error)?.message ?? t("stage4b.revision.compareFailed"),
+      );
+    } finally {
+      setDiffLoading(false);
+    }
+  };
 
   // 分组按报告 ID
   const revisionsByReport = useMemo(() => {
@@ -1137,6 +1176,17 @@ export default function ReportRevisionsPage() {
                           >
                             {rev.reason}
                           </div>
+                          <Button
+                            size="small"
+                            type="link"
+                            icon={<GitCompare size={11} />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleVersionDiff(rev);
+                            }}
+                          >
+                            {t("stage4b.revision.compareVersion")}
+                          </Button>
                         </div>
                         {idx < currentRevisions.length - 1 && (
                           <div
@@ -1698,6 +1748,81 @@ export default function ReportRevisionsPage() {
             showCount
           />
         </div>
+      </Modal>
+
+      {/* [v3.0.6.16-4b] 逐版本真实差异 (GET /reports/:id/revisions/:versionId/diff) */}
+      <Modal
+        title={t("stage4b.revision.compareTitle", {
+          version: diffTarget?.versionLabel ?? "",
+        })}
+        open={diffTarget !== null}
+        onCancel={() => setDiffTarget(null)}
+        footer={null}
+        width={760}
+        destroyOnClose
+      >
+        {diffLoading && <Spin size="small" />}
+        {diffError && <Alert type="error" showIcon message={diffError} />}
+        {!diffLoading && !diffError && diffDetail && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-2, 8px)",
+              paddingTop: "var(--space-2, 8px)",
+            }}
+          >
+            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+              {t("stage4b.revision.fromVersion", {
+                version: diffDetail.fromVersionNumber ?? "-",
+              })}
+              {" → "}
+              {t("stage4b.revision.toVersion", {
+                version: diffDetail.toVersionNumber,
+              })}
+              {" · "}
+              {t("stage4b.revision.changedFields", {
+                count: diffDetail.changedFields.length,
+              })}
+            </div>
+            {(diffDetail.fields ?? []).length === 0 ? (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {t("stage4b.revision.noChange")}
+              </div>
+            ) : (
+              (diffDetail.fields ?? []).map((f) => (
+                <div
+                  key={f.field}
+                  style={{
+                    padding: "var(--space-2, 8px)",
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>
+                    {f.label} ({f.field})
+                    {f.changed && (
+                      <Tag color="orange" style={{ marginLeft: 6 }}>
+                        {t("stage4b.revision.changed")}
+                      </Tag>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      marginTop: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {t("stage4b.revision.before")}: {f.before || "—"}
+                  </div>
+                  <div style={{ fontSize: 12 }}>
+                    {t("stage4b.revision.after")}: {f.after || "—"}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </Modal>
     </PageContainer>
   );

@@ -328,6 +328,7 @@ const s: Record<string, React.CSSProperties> = {
     color: "var(--text-muted, #64748b)",
     minWidth: 0,
     overflow: "hidden",
+    textOverflow: "ellipsis",
     whiteSpace: "nowrap" as const,
   },
 };
@@ -1064,6 +1065,7 @@ export function AppLayout() {
                     borderRadius: 8,
                     boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
                     zIndex: "var(--z-dropdown, 300)" as unknown as number,
+                    minWidth: 320,
                     maxHeight: 320,
                     overflowY: "auto" as const,
                     overflowX: "hidden",
@@ -1106,10 +1108,23 @@ export function AppLayout() {
                           flexShrink: 0,
                         }}
                       />
-                      <span style={{ whiteSpace: "nowrap" }}>{r.label}</span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {r.label}
+                      </span>
                       <span
                         style={{
                           marginLeft: "auto",
+                          flexShrink: 0,
+                          maxWidth: "60%",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
                           fontSize: 11,
                           color: "var(--text-muted, #94a3b8)",
                           whiteSpace: "nowrap",

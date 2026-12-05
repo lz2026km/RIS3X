@@ -51,7 +51,7 @@ import {
   type ReportDraftStyle,
 } from "@services/api/aiDraftApi";
 import { examApi } from "@services/api/examApi";
-import { reportApi } from "@services/api/reportApi";
+import { reportApi, type ReportFieldSpecDto } from "@services/api/reportApi";
 import {
   reportQualityApi,
   type QualityEvaluation,
@@ -99,6 +99,7 @@ import {
   Progress,
   Badge,
   Input,
+  InputNumber,
   Select,
   Spin,
   Collapse,
@@ -1390,6 +1391,49 @@ export default function ReportWritePage() {
     referringDoctorName: "",
     laterality: "",
   }));
+  // [v3.0.6.16-4b] 结构化字段规范: GET /reports/field-specs (含参考区间/允许值)
+  const [fieldSpecs, setFieldSpecs] = useState<ReportFieldSpecDto[]>([]);
+  const [fieldSpecsMeta, setFieldSpecsMeta] = useState<{
+    source: string;
+    generatedAt: string;
+    total: number;
+  } | null>(null);
+  const [fieldSpecsLoading, setFieldSpecsLoading] = useState(false);
+  const [fieldSpecsError, setFieldSpecsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setFieldSpecsLoading(true);
+      try {
+        const res = await reportApi.getFieldSpecs();
+        if (cancelled) return;
+        if (!res.success || !res.data) {
+          setFieldSpecsError(
+            res.error?.message ?? t("w8Report.fieldSpecs.loadFailed"),
+          );
+          return;
+        }
+        setFieldSpecs(res.data.data ?? []);
+        setFieldSpecsMeta({
+          source: res.data.source,
+          generatedAt: res.data.generatedAt,
+          total: res.data.total,
+        });
+        setFieldSpecsError(null);
+      } catch (err) {
+        if (!cancelled)
+          setFieldSpecsError(
+            (err as Error)?.message ?? t("w8Report.fieldSpecs.loadFailed"),
+          );
+      } finally {
+        if (!cancelled) setFieldSpecsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // [v3.0.6.11-96 Wave2A P0] 预评分真实化: reportQualityApi.evaluate (POST /reports/quality/evaluate)
   //   提交前 + 内容变更防抖触发; 失败回退 PRE_SUBMIT_SCORE_MOCK 并标注演示回退
   const [qualityEval, setQualityEval] = useState<QualityEvaluation | null>(
@@ -4457,6 +4501,154 @@ export default function ReportWritePage() {
                 message.success(t("reportWrite.measurementsInsertedShort"));
               }}
             />
+          </Card>
+
+          {/* [v3.0.6.16-4b] GET /reports/field-specs: 结构化字段编辑器 + 参考区间 */}
+          <Card
+            size="small"
+            className="v3-card no-print"
+            title={
+              <Space>
+                <Ruler className="w-4 h-4 text-blue-500" />
+                <span>{t("w8Report.fieldSpecs.title")}</span>
+                <Tag color="blue">{fieldSpecs.length}</Tag>
+                {fieldSpecsMeta && (
+                  <span
+                    style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                  >
+                    {fieldSpecsMeta.source} · {fieldSpecsMeta.generatedAt}
+                  </span>
+                )}
+              </Space>
+            }
+          >
+            {fieldSpecsError && (
+              <Alert
+                type="error"
+                showIcon
+                message={fieldSpecsError}
+                style={{ marginBottom: "var(--space-2, 8px)" }}
+              />
+            )}
+            {fieldSpecsLoading && <Spin size="small" />}
+            {!fieldSpecsLoading &&
+              fieldSpecs.length === 0 &&
+              !fieldSpecsError && (
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                  {t("w8Report.fieldSpecs.empty")}
+                </span>
+              )}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-2, 8px)",
+              }}
+            >
+              {fieldSpecs.map((spec) => {
+                const current = (context.fields ?? {})[spec.field];
+                const normalRange = spec.normalRange;
+                return (
+                  <div
+                    key={spec.field}
+                    style={{
+                      padding: "var(--space-2, 8px)",
+                      border: "1px solid var(--border-color)",
+                      borderRadius: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        marginBottom: "var(--space-1, 4px)",
+                      }}
+                    >
+                      <strong style={{ fontSize: 12 }}>{spec.label}</strong>
+                      <span
+                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      >
+                        {spec.labelEn}
+                      </span>
+                      {spec.required && (
+                        <Tag color="red">
+                          {t("w8Report.fieldSpecs.required")}
+                        </Tag>
+                      )}
+                      <span
+                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      >
+                        {spec.field}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: "var(--text-secondary)",
+                        marginBottom: 6,
+                      }}
+                    >
+                      {normalRange
+                        ? `${t("w8Report.fieldSpecs.reference")}: ${normalRange.min ?? "-"} ~ ${normalRange.max ?? "-"} ${normalRange.unit} · ${normalRange.reference}`
+                        : t("w8Report.fieldSpecs.noReference")}
+                      {spec.unit
+                        ? ` · ${t("w8Report.fieldSpecs.unit")}: ${spec.unit}`
+                        : ""}
+                      {spec.allowedValues && spec.allowedValues.length > 0
+                        ? ` · ${t("w8Report.fieldSpecs.allowed")}: ${spec.allowedValues.join(" / ")}`
+                        : ""}
+                    </div>
+                    {spec.type === "enum" ? (
+                      <Select
+                        size="small"
+                        style={{ width: "100%" }}
+                        value={current ?? undefined}
+                        placeholder={spec.description}
+                        options={(spec.allowedValues ?? []).map((v) => ({
+                          value: v,
+                          label: v,
+                        }))}
+                        onChange={(v) =>
+                          setContext((c: any) => ({
+                            ...c,
+                            fields: { ...(c.fields ?? {}), [spec.field]: v },
+                          }))
+                        }
+                      />
+                    ) : spec.type === "number" ? (
+                      <InputNumber
+                        size="small"
+                        style={{ width: "100%" }}
+                        value={typeof current === "number" ? current : null}
+                        placeholder={spec.description}
+                        onChange={(v) =>
+                          setContext((c: any) => ({
+                            ...c,
+                            fields: { ...(c.fields ?? {}), [spec.field]: v },
+                          }))
+                        }
+                      />
+                    ) : (
+                      <Input
+                        size="small"
+                        value={current == null ? "" : String(current)}
+                        placeholder={spec.description}
+                        onChange={(e) =>
+                          setContext((c: any) => ({
+                            ...c,
+                            fields: {
+                              ...(c.fields ?? {}),
+                              [spec.field]: e.target.value,
+                            },
+                          }))
+                        }
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </Card>
 
           <Card

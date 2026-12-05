@@ -1,0 +1,71 @@
+{
+  "version": "3.0.6.8-100",
+  "timestamp": "2026-12-05T06:07:21.172Z",
+  "total": 6,
+  "pass": 0,
+  "fail": 6,
+  "consoleErr": 0,
+  "stuck": 0,
+  "routes": [
+    {
+      "route": "/dicom-viewer",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 11875
+    },
+    {
+      "route": "/regional-imaging",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 8878
+    },
+    {
+      "route": "/system/dicom-print",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 8861
+    },
+    {
+      "route": "/eye/pacs/compare",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 8888
+    },
+    {
+      "route": "/dicom-share",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 8859
+    },
+    {
+      "route": "/dicom-sr-manager",
+      "status": 200,
+      "len": 70,
+      "hasAnt": true,
+      "hasRender": true,
+      "errs": ["TEXT=70"],
+      "consoleErrs": [],
+      "ms": 8854
+    }
+  ]
+}

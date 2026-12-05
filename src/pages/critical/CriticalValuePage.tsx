@@ -11,7 +11,7 @@ import {
   BarChart3,
   TrendingUp,
 } from "lucide-react";
-import { message, Typography } from "antd";
+import { message, Typography, Tag } from "antd";
 import { t } from "../../i18n/appI18n";
 // [v3.0.6.11-105 Wave 2C] 国标指标联动: RQI-RCV-04 危急值 10min 通报完成率
 import { RqiIndicatorLink } from "../../components/qc/RqiIndicatorLink";
@@ -20,7 +20,10 @@ import { realtime, type RealtimePayload } from "../../services/realtime";
 import { LoadingBanner, ErrorBanner } from "../../components/feedback";
 import { toStoreStatus, STATUS_CONFIG } from "./types";
 import type { CriticalValue, FollowUpRecord } from "./types";
-import type { NotificationMethod } from "../../services/api/criticalApi";
+import type {
+  NationalDiagnosesResult,
+  NotificationMethod,
+} from "../../services/api/criticalApi";
 import { criticalApi } from "../../services/api/criticalApi";
 import { CriticalValueStatsSection } from "./CriticalValueStatsSection";
 import { CriticalValueListSection } from "./CriticalValueListSection";
@@ -86,6 +89,12 @@ const TABS = [
     label: t("critical.tabV3Stats"),
     icon: <TrendingUp size={15} />,
   },
+  // [v3.0.6.16-4b] 国标 13 类危急值诊断字典 (GET /criticals/national-diagnoses)
+  {
+    key: "national",
+    label: t("stage4b.critical.nationalDict"),
+    icon: <ListOrdered size={15} />,
+  },
 ];
 
 // [v3.0.6.11-107] 前端筛选 → 后端 10 态 (overdue 为派生筛选项, 不走 state 查询)
@@ -116,6 +125,42 @@ export default function CriticalValuePage() {
   const [activeTab, setActiveTab] = useState<string>(
     () => searchParams.get("tab") ?? "workbench",
   );
+  // [v3.0.6.16-4b] 国标诊断字典
+  const [nationalDiagnoses, setNationalDiagnoses] =
+    useState<NationalDiagnosesResult | null>(null);
+  const [nationalLoading, setNationalLoading] = useState(false);
+  const [nationalError, setNationalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab !== "national" || nationalDiagnoses) return;
+    let cancelled = false;
+    setNationalLoading(true);
+    void (async () => {
+      try {
+        const res = await criticalApi.getNationalDiagnoses();
+        if (cancelled) return;
+        if (!res.success || !res.data) {
+          setNationalError(
+            res.error?.message ?? t("stage4b.critical.dictLoadFailed"),
+          );
+          return;
+        }
+        setNationalDiagnoses(res.data);
+        setNationalError(null);
+      } catch (err) {
+        if (!cancelled)
+          setNationalError(
+            (err as Error)?.message ?? t("stage4b.critical.dictLoadFailed"),
+          );
+      } finally {
+        if (!cancelled) setNationalLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, nationalDiagnoses]);
+
   const [statusFilter, setStatusFilter] = useState<string>("全部");
   const [modalityFilter, setModalityFilter] = useState<string>("全部");
   const [severityFilter, setSeverityFilter] = useState<string>("全部");
@@ -1311,6 +1356,80 @@ export default function CriticalValuePage() {
       {activeTab === "v3stats" && (
         <div data-testid="critical-value-v3stats-embedded">
           <CriticalStatsDashboard values={statsValues} />
+        </div>
+      )}
+
+      {/* [v3.0.6.16-4b] 国标 13 类危急值诊断字典 */}
+      {activeTab === "national" && (
+        <div
+          data-testid="critical-national-diagnoses"
+          style={{
+            background: "var(--bg-card)",
+            borderRadius: 12,
+            padding: "var(--space-4, 16px)",
+            border: "1px solid var(--border-color)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-2, 8px)",
+              marginBottom: "var(--space-3, 12px)",
+            }}
+          >
+            <ListOrdered size={16} />
+            <strong style={{ fontSize: 14 }}>
+              {t("stage4b.critical.nationalDict")}
+            </strong>
+            {nationalDiagnoses && (
+              <Tag color="blue">
+                {nationalDiagnoses.nationalCount} / {nationalDiagnoses.total}
+              </Tag>
+            )}
+            {nationalDiagnoses && (
+              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                {nationalDiagnoses.standard} · {nationalDiagnoses.generatedAt}
+              </span>
+            )}
+          </div>
+          {nationalError && <ErrorBanner message={nationalError} />}
+          {nationalLoading && <LoadingBanner />}
+          {!nationalLoading &&
+            !nationalError &&
+            (nationalDiagnoses?.items ?? []).length === 0 && (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {t("stage4b.critical.dictEmpty")}
+              </div>
+            )}
+          {!nationalLoading &&
+            Array.from(
+              new Set((nationalDiagnoses?.items ?? []).map((d) => d.category)),
+            ).map((category) => (
+              <div
+                key={category}
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+              >
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    marginBottom: "var(--space-1, 4px)",
+                  }}
+                >
+                  {category}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {(nationalDiagnoses?.items ?? [])
+                    .filter((d) => d.category === category)
+                    .map((d) => (
+                      <Tag key={d.code} color={d.isNational ? "red" : "blue"}>
+                        {d.code} {d.name}
+                      </Tag>
+                    ))}
+                </div>
+              </div>
+            ))}
         </div>
       )}
 

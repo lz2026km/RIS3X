@@ -202,6 +202,8 @@ export default function QualityScoringCenterPage() {
       <Tabs
         activeKey={activeTab}
         onChange={setTab}
+        tabBarGutter={8}
+        tabBarStyle={{ overflowX: "auto", whiteSpace: "nowrap" }}
         items={[
           {
             key: "rubric",
@@ -216,7 +218,7 @@ export default function QualityScoringCenterPage() {
             key: "rubricEngine",
             label: (
               <span>
-                <Gauge size={14} /> 质控量表引擎
+                <Gauge size={14} /> {t("w9Qc.tab.rubricEngine")}
               </span>
             ),
             children: <RubricEngineTab />,

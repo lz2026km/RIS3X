@@ -377,12 +377,16 @@ const TemplateLibraryPanelV2: React.FC<TemplateLibraryPanelV2Props> = ({
       title: t("templateLibrary.col.tags"),
       dataIndex: "tags",
       width: 150,
-      render: (tags: string[]) =>
-        tags.slice(0, 3).map((tag) => (
-          <Tag key={tag} color="purple" style={{ marginInlineEnd: 4 }}>
-            {tag}
-          </Tag>
-        )),
+      className: "dt-wrap",
+      render: (tags: string[]) => (
+        <Space size={4} wrap>
+          {tags.slice(0, 3).map((tag) => (
+            <Tag key={tag} color="purple">
+              {tag}
+            </Tag>
+          ))}
+        </Space>
+      ),
     },
     {
       title: t("templateLibrary.col.usage"),

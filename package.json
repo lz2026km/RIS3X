@@ -31,6 +31,8 @@
     "audit:rbac": "node scripts/audit-rbac.mjs",
     "audit:exports": "node scripts/audit-exports.mjs",
     "guard:ui": "node scripts/ui-guard.mjs",
+    "guard:ui-geometry": "node scripts/ui-geometry-guard.mjs",
+    "guard:write-through": "node scripts/write-through-guard.mjs",
     "guard:api": "node scripts/api-contract-guard.mjs",
     "guard:select": "node scripts/select-guard.mjs",
     "guard:table": "node scripts/table-guard.mjs",
@@ -40,7 +42,7 @@
     "guard:enum-coverage": "node scripts/enum-coverage-guard.mjs",
     "guard:backend": "node scripts/backend-guard.mjs",
     "guard:selfcheck": "node scripts/guard-selfcheck.mjs",
-    "guard:all": "node scripts/guard-selfcheck.mjs && node scripts/ui-guard.mjs && node scripts/table-guard.mjs && node scripts/select-guard.mjs && node scripts/filter-guard.mjs && node scripts/demo-guard.mjs && node scripts/list-unwrap-guard.mjs && node scripts/enum-coverage-guard.mjs && node scripts/api-contract-guard.mjs && node scripts/backend-guard.mjs"
+    "guard:all": "node scripts/guard-selfcheck.mjs && node scripts/ui-guard.mjs && node scripts/ui-geometry-guard.mjs && node scripts/write-through-guard.mjs && node scripts/table-guard.mjs && node scripts/select-guard.mjs && node scripts/filter-guard.mjs && node scripts/demo-guard.mjs && node scripts/list-unwrap-guard.mjs && node scripts/enum-coverage-guard.mjs && node scripts/api-contract-guard.mjs && node scripts/backend-guard.mjs"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^2.0.0",

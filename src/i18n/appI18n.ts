@@ -29696,6 +29696,7 @@ export const translations: Translations = {
     "opsCenter.tabKpi": "KPI 大盘",
     "opsCenter.tabRealtime": "实时运营",
     "w11Device.tabDeviceMgmt": "设备管理",
+    "w9Qc.tab.rubricEngine": "质控量表引擎",
   },
   "en-US": {
     // [v3.0.6.11-106 Wave 10D] Page i18n batch (20 pages)
@@ -60285,6 +60286,7 @@ export const translations: Translations = {
     "opsCenter.tabKpi": "KPI Board",
     "opsCenter.tabRealtime": "Realtime Ops",
     "w11Device.tabDeviceMgmt": "Device Management",
+    "w9Qc.tab.rubricEngine": "QC Rubric Engine",
   },
 };
 

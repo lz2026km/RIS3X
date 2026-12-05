@@ -1053,8 +1053,20 @@ export default function ImagingComparePage() {
     const a = generatePixelMatrix(`${diffA}:s${activeFrame}`, 256, mA);
     const b = generatePixelMatrix(`${diffB}:s${activeFrame}`, 256, mB);
     const bins = 64;
-    const min = Math.min(...a.flat(), ...b.flat());
-    const max = Math.max(...a.flat(), ...b.flat());
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    for (const row of a) {
+      for (const v of row) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    for (const row of b) {
+      for (const v of row) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
     const range = max - min || 1;
     const histA = new Array<number>(bins).fill(0);
     const histB = new Array<number>(bins).fill(0);
@@ -1273,17 +1285,22 @@ export default function ImagingComparePage() {
           gap: 10,
           height: "calc(100vh - 150px)",
           minHeight: 480,
+          minWidth: 0,
+          maxWidth: "100%",
+          overflowX: "hidden",
         }}
       >
         {/* ── 左: 患者/检查/序列选择 ── */}
         <div
           style={{
-            width: 300,
+            width: "clamp(220px, 22vw, 300px)",
             flexShrink: 0,
+            minWidth: 0,
             display: "flex",
             flexDirection: "column",
             gap: "var(--space-2, 8px)",
             overflowY: "auto",
+            overflowX: "hidden",
           }}
         >
           <div style={{ background: PANEL_BG, borderRadius: 6, padding: 10 }}>
@@ -1671,6 +1688,8 @@ export default function ImagingComparePage() {
               alignItems: "center",
               gap: 14,
               flexWrap: "wrap",
+              minWidth: 0,
+              maxWidth: "100%",
             }}
           >
             <span
@@ -1817,10 +1836,13 @@ export default function ImagingComparePage() {
             style={{
               flex: 1,
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gridTemplateRows: "1fr 1fr",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gridTemplateRows: "repeat(2, minmax(0, 1fr))",
               gap: "var(--space-2, 8px)",
               minHeight: 0,
+              minWidth: 0,
+              maxWidth: "100%",
+              overflow: "hidden",
             }}
           >
             {cells.map((cell, i) => {
@@ -1939,12 +1961,14 @@ export default function ImagingComparePage() {
         {/* ── 差异面板 ── */}
         <div
           style={{
-            width: 300,
+            width: "clamp(220px, 22vw, 300px)",
             flexShrink: 0,
+            minWidth: 0,
             display: "flex",
             flexDirection: "column",
             gap: "var(--space-2, 8px)",
             overflowY: "auto",
+            overflowX: "hidden",
           }}
         >
           <div style={{ background: PANEL_BG, borderRadius: 6, padding: 10 }}>
@@ -2202,6 +2226,11 @@ export default function ImagingComparePage() {
                 <DataTable
                   pagination={false}
                   rowKey="key"
+                  scroll={{ x: "100%" }}
+                  layoutWidth={240}
+                  showExport={false}
+                  showDensity={false}
+                  hideToolbar
                   dataSource={[
                     {
                       key: "mean",
@@ -2238,7 +2267,7 @@ export default function ImagingComparePage() {
                     {
                       title: "",
                       dataIndex: "name",
-                      width: 86,
+                      width: 88,
                       render: (v: string) => (
                         <span
                           style={{
@@ -2253,7 +2282,7 @@ export default function ImagingComparePage() {
                     {
                       title: "A",
                       dataIndex: "a",
-                      width: 64,
+                      width: 52,
                       render: (v: string) => (
                         <span
                           style={{
@@ -2268,7 +2297,7 @@ export default function ImagingComparePage() {
                     {
                       title: "B",
                       dataIndex: "b",
-                      width: 64,
+                      width: 52,
                       render: (v: string) => (
                         <span style={{ fontSize: 11, color: "#facc15" }}>
                           {v}
@@ -2278,6 +2307,7 @@ export default function ImagingComparePage() {
                     {
                       title: "Δ",
                       dataIndex: "diff",
+                      width: 48,
                       render: (v: string) => (
                         <span
                           style={{ fontSize: 11, fontWeight: 700, color: CYAN }}

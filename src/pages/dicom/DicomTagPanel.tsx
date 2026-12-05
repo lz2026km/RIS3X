@@ -509,6 +509,10 @@ export default function DicomTagPanel({
         display: "flex",
         flexDirection: "column",
         gap: "var(--space-2, 8px)",
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        width: "100%",
       }}
     >
       <Input
@@ -518,6 +522,7 @@ export default function DicomTagPanel({
         placeholder={t("dcmTags.searchPlaceholder")}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
+        style={{ flexShrink: 0 }}
       />
       <div
         style={{
@@ -525,6 +530,7 @@ export default function DicomTagPanel({
           alignItems: "center",
           justifyContent: "space-between",
           gap: "var(--space-1, 4px)",
+          flexShrink: 0,
         }}
       >
         <Segmented
@@ -540,54 +546,64 @@ export default function DicomTagPanel({
           {t("dcmTags.tagCount", { count: filtered.length })}
         </Typography.Text>
       </div>
-      {loading ? (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            padding: "var(--space-4, 16px)",
-          }}
-        >
-          <Spin />
-        </div>
-      ) : error ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "var(--space-2, 8px)",
-            padding: "var(--space-3, 12px)",
-          }}
-        >
-          <Typography.Text type="danger">
-            {t("dcmTags.loadFailed")}
-          </Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {error}
-          </Typography.Text>
-          <Button
-            size="small"
-            icon={<RefreshCw size={12} />}
-            onClick={() => setReloadKey((value) => value + 1)}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          overflowY: "auto",
+          overflowX: "hidden",
+        }}
+      >
+        {loading ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              padding: "var(--space-4, 16px)",
+            }}
           >
-            {t("dcmTags.retry")}
-          </Button>
-        </div>
-      ) : displayRows.length === 0 ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t("dcmTags.noResults")}
-        />
-      ) : (
-        <Tree
-          blockNode
-          treeData={treeData}
-          expandedKeys={expandedKeys}
-          onExpand={(keys) => setExpandedKeys(keys)}
-          style={{ fontSize: 12 }}
-        />
-      )}
+            <Spin />
+          </div>
+        ) : error ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "var(--space-2, 8px)",
+              padding: "var(--space-3, 12px)",
+            }}
+          >
+            <Typography.Text type="danger">
+              {t("dcmTags.loadFailed")}
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {error}
+            </Typography.Text>
+            <Button
+              size="small"
+              icon={<RefreshCw size={12} />}
+              onClick={() => setReloadKey((value) => value + 1)}
+            >
+              {t("dcmTags.retry")}
+            </Button>
+          </div>
+        ) : displayRows.length === 0 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t("dcmTags.noResults")}
+          />
+        ) : (
+          <Tree
+            blockNode
+            treeData={treeData}
+            expandedKeys={expandedKeys}
+            onExpand={(keys) => setExpandedKeys(keys)}
+            style={{ fontSize: 12 }}
+          />
+        )}
+      </div>
     </div>
   );
 }

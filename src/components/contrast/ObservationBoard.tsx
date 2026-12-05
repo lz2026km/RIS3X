@@ -10,9 +10,10 @@ import {
   Space,
   Statistic,
   Tag,
+  Spin,
   message,
 } from "antd";
-import { Clock, Plus, RefreshCw, Siren } from "lucide-react";
+import { Clock, Eye, Plus, RefreshCw, Siren } from "lucide-react";
 import DataTable from "../common/DataTable";
 import { AppSelectField } from "../common/AppSelectField";
 import { ErrorBanner } from "../feedback";
@@ -93,6 +94,12 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
   const [recordForm, setRecordForm] = useState({ symptoms: "", action: "" });
   const [dischargeTarget, setDischargeTarget] =
     useState<ContrastObservation | null>(null);
+  // [v3.0.6.16-4b] 行详情: GET /contrast/observation/:id 单条刷新
+  const [detailTarget, setDetailTarget] = useState<ContrastObservation | null>(
+    null,
+  );
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [dischargeNotes, setDischargeNotes] = useState("");
   const [doctorRelease, setDoctorRelease] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -229,6 +236,34 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
     }
   };
 
+  // [v3.0.6.16-4b] 单条 GET 刷新行详情 (不复用列表缓存)
+  const openDetail = async (item: ContrastObservation) => {
+    setDetailTarget(item);
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const res = await contrastSafetyApi.getObservation(item.id);
+      if (!res.success || !res.data) {
+        setDetailError(
+          res.error?.message ?? t("contrastObservation.detailLoadFailed"),
+        );
+        return;
+      }
+      setDetailTarget(res.data);
+      setItems((prev) =>
+        prev.map((row) => (row.id === res.data.id ? res.data : row)),
+      );
+    } catch (err) {
+      setDetailError(
+        err instanceof Error
+          ? err.message
+          : t("contrastObservation.detailLoadFailed"),
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const columns = useMemo(
     () => [
       {
@@ -340,6 +375,13 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
           <Space size={4} wrap>
             <Button
               size="small"
+              icon={<Eye size={13} />}
+              onClick={() => void openDetail(item)}
+            >
+              {t("contrastObservation.refreshDetail")}
+            </Button>
+            <Button
+              size="small"
               icon={<Plus size={13} />}
               disabled={item.status === "discharged"}
               onClick={() => openRecord(item)}
@@ -362,7 +404,7 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
         ),
       },
     ],
-    [nowTick],
+    [nowTick, openDetail],
   );
 
   const dischargeRemaining = dischargeTarget
@@ -617,6 +659,71 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
               >
                 {t("contrastObservation.doctorRelease")}
               </Checkbox>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* [v3.0.6.16-4b] 单条 GET 行详情 */}
+      <Modal
+        open={detailTarget !== null}
+        title={t("contrastObservation.detailTitle")}
+        onCancel={() => setDetailTarget(null)}
+        footer={null}
+        width={620}
+        destroyOnClose
+      >
+        {detailError && <ErrorBanner message={detailError} />}
+        {detailLoading && <Spin size="small" />}
+        {!detailLoading && detailTarget && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-2, 8px)",
+              paddingTop: "var(--space-2, 8px)",
+            }}
+          >
+            <div style={{ fontSize: 12 }}>
+              {detailTarget.patientName || detailTarget.patientId} ·{" "}
+              {t("contrastObservation.colStartedAt")}:{" "}
+              {new Date(detailTarget.startedAt).toLocaleString()}
+            </div>
+            <div style={{ fontSize: 12 }}>
+              {t("contrastObservation.colStatus")}:{" "}
+              {statusLabel(detailTarget.status)} ·{" "}
+              {t("contrastObservation.colRemaining")}:{" "}
+              {formatClock(remainingSecondsOf(detailTarget, nowTick))}
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700 }}>
+              {t("contrastObservation.records")}
+            </div>
+            {(detailTarget.records ?? []).length === 0 ? (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {t("contrastObservation.noSymptom")}
+              </div>
+            ) : (
+              detailTarget.records.map((rec, idx) => (
+                <div
+                  key={`${rec.at}-${idx}`}
+                  style={{
+                    fontSize: 12,
+                    padding: "var(--space-2, 8px)",
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 6,
+                  }}
+                >
+                  <div style={{ color: "var(--text-secondary)" }}>
+                    {new Date(rec.at).toLocaleString()} · {rec.recordedBy}
+                  </div>
+                  <div>{rec.symptoms}</div>
+                  {rec.action && (
+                    <div style={{ color: "var(--text-secondary)" }}>
+                      {rec.action}
+                    </div>
+                  )}
+                </div>
+              ))
             )}
           </div>
         )}

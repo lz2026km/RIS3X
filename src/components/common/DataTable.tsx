@@ -96,11 +96,11 @@ export interface DataTableProps<RecordType extends object> extends Omit<
   disableAutoNumericAlign?: boolean;
   /**
    * [v3.0.6.15-5] 单元格文本溢出策略:
-   *  - `ellipsis` (默认): 单元格单行 + 省略号 + tooltip, 行高整齐
+   *  - `ellipsis` / `nowrap` (默认): 单元格单行 + 省略号 + tooltip, 行高整齐
    *  - `wrap`: 允许换行 (整表关闭截断)
-   * 单列可用 `className="dt-wrap"` 单独退出。
+   * 单列可用 `className="dt-wrap"`, 或 render 中返回 `<Space wrap>` / Tag 列表单独退出。
    */
-  cellWrap?: "ellipsis" | "wrap";
+  cellWrap?: "ellipsis" | "nowrap" | "wrap";
   /**
    * [v3.0.6.15-5] 列宽归一基准容器宽度 (px)。默认取 1200,
    * 弹窗内表格可传更小的值以获得更紧凑的列宽。
@@ -226,6 +226,18 @@ function hasWrapOptOut<RecordType extends object>(
   );
 }
 
+// [v3.0.6.2A-1] render 列的源文本里出现 Space wrap / Tag 时, 内容本身是多行或标签组,
+// 强制 ellipsis 会把它们裁成一行; 此处只退出省略号, 不改变列宽分配。
+function hasRenderWrapOptOut<RecordType extends object>(
+  col: AnyColumn<RecordType>,
+): boolean {
+  if (hasWrapOptOut(col)) return true;
+  const render = (col as TableColumnType<RecordType>).render;
+  if (typeof render !== "function") return false;
+  const src = Function.prototype.toString.call(render);
+  return /<Space\b[^>]*\bwrap\b|\bwrap\s*[:=]|\bTag\b/.test(src);
+}
+
 function isNumericColumn<RecordType extends object>(
   col: AnyColumn<RecordType>,
 ): boolean {
@@ -331,7 +343,7 @@ function applyAutoSort<RecordType extends object>(
  *   - 操作列 (右侧图标按钮组)
  *   - 数值列 (右对齐 + tabular-nums, 省略会干扰读数)
  *   - 显式声明 ellipsis 的列
- *   - 列 className 含 dt-wrap (确需多行的单元格)
+ *   - 列 className 含 dt-wrap, 或 render 中含 Space wrap / Tag (确需多行的单元格)
  * 递归处理分组列。
  */
 export function applyDefaultEllipsis<RecordType extends object>(
@@ -353,7 +365,7 @@ export function applyDefaultEllipsis<RecordType extends object>(
     if (anyCol.ellipsis !== undefined) return col;
     if (isActionColumn(anyCol as AnyColumn<object>)) return col;
     if (isNumericColumn(anyCol)) return col;
-    if (hasWrapOptOut(anyCol)) return col;
+    if (hasRenderWrapOptOut(anyCol)) return col;
     const next: TableColumnType<RecordType> & {
       children?: TableColumnsType<RecordType>;
     } = { ...anyCol };
@@ -743,7 +755,7 @@ export function DataTable<RecordType extends object>({
     () =>
       applyDefaultEllipsis(
         applyNumericAlign(sortedColumns, !disableAutoNumericAlign),
-        cellWrap === "ellipsis",
+        cellWrap !== "wrap",
       ),
     [sortedColumns, disableAutoNumericAlign, cellWrap],
   );

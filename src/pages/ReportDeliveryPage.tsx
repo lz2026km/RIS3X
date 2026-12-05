@@ -14,6 +14,7 @@ import {
   Tag,
   Typography,
   Button,
+  Alert,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Layers, FileText, Receipt, Smartphone } from "lucide-react";
@@ -44,7 +45,10 @@ import {
   type DeliveryChannel,
 } from "../data/deliveryExportSignatureMock";
 import { reportApi } from "../services/api/reportApi";
-import type { ReportRecallLedgerDto } from "../services/api/reportApi";
+import type {
+  ReportRecallAckDto,
+  ReportRecallLedgerDto,
+} from "../services/api/reportApi";
 import { distApi } from "../services/api/distApi";
 import type { ReportDto } from "../types/dto";
 import { LoadingBanner } from "../components/feedback";
@@ -98,10 +102,14 @@ function deriveChannel(id: string): DeliveryChannel {
   return DELIVERY_CHANNELS[sum % DELIVERY_CHANNELS.length] ?? "email";
 }
 
-function reportToDeliveryRecord(r: ReportDto): DeliveryRecord {
+// [v3.0.6.16-4b] 推送行携带后端患者 ID, 供 V3 子面板使用真实参数
+type DeliveryRowRecord = DeliveryRecord & { patientId?: string };
+
+function reportToDeliveryRecord(r: ReportDto): DeliveryRowRecord {
   return {
     id: `dl-${r.id}`,
     reportId: r.id,
+    patientId: r.patientId,
     patientName: r.patientName || t("reportDelivery.patient"),
     channel: deriveChannel(r.id),
     deliveredAt: r.signedAt ?? r.updatedTime ?? "",
@@ -223,6 +231,9 @@ interface RecallEntry {
   acknowledged?: boolean;
   ackBy?: string;
   ackAt?: string;
+  // [v3.0.6.16-4b] 真实回执来源/备注 (GET /reports/:id/recall-ack)
+  ackNote?: string;
+  ackSource?: "HIS" | "CLINICIAN";
 }
 
 // ============================================================
@@ -232,7 +243,9 @@ export default function ReportDeliveryPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams(); // [W2-3] 支持 /report-delivery?reportId= 直达
   const fromReportId = searchParams.get("reportId") ?? "";
-  const [records, setRecords] = useState<DeliveryRecord[]>(DELIVERY_RECORDS);
+  const [records, setRecords] = useState<DeliveryRowRecord[]>(
+    DELIVERY_RECORDS as DeliveryRowRecord[],
+  );
   // [G005 W2-B] 写死数据源整改: reportApi 无 delivery 端点 → reportApi.list 派生 + 标注
   const [recordsSource, setRecordsSource] = useState<"api" | "static">(
     "static",
@@ -308,11 +321,29 @@ export default function ReportDeliveryPage() {
   const [recalls, setRecalls] = useState<Record<string, RecallEntry>>({});
   const [recallLedger, setRecallLedger] = useState<ReportRecallLedgerDto[]>([]);
   const [recallLedgerLoading, setRecallLedgerLoading] = useState(false);
+  // [v3.0.6.16-4b] GET /reports/:id/recall-ack 的真实回执 (来源/备注/时间)
+  const [recallAckMap, setRecallAckMap] = useState<
+    Record<string, ReportRecallAckDto>
+  >({});
+  const [ackLoadError, setAckLoadError] = useState<string | null>(null);
   const [recallTarget, setRecallTarget] = useState<DeliveryRecord | null>(null);
   const [recallReason, setRecallReason] = useState("");
   const [resendingId, setResendingId] = useState<string | null>(null);
   // [G005 Wave2A P1] 推送记录详情 (全字段展示)
-  const [detailTarget, setDetailTarget] = useState<DeliveryRecord | null>(null);
+  const [detailTarget, setDetailTarget] = useState<DeliveryRowRecord | null>(
+    null,
+  );
+
+  // [v3.0.6.16-4b] V3 子面板跟随选中行 (详情行优先, 其次勾选行, 最后首行),
+  //   不再写死 rpt-038 / p-038
+  const v3Target = useMemo<DeliveryRowRecord | null>(
+    () =>
+      detailTarget ??
+      records.find((r) => selectedRecords.has(r.id)) ??
+      records[0] ??
+      null,
+    [detailTarget, records, selectedRecords],
+  );
 
   // 过滤
   const filteredRecords = useMemo(() => {
@@ -349,6 +380,10 @@ export default function ReportDeliveryPage() {
         source: "api",
         hl7ControlId: d.hl7?.controlId,
         acknowledged: Boolean(d.acknowledgement),
+        ackBy: d.acknowledgement?.ackBy,
+        ackAt: d.acknowledgement?.ackAt,
+        ackNote: d.acknowledgement?.note,
+        ackSource: d.acknowledgement?.source,
       };
       message.success(
         t("w8Report.recall.success", { name: recallTarget.patientName }),
@@ -436,53 +471,95 @@ export default function ReportDeliveryPage() {
     const nameByReport = new Map(
       records.map((r) => [r.reportId || r.id, r.patientName]),
     );
-    return recallLedger.map((row) => ({
-      ...row,
-      patientName:
-        row.patientName && row.patientName !== "--"
-          ? row.patientName
-          : (nameByReport.get(row.reportId) ?? "--"),
-      recalledByName: row.recalledByName || row.recalledById || "--",
-      recalledAtText: row.recalledAt
-        ? row.recalledAt.replace("T", " ").slice(0, 19)
-        : "--",
-    }));
-  }, [recallLedger, records]);
+    return recallLedger.map((row) => {
+      const ack = recallAckMap[row.reportId]?.acknowledgement ?? null;
+      return {
+        ...row,
+        patientName:
+          row.patientName && row.patientName !== "--"
+            ? row.patientName
+            : (nameByReport.get(row.reportId) ?? "--"),
+        recalledByName: row.recalledByName || row.recalledById || "--",
+        recalledAtText: row.recalledAt
+          ? row.recalledAt.replace("T", " ").slice(0, 19)
+          : "--",
+        // [v3.0.6.16-4b] 真实回执来源/备注/时间 (替换 recalledByName/recalledAt 假回执)
+        ackSourceText: ack?.source ?? "--",
+        ackNoteText: ack?.note || "--",
+        ackAtText: ack?.ackAt ? ack.ackAt.replace("T", " ").slice(0, 19) : "--",
+        ackByText: ack?.ackBy ?? "--",
+      };
+    });
+  }, [recallLedger, records, recallAckMap]);
 
+  // [v3.0.6.16-4b] 真实回执: 逐报告 GET /reports/:id/recall-ack, 移除
+  //   `acknowledged ? row.recalledByName : undefined` / `ackAt: row.recalledAt` 假字段
   useEffect(() => {
     if (recallLedger.length === 0) return;
+    let cancelled = false;
     const ledgerByReport = new Map(
       recallLedger.map((row) => [row.reportId, row]),
     );
-    setRecalls((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const record of records) {
-        const reportId = record.reportId || record.id;
-        const row = ledgerByReport.get(reportId);
-        if (!row) continue;
-        const existing = next[record.id];
-        if (
-          existing &&
-          existing.acknowledged === row.acknowledged &&
-          existing.reason === row.reason
-        ) {
-          continue;
+    void (async () => {
+      const ackMap: Record<string, ReportRecallAckDto> = {};
+      const errors: string[] = [];
+      await Promise.all(
+        [...ledgerByReport.keys()].map(async (reportId) => {
+          try {
+            const res = await reportApi.getRecallAck(reportId);
+            if (res.success && res.data) ackMap[reportId] = res.data;
+            else errors.push(res.error?.message ?? String(reportId));
+          } catch (err) {
+            errors.push((err as Error)?.message ?? String(reportId));
+          }
+        }),
+      );
+      if (cancelled) return;
+      setRecallAckMap(ackMap);
+      setAckLoadError(
+        errors.length > 0
+          ? `${t("stage4b.delivery.ackLoadFailed")}: ${errors.join("；")}`
+          : null,
+      );
+      setRecalls((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const record of records) {
+          const reportId = record.reportId || record.id;
+          const row = ledgerByReport.get(reportId);
+          if (!row) continue;
+          const ack = ackMap[reportId];
+          const acknowledgement = ack?.acknowledgement ?? null;
+          const existing = next[record.id];
+          if (
+            existing &&
+            existing.acknowledged === row.acknowledged &&
+            existing.reason === row.reason &&
+            existing.ackBy === (acknowledgement?.ackBy ?? undefined) &&
+            existing.ackAt === (acknowledgement?.ackAt ?? undefined)
+          ) {
+            continue;
+          }
+          next[record.id] = {
+            at: row.recalledAt
+              ? row.recalledAt.replace("T", " ").slice(0, 19)
+              : "--",
+            reason: row.reason,
+            source: "api",
+            acknowledged: row.acknowledged,
+            ackBy: acknowledgement?.ackBy ?? undefined,
+            ackAt: acknowledgement?.ackAt ?? undefined,
+            ackNote: acknowledgement?.note ?? undefined,
+            ackSource: acknowledgement?.source ?? undefined,
+          };
+          changed = true;
         }
-        next[record.id] = {
-          at: row.recalledAt
-            ? row.recalledAt.replace("T", " ").slice(0, 19)
-            : "--",
-          reason: row.reason,
-          source: "api",
-          acknowledged: row.acknowledged,
-          ackBy: row.acknowledged ? row.recalledByName : undefined,
-          ackAt: row.recalledAt,
-        };
-        changed = true;
-      }
-      return changed ? next : prev;
-    });
+        return changed ? next : prev;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [recallLedger, records]);
 
   // 批量推送
@@ -932,6 +1009,9 @@ export default function ReportDeliveryPage() {
             <Undo2 size={13} /> {t("w8Report.recall.listTitle")} (
             {recallLedgerRows.length})
           </div>
+          {ackLoadError && (
+            <Alert type="error" showIcon message={ackLoadError} />
+          )}
           <DataTable
             rowKey="id"
             loading={recallLedgerLoading}
@@ -967,6 +1047,26 @@ export default function ReportDeliveryPage() {
                 dataIndex: "recalledAtText",
                 key: "recalledAtText",
                 width: 170,
+              },
+              {
+                // [v3.0.6.16-4b] 来自 GET /reports/:id/recall-ack
+                title: t("stage4b.delivery.ackInfo"),
+                key: "ackInfo",
+                width: 240,
+                render: (_: unknown, row) => (
+                  <div style={{ fontSize: 12 }}>
+                    <div>
+                      {t("stage4b.delivery.ackSource")}: {row.ackSourceText} ·{" "}
+                      {row.ackByText}
+                    </div>
+                    <div>
+                      {t("stage4b.delivery.ackAt")}: {row.ackAtText}
+                    </div>
+                    <div title={row.ackNoteText}>
+                      {t("stage4b.delivery.ackNote")}: {row.ackNoteText}
+                    </div>
+                  </div>
+                ),
               },
               {
                 title: t("w8Report.recall.col.status"),
@@ -1042,7 +1142,10 @@ export default function ReportDeliveryPage() {
                   </span>
                 ),
                 children: (
-                  <MultiChannelSender reportId="rpt-038" patientId="p-038" />
+                  <MultiChannelSender
+                    reportId={v3Target?.reportId ?? ""}
+                    patientId={v3Target?.patientId ?? ""}
+                  />
                 ),
               },
               {
@@ -1053,7 +1156,11 @@ export default function ReportDeliveryPage() {
                     {t("reportDelivery.receipt")}
                   </span>
                 ),
-                children: <DeliveryReceiptComponent reportId="rpt-038" />,
+                children: (
+                  <DeliveryReceiptComponent
+                    reportId={v3Target?.reportId ?? ""}
+                  />
+                ),
               },
               {
                 key: "portal",
@@ -1064,7 +1171,10 @@ export default function ReportDeliveryPage() {
                   </span>
                 ),
                 children: (
-                  <PatientReportPortal reportId="rpt-038" patientId="p-038" />
+                  <PatientReportPortal
+                    reportId={v3Target?.reportId ?? ""}
+                    patientId={v3Target?.patientId ?? ""}
+                  />
                 ),
               },
             ]}

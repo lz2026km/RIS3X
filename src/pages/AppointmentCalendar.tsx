@@ -493,6 +493,7 @@ export default function AppointmentCalendar(props: Props) {
                   {dayApts.slice(0, 3).map((apt) => (
                     <div
                       key={apt.id}
+                      title={`${apt.patientName} ${apt.examTime}`}
                       onClick={() => openDetail(apt)}
                       style={{
                         padding: "1px 3px",
@@ -501,9 +502,8 @@ export default function AppointmentCalendar(props: Props) {
                         background: getStatusConfig(apt.status).bg,
                         borderLeft: `2px solid ${getStatusConfig(apt.status).color}`,
                         marginBottom: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        whiteSpace: "normal",
+                        wordBreak: "break-word",
                         cursor: "pointer",
                       }}
                     >
@@ -695,15 +695,15 @@ export default function AppointmentCalendar(props: Props) {
                   {dayApts.slice(0, 2).map((apt) => (
                     <div
                       key={apt.id}
+                      title={apt.patientName}
                       style={{
                         fontSize: 12,
                         padding: "1px 3px",
                         borderRadius: 3,
                         background: getStatusConfig(apt.status).bg,
                         marginBottom: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        whiteSpace: "normal",
+                        wordBreak: "break-word",
                       }}
                     >
                       {apt.patientName}

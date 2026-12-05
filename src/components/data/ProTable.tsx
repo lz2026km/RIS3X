@@ -69,6 +69,8 @@ export interface ProTableProps<
   toolbarExtra?: ReactNode;
   /** [v3.0.6.15-5] 列宽归一基准容器宽度 (px), 默认与 DataTable 一致 */
   layoutWidth?: number;
+  /** [v3.0.6.2A-1] 单元格换行策略: nowrap/ellipsis 默认截断, wrap 整表允许换行 */
+  cellWrap?: "ellipsis" | "nowrap" | "wrap";
 }
 
 export interface ProColumn<T extends object = Record<string, unknown>> {
@@ -132,6 +134,7 @@ export function ProTable<T extends object = Record<string, unknown>>({
   applyViewState,
   toolbarExtra,
   layoutWidth = 1200,
+  cellWrap = "ellipsis",
   pagination: paginationProp,
   locale,
   scroll,
@@ -222,8 +225,9 @@ export function ProTable<T extends object = Record<string, unknown>>({
     [visibleColumns, effectiveLayoutWidth],
   );
   const finalColumns = useMemo(
-    () => applyDefaultEllipsis(normalized.columns as never, true),
-    [normalized.columns],
+    () =>
+      applyDefaultEllipsis(normalized.columns as never, cellWrap !== "wrap"),
+    [normalized.columns, cellWrap],
   );
   // [v3.0.6.16-6] 归一列宽只在超出实测容器 (或调用方显式要求 max-content) 时写 x;
   // 调用方显式给的字面量 x 保持原样, 放得下时不写 x, 避免窄卡出现横向滚动条。

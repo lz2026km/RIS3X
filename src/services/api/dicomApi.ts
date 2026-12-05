@@ -118,6 +118,9 @@ export const dicomWebApi = {
   retrieveInstanceUrl: (study: string, series: string, sop: string) =>
     `/dicom-web/studies/${study}/series/${series}/instances/${sop}`,
 
+  retrieveInstanceBlob: (study: string, series: string, sop: string) =>
+    api.getBlob<Blob>(dicomWebApi.retrieveInstanceUrl(study, series, sop)),
+
   retrieveMetadata: (study: string, series: string, sop: string) =>
     api.get<Record<string, unknown>>(
       `/dicom-web/studies/${study}/series/${series}/instances/${sop}/metadata`,

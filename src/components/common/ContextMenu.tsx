@@ -83,10 +83,7 @@ export function ContextMenu({
   const [pos, setPos] = useState({ left: x, top: y });
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const visibleItems = useMemo(
-    () => items.filter((it) => !it.hidden),
-    [items],
-  );
+  const visibleItems = useMemo(() => items.filter((it) => !it.hidden), [items]);
 
   // 计算避让视口的位置
   useLayoutEffect(() => {
@@ -170,6 +167,8 @@ export function ContextMenu({
         left: pos.left,
         top: pos.top,
         minWidth: width,
+        maxWidth: "calc(100vw - 16px)",
+        boxSizing: "border-box",
         maxHeight: MENU_MAX_HEIGHT,
         overflowY: "auto",
         zIndex: 2000,
@@ -177,7 +176,7 @@ export function ContextMenu({
         border: "1px solid var(--border-default, rgba(0,0,0,0.1))",
         borderRadius: 8,
         boxShadow: "var(--shadow-lg, 0 8px 16px rgba(0,0,0,0.12))",
-        padding: 'var(--space-1, 4px)',
+        padding: "var(--space-1, 4px)",
       }}
     >
       {visibleItems.map((item, idx) => {
@@ -198,7 +197,9 @@ export function ContextMenu({
               type="button"
               role="menuitem"
               disabled={item.disabled}
-              aria-label={typeof item.label === "string" ? item.label : undefined}
+              aria-label={
+                typeof item.label === "string" ? item.label : undefined
+              }
               onMouseEnter={() => setActiveIndex(idx)}
               onClick={() => trigger(item)}
               onMouseLeave={() => {
@@ -208,16 +209,15 @@ export function ContextMenu({
                 width: "100%",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-2, 8px)',
+                gap: "var(--space-2, 8px)",
                 padding: "7px 10px",
                 borderRadius: 6,
                 border: "none",
-                background:
-                  isConfirm
-                    ? "var(--color-error-bg, #fef2f2)"
-                    : idx === activeIndex
-                      ? "var(--bg-hover, rgba(0,0,0,0.04))"
-                      : "transparent",
+                background: isConfirm
+                  ? "var(--color-error-bg, #fef2f2)"
+                  : idx === activeIndex
+                    ? "var(--bg-hover, rgba(0,0,0,0.04))"
+                    : "transparent",
                 color: item.disabled
                   ? "var(--text-muted, #94a3b8)"
                   : item.danger || isConfirm
@@ -234,7 +234,15 @@ export function ContextMenu({
                   {item.icon}
                 </span>
               )}
-              <span style={{ flex: 1, whiteSpace: "nowrap" }}>
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 {isConfirm ? item.confirm : item.label}
               </span>
             </button>
@@ -281,17 +289,15 @@ export function useContextMenu(testId?: string): UseContextMenuResult {
 
   const close = useCallback(() => setState(null), []);
 
-  const menu = state
-    ? (
-        <ContextMenu
-          x={state.x}
-          y={state.y}
-          items={state.items}
-          onClose={close}
-          testId={testId}
-        />
-      )
-    : null;
+  const menu = state ? (
+    <ContextMenu
+      x={state.x}
+      y={state.y}
+      items={state.items}
+      onClose={close}
+      testId={testId}
+    />
+  ) : null;
 
   return { open, close, isOpen: Boolean(state), menu };
 }
@@ -308,7 +314,8 @@ const ContextMenuContext = createContext<ContextMenuContextValue | null>(null);
 
 export function useContextMenuGlobal(): ContextMenuContextValue {
   const ctx = useContext(ContextMenuContext);
-  if (!ctx) throw new Error("useContextMenuGlobal 必须在 ContextMenuProvider 内使用");
+  if (!ctx)
+    throw new Error("useContextMenuGlobal 必须在 ContextMenuProvider 内使用");
   return ctx;
 }
 

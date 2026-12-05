@@ -1040,15 +1040,49 @@ export default function PatientPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSavePatient = () => {
+  // [v3.0.6.16-4b] 患者表单写入真实化: create/update → 刷新列表 (失败显示后端错误)
+  const toPatientWriteInput = (data: PatientFormData) => {
+    const birthDate = getBirthDateFromIdCard(data.idCard);
+    return {
+      name: data.name.trim(),
+      gender: data.gender,
+      idCard: data.idCard.trim(),
+      phone: data.phone.trim(),
+      type: data.patientType,
+      ...(birthDate && birthDate !== "-" ? { birthDate } : {}),
+    };
+  };
+
+  const handleSavePatient = async () => {
     if (!validateForm()) return;
-    setToast({
-      show: true,
-      type: "success",
-      message: t("patientPage.saveSuccess"),
-    });
-    setActiveTab("list");
-    setSelectedPatientForEdit(null);
+    const editingId = selectedPatientForEdit?.id;
+    try {
+      const res = editingId
+        ? await patientApi.update(editingId, toPatientWriteInput(formData))
+        : await patientApi.create(toPatientWriteInput(formData));
+      if (!res.success) {
+        setToast({
+          show: true,
+          type: "error",
+          message: res.error?.message ?? t("stage4b.patient.saveFailed"),
+        });
+        return;
+      }
+      setToast({
+        show: true,
+        type: "success",
+        message: t("patientPage.saveSuccess"),
+      });
+      setReloadTick((v) => v + 1);
+      setActiveTab("list");
+      setSelectedPatientForEdit(null);
+    } catch (err) {
+      setToast({
+        show: true,
+        type: "error",
+        message: (err as Error)?.message ?? t("stage4b.patient.saveFailed"),
+      });
+    }
   };
 
   const handleNewPatient = () => {
@@ -3175,34 +3209,38 @@ export default function PatientPage() {
       <RegistrationWizard
         open={showRegistrationWizard}
         onClose={() => setShowRegistrationWizard(false)}
+        // [v3.0.6.16-4b] 登记向导写入真实化: 移除本地 P00n 造号 + setPatients
         onComplete={(data) => {
-          const newPatient: Patient = {
-            id: `P${String(patients.length + 1).padStart(3, "0")}`,
-            name: data.name,
-            gender: data.gender as Patient["gender"],
-            age: parseInt(data.age) || 0,
-            phone: data.phone,
-            idCard: data.idCard,
-            address: data.address,
-            emergencyContact: data.emergencyContact,
-            emergencyPhone: data.emergencyPhone,
-            patientType: data.patientType as Patient["patientType"],
-            allergyHistory: data.allergyHistory,
-            medicalHistory: data.medicalHistory,
-            registrationDate: new Date().toISOString().split("T")[0]!,
-            totalExamCount: 0,
-            insuranceType: data.insuranceType,
-            bedNumber: data.bedNumber,
-            attendingDoctor: data.attendingDoctor,
-          };
-          setPatients((prev) => [newPatient, ...prev]);
-          setToast({
-            show: true,
-            type: "success",
-            message: t("patientPage.registerSuccessName", {
-              name: newPatient.name,
-            }),
-          });
+          void (async () => {
+            try {
+              const res = await patientApi.create(toPatientWriteInput(data));
+              if (!res.success) {
+                setToast({
+                  show: true,
+                  type: "error",
+                  message:
+                    res.error?.message ?? t("stage4b.patient.registerFailed"),
+                });
+                return;
+              }
+              setReloadTick((v) => v + 1);
+              setToast({
+                show: true,
+                type: "success",
+                message: t("patientPage.registerSuccessName", {
+                  name: res.data?.name ?? data.name,
+                }),
+              });
+            } catch (err) {
+              setToast({
+                show: true,
+                type: "error",
+                message:
+                  (err as Error)?.message ??
+                  t("stage4b.patient.registerFailed"),
+              });
+            }
+          })();
         }}
       />
 
