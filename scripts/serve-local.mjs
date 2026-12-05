@@ -1,11 +1,11 @@
-// [v3.0.6.17-1] 本地部署: 把 dist 作为静态站点提供服务 (默认 http://localhost, 端口 80)
+// [v3.0.6.17-1] 本地部署: 把 dist 作为静态站点提供服务 (默认 http://localhost:5191)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 
 const ROOT = process.cwd();
 const DIST = join(ROOT, 'dist');
-const PORT = Number(process.env['PORT'] ?? 80);
+const PORT = Number(process.env['PORT'] ?? 5191);
 const HOST = process.env['HOST'] ?? '0.0.0.0';
 
 const MIME = {
@@ -61,6 +61,6 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[serve-local] G005 RIS 本地部署已启动: http://localhost${PORT === 80 ? '' : ':' + PORT}`);
+  console.log(`[serve-local] G005 RIS 本地部署已启动: http://localhost:${PORT}`);
   console.log(`[serve-local] 静态目录: ${DIST}`);
 });

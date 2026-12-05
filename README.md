@@ -103,8 +103,8 @@ npm run dev
 ```bash
 npm run dev                # 开发服务器(5191)
 npm run build              # 生产构建(Vite)
-npm run serve:local        # 本地部署: http://localhost (端口 80, 含 SPA 回退)
-                           #   PORT=8080 npm run serve:local 可改端口
+npm run serve:local        # 本地部署: http://localhost:5191 (含 SPA 回退)
+                           #   PORT=8090 npm run serve:local 可改端口
 npm run preview            # 预览构建产物
 npm test -- --run          # 单次测试
 npm test:coverage          # 覆盖率
