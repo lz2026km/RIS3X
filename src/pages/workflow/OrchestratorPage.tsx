@@ -5,7 +5,22 @@ import {
   useDroppable,
   DragEndEvent,
 } from "@dnd-kit/core";
-import { Layers, Save, Play, List, History, GripVertical, Plus, CheckCircle2, X, Clock, GitBranch, Zap, Settings, Trash2 } from 'lucide-react';
+import {
+  Layers,
+  Save,
+  Play,
+  List,
+  History,
+  GripVertical,
+  Plus,
+  CheckCircle2,
+  X,
+  Clock,
+  GitBranch,
+  Zap,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import {
   Button,
   Tag,
@@ -28,14 +43,21 @@ import {
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useTranslation } from "react-i18next";
-import { t as appT } from '../../i18n/appI18n';
-import { statusColor } from '../../theme/statusTokens';
-import { orchestratorApi, type OrchestratorFlow, type FlowExecution, type FlowStepDefinition, type SlaConfigDto, type SlaStats } from '../../services/api/orchestratorApi';
-import { usePagination } from '../../hooks/usePagination';
+import { t as appT } from "../../i18n/appI18n";
+import { statusColor } from "../../theme/statusTokens";
+import {
+  orchestratorApi,
+  type OrchestratorFlow,
+  type FlowExecution,
+  type FlowStepDefinition,
+  type SlaConfigDto,
+  type SlaStats,
+} from "../../services/api/orchestratorApi";
+import { usePagination } from "../../hooks/usePagination";
 import { DataTable, StatCard, StatCardGrid } from "../../components/common";
 import { PageContainer } from "../../components/common";
 
-const { Title } = Typography
+const { Title } = Typography;
 
 type StepTypeColor = { key: string; color: string };
 
@@ -49,12 +71,12 @@ const STEP_TYPES: StepTypeColor[] = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDING: statusColor('pending'),
-  RUNNING: statusColor('running'),
-  COMPLETED: statusColor('completed'),
-  FAILED: statusColor('failed'),
-  TIMEOUT: statusColor('delayed'),
-  SKIPPED: statusColor('neutral'),
+  PENDING: statusColor("pending"),
+  RUNNING: statusColor("running"),
+  COMPLETED: statusColor("completed"),
+  FAILED: statusColor("failed"),
+  TIMEOUT: statusColor("delayed"),
+  SKIPPED: statusColor("neutral"),
 };
 
 function PaletteItem({ type }: { type: string; label: string }) {
@@ -74,7 +96,7 @@ function PaletteItem({ type }: { type: string; label: string }) {
     cursor: "grab",
     display: "flex",
     alignItems: "center",
-    gap: 'var(--space-2, 8px)',
+    gap: "var(--space-2, 8px)",
     fontSize: 12,
     color,
     fontWeight: 500,
@@ -111,7 +133,7 @@ function CanvasStep({
       ref={setNodeRef}
       style={{
         padding: "10px 14px",
-        marginBottom: 'var(--space-2, 8px)',
+        marginBottom: "var(--space-2, 8px)",
         borderRadius: 8,
         border: `2px solid ${isOver ? color : `${color}30`}`,
         background: isOver ? `${color}10` : "var(--bg-primary, #f8fafc)",
@@ -128,7 +150,13 @@ function CanvasStep({
         />
         <div>
           <strong style={{ fontSize: 14 }}>{step.name}</strong>
-          <div style={{ fontSize: 12, color: "var(--text-secondary, #475569)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--text-secondary, #475569)",
+              marginTop: 2,
+            }}
+          >
             <Tag color={color} style={{ fontSize: 11 }}>
               {step.stepType}
             </Tag>
@@ -148,15 +176,25 @@ function CanvasStep({
       </div>
       <Space>
         <Tooltip title={appT("orchestratorPage.edit")}>
-          <Button aria-label="编辑"
+          <Button
+            aria-label="编辑"
             type="text"
             size="small"
             icon={<Settings size={14} />}
             onClick={onEdit}
           />
         </Tooltip>
-        <Popconfirm title={appT("orchestratorPage.confirmDeleteFlow")} onConfirm={onDelete}>
-          <Button aria-label="删除" type="text" size="small" danger icon={<Trash2 size={14} />} />
+        <Popconfirm
+          title={appT("orchestratorPage.confirmDeleteFlow")}
+          onConfirm={onDelete}
+        >
+          <Button
+            aria-label="删除"
+            type="text"
+            size="small"
+            danger
+            icon={<Trash2 size={14} />}
+          />
         </Popconfirm>
       </Space>
     </div>
@@ -372,9 +410,7 @@ export default function OrchestratorPage() {
       key: "status",
       width: 100,
       render: (s: string) => (
-        <Tag color={STATUS_COLORS[s]}>
-          {t(`flowStatus_${s.toLowerCase()}`)}
-        </Tag>
+        <Tag color={STATUS_COLORS[s]}>{t(`flowStatus_${s.toLowerCase()}`)}</Tag>
       ),
     },
     {
@@ -470,12 +506,20 @@ export default function OrchestratorPage() {
   ];
 
   const renderDesigner = () => (
-    <div style={{ display: "flex", gap: 'var(--space-4, 16px)', height: "calc(100vh - 280px)" }}>
+    <div
+      style={{
+        display: "flex",
+        gap: "var(--space-4, 16px)",
+        height: "auto",
+        minHeight: 360,
+        flexWrap: "wrap",
+      }}
+    >
       <div style={{ width: 200, flexShrink: 0 }}>
         <Card
           size="small"
           title={t("steps")}
-          styles={{ body: { padding: 'var(--space-3, 12px)' } }}
+          styles={{ body: { padding: "var(--space-3, 12px)" } }}
         >
           {STEP_TYPES.map((st) => (
             <PaletteItem
@@ -487,9 +531,17 @@ export default function OrchestratorPage() {
         </Card>
       </div>
       <div
-        style={{ flex: 1, display: "flex", flexDirection: "column", gap: 'var(--space-3, 12px)' }}
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-3, 12px)",
+        }}
       >
-        <Card size="small" styles={{ body: { padding: 'var(--space-4, 16px)' } }}>
+        <Card
+          size="small"
+          styles={{ body: { padding: "var(--space-4, 16px)" } }}
+        >
           <Space orientation="vertical" style={{ width: "100%" }}>
             <Input
               placeholder={t("flowName")}
@@ -515,7 +567,7 @@ export default function OrchestratorPage() {
               />
             </Space>
           }
-          styles={{ body: { padding: 'var(--space-3, 12px)', minHeight: 200 } }}
+          styles={{ body: { padding: "var(--space-3, 12px)", minHeight: 200 } }}
           extra={
             <Space>
               <Button
@@ -531,8 +583,17 @@ export default function OrchestratorPage() {
         >
           <DndContext onDragEnd={handleDragEnd}>
             {steps.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 'var(--space-10, 40px)', color: "var(--text-muted, #94a3b8)" }}>
-                <Layers size={32} style={{ opacity: 0.3, marginBottom: 'var(--space-2, 8px)' }} />
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "var(--space-10, 40px)",
+                  color: "var(--text-muted, #94a3b8)",
+                }}
+              >
+                <Layers
+                  size={32}
+                  style={{ opacity: 0.3, marginBottom: "var(--space-2, 8px)" }}
+                />
                 <div>{t("noFlows")}</div>
               </div>
             ) : (
@@ -559,7 +620,7 @@ export default function OrchestratorPage() {
         <Card
           size="small"
           title={t("slaConfig")}
-          styles={{ body: { padding: 'var(--space-3, 12px)' } }}
+          styles={{ body: { padding: "var(--space-3, 12px)" } }}
         >
           <Space orientation="vertical" style={{ width: "100%" }}>
             {slaConfigs.map((sc) => (
@@ -594,22 +655,27 @@ export default function OrchestratorPage() {
           <Card
             size="small"
             title={t("slaStats")}
-            style={{ marginTop: 'var(--space-2, 8px)' }}
-            styles={{ body: { padding: 'var(--space-3, 12px)' } }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+            styles={{ body: { padding: "var(--space-3, 12px)" } }}
           >
             <Statistic
               title={t("slaComplianceRate")}
               value={slaStats.slaComplianceRate}
               suffix="%"
-              styles={{ content: { 
-                color: slaStats.slaComplianceRate >= 90 ? "var(--color-success-500)" : "var(--color-warning-500)",
-               } }}
+              styles={{
+                content: {
+                  color:
+                    slaStats.slaComplianceRate >= 90
+                      ? "var(--color-success-500)"
+                      : "var(--color-warning-500)",
+                },
+              }}
             />
             <Statistic
               title={t("avgCompletionMin")}
               value={slaStats.avgCompletionMin.toFixed(1)}
               suffix="min"
-              style={{ marginTop: 'var(--space-2, 8px)' }}
+              style={{ marginTop: "var(--space-2, 8px)" }}
             />
           </Card>
         )}
@@ -635,7 +701,13 @@ export default function OrchestratorPage() {
     >
       <Space orientation="vertical" style={{ width: "100%" }}>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("stepName")}
           </div>
           <Input
@@ -646,7 +718,13 @@ export default function OrchestratorPage() {
           />
         </div>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("stepType")}
           </div>
           <Select
@@ -660,7 +738,13 @@ export default function OrchestratorPage() {
           />
         </div>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("assigneeRole")}
           </div>
           <Input
@@ -673,7 +757,13 @@ export default function OrchestratorPage() {
         </div>
         <Row gutter={12}>
           <Col span={12}>
-            <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+            <div
+              style={{
+                marginBottom: "var(--space-1, 4px)",
+                fontWeight: 500,
+                fontSize: 12,
+              }}
+            >
               {t("timeoutMinutes")}
             </div>
             <InputNumber
@@ -686,7 +776,13 @@ export default function OrchestratorPage() {
             />
           </Col>
           <Col span={12}>
-            <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+            <div
+              style={{
+                marginBottom: "var(--space-1, 4px)",
+                fontWeight: 500,
+                fontSize: 12,
+              }}
+            >
               {t("slaMinutes")}
             </div>
             <InputNumber
@@ -700,7 +796,13 @@ export default function OrchestratorPage() {
           </Col>
         </Row>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("condition")}
           </div>
           <Input
@@ -711,7 +813,13 @@ export default function OrchestratorPage() {
             placeholder="例如: ${priority} == 'URGENT'"
           />
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2, 8px)",
+          }}
+        >
           <Switch
             checked={stepForm.autoDispatch}
             onChange={(v) => setStepForm((p) => ({ ...p, autoDispatch: v }))}
@@ -731,7 +839,13 @@ export default function OrchestratorPage() {
     >
       <Space orientation="vertical" style={{ width: "100%" }}>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("slaName")}
           </div>
           <Input
@@ -743,7 +857,13 @@ export default function OrchestratorPage() {
         </div>
         <Row gutter={12}>
           <Col span={12}>
-            <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+            <div
+              style={{
+                marginBottom: "var(--space-1, 4px)",
+                fontWeight: 500,
+                fontSize: 12,
+              }}
+            >
               {t("slaTargetMinutes")}
             </div>
             <InputNumber
@@ -756,7 +876,13 @@ export default function OrchestratorPage() {
             />
           </Col>
           <Col span={12}>
-            <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+            <div
+              style={{
+                marginBottom: "var(--space-1, 4px)",
+                fontWeight: 500,
+                fontSize: 12,
+              }}
+            >
               {t("slaWarningMinutes")}
             </div>
             <InputNumber
@@ -770,7 +896,13 @@ export default function OrchestratorPage() {
           </Col>
         </Row>
         <div>
-          <div style={{ marginBottom: 'var(--space-1, 4px)', fontWeight: 500, fontSize: 12 }}>
+          <div
+            style={{
+              marginBottom: "var(--space-1, 4px)",
+              fontWeight: 500,
+              fontSize: 12,
+            }}
+          >
             {t("slaEscalateRole")}
           </div>
           <Input
@@ -781,23 +913,31 @@ export default function OrchestratorPage() {
             placeholder={appT("orchestratorPage.escalateRolePlaceholder")}
           />
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2, 8px)",
+          }}
+        >
           <Switch
             checked={slaForm.autoEscalate}
             onChange={(v) => setSlaForm((p) => ({ ...p, autoEscalate: v }))}
           />
-          <span style={{ fontSize: 12 }}>
-            {t("slaAutoEscalate")}
-          </span>
+          <span style={{ fontSize: 12 }}>{t("slaAutoEscalate")}</span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2, 8px)",
+          }}
+        >
           <Switch
             checked={slaForm.notifyOnBreach ?? true}
             onChange={(v) => setSlaForm((p) => ({ ...p, notifyOnBreach: v }))}
           />
-          <span style={{ fontSize: 12 }}>
-            {t("slaNotifyOnBreach")}
-          </span>
+          <span style={{ fontSize: 12 }}>{t("slaNotifyOnBreach")}</span>
         </div>
       </Space>
     </Modal>
@@ -805,7 +945,11 @@ export default function OrchestratorPage() {
 
   const renderExecutions = () => (
     <div>
-      <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
+      <StatCardGrid
+        minWidth={200}
+        gap={16}
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
         <StatCard
           title={t("totalExecutions")}
           value={slaStats?.totalExecutions ?? 0}
@@ -814,11 +958,17 @@ export default function OrchestratorPage() {
           title={t("slaComplianceRate")}
           value={slaStats?.slaComplianceRate ?? 100}
           suffix="%"
-          color={(slaStats?.slaComplianceRate ?? 100) >= 90 ? "success" : "warning"}
+          color={
+            (slaStats?.slaComplianceRate ?? 100) >= 90 ? "success" : "warning"
+          }
         />
         <StatCard
           title={t("avgCompletionMin")}
-          value={slaStats?.avgCompletionMin != null ? slaStats.avgCompletionMin.toFixed(1) : "-"}
+          value={
+            slaStats?.avgCompletionMin != null
+              ? slaStats.avgCompletionMin.toFixed(1)
+              : "-"
+          }
           suffix="min"
         />
         <StatCard
@@ -846,13 +996,13 @@ export default function OrchestratorPage() {
               loadExecutions(p);
             },
           }}
-        scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
       <Card
         size="small"
         title={t("executionHistory")}
-        style={{ marginTop: 'var(--space-4, 16px)' }}
+        style={{ marginTop: "var(--space-4, 16px)" }}
         styles={{ body: { padding: 0 } }}
       >
         <DataTable
@@ -860,7 +1010,7 @@ export default function OrchestratorPage() {
           columns={slaConfigColumns}
           rowKey={(r) => r.id ?? ""}
           pagination={slaPagination.pagination}
-        scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
     </div>
@@ -871,7 +1021,7 @@ export default function OrchestratorPage() {
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-        gap: 'var(--space-3, 12px)',
+        gap: "var(--space-3, 12px)",
       }}
     >
       {flows.map((flow) => (
@@ -887,14 +1037,16 @@ export default function OrchestratorPage() {
           extra={<Badge count={flow._count?.executions ?? 0} showZero />}
           actions={[
             <Tooltip title={t("triggerFlow")}>
-              <Button aria-label="播放"
+              <Button
+                aria-label="播放"
                 type="text"
                 icon={<Play size={14} />}
                 onClick={() => handleTriggerFlow(flow.id)}
               />
             </Tooltip>,
             <Tooltip title={appT("orchestratorPage.view")}>
-              <Button aria-label="操作"
+              <Button
+                aria-label="操作"
                 type="text"
                 icon={<List size={14} />}
                 onClick={() => selectFlow(flow)}
@@ -902,7 +1054,13 @@ export default function OrchestratorPage() {
             </Tooltip>,
           ]}
         >
-          <div style={{ fontSize: 12, color: "var(--text-secondary, #475569)", marginBottom: 'var(--space-2, 8px)' }}>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--text-secondary, #475569)",
+              marginBottom: "var(--space-2, 8px)",
+            }}
+          >
             {flow.description || t("flowDescription")}
           </div>
           <Space size={4} wrap>
@@ -916,7 +1074,13 @@ export default function OrchestratorPage() {
               </Tag>
             ))}
           </Space>
-          <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+          <div
+            style={{
+              marginTop: "var(--space-2, 8px)",
+              fontSize: 11,
+              color: "var(--text-muted, #94a3b8)",
+            }}
+          >
             v{flow.version} · {new Date(flow.updatedAt).toLocaleDateString()}
           </div>
         </Card>
@@ -961,15 +1125,20 @@ export default function OrchestratorPage() {
   ];
 
   return (
-    <PageContainer maxWidth="fluid" padding="var(--space-4, 16px)" minHeight="auto" style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
+    <PageContainer
+      maxWidth="fluid"
+      padding="var(--space-4, 16px)"
+      minHeight="auto"
+      style={{ height: "100%", display: "flex", flexDirection: "column" }}
+    >
+      <div style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Title
           level={4}
           style={{
             margin: 0,
             display: "flex",
             alignItems: "center",
-            gap: 'var(--space-2, 8px)',
+            gap: "var(--space-2, 8px)",
           }}
         >
           <GitBranch size={20} /> {t("title")}
@@ -978,7 +1147,7 @@ export default function OrchestratorPage() {
               fontSize: 12,
               fontWeight: 400,
               color: "var(--text-secondary, #475569)",
-              marginLeft: 'var(--space-2, 8px)',
+              marginLeft: "var(--space-2, 8px)",
             }}
           >
             {t("subtitle")}

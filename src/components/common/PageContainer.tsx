@@ -6,18 +6,12 @@
  *   - 5 种 maxWidth (1400 / 1440 / 1600 / 1200 / 无)
  *   - 7 种 background (#f8fafc / #f1f5f9 / #f7fafc / #f0f9ff / #e8e8e8 / #0f172a / 无)
  *   - 不同的 padding / minHeight
+ *   - minHeight 默认 100%, 只跟随 #main-content 唯一滚动容器, 不再写死视口高度
  */
 import type { ReactNode, CSSProperties } from "react";
 
 export type PageBackground =
-  | "default"
-  | "slate"
-  | "blue"
-  | "sky"
-  | "gray"
-  | "dark"
-  | "white"
-  | "none";
+  "default" | "slate" | "blue" | "sky" | "gray" | "dark" | "white" | "none";
 
 export type PageMaxWidth =
   | "narrow" // 1200
@@ -50,9 +44,9 @@ export interface PageContainerProps {
   background?: PageBackground;
   /** 最大宽度 (默认 full = 1600) */
   maxWidth?: PageMaxWidth;
-  /** 内部 padding (默认 24) */
+  /** 内部 padding (默认 16; 表格页传 0 由单层 Card 持有内边距) */
   padding?: number | string;
-  /** 最小高度 (默认 100vh) */
+  /** 最小高度 (默认 100%, 贴合唯一的 #main-content 滚动容器) */
   minHeight?: number | string;
   /** 底部分页器 / FAB 留白 (默认 0) */
   fabPadding?: boolean;

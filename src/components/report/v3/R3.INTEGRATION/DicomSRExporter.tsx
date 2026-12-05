@@ -539,7 +539,7 @@ export const DicomSRExporter: React.FC<Props> = ({
                       rowKey="tag"
                       dataSource={selected.dataElements}
                       pagination={false}
-                      scroll={{ x: "max-content", y: 400 }}
+                      scroll={{ x: "max-content", y: "min(50vh,400px)" }}
                       columns={[
                         {
                           title: "Tag",

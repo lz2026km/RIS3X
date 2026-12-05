@@ -910,11 +910,6 @@ export default function PatientPage() {
   }, [search, advancedFilters, pinyinSearched, patients, exams]);
 
   // 分页
-  const totalPages = Math.max(1, Math.ceil(filteredPatients.length / pageSize));
-  const paginatedPatients = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredPatients.slice(start, start + pageSize);
-  }, [filteredPatients, currentPage, pageSize]);
 
   // 统计
   const statistics = useMemo(() => {
@@ -3117,18 +3112,24 @@ export default function PatientPage() {
         {activeTab === "list" && (
           <PatientTable
             patients={patients}
-            paginatedPatients={paginatedPatients}
-            filteredPatientsLength={filteredPatients.length}
-            selectedPatientIds={selectedPatientIds}
-            onSelectionChange={setSelectedPatientIds}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(s) => {
-              setPageSize(s);
+            filteredPatients={filteredPatients}
+            quickSearch={search}
+            onQuickSearch={(v) => {
+              setSearch(v);
               setCurrentPage(1);
             }}
+            pagination={{
+              current: currentPage,
+              pageSize,
+              total: filteredPatients.length,
+              onChange: setCurrentPage,
+              onShowSizeChange: (_current, size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              },
+            }}
+            selectedPatientIds={selectedPatientIds}
+            onSelectionChange={setSelectedPatientIds}
             onViewPatient={handleViewPatient}
             onEditPatient={handleEditPatient}
             onDeletePatient={handleDeletePatient}

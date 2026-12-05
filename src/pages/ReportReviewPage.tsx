@@ -729,7 +729,7 @@ export default function ReportReviewPage() {
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "calc(100vh - 100px)",
+        height: "100%",
         background: "var(--content-bg)",
       }}
     >
@@ -947,7 +947,7 @@ export default function ReportReviewPage() {
       </div>
 
       {/* 主体 */}
-      <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+      <div style={{ flex: 1, display: "flex" }}>
         {/* 左：任务列表 */}
         <div
           style={{

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Tag, Button, Spin, message } from 'antd';
+import { Tag, Button, Spin, message } from "antd";
 import { Image, ArrowLeft, Download } from "lucide-react";
 import EyeLateralityBadge from "@/components/eye/EyeLateralityBadge";
 import { eyeApi } from "@/services/api/eyeApi";
@@ -38,7 +38,8 @@ const MODALITY_LABELS: Record<string, string> = {
   critical_value: "w9d.reportStatus.critical_value",
   pending_review: "w9d.reportStatus.pending_review",
 };
-const modalityLabel = (m?: string) => (m && MODALITY_LABELS[m] ? t(MODALITY_LABELS[m]) : (m ?? ''));
+const modalityLabel = (m?: string) =>
+  m && MODALITY_LABELS[m] ? t(MODALITY_LABELS[m]) : (m ?? "");
 
 const PacsViewerPage: React.FC = () => {
   const navigate = useNavigate();
@@ -60,28 +61,37 @@ const PacsViewerPage: React.FC = () => {
           if (!cancelled && res.success && res.data) {
             setStudy(res.data);
           } else if (!cancelled && !res.success) {
-            setLoadError(t('w9.states.error'));
+            setLoadError(t("w9.states.error"));
           }
         }
         if (!study) {
           const listRes = await eyeApi.getStudies();
-          if (!cancelled && listRes.success && Array.isArray(listRes.data) && listRes.data.length > 0) {
+          if (
+            !cancelled &&
+            listRes.success &&
+            Array.isArray(listRes.data) &&
+            listRes.data.length > 0
+          ) {
             setStudy(listRes.data[0]);
           } else if (!cancelled && !listRes.success) {
-            setLoadError(t('w9.states.error'));
+            setLoadError(t("w9.states.error"));
           }
         }
-      } catch { setLoadError(t('w9.states.error')); }
+      } catch {
+        setLoadError(t("w9.states.error"));
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [studyId, reloadTick]);
 
   // [G005] 导出 DICOM 检查清单 (演示: 生成本地 manifest JSON 下载)
   const handleExportDicom = () => {
     if (!study) return;
     const manifest = {
-      format: 'DICOM-STUDY-MANIFEST',
+      format: "DICOM-STUDY-MANIFEST",
       exportedAt: new Date().toISOString(),
       studyId: study.id ?? studyId,
       patientId: study.patientId,
@@ -94,32 +104,56 @@ const PacsViewerPage: React.FC = () => {
       report: study.report,
     };
     try {
-      const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(manifest, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const name = `dicom-${study.id ?? studyId ?? 'study'}-manifest.json`;
-      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      const a = document.createElement("a");
+      const name = `dicom-${study.id ?? studyId ?? "study"}-manifest.json`;
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      message.success(t('w1Buttons.pacs.exported', { name }));
+      message.success(t("w1Buttons.pacs.exported", { name }));
     } catch {
-      message.error(t('w9.states.error'));
+      message.error(t("w9.states.error"));
     }
   };
 
-  if (loading) return <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center' }}><Spin tip={t('w9d.viewerPro.loading')} /></div>;
-  if (!study) return (
-    <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center', color: '#fff' }}>
-      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
-      {t('w9d.pacsViewer.noData')}
-    </div>
-  );
+  if (loading)
+    return (
+      <div style={{ padding: "var(--space-4, 16px)", textAlign: "center" }}>
+        <Spin tip={t("w9d.viewerPro.loading")} />
+      </div>
+    );
+  if (!study)
+    return (
+      <div
+        style={{
+          padding: "var(--space-4, 16px)",
+          textAlign: "center",
+          color: "#fff",
+        }}
+      >
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        {t("w9d.pacsViewer.noData")}
+      </div>
+    );
 
   return (
     <div
       style={{
-        padding: 'var(--space-4, 16px)',
+        padding: "var(--space-4, 16px)",
         background: "#0f172a",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "100%",
         color: "#fff",
       }}
     >
@@ -127,8 +161,8 @@ const PacsViewerPage: React.FC = () => {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-4, 16px)',
-          marginBottom: 'var(--space-4, 16px)',
+          gap: "var(--space-4, 16px)",
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
         <Button
@@ -137,7 +171,7 @@ const PacsViewerPage: React.FC = () => {
           icon={<ArrowLeft className="v4-icon" />}
           onClick={() => navigate(-1)}
         >
-          {t('w9d.pacsViewer.back')}
+          {t("w9d.pacsViewer.back")}
         </Button>
         <span style={{ fontSize: 16, fontWeight: 600 }}>
           {study.patientName}
@@ -157,11 +191,13 @@ const PacsViewerPage: React.FC = () => {
           icon={<Download className="v4-icon" />}
           onClick={handleExportDicom}
         >
-          {t('w9d.pacsViewer.exportDicom')}
+          {t("w9d.pacsViewer.exportDicom")}
         </Button>
       </div>
 
-      <div style={{ display: "flex", gap: 'var(--space-4, 16px)', height: "calc(100vh - 140px)" }}>
+      <div
+        style={{ display: "flex", gap: "var(--space-4, 16px)", minHeight: 400 }}
+      >
         <div
           style={{
             flex: 1,
@@ -178,11 +214,21 @@ const PacsViewerPage: React.FC = () => {
               className="v4-icon"
               style={{ width: 64, height: 64, color: "var(--text-primary)" }}
             />
-            <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 14 }}>{t('w9d.pacsViewer.imageArea')}</div>
-            <div style={{ fontSize: 12, color: "var(--text-primary)" }}>{study.device}</div>
+            <div style={{ marginTop: "var(--space-3, 12px)", fontSize: 14 }}>
+              {t("w9d.pacsViewer.imageArea")}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
+              {study.device}
+            </div>
             {study.criticalFlag && (
-              <div style={{ color: "var(--color-error-500)", marginTop: 'var(--space-2, 8px)', fontSize: 12 }}>
-                {t('w9d.pacsViewer.criticalWarning')}
+              <div
+                style={{
+                  color: "var(--color-error-500)",
+                  marginTop: "var(--space-2, 8px)",
+                  fontSize: 12,
+                }}
+              >
+                {t("w9d.pacsViewer.criticalWarning")}
               </div>
             )}
           </div>
@@ -192,13 +238,15 @@ const PacsViewerPage: React.FC = () => {
             width: 320,
             background: "#1e293b",
             borderRadius: 8,
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             display: "flex",
             flexDirection: "column",
-            gap: 'var(--space-2, 8px)',
+            gap: "var(--space-2, 8px)",
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 600 }}>{t('w9d.pacsViewer.measurements')}</div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>
+            {t("w9d.pacsViewer.measurements")}
+          </div>
           {Object.entries(study.measurements).map(([k, v]) => (
             <div
               key={k}
@@ -214,7 +262,9 @@ const PacsViewerPage: React.FC = () => {
             </div>
           ))}
           <div style={{ height: 1, background: "#334155", margin: "8px 0" }} />
-          <div style={{ fontSize: 14, fontWeight: 600 }}>{t('w9d.pacsViewer.report')}</div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>
+            {t("w9d.pacsViewer.report")}
+          </div>
           <div
             style={{
               fontSize: 12,

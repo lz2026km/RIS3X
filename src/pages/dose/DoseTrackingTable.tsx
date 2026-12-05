@@ -146,7 +146,7 @@ export default function DoseTrackingTable({
             rowKey="id"
             dataSource={visibleRecords}
             showPagination={false}
-            fixedHeader={500}
+            fixedHeader="min(60vh,500px)"
             onRow={(r) => ({
               onClick: () => setSelectedPatient(r),
               style: { cursor: "pointer" },

@@ -12,7 +12,14 @@
   --dt-zebra-bg: var(--color-gray-50, #f8fafc);
   --dt-hover-bg: var(--color-primary-50, #eff6ff);
   --dt-selected-bg: var(--color-primary-50, #eff6ff);
+  /* [v3.0.6.17-1] antd v6 的 css-var 模式会覆盖下面的 padding 声明, 必须覆盖同名变量 */
   width: 100%;
+}
+
+.data-table .ant-table-wrapper,
+.data-table .ant-table {
+  --ant-table-cell-padding-block: var(--dt-cell-pad-y);
+  --ant-table-cell-padding-inline: var(--dt-cell-pad-x);
 }
 
 .data-table--compact {
@@ -48,7 +55,8 @@
   line-height: 1.4;
   padding: 6px var(--dt-cell-pad-x);
   border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* 移除 antd 默认列头竖分隔线 */
@@ -68,8 +76,8 @@
    现已覆盖 render 列), 此处只负责禁止文本换行。
    需要多行的列在列上标 className="dt-wrap" 退出。 */
 .data-table .ant-table-tbody > tr > td {
-  padding: var(--dt-cell-pad-y) var(--dt-cell-pad-x);
-  height: var(--dt-row-height);
+  padding: var(--dt-cell-pad-y) var(--dt-cell-pad-x) !important;
+  height: var(--dt-row-height) !important;
   vertical-align: middle;
   border-bottom: 1px solid var(--border-light, #f1f5f9);
   background: transparent;
@@ -79,6 +87,8 @@
 
 /* 列级退出通道: 允许多行 (竖排 Space / Descriptions / 标签流 / 含 <br> 的单元格) */
 .data-table .ant-table-tbody > tr > td.dt-wrap {
+  height: auto !important;
+  min-height: var(--dt-row-height);
   white-space: normal;
   word-break: break-word;
 }
@@ -92,9 +102,11 @@
    全局 nowrap 锁住 —— 按钮组既不能省略也不能换行, 只能溢出到相邻单元格。
    这里允许操作列自行换行/横向滚动, 使 111 个未声明宽度的操作列不再失衡。 */
 .data-table .ant-table-tbody > tr > td.dt-actions {
+  height: auto !important;
+  min-height: var(--dt-row-height);
   white-space: normal;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: visible;
 }
 
 /* 归一算法会自动给操作列加 dt-actions (无需逐页声明) */
@@ -161,7 +173,10 @@
 
 /* ---------- 工具栏 ---------- */
 [data-theme="dark"] .data-table [data-testid="data-table-toolbar"] {
-  border-bottom-color: var(--border-default, rgba(255, 255, 255, 0.1)) !important;
+  border-bottom-color: var(
+    --border-default,
+    rgba(255, 255, 255, 0.1)
+  ) !important;
 }
 
 /* =====================================================================

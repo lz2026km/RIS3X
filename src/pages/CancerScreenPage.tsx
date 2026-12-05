@@ -1703,7 +1703,7 @@ const CancerScreenPage = () => {
           <DataTable
             rowKey="id"
             dataSource={filteredTasks.slice(0, 15)}
-            fixedHeader={320}
+            fixedHeader="min(40vh,320px)"
             showPagination={false}
             emptyText={
               <span
@@ -2170,7 +2170,7 @@ const CancerScreenPage = () => {
               <DataTable
                 rowKey="name"
                 dataSource={provinces}
-                fixedHeader={400}
+                fixedHeader="min(50vh,400px)"
                 showPagination={false}
                 columns={[
                   { title: t("cancerScreen.thProvince"), dataIndex: "name" },
@@ -3111,7 +3111,7 @@ const CancerScreenPage = () => {
             <DataTable
               rowKey="id"
               dataSource={queue}
-              fixedHeader={320}
+              fixedHeader="min(40vh,320px)"
               showPagination={false}
               scroll={{ x: 1200 }}
               emptyText={t("cancerScreen.noQueue")}

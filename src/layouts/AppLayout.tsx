@@ -210,7 +210,7 @@ function getSectionForPath(path: string): string {
 const s: Record<string, React.CSSProperties> = {
   root: {
     display: "flex",
-    height: "100vh",
+    minHeight: "100dvh",
     background: "var(--bg-primary, #f8fafc)",
   },
   sidebar: {
@@ -220,6 +220,7 @@ const s: Record<string, React.CSSProperties> = {
     borderRight: "1px solid var(--border-color, #475569)",
     transition: "width 0.2s",
     overflow: "hidden",
+    maxHeight: "100dvh",
     flexShrink: 0,
   },
   logoWrap: {
@@ -278,8 +279,9 @@ const s: Record<string, React.CSSProperties> = {
     flex: 1,
     display: "flex",
     flexDirection: "column",
-    overflow: "hidden",
+    height: "100dvh",
     minWidth: 0,
+    minHeight: 0,
   },
   header: {
     height: "var(--header-h, 52px)",
@@ -290,9 +292,6 @@ const s: Record<string, React.CSSProperties> = {
     justifyContent: "space-between",
     padding: "0 20px",
     flexShrink: 0,
-    position: "sticky" as const,
-    top: 0,
-    zIndex: "var(--z-sticky, 200)" as unknown as number,
   },
   headerBtn: {
     position: "relative" as const,
@@ -308,7 +307,8 @@ const s: Record<string, React.CSSProperties> = {
   },
   content: {
     flex: 1,
-    overflow: "auto",
+    overflowY: "auto",
+    overflowX: "hidden",
     background: "var(--bg-primary, #f8fafc)",
     padding: "16px 20px",
     minHeight: 0,
@@ -331,6 +331,10 @@ const s: Record<string, React.CSSProperties> = {
     whiteSpace: "nowrap" as const,
   },
 };
+
+const shellVars = {
+  "--content-h": "calc(100dvh - var(--header-h, 52px))",
+} as React.CSSProperties;
 
 const sectionTitleStyle = (open: boolean): React.CSSProperties => ({
   display: "flex",
@@ -878,7 +882,7 @@ export function AppLayout() {
   );
 
   return (
-    <div style={{ ...s.root, direction }}>
+    <div style={{ ...s.root, ...shellVars, direction }}>
       <SkipLink />
       <ShortcutHelpModal
         open={helpOpen}

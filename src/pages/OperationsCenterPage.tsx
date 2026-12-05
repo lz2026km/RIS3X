@@ -4,7 +4,15 @@
 // ============================================================
 import { useState, useEffect, useCallback, useMemo } from "react";
 import type { TableColumnsType } from "antd";
-import { Typography } from "antd";
+import {
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  message,
+  Modal,
+  Typography,
+} from "antd";
 import {
   Activity,
   AlertTriangle,
@@ -24,6 +32,7 @@ import {
   Minus,
   Scan,
   Film,
+  Plus,
   // [v3.0.6.11-99 Wave10B] 运营指挥中心深化: 多Tab看板/12KPI/预警/急诊通道
   LayoutDashboard,
   ShieldCheck,
@@ -990,6 +999,9 @@ export default function OperationsCenterPage() {
   const [qualityData, setQualityData] = useState(QUALITY_DATA);
   const [efficiencyData, setEfficiencyData] = useState(EFFICIENCY_DATA);
   const [alertMaterials, setAlertMaterials] = useState(ALERT_MATERIALS);
+  const [materialModalOpen, setMaterialModalOpen] = useState(false);
+  const [materialSubmitting, setMaterialSubmitting] = useState(false);
+  const [materialForm] = Form.useForm();
   const [peakText, setPeakText] = useState(
     `${t("opsCenter.peakHourPrefix")}15:00 (82例)`,
   );
@@ -1474,6 +1486,34 @@ export default function OperationsCenterPage() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  const handleAddMaterial = async () => {
+    const values = await materialForm.validateFields().catch(() => null);
+    if (!values) return;
+    setMaterialSubmitting(true);
+    try {
+      const res = await deviceMgmtApi.addMaterial({
+        name: String(values.name).trim(),
+        category: String(values.category).trim(),
+        quantity: Number(values.quantity),
+        unit: String(values.unit).trim(),
+        ...(values.minStock === undefined || values.minStock === null
+          ? {}
+          : { minStock: Number(values.minStock) }),
+      });
+      if (!res.success) {
+        throw new Error(res.error?.message ?? t("opsCenter.materialAddFailed"));
+      }
+      message.success(t("opsCenter.materialAddSuccess"));
+      setMaterialModalOpen(false);
+      materialForm.resetFields();
+      await loadDashboard();
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("opsCenter.materialAddFailed"));
+    } finally {
+      setMaterialSubmitting(false);
+    }
+  };
 
   // ============================================================
   // [v3.0.6.11-99 Wave10B] 深化数据加载: 急诊通道/预警/KPI扩展/设备-人力-质量看板
@@ -3966,16 +4006,32 @@ export default function OperationsCenterPage() {
               <div style={{ marginTop: "var(--space-5, 20px)" }}>
                 <div
                   style={{
-                    fontSize: 14,
-                    color: "var(--color-error-500)",
-                    marginBottom: "var(--space-2, 8px)",
                     display: "flex",
                     alignItems: "center",
-                    gap: 6,
+                    justifyContent: "space-between",
+                    marginBottom: "var(--space-2, 8px)",
                   }}
                 >
-                  <AlertTriangle size={16} />
-                  {t("opsCenter.materialAlert")}
+                  <div
+                    style={{
+                      fontSize: 14,
+                      color: "var(--color-error-500)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <AlertTriangle size={16} />
+                    {t("opsCenter.materialAlert")}
+                  </div>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<Plus size={12} />}
+                    onClick={() => setMaterialModalOpen(true)}
+                  >
+                    {t("opsCenter.materialAdd")}
+                  </Button>
                 </div>
                 <div style={s.alertList}>
                   {alertMaterials.map((item, idx) => (
@@ -4059,6 +4115,59 @@ export default function OperationsCenterPage() {
           {t("opsCenter.footer")}
         </div>
       </div>
+      <Modal
+        title={t("opsCenter.materialAdd")}
+        open={materialModalOpen}
+        onCancel={() => setMaterialModalOpen(false)}
+        onOk={() => void handleAddMaterial()}
+        okText={t("common.save")}
+        cancelText={t("common.cancel")}
+        confirmLoading={materialSubmitting}
+        destroyOnClose
+      >
+        <Form form={materialForm} layout="vertical">
+          <Form.Item
+            name="name"
+            label={t("opsCenter.materialName")}
+            rules={[
+              { required: true, message: t("opsCenter.materialNameRequired") },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="category"
+            label={t("opsCenter.materialCategory")}
+            rules={[
+              {
+                required: true,
+                message: t("opsCenter.materialCategoryRequired"),
+              },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="quantity"
+            label={t("opsCenter.materialQuantity")}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0} precision={0} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item
+            name="unit"
+            label={t("opsCenter.materialUnit")}
+            rules={[
+              { required: true, message: t("opsCenter.materialUnitRequired") },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item name="minStock" label={t("opsCenter.materialMinStock")}>
+            <InputNumber min={0} precision={0} style={{ width: "100%" }} />
+          </Form.Item>
+        </Form>
+      </Modal>
     </PageContainer>
   );
 }

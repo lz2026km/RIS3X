@@ -484,7 +484,7 @@ export const deviceMgmtHandlers = [
       createdAt: new Date().toISOString(),
     };
     try {
-      create("criticalEvents", newItem);
+      create("reactions" as any, newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),

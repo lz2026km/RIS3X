@@ -115,16 +115,6 @@ export function AppModal({
     };
   }, [open, closeOnEsc, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    if (typeof document === "undefined") return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
-
   if (!open && destroyOnHidden) return null;
   if (!open) return null;
 
@@ -143,7 +133,7 @@ export function AppModal({
     alignItems: "center",
     justifyContent: "center",
     zIndex: zIndex ?? Z_MODAL,
-    padding: 'var(--space-4, 16px)',
+    padding: "var(--space-4, 16px)",
     animation: "appModalFadeIn 0.15s ease-out",
   };
 
@@ -156,7 +146,7 @@ export function AppModal({
         ? Math.min(resolvedWidth, 1000)
         : resolvedWidth,
     maxWidth: "calc(100vw - 32px)",
-    maxHeight: "calc(100vh - 32px)",
+    maxHeight: "85vh",
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
@@ -195,7 +185,7 @@ export function AppModal({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: 'var(--space-3, 12px)',
+                gap: "var(--space-3, 12px)",
               }}
             >
               <div
@@ -280,9 +270,10 @@ export function AppModal({
           )}
           <div
             style={{
-              padding: 'var(--space-5, 20px)',
+              padding: "var(--space-5, 20px)",
               overflowY: "auto",
               flex: 1,
+              minHeight: 0,
               ...contentStyle,
             }}
           >
@@ -295,6 +286,7 @@ export function AppModal({
                 borderTop: "1px solid var(--border-color)",
                 background: "var(--bg-primary)",
                 display: "flex",
+                flexWrap: "wrap",
                 gap: 10,
                 justifyContent: "flex-end",
               }}
@@ -308,6 +300,7 @@ export function AppModal({
                 borderTop: "1px solid var(--border-color)",
                 background: "var(--bg-primary)",
                 display: "flex",
+                flexWrap: "wrap",
                 gap: 10,
                 justifyContent: "flex-end",
               }}

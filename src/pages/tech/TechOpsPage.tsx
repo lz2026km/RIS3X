@@ -1826,7 +1826,7 @@ export default function TechOpsPage() {
                 )}
                 rowKey={(e) => e.id}
                 pagination={false}
-                scroll={{ y: 420 }}
+                scroll={{ y: "min(52vh,420px)" }}
                 columns={[
                   {
                     title: t("techOps.thPatient"),
@@ -2481,7 +2481,7 @@ export default function TechOpsPage() {
                   dataSource={insertResult.adjustments}
                   rowKey={(a) => a.examId}
                   pagination={false}
-                  scroll={{ y: 220 }}
+                  scroll={{ y: "min(28vh,220px)" }}
                   columns={[
                     {
                       title: t("techOps.thExam"),

@@ -2311,6 +2311,8 @@ export default function AIQCPage() {
               padding: "var(--space-6, 24px)",
               width: 500,
               maxWidth: "90%",
+              maxHeight: "85vh",
+              overflowY: "auto",
               border: `1px solid ${DARK_BORDER}`,
             }}
             onClick={(e) => e.stopPropagation()}

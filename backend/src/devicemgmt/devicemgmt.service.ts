@@ -608,26 +608,79 @@ export class DeviceMgmtService {
     });
   }
 
+  // [v3.0.6.17-1] 对比剂不良反应: 前端契约 (contrastType/reaction/administeredAt)
+  // 与 AdverseEvent 表字段不一致, 旧实现把整个 DTO spread 进 Prisma -> 必然 500
+  private contrastSeverityToEvent(
+    severity: unknown,
+  ): "MINOR" | "MODERATE" | "SEVERE" {
+    if (severity === "MODERATE") return "MODERATE";
+    if (severity === "SEVERE") return "SEVERE";
+    return "MINOR";
+  }
+
+  private eventSeverityToContrast(
+    severity: string,
+  ): "MILD" | "MODERATE" | "SEVERE" {
+    if (severity === "MODERATE" || severity === "NEAR_MISS") return "MODERATE";
+    if (severity === "SEVERE" || severity === "CATASTROPHIC") return "SEVERE";
+    return "MILD";
+  }
+
+  private toAdverseReaction(row: Record<string, any>) {
+    let detail: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(String(row.description ?? ""));
+      if (parsed && typeof parsed === "object") detail = parsed;
+    } catch {
+      detail = { reaction: String(row.description ?? "") };
+    }
+    return {
+      id: row.id,
+      patientId: row.patientId ?? "",
+      patientName: row.patientName ?? "",
+      contrastType: String(detail.contrastType ?? "unknown"),
+      reaction: String(detail.reaction ?? ""),
+      notes: String(detail.notes ?? ""),
+      severity: this.eventSeverityToContrast(String(row.severity ?? "")),
+      administeredAt: row.reportedAt
+        ? new Date(row.reportedAt).toISOString()
+        : undefined,
+      status: row.status,
+    };
+  }
+
   async listAdverseReactions() {
     const items = await this.prisma.adverseEvent.findMany({
-      where: { tenantId: getCurrentTenantId() },
+      where: { tenantId: getCurrentTenantId(), eventType: "CONTRAST_REACTION" },
       orderBy: { createdAt: "desc" },
     });
-    return { items, total: items.length };
+    const reactions = items.map((r) =>
+      this.toAdverseReaction(r as Record<string, any>),
+    );
+    return { items: reactions, total: reactions.length };
   }
 
   async reportAdverseReaction(body: Record<string, unknown>) {
-    return this.prisma.adverseEvent.create({
+    const administered = new Date(String(body["administeredAt"] ?? ""));
+    const created = await this.prisma.adverseEvent.create({
       data: {
         tenantId: getCurrentTenantId(),
-        eventType: (body["eventType"] as any) ?? "OTHER",
-        severity: (body["severity"] as any) ?? "MINOR",
-        description: (body["description"] as string) ?? "",
-        department: (body["department"] as string) ?? "",
-        reportedBy: (body["reportedBy"] as string) ?? "unknown",
-        ...(body as any),
+        eventType: "CONTRAST_REACTION",
+        severity: this.contrastSeverityToEvent(body["severity"]),
+        description: JSON.stringify({
+          contrastType: String(body["contrastType"] ?? ""),
+          reaction: String(body["reaction"] ?? ""),
+          notes: String(body["notes"] ?? ""),
+        }),
+        department: "",
+        patientId: String(body["patientId"] ?? "") || undefined,
+        reportedBy: "unknown",
+        reportedAt: Number.isNaN(administered.getTime())
+          ? undefined
+          : administered,
       },
     });
+    return this.toAdverseReaction(created as Record<string, any>);
   }
 
   async getInjectionWorkstation() {

@@ -115,16 +115,6 @@ export function AppDrawer({
     };
   }, [open, closeOnEsc, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    if (typeof document === "undefined") return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
-
   if (!open) return null;
 
   const handleMaskClick = () => {
@@ -160,7 +150,10 @@ export function AppDrawer({
   if (isFullScreen) {
     panelStyle = { ...panelBase, inset: 0, width: "100vw", height: "100vh" };
   } else if (placement === "left" || placement === "right") {
-    const w = typeof resolvedWidth === "number" ? Math.min(resolvedWidth, 1000) : resolvedWidth;
+    const w =
+      typeof resolvedWidth === "number"
+        ? Math.min(resolvedWidth, 1000)
+        : resolvedWidth;
     panelStyle = {
       ...panelBase,
       top: 0,
@@ -168,6 +161,7 @@ export function AppDrawer({
       [horizontal]: 0,
       width: w,
       maxWidth: "100vw",
+      maxHeight: "85vh",
       animation: `appDrawerSlideIn${horizontal === "right" ? "Right" : "Left"} 0.22s ease-out`,
     };
   } else {
@@ -178,7 +172,7 @@ export function AppDrawer({
       right: 0,
       [vertical]: 0,
       height: h,
-      maxHeight: "100vh",
+      maxHeight: "85vh",
       animation: `appDrawerSlideIn${vertical === "top" ? "Top" : "Bottom"} 0.22s ease-out`,
     };
   }
@@ -209,7 +203,7 @@ export function AppDrawer({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              gap: 'var(--space-3, 12px)',
+              gap: "var(--space-3, 12px)",
               ...headerStyle,
             }}
           >
@@ -252,7 +246,13 @@ export function AppDrawer({
           </div>
         )}
         <div
-          style={{ flex: 1, overflowY: "auto", padding: 'var(--space-5, 20px)', ...contentStyle }}
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            minHeight: 0,
+            padding: "var(--space-5, 20px)",
+            ...contentStyle,
+          }}
         >
           {children}
         </div>
@@ -263,6 +263,7 @@ export function AppDrawer({
               borderTop: "1px solid var(--border-color)",
               background: "var(--bg-primary)",
               display: "flex",
+              flexWrap: "wrap",
               gap: 10,
               justifyContent: "flex-end",
             }}

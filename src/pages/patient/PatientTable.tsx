@@ -1,6 +1,4 @@
 import {
-  ChevronLeft,
-  ChevronRight,
   CheckSquare,
   Search,
   Eye,
@@ -22,8 +20,8 @@ import {
   AlertTriangle,
   Trash2,
 } from "lucide-react";
-import { Popconfirm } from "antd";
-import type { TableColumnsType } from "antd";
+import { Input, Popconfirm } from "antd";
+import type { TableColumnsType, TablePaginationConfig } from "antd";
 // [v3.0.6.11-103 Wave 6] 表格统一: 自定义 table → DataTable (斑马纹/行高/列头/分页统一)
 import { DataTable } from "../../components/common/DataTable";
 // [W14-UX] 右键上下文菜单项类型
@@ -33,184 +31,15 @@ import type { RadiologyExam } from "../../types";
 import type { DuplicateMatch, ToastInfo } from "./types";
 import { getPatientExams } from "./utils";
 import { t } from "../../i18n/appI18n";
-// [v3.0.6.16-0] 原生 select 改用设计系统 AppSelectField
-import { AppSelectField } from "../../components/common/AppSelectField";
-
-interface PaginationProps {
-  currentPage: number;
-  totalPages: number;
-  totalItems: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-  onPageSizeChange?: (size: number) => void;
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  totalItems,
-  pageSize,
-  onPageChange,
-  onPageSizeChange,
-}: PaginationProps) {
-  const startItem = (currentPage - 1) * pageSize + 1;
-  const endItem = Math.min(currentPage * pageSize, totalItems);
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "12px 16px",
-        borderTop: "1px solid var(--border-color, #e2e8f0)",
-        background: "var(--bg-primary)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-3, 12px)",
-          fontSize: 12,
-          color: "var(--text-muted, #64748b)",
-        }}
-      >
-        {onPageSizeChange && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-1, 4px)",
-            }}
-          >
-            <span>{t("patientTable.pagination.perPage")}</span>
-            <AppSelectField
-              aria-label={t("patientTable.pagination.perPageAria")}
-              value={String(pageSize)}
-              onChange={(v) => onPageSizeChange(Number(v))}
-              options={[10, 20, 50, 100].map((s) => ({
-                value: String(s),
-                label: t("patientTable.pagination.rows", { count: s }),
-              }))}
-              style={{
-                padding: "2px 6px",
-                border: "1px solid var(--border-color, #e2e8f0)",
-                borderRadius: 4,
-                fontSize: 12,
-                background: "var(--bg-card)",
-                color: "var(--text-primary, #334155)",
-                cursor: "pointer",
-              }}
-            />
-          </div>
-        )}
-        <span>
-          {t("patientTable.pagination.summary", {
-            start: startItem,
-            end: endItem,
-            total: totalItems,
-          })}
-        </span>
-      </div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-2, 8px)",
-        }}
-      >
-        <button
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-          aria-label={t("patientTable.pagination.prev")}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 6,
-            border: "1px solid var(--border-color, #e2e8f0)",
-            background: "var(--bg-card)",
-            cursor: currentPage === 1 ? "not-allowed" : "pointer",
-            opacity: currentPage === 1 ? 0.5 : 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ChevronLeft size={16} color="#64748b" />
-        </button>
-        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-          let pageNum = i + 1;
-          if (totalPages > 5) {
-            if (currentPage > 3) pageNum = currentPage - 2 + i;
-            if (currentPage > totalPages - 2) pageNum = totalPages - 4 + i;
-          }
-          if (pageNum < 1 || pageNum > totalPages) return null;
-          return (
-            <button
-              key={pageNum}
-              onClick={() => onPageChange(pageNum)}
-              aria-label={`第 ${pageNum} 页`}
-              aria-current={currentPage === pageNum ? "page" : undefined}
-              style={{
-                minWidth: 32,
-                height: 32,
-                borderRadius: 6,
-                border: "1px solid",
-                borderColor:
-                  currentPage === pageNum
-                    ? "var(--color-primary-800)"
-                    : "var(--border-color, #e2e8f0)",
-                background:
-                  currentPage === pageNum
-                    ? "var(--color-primary-800)"
-                    : "var(--bg-card)",
-                color: currentPage === pageNum ? "#fff" : "#64748b",
-                cursor: "pointer",
-                fontSize: 12,
-                fontWeight: 600,
-                padding: "0 8px",
-              }}
-            >
-              {pageNum}
-            </button>
-          );
-        })}
-        <button
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
-          aria-label={t("patientTable.pagination.next")}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 6,
-            border: "1px solid var(--border-color, #e2e8f0)",
-            background: "var(--bg-card)",
-            cursor: currentPage === totalPages ? "not-allowed" : "pointer",
-            opacity: currentPage === totalPages ? 0.5 : 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ChevronRight size={16} color="#64748b" />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export interface PatientTableProps {
   patients: Patient[];
-  paginatedPatients: Patient[];
-  filteredPatientsLength: number;
+  filteredPatients: Patient[];
+  quickSearch?: string;
+  onQuickSearch?: (value: string) => void;
+  pagination?: TablePaginationConfig;
   selectedPatientIds: Set<string>;
   onSelectionChange: (ids: Set<string>) => void;
-  currentPage: number;
-  totalPages: number;
-  pageSize: number;
-  onPageChange: (page: number) => void;
-  onPageSizeChange?: (size: number) => void;
   onViewPatient: (patient: Patient) => void;
   onEditPatient: (patient: Patient) => void;
   // [Wave1B P2] 删除患者 (patientApi.delete)
@@ -225,15 +54,12 @@ export interface PatientTableProps {
 
 export function PatientTable({
   patients,
-  paginatedPatients,
-  filteredPatientsLength,
+  filteredPatients,
+  quickSearch,
+  onQuickSearch,
+  pagination,
   selectedPatientIds,
   onSelectionChange,
-  currentPage,
-  totalPages,
-  pageSize,
-  onPageChange,
-  onPageSizeChange,
   onViewPatient,
   onEditPatient,
   onDeletePatient,
@@ -838,21 +664,35 @@ export function PatientTable({
         </div>
       )}
 
+      {onQuickSearch && (
+        <div style={{ marginBottom: "var(--space-3, 12px)" }}>
+          <Input.Search
+            allowClear
+            value={quickSearch}
+            placeholder={t("patientTable.search")}
+            onChange={(e) => onQuickSearch(e.target.value)}
+            onSearch={(value) => onQuickSearch(value)}
+            style={{ maxWidth: 320 }}
+          />
+        </div>
+      )}
+
       <div
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
           border: "1px solid var(--border-color, #e2e8f0)",
-          overflow: "hidden",
+          overflow: "auto",
+          maxHeight: "min(70vh, 720px)",
           boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
         }}
       >
         <DataTable<Patient>
           columns={columns}
-          dataSource={paginatedPatients}
+          dataSource={filteredPatients}
           rowKey="id"
-          pagination={false}
-          scroll={{ x: 1400, y: "calc(100vh - 320px)" }}
+          pagination={pagination}
+          scroll={{ x: 1400 }}
           columnConfigKey="patient-table"
           alwaysVisibleColumns={["actions"]}
           contextMenuTestId="patient-context-menu"
@@ -886,15 +726,6 @@ export function PatientTable({
               </div>
             </div>
           }
-        />
-
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={filteredPatientsLength}
-          pageSize={pageSize}
-          onPageChange={onPageChange}
-          onPageSizeChange={onPageSizeChange}
         />
       </div>
 

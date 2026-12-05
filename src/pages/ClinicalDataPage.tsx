@@ -1331,7 +1331,7 @@ const Patient360View = () => {
           </div>
 
           {/* 患者列表 */}
-          <div style={{ maxHeight: "500px", overflowY: "auto" }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
             {filteredPatients.length === 0 && (
               <AppEmpty variant="no-results" minHeight={160} />
             )}
@@ -1883,8 +1883,6 @@ const Patient360View = () => {
                 {/* 临床时间线 */}
                 <div
                   style={{
-                    maxHeight: "400px",
-                    overflowY: "auto",
                     paddingLeft: "8px",
                   }}
                 >

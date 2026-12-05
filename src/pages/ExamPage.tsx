@@ -2180,7 +2180,15 @@ export default function ExamPage() {
     ];
 
     return (
-      <div style={{ flex: 1, minWidth: 0, backgroundColor: "var(--bg-card)" }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          maxHeight: "calc(100% - 96px)",
+          overflowY: "auto",
+          backgroundColor: "var(--bg-card)",
+        }}
+      >
         <DataTable<RadiologyExam>
           columns={columns}
           dataSource={paginatedExams}
@@ -2188,7 +2196,7 @@ export default function ExamPage() {
           loading={loading}
           zebra
           emptyText={t("examPage.noMatches")}
-          scroll={{ x: 1620, y: "calc(100vh - 340px)" }}
+          scroll={{ x: 1620 }}
           columnConfigKey="exam-table"
           alwaysVisibleColumns={["actions"]}
           contextMenuTestId="exam-context-menu"

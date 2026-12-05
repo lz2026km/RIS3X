@@ -775,7 +775,7 @@ export default function CostDrgPage() {
     <PageContainer
       maxWidth="full"
       padding="var(--space-6, 24px)"
-      minHeight="calc(100vh - 56px)"
+      minHeight="100%"
       style={{ background: "var(--bg-card)" }}
     >
       <Card

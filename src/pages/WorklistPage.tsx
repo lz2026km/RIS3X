@@ -2662,6 +2662,8 @@ export default function WorklistPage() {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: "var(--space-3, 12px)",
           marginBottom: "var(--space-5, 20px)",
         }}
       >
@@ -2687,7 +2689,14 @@ export default function WorklistPage() {
           ]}
           style={{ marginBottom: 0 }}
         />
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "var(--space-3, 12px)",
+            alignItems: "center",
+          }}
+        >
           <div
             style={{
               display: "flex",

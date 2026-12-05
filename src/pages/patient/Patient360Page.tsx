@@ -60,6 +60,21 @@ import { t } from "../../i18n/appI18n";
 import { DataTable, PageContainer } from "../../components/common";
 import { FilterBar } from "../../components/common/FilterBar";
 
+const REPORT_STATE_LABEL: Record<string, string> = {
+  PUBLISHED: t("ssp.reportState.published"),
+  AMENDED: t("ssp.reportState.amended"),
+  SIGNED: t("ssp.reportState.signed"),
+  SUBMITTED: t("ssp.reportState.submitted"),
+};
+
+const reportStateLabel = (state: string): string =>
+  REPORT_STATE_LABEL[state] ?? "--";
+
+const reportStateColor = (state: string): string | undefined =>
+  state === "PUBLISHED" || state === "SIGNED" || state === "AMENDED"
+    ? "success"
+    : undefined;
+
 interface ExamView {
   id: string;
   examDate: string;
@@ -972,7 +987,9 @@ export default function Patient360Page() {
                         padding: "4px 0",
                       }}
                     >
-                      <Tag color="green">{r.state}</Tag>
+                      <Tag color={reportStateColor(r.state)}>
+                        {reportStateLabel(r.state)}
+                      </Tag>
                       <span
                         style={{
                           color: "var(--text-primary, #334155)",

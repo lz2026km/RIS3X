@@ -75,7 +75,7 @@ import { examApi, consultationApi, userApi } from "../services/api";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { ChartContainer } from "../components/charts";
 // [v3.0.6.8-28] 主数据池 + 生成器
-import { DOCTOR_MASTER, DOCTORS_BY_TITLE, DEVICE_MASTER } from "../data/master";
+import { DOCTOR_MASTER, DOCTORS_BY_TITLE } from "../data/master";
 import {
   DOCTOR_PERFORMANCE_PRE,
   EXAM_REPORT_PRE,
@@ -440,63 +440,6 @@ const inspectionRecordsData = (() => {
       score,
       defects,
       inspectorComment: comments[grade] || t("qcPage.good"),
-      status,
-    };
-  });
-})();
-
-// 抽检统计汇总
-const inspectionStats = {
-  totalInspected: 156, // 本月抽检总数
-  passedCount: 131, // 抽检通过数
-  passedRate: 84.0, // 抽检通过率
-  excellentCount: 82, // 抽检甲级数
-  excellentRate: 52.6, // 抽检甲级率
-  needsImprovement: 18, // 需整改数
-  unqualified: 7, // 不合格数
-  avgScore: 88.5, // 抽检平均分
-  defectFoundCount: 43, // 发现缺陷报告数
-  defectRate: 27.6, // 缺陷发现率
-};
-
-// [v3.0.6.8-28] 影像质控数据 - 来源: DEVICE_MASTER + EXAM_REPORT_PRE
-const imageQCData = (() => {
-  const issuePool = [
-    t("qcPage.imageArtifactMotion"),
-    t("qcPage.imageExposure"),
-    t("qcPage.imagePositioning"),
-    t("qcPage.contrastInsufficient"),
-    t("qcPage.imageMotionMinor"),
-    t("qcPage.imageNoise"),
-    t("qcPage.imageMetalArtifact"),
-  ];
-  return DEVICE_MASTER.slice(0, 8).map((d, idx) => {
-    const report = EXAM_REPORT_PRE[idx];
-    const score = report
-      ? Math.round(report.qcScore)
-      : Math.round(85 + seededUnit(`imgqc-${d.id}`) * 10);
-    const status =
-      score >= 95
-        ? t("qcPage.excellent")
-        : score >= 85
-          ? t("qcPage.good")
-          : score >= 75
-            ? t("qcPage.fair")
-            : t("qcPage.poor");
-    const issues =
-      score >= 95
-        ? []
-        : score >= 85
-          ? [issuePool[idx % 6]!]
-          : score >= 75
-            ? [issuePool[idx % 6]!, issuePool[(idx + 2) % 6]!]
-            : [issuePool[idx % 6]!];
-    return {
-      id: report?.reportId || `IMG-${idx + 1}`,
-      patientName: report?.patientName || `患者${idx + 1}`,
-      device: `${d.modality}-${d.id.split("-")[2]}（${d.brand} ${d.model}）`,
-      score,
-      issues,
       status,
     };
   });
@@ -1141,6 +1084,82 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   差: severityTone("critical"),
 };
 
+interface QcKpi {
+  totalInspected: number;
+  passedRate: number;
+  excellentRate: number;
+  defectRate: number;
+  avgScore: number;
+}
+
+interface QcImageRow {
+  id: string;
+  patientName: string;
+  device: string;
+  score: number | string;
+  issues: string[];
+  status: string;
+}
+
+const qcImageStatusLabel = (status: string): string => {
+  if (status === "passed" || status === "rated" || status === "优秀")
+    return t("qcPage.passed");
+  if (status === "review" || status === "一般")
+    return t("qcPage.needsCorrection");
+  if (status === "failed" || status === "差") return t("qcPage.failed");
+  return "--";
+};
+
+const deriveQcKpi = (data: Record<string, unknown>): QcKpi | null => {
+  const numeric = (key: string): number | null =>
+    typeof data[key] === "number" ? (data[key] as number) : null;
+  if (numeric("totalInspected") !== null && numeric("passedRate") !== null) {
+    return {
+      totalInspected: numeric("totalInspected") ?? 0,
+      passedRate: numeric("passedRate") ?? 0,
+      excellentRate: numeric("excellentRate") ?? 0,
+      defectRate: numeric("defectRate") ?? 0,
+      avgScore: numeric("avgScore") ?? 0,
+    };
+  }
+  const total = numeric("totalScored");
+  const recent = Array.isArray(data.recent)
+    ? (data.recent as Array<Record<string, unknown>>)
+    : [];
+  if (total === null) return null;
+  const isPass = (g: string) =>
+    ["甲", "乙", "A", "B", "PASS", "PASSED"].includes(g);
+  const isExcellent = (g: string) => ["甲", "A"].includes(g);
+  const grades = recent.map((r) => String(r.grade ?? "").toUpperCase());
+  const passed = grades.filter(isPass).length;
+  const excellent = grades.filter(isExcellent).length;
+  const scores = recent
+    .map((r) => Number(r.totalScore))
+    .filter((n) => Number.isFinite(n));
+  const pct = (v: number) =>
+    recent.length > 0 ? Number(((v / recent.length) * 100).toFixed(1)) : 0;
+  return {
+    totalInspected: total,
+    passedRate: pct(passed),
+    excellentRate: pct(excellent),
+    defectRate: pct(recent.length - passed),
+    avgScore: scores.length
+      ? Number((scores.reduce((s, n) => s + n, 0) / scores.length).toFixed(1))
+      : 0,
+  };
+};
+
+const mapQcImage = (img: Record<string, unknown>): QcImageRow => ({
+  id: String(img.id ?? "--"),
+  patientName: String(img.patientName ?? "--"),
+  device: String(img.device ?? img.modality ?? "--"),
+  score: typeof img.score === "number" ? img.score : "--",
+  issues: Array.isArray(img.issues)
+    ? (img.issues as unknown[]).map((v) => String(v))
+    : [],
+  status: qcImageStatusLabel(String(img.status ?? "")),
+});
+
 const PIE_COLORS = [
   "var(--color-primary-500)",
   "var(--color-success-500)",
@@ -1172,6 +1191,59 @@ export default function QCPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [qcKpi, setQcKpi] = useState<QcKpi | null>(null);
+  const [qcKpiError, setQcKpiError] = useState<string | null>(null);
+  const [qcKpiDerived, setQcKpiDerived] = useState(false);
+  const [qcImages, setQcImages] = useState<QcImageRow[]>([]);
+  const [qcImageError, setQcImageError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [dashRes, imageRes] = await Promise.allSettled([
+        qcextApi.getQcDashboard().catch(() => null),
+        qcextApi.listQcImages().catch(() => null),
+      ]);
+      if (cancelled) return;
+      if (
+        dashRes.status === "fulfilled" &&
+        dashRes.value?.success &&
+        dashRes.value.data
+      ) {
+        const data = dashRes.value.data as unknown as Record<string, unknown>;
+        const kpi = deriveQcKpi(data);
+        if (kpi) {
+          setQcKpi(kpi);
+          setQcKpiDerived(data.totalInspected === undefined);
+          setQcKpiError(null);
+        } else {
+          setQcKpi(null);
+          setQcKpiError(t("qcPage.apiUnavailable"));
+        }
+      } else {
+        setQcKpi(null);
+        setQcKpiError(t("qcPage.apiUnavailable"));
+      }
+      if (
+        imageRes.status === "fulfilled" &&
+        imageRes.value?.success &&
+        imageRes.value.data
+      ) {
+        const raw = imageRes.value.data as unknown;
+        const items: Record<string, unknown>[] = Array.isArray(raw)
+          ? (raw as Record<string, unknown>[])
+          : (((raw as any)?.items ?? []) as Record<string, unknown>[]);
+        setQcImages(items.map(mapQcImage));
+        setQcImageError(null);
+      } else {
+        setQcImages([]);
+        setQcImageError(t("qcPage.apiUnavailable"));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1857,7 +1929,7 @@ export default function QCPage() {
     return matchSearch && matchStatus;
   });
 
-  const imageFiltered = imageQCData.filter((i) => {
+  const imageFiltered = qcImages.filter((i) => {
     return !search || i.patientName.includes(search) || i.id.includes(search);
   });
 
@@ -1923,31 +1995,53 @@ export default function QCPage() {
     },
   ];
 
+  const imageScoreValues = qcImages
+    .map((i) => Number(i.score))
+    .filter((n) => Number.isFinite(n));
+  const imageStat = (value: string | number): string | number =>
+    qcImageError ? "--" : value;
+  const imageRate = (count: number): string =>
+    qcImages.length > 0
+      ? `${Math.round((count / qcImages.length) * 100)}%`
+      : "--";
   const statCardsImage = [
     {
       label: t("qcPage.todayCaptures"),
-      value: imageQCData.length,
+      value: imageStat(qcImages.length),
       icon: <Camera size={18} color={ACCENT} />,
       bg: "#3b82f622",
       color: ACCENT,
     },
     {
       label: t("qcPage.excellentRate"),
-      value: `${Math.round((imageQCData.filter((i) => i.status === "优秀").length / imageQCData.length) * 100)}%`,
+      value: imageStat(
+        imageRate(imageScoreValues.filter((n) => n >= 95).length),
+      ),
       icon: <Award size={18} color={SUCCESS} />,
       bg: "#22c55e22",
       color: SUCCESS,
     },
     {
       label: t("qcPage.rejectRate"),
-      value: `${Math.round((imageQCData.filter((i) => i.status === "差").length / imageQCData.length) * 100)}%`,
+      value: imageStat(
+        imageRate(
+          qcImages.filter((i) => i.status === t("qcPage.failed")).length,
+        ),
+      ),
       icon: <AlertTriangle size={18} color={DANGER} />,
       bg: "#ef444422",
       color: DANGER,
     },
     {
       label: t("qcPage.avgScore"),
-      value: "87.2",
+      value: imageStat(
+        imageScoreValues.length
+          ? (
+              imageScoreValues.reduce((s, n) => s + n, 0) /
+              imageScoreValues.length
+            ).toFixed(1)
+          : "--",
+      ),
       icon: <Star size={18} color={"var(--color-warning-500)"} />,
       bg: "#f59e0b22",
       color: "var(--color-warning-500)",
@@ -3484,7 +3578,6 @@ export default function QCPage() {
             gap: "var(--space-4, 16px)",
           }}
         >
-          {/* Stat Cards [v3.0.6.11-96 Wave5A P2] imageQCData 为本地硬编码演示数据 */}
           <div
             style={{
               display: "flex",
@@ -3497,13 +3590,17 @@ export default function QCPage() {
                 fontSize: 11,
                 padding: "2px 8px",
                 borderRadius: 10,
-                background: "var(--color-warning-bg, #fffbeb)",
-                color: "var(--color-warning-600)",
-                border: "1px solid var(--color-warning-300, #fcd34d)",
+                background: qcImageError
+                  ? "var(--color-error-bg, #fef2f2)"
+                  : "var(--color-info-bg, #eff6ff)",
+                color: qcImageError
+                  ? "var(--color-error-600)"
+                  : "var(--color-info-600)",
+                border: "1px solid var(--border-default, #30363d)",
                 fontWeight: 600,
               }}
             >
-              {t("qcPage.demoData")}
+              {qcImageError ?? t("qcPage.apiDataSource")}
             </span>
           </div>
           <div
@@ -3609,13 +3706,15 @@ export default function QCPage() {
                   title: t("qcPage.imageScore"),
                   dataIndex: "score",
                   align: "center",
-                  render: (value: number, img) => (
+                  render: (value: number | string, img) => (
                     <span
                       style={{
                         fontWeight: 800,
                         fontSize: 14,
                         color:
-                          SCORE_COLORS[img.status as keyof typeof SCORE_COLORS],
+                          SCORE_COLORS[
+                            img.status as keyof typeof SCORE_COLORS
+                          ] ?? "var(--text-primary)",
                       }}
                     >
                       {value}
@@ -4309,7 +4408,6 @@ export default function QCPage() {
             gap: "var(--space-4, 16px)",
           }}
         >
-          {/* 抽检统计卡片 [v3.0.6.11-96 Wave5A P2] inspectionStats 为本地硬编码演示数据 */}
           <div
             style={{
               display: "flex",
@@ -4322,13 +4420,20 @@ export default function QCPage() {
                 fontSize: 11,
                 padding: "2px 8px",
                 borderRadius: 10,
-                background: "var(--color-warning-bg, #fffbeb)",
-                color: "var(--color-warning-600)",
-                border: "1px solid var(--color-warning-300, #fcd34d)",
+                background: qcKpiError
+                  ? "var(--color-error-bg, #fef2f2)"
+                  : "var(--color-info-bg, #eff6ff)",
+                color: qcKpiError
+                  ? "var(--color-error-600)"
+                  : "var(--color-info-600)",
+                border: "1px solid var(--border-default, #30363d)",
                 fontWeight: 600,
               }}
             >
-              {t("qcPage.demoData")}
+              {qcKpiError ??
+                (qcKpiDerived
+                  ? t("qcPage.derivedStats")
+                  : t("qcPage.apiDataSource"))}
             </span>
           </div>
           <div
@@ -4341,35 +4446,35 @@ export default function QCPage() {
             {[
               {
                 label: t("qcPage.samplingTotal"),
-                value: inspectionStats.totalInspected,
+                value: qcKpi ? qcKpi.totalInspected : "--",
                 icon: <ClipboardList size={18} color={ACCENT} />,
                 bg: "#3b82f622",
                 color: ACCENT,
               },
               {
                 label: t("qcPage.samplingPassRate"),
-                value: `${inspectionStats.passedRate}%`,
+                value: qcKpi ? `${qcKpi.passedRate}%` : "--",
                 icon: <CheckCircle size={18} color={SUCCESS} />,
                 bg: "#22c55e22",
                 color: SUCCESS,
               },
               {
                 label: t("qcPage.samplingGradeARate"),
-                value: `${inspectionStats.excellentRate}%`,
+                value: qcKpi ? `${qcKpi.excellentRate}%` : "--",
                 icon: <Award size={18} color={"var(--color-warning-500)"} />,
                 bg: "#f59e0b22",
                 color: "var(--color-warning-500)",
               },
               {
                 label: t("qcPage.defectFoundRate"),
-                value: `${inspectionStats.defectRate}%`,
+                value: qcKpi ? `${qcKpi.defectRate}%` : "--",
                 icon: <AlertTriangle size={18} color={WARNING} />,
                 bg: "#f59e0b22",
                 color: WARNING,
               },
               {
                 label: t("qcPage.samplingAvgScore"),
-                value: inspectionStats.avgScore.toFixed(1),
+                value: qcKpi ? qcKpi.avgScore.toFixed(1) : "--",
                 icon: <Star size={18} color={"#8b5cf6"} />,
                 bg: "#8b5cf622",
                 color: "#8b5cf6",

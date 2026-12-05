@@ -111,10 +111,10 @@ describe("DeviceMgmtController (W1-B: dose-tracking + contrast injection)", () =
     expect(adverseEventCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          eventType: "OTHER",
-          severity: "MILD",
+          eventType: "CONTRAST_REACTION",
+          severity: "MINOR",
           patientId: "P001",
-          contrastType: "碘海醇",
+          description: expect.stringContaining("碘海醇"),
         }),
       }),
     );

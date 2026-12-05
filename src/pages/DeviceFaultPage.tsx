@@ -1,7 +1,7 @@
 // @deprecated [v3.0.6.11-103 Wave 10] 重复页面精简合并: 本页已嵌入 DevicePage "设备故障" Tab (src/pages/DevicePage.tsx), 文件保留, 旧路由 /device-fault 已 redirect → /devices。功能未删除, 请勿单独继续扩展本页。
-import { Card, Typography } from "antd";
+import { Card, Typography, message } from "antd";
 // G005 放射科RIS系统 - 设备故障登记页面（故障报修→维修→验收闭环管理）
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   AlertTriangle,
   Wrench,
@@ -637,31 +637,31 @@ export default function DeviceFaultPage() {
   // [v3.0.6.11-96 Wave 3A P1] 主表数据源: apiFaults 优先; 空/失败回退 INITIAL_FAULT_RECORDS
   const [usingFallback, setUsingFallback] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    deviceMgmtApi
-      .listDeviceFaults()
-      .then((res) => {
-        if (cancelled) return;
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          setApiFaults(res.data);
-          setFaultRecords(res.data.map(mapApiFaultToRecord));
-          setUsingFallback(false);
-        } else {
-          setApiFaults([]);
-          setUsingFallback(true);
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error("[F04]", err);
+  const loadFaults = useCallback(async () => {
+    try {
+      const res = await deviceMgmtApi.listDeviceFaults();
+      const raw = res.data as unknown;
+      const items: DeviceFault[] = Array.isArray(raw)
+        ? (raw as DeviceFault[])
+        : (((raw as any)?.items ?? []) as DeviceFault[]);
+      if (res.success && items.length > 0) {
+        setApiFaults(items);
+        setFaultRecords(items.map(mapApiFaultToRecord));
+        setUsingFallback(false);
+      } else {
         setApiFaults([]);
         setUsingFallback(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+      }
+    } catch (err) {
+      console.error("[F04]", err);
+      setApiFaults([]);
+      setUsingFallback(true);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadFaults();
+  }, [loadFaults]);
 
   // 新增故障表单状态
   const [newFault, setNewFault] = useState({
@@ -710,73 +710,61 @@ export default function DeviceFaultPage() {
   };
 
   // 新增故障记录
-  const handleAddFault = () => {
+  const [faultSubmitting, setFaultSubmitting] = useState(false);
+  const handleAddFault = async () => {
     if (!newFault.deviceId || !newFault.description) return;
-    const device = DEVICES.find((d) => d.id === newFault.deviceId);
-    const now = new Date()
-      .toLocaleString("zh-CN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      .replace(/\//g, "-");
-    const newRecord = {
-      id: `F00${faultRecords.length + 1}`,
-      deviceId: newFault.deviceId,
-      deviceName: device?.name || newFault.deviceId,
-      faultTime: now,
-      reporter: "当前用户",
-      faultType: newFault.faultType,
-      description: newFault.description,
-      priority: newFault.priority,
-      status: "待处理",
-      assignEngineer: null,
-      estimatedCost: parseInt(newFault.estimatedCost) || 0,
-      faultSymptoms: newFault.faultSymptoms,
-    };
-    setFaultRecords([newRecord, ...faultRecords]);
-    setShowAddModal(false);
-    setNewFault({
-      deviceId: "",
-      faultType: "硬件故障",
-      description: "",
-      priority: "中",
-      faultSymptoms: "",
-      estimatedCost: "",
-    });
+    setFaultSubmitting(true);
+    try {
+      const severity =
+        newFault.priority === "紧急"
+          ? "CRITICAL"
+          : newFault.priority === "高"
+            ? "HIGH"
+            : newFault.priority === "低"
+              ? "LOW"
+              : "MEDIUM";
+      const res = await deviceMgmtApi.reportDeviceFault({
+        deviceId: newFault.deviceId,
+        description: [
+          newFault.description,
+          newFault.faultType,
+          newFault.faultSymptoms,
+        ]
+          .map((v) => String(v).trim())
+          .filter(Boolean)
+          .join("; "),
+        severity,
+        reportedBy: "当前用户",
+      });
+      if (!res.success) {
+        throw new Error(res.error?.message ?? t("deviceFault.submitFailed"));
+      }
+      await loadFaults();
+      message.success(t("deviceFault.submitSuccess"));
+      setShowAddModal(false);
+      setNewFault({
+        deviceId: "",
+        faultType: "硬件故障",
+        description: "",
+        priority: "中",
+        faultSymptoms: "",
+        estimatedCost: "",
+      });
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("deviceFault.submitFailed"));
+    } finally {
+      setFaultSubmitting(false);
+    }
   };
 
   // 验收操作
-  const handleAccept = (id: string) => {
-    setFaultRecords((records) =>
-      records.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: "已完成",
-              acceptanceTime: new Date().toLocaleString("zh-CN"),
-            }
-          : r,
-      ),
-    );
+  const handleAccept = (_id: string) => {
+    message.warning(t("deviceFault.statusUpdateUnsupported"));
   };
 
   // 分配工程师
-  const handleAssign = (id: string, engineer: string) => {
-    setFaultRecords((records) =>
-      records.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              assignEngineer: engineer,
-              status: r.status === "待处理" ? "维修中" : r.status,
-              repairStartTime: new Date().toLocaleString("zh-CN"),
-            }
-          : r,
-      ),
-    );
+  const handleAssign = (_id: string, _engineer: string) => {
+    message.warning(t("deviceFault.statusUpdateUnsupported"));
   };
 
   // 打开详情
@@ -1132,6 +1120,8 @@ export default function DeviceFaultPage() {
                       </button>
                       {record.status === "待验收" && (
                         <button
+                          disabled
+                          title={t("deviceFault.statusUpdateUnsupported")}
                           onClick={() => handleAccept(record.id)}
                           style={{
                             padding: "4px 10px",
@@ -1140,7 +1130,7 @@ export default function DeviceFaultPage() {
                             background: C.success,
                             fontSize: 12,
                             color: "#fff",
-                            cursor: "pointer",
+                            cursor: "not-allowed",
                           }}
                         >
                           {t("deviceFault.accept")}
@@ -1279,10 +1269,11 @@ export default function DeviceFaultPage() {
                     {record.status === "待处理" && (
                       <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
                         <AppSelectField
+                          disabled
                           onChange={(v) =>
                             handleAssign(record.id, String(v ?? ""))
                           }
-                          placeholder={t("deviceFault.selectEngineer")}
+                          placeholder={t("deviceFault.statusUpdateUnsupported")}
                           style={{
                             flex: 1,
                             padding: "6px 8px",
@@ -1488,6 +1479,8 @@ export default function DeviceFaultPage() {
                         </div>
                       </div>
                       <button
+                        disabled
+                        title={t("deviceFault.statusUpdateUnsupported")}
                         onClick={() => handleAccept(record.id)}
                         style={{
                           padding: "6px 12px",
@@ -1497,7 +1490,7 @@ export default function DeviceFaultPage() {
                           color: "#fff",
                           fontSize: 12,
                           fontWeight: 600,
-                          cursor: "pointer",
+                          cursor: "not-allowed",
                           whiteSpace: "nowrap",
                         }}
                       >
@@ -2163,7 +2156,8 @@ export default function DeviceFaultPage() {
                 {t("deviceFault.cancel")}
               </button>
               <button
-                onClick={handleAddFault}
+                onClick={() => void handleAddFault()}
+                disabled={faultSubmitting}
                 style={{
                   padding: "8px 20px",
                   borderRadius: 8,
@@ -2172,7 +2166,7 @@ export default function DeviceFaultPage() {
                   color: "#fff",
                   fontSize: 12,
                   fontWeight: 600,
-                  cursor: "pointer",
+                  cursor: faultSubmitting ? "wait" : "pointer",
                   display: "flex",
                   alignItems: "center",
                   gap: "var(--space-1, 4px)",
@@ -2596,6 +2590,8 @@ export default function DeviceFaultPage() {
                 }}
               >
                 <button
+                  disabled
+                  title={t("deviceFault.statusUpdateUnsupported")}
                   onClick={() => {
                     handleAccept(selectedRecord.id);
                     setShowDetailModal(false);
@@ -2608,7 +2604,7 @@ export default function DeviceFaultPage() {
                     color: "#fff",
                     fontSize: 12,
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: "not-allowed",
                   }}
                 >
                   {t("deviceFault.confirmAccept")}

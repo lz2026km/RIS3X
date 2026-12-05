@@ -3,7 +3,7 @@
  * Phase T2-W4: ProTable / Statistic / Descriptions / Tabs / Collapse
  */
 
-import { useDebounce } from '@utils/performance';
+import { useDebounce } from "@utils/performance";
 import {
   Table,
   Button,
@@ -17,14 +17,25 @@ import {
   Empty,
   type TableProps,
   type TablePaginationConfig,
-} from 'antd';
-import type { ColumnType } from 'antd/es/table';
-import { useState, useMemo, useEffect, useRef, type ReactNode, type ComponentType, type ComponentProps } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Inbox, Search, RefreshCw, Download } from 'lucide-react'
-import { useTableColumnConfig } from './useTableColumnConfig';
-import { applyDefaultEllipsis, normalizeColumnWidths } from '../common/DataTable';
-import '../../styles/data-table.css';
+} from "antd";
+import type { ColumnType } from "antd/es/table";
+import {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type ComponentType,
+  type ComponentProps,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { Inbox, Search, RefreshCw, Download } from "lucide-react";
+import { useTableColumnConfig } from "./useTableColumnConfig";
+import {
+  applyDefaultEllipsis,
+  normalizeColumnWidths,
+} from "../common/DataTable";
+import "../../styles/data-table.css";
 
 // antd Statistic 类型未声明 children, 但运行时支持 (趋势区); 放宽类型以保留原渲染
 const StatisticWithChildren = AntStatistic as unknown as ComponentType<
@@ -35,17 +46,19 @@ const StatisticWithChildren = AntStatistic as unknown as ComponentType<
 export const DEFAULT_TABLE_PAGE_SIZE = 20;
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 
-export interface ProTableProps<T extends object = Record<string, unknown>> extends Omit<TableProps<T>, 'dataSource' | 'columns' | 'rowKey'> {
+export interface ProTableProps<
+  T extends object = Record<string, unknown>,
+> extends Omit<TableProps<T>, "dataSource" | "columns" | "rowKey"> {
   dataSource: T[];
   columns: ProColumn<T>[];
-  rowKey: TableProps<T>['rowKey'];
+  rowKey: TableProps<T>["rowKey"];
   searchFields?: (keyof T)[];
   searchPlaceholder?: string;
   showToolbar?: boolean;
   onExport?: (data: T[]) => void;
   onRefresh?: () => void;
   pageSize?: number;
-  rowSelection?: TableProps<T>['rowSelection'];
+  rowSelection?: TableProps<T>["rowSelection"];
   /** [W14-UX] 启用列显隐/排序 + 保存视图 (需提供稳定 storageKey) */
   columnConfigKey?: string;
   /** [W14-UX] 保存视图时读取当前 filter/sort 状态 */
@@ -65,36 +78,42 @@ export interface ProColumn<T extends object = Record<string, unknown>> {
   width?: number | string;
   /** [v3.0.6.15-5] 列 className; 含 dt-wrap 表示该列允许多行换行 */
   className?: string;
-  fixed?: 'left' | 'right';
-  sorter?: ColumnType<T>['sorter'];
-  sortOrder?: ColumnType<T>['sortOrder'];
-  defaultSortOrder?: ColumnType<T>['defaultSortOrder'];
-  filters?: ColumnType<T>['filters'];
-  onFilter?: ColumnType<T>['onFilter'];
+  fixed?: "left" | "right";
+  sorter?: ColumnType<T>["sorter"];
+  sortOrder?: ColumnType<T>["sortOrder"];
+  defaultSortOrder?: ColumnType<T>["defaultSortOrder"];
+  filters?: ColumnType<T>["filters"];
+  onFilter?: ColumnType<T>["onFilter"];
   filterMultiple?: boolean;
-  filteredValue?: ColumnType<T>['filteredValue'];
-  defaultFilteredValue?: ColumnType<T>['defaultFilteredValue'];
+  filteredValue?: ColumnType<T>["filteredValue"];
+  defaultFilteredValue?: ColumnType<T>["defaultFilteredValue"];
   render?: (value: unknown, record: T, index: number) => ReactNode;
-  align?: 'left' | 'center' | 'right';
+  align?: "left" | "center" | "right";
   ellipsis?: boolean;
   searchable?: boolean;
   hidden?: boolean;
 }
 
-function getColumnValue<T extends object>(row: T, field: keyof T | string | readonly string[]): unknown {
-  const path = Array.isArray(field) ? field : String(field).split('.');
-  return path.reduce<unknown>((value, key) =>
-    value && typeof value === 'object'
-      ? (value as Record<string, unknown>)[key]
-      : undefined, row);
+function getColumnValue<T extends object>(
+  row: T,
+  field: keyof T | string | readonly string[],
+): unknown {
+  const path = Array.isArray(field) ? field : String(field).split(".");
+  return path.reduce<unknown>(
+    (value, key) =>
+      value && typeof value === "object"
+        ? (value as Record<string, unknown>)[key]
+        : undefined,
+    row,
+  );
 }
 
 function isActionColumn<T extends object>(column: ProColumn<T>): boolean {
   const dataIndex = Array.isArray(column.dataIndex)
     ? column.dataIndex[column.dataIndex.length - 1]
     : column.dataIndex;
-  const key = String(column.key ?? dataIndex ?? '').toLowerCase();
-  return ['action', 'actions', 'operation', 'operations', '操作'].includes(key);
+  const key = String(column.key ?? dataIndex ?? "").toLowerCase();
+  return ["action", "actions", "operation", "operations", "操作"].includes(key);
 }
 
 export function ProTable<T extends object = Record<string, unknown>>({
@@ -116,18 +135,24 @@ export function ProTable<T extends object = Record<string, unknown>>({
   pagination: paginationProp,
   locale,
   scroll,
-  size = 'small',
+  size = "small",
   ...restProps
 }: ProTableProps<T>) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
 
   // [W14-UX] 列配置 + 保存视图 (可选)
   const columnConfig = useTableColumnConfig<ProColumn<T>>({
     columns,
-    storageKey: columnConfigKey ?? '__protable_default__',
-    getKey: (col, i) => String(col.key ?? (Array.isArray(col.dataIndex) ? col.dataIndex.join('.') : col.dataIndex ?? `__col_${i}`)),
+    storageKey: columnConfigKey ?? "__protable_default__",
+    getKey: (col, i) =>
+      String(
+        col.key ??
+          (Array.isArray(col.dataIndex)
+            ? col.dataIndex.join(".")
+            : (col.dataIndex ?? `__col_${i}`)),
+      ),
     getViewState,
     applyViewState,
   });
@@ -137,31 +162,41 @@ export function ProTable<T extends object = Record<string, unknown>>({
   const filteredData = useMemo(() => {
     if (!debouncedSearch.trim()) return dataSource;
     const q = debouncedSearch.toLowerCase();
-    const fields = (searchFields ?? columns
-      .filter((c) => c.searchable && c.dataIndex && !Array.isArray(c.dataIndex))
-      .map((c) => c.dataIndex as keyof T));
+    const fields =
+      searchFields ??
+      columns
+        .filter(
+          (c) => c.searchable && c.dataIndex && !Array.isArray(c.dataIndex),
+        )
+        .map((c) => c.dataIndex as keyof T);
     if (fields.length === 0) {
       return dataSource.filter((row) =>
-        Object.values(row).some((value) =>
-          typeof value === 'string' && value.toLowerCase().includes(q)
-        )
+        Object.values(row).some(
+          (value) =>
+            typeof value === "string" && value.toLowerCase().includes(q),
+        ),
       );
     }
     return dataSource.filter((row) =>
       fields.some((field) => {
         const value = getColumnValue(row, field);
-        return String(value ?? '').toLowerCase().includes(q);
-      })
+        return String(value ?? "")
+          .toLowerCase()
+          .includes(q);
+      }),
     );
   }, [dataSource, debouncedSearch, columns, searchFields]);
 
   const visibleColumns = useMemo(
-    () => baseColumns
-      .filter((column) => !column.hidden)
-      .map((column) => isActionColumn(column) && !column.fixed
-        ? { ...column, fixed: 'right' as const }
-        : column),
-    [baseColumns]
+    () =>
+      baseColumns
+        .filter((column) => !column.hidden)
+        .map((column) =>
+          isActionColumn(column) && !column.fixed
+            ? { ...column, fixed: "right" as const }
+            : column,
+        ),
+    [baseColumns],
   );
 
   // [v3.0.6.16-0] 与 DataTable 保持一致: ResizeObserver 实测容器宽度 (T5)
@@ -169,7 +204,7 @@ export function ProTable<T extends object = Record<string, unknown>>({
   const [measuredWidth, setMeasuredWidth] = useState(0);
   useEffect(() => {
     const el = wrapRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const w = Math.round(el.getBoundingClientRect().width);
       if (w > 0) setMeasuredWidth(w);
@@ -190,51 +225,68 @@ export function ProTable<T extends object = Record<string, unknown>>({
     () => applyDefaultEllipsis(normalized.columns as never, true),
     [normalized.columns],
   );
-  // [v3.0.6.16-0] T1 修复: 无条件覆盖 scroll.x (含调用方传的字面量数字),
-  // 否则 table-layout:fixed 会把列按比例压缩到远小于归一宽度。
+  // [v3.0.6.16-6] 归一列宽只在超出实测容器 (或调用方显式要求 max-content) 时写 x;
+  // 调用方显式给的字面量 x 保持原样, 放得下时不写 x, 避免窄卡出现横向滚动条。
   const resolvedScroll = useMemo(() => {
-    const next = { ...scroll } as NonNullable<TableProps<T>['scroll']>;
-    if (normalized.totalWidth > 0) {
-      const extra = (rowSelection ? 48 : 0) + (restProps.expandable ? 48 : 0);
-      next.x = normalized.totalWidth + extra;
+    const next = { ...scroll } as NonNullable<TableProps<T>["scroll"]>;
+    const extra = (rowSelection ? 48 : 0) + (restProps.expandable ? 48 : 0);
+    const total = normalized.totalWidth > 0 ? normalized.totalWidth + extra : 0;
+    if (total > 0 && (next.x === undefined || next.x === "max-content")) {
+      if (next.x === "max-content" || total > effectiveLayoutWidth) {
+        next.x = total;
+      }
     }
     return next;
-  }, [scroll, normalized.totalWidth, rowSelection, restProps.expandable]);
+  }, [
+    scroll,
+    normalized.totalWidth,
+    rowSelection,
+    restProps.expandable,
+    effectiveLayoutWidth,
+  ]);
+
+  // [v3.0.6.16-6] 固定高度表格把高度让给表体, 自动收起搜索/导出工具栏。
+  const effectiveShowToolbar = showToolbar && scroll?.y === undefined;
 
   const pagination = useMemo<TablePaginationConfig | false>(() => {
     if (paginationProp === false) return false;
     return {
       pageSize,
       showSizeChanger: false,
-      showTotal: (total) => `${t('common.total')} ${total} ${t('common.records')}`,
+      showTotal: (total) =>
+        `${t("common.total")} ${total} ${t("common.records")}`,
       pageSizeOptions: [...TABLE_PAGE_SIZE_OPTIONS],
       ...paginationProp,
     };
   }, [pageSize, paginationProp, t]);
 
   return (
-      <div ref={wrapRef} className="data-table pro-table" style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)' }}>
-      {showToolbar && (
+    <div
+      ref={wrapRef}
+      className="data-table pro-table"
+      style={{ background: "var(--bg-card)", borderRadius: "var(--radius-lg)" }}
+    >
+      {effectiveShowToolbar && (
         <div
           style={{
-            display: 'flex',
-            gap: 'var(--space-2, 8px)',
+            display: "flex",
+            gap: "var(--space-2, 8px)",
             // [v3.0.6.15-5] 与 DataTable 工具栏一致 (原为 16px, 偏高)
-            padding: '8px 12px',
-            borderBottom: '1px solid var(--border-subtle)',
-            alignItems: 'center',
-            flexWrap: 'wrap',
+            padding: "8px 12px",
+            borderBottom: "1px solid var(--border-subtle)",
+            alignItems: "center",
+            flexWrap: "wrap",
           }}
         >
           <Input
             prefix={<Search />}
-            placeholder={searchPlaceholder ?? t('common.search')}
+            placeholder={searchPlaceholder ?? t("common.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             allowClear
             size="small"
             style={{ width: 220 }}
-            aria-label={t('common.search')}
+            aria-label={t("common.search")}
           />
           <div style={{ flex: 1 }} />
           {toolbarExtra}
@@ -244,9 +296,9 @@ export function ProTable<T extends object = Record<string, unknown>>({
               size="small"
               onClick={onRefresh}
               icon={<RefreshCw />}
-              aria-label={t('common.refresh')}
+              aria-label={t("common.refresh")}
             >
-              {t('common.refresh')}
+              {t("common.refresh")}
             </Button>
           )}
           {onExport && filteredData.length > 0 && (
@@ -254,9 +306,9 @@ export function ProTable<T extends object = Record<string, unknown>>({
               size="small"
               onClick={() => onExport(filteredData)}
               icon={<Download />}
-              aria-label={t('common.export')}
+              aria-label={t("common.export")}
             >
-              {t('common.export')}
+              {t("common.export")}
             </Button>
           )}
         </div>
@@ -273,8 +325,16 @@ export function ProTable<T extends object = Record<string, unknown>>({
         tableLayout="fixed"
         size={size}
         // [v3.0.6.15-5] 斑马纹与 DataTable 对齐 (此前 ProTable 缺失, 同页两表风格不一)
-        rowClassName={(_r, i) => (i % 2 === 1 ? 'dt-zebra' : '')}
-        locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t('common.noData')} />, ...locale }}
+        rowClassName={(_r, i) => (i % 2 === 1 ? "dt-zebra" : "")}
+        locale={{
+          emptyText: (
+            <Empty
+              image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+              description={t("common.noData")}
+            />
+          ),
+          ...locale,
+        }}
       />
     </div>
   );
@@ -309,25 +369,31 @@ export function AppStatistic({
 }: AppStatisticProps) {
   return (
     <StatisticWithChildren
-      title={
-        <span style={{ color: 'var(--color-gray-600)' }}>{title}</span>
-      }
+      title={<span style={{ color: "var(--color-gray-600)" }}>{title}</span>}
       value={value}
       precision={precision}
       prefix={prefix}
       suffix={suffix}
       loading={loading}
-      styles={{ content: {  color: color ?? 'var(--color-gray-900)', fontSize: 30, fontWeight: 600  } }}
+      styles={{
+        content: {
+          color: color ?? "var(--color-gray-900)",
+          fontSize: 30,
+          fontWeight: 600,
+        },
+      }}
     >
       {trend && (
         <div
           style={{
             fontSize: 12,
-            color: trend.positive ? 'var(--color-success-600)' : 'var(--color-error-600)',
-            marginTop: 'var(--space-1, 4px)',
+            color: trend.positive
+              ? "var(--color-success-600)"
+              : "var(--color-error-600)",
+            marginTop: "var(--space-1, 4px)",
           }}
         >
-          {trend.positive ? '↑' : '↓'} {Math.abs(trend.value)}% 较上期
+          {trend.positive ? "↑" : "↓"} {Math.abs(trend.value)}% 较上期
         </div>
       )}
     </StatisticWithChildren>
@@ -345,7 +411,7 @@ export interface AppDescriptionsProps {
   }>;
   column?: number;
   bordered?: boolean;
-  size?: 'default' | 'middle' | 'small';
+  size?: "default" | "middle" | "small";
 }
 
 export function AppDescriptions({
@@ -353,7 +419,7 @@ export function AppDescriptions({
   items,
   column = 2,
   bordered = true,
-  size = 'default',
+  size = "default",
 }: AppDescriptionsProps) {
   return (
     <Descriptions
@@ -381,9 +447,9 @@ export interface AppTabsProps {
   }>;
   defaultActiveKey?: string;
   onChange?: (key: string) => void;
-  type?: 'line' | 'card' | 'editable-card';
-  size?: 'default' | 'small' | 'large';
-  position?: 'top' | 'right' | 'bottom' | 'left';
+  type?: "line" | "card" | "editable-card";
+  size?: "default" | "small" | "large";
+  position?: "top" | "right" | "bottom" | "left";
   tabBarExtraContent?: ReactNode;
 }
 
@@ -391,9 +457,9 @@ export function AppTabs({
   items,
   defaultActiveKey,
   onChange,
-  type = 'line',
-  size = 'default',
-  position = 'top',
+  type = "line",
+  size = "default",
+  position = "top",
   tabBarExtraContent,
 }: AppTabsProps) {
   return (
@@ -407,7 +473,7 @@ export function AppTabs({
       defaultActiveKey={defaultActiveKey}
       onChange={onChange}
       type={type}
-      size={size as unknown as ComponentProps<typeof Tabs>['size']}
+      size={size as unknown as ComponentProps<typeof Tabs>["size"]}
       tabPosition={position}
       tabBarExtraContent={tabBarExtraContent}
     />
@@ -494,29 +560,31 @@ export function PageContainer({
   return (
     <div
       style={{
-        background: noBackground ? 'transparent' : 'var(--content-bg, var(--color-gray-50))',
-        minHeight: '100%',
-        padding: noPadding ? 0 : 'var(--space-6)',
+        background: noBackground
+          ? "transparent"
+          : "var(--content-bg, var(--color-gray-50))",
+        minHeight: "100%",
+        padding: noPadding ? 0 : "var(--space-6)",
       }}
     >
       {(title || extra) && (
         <header
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 'var(--space-6, 24px)',
-            flexWrap: 'wrap',
-            gap: 'var(--space-3, 12px)',
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "var(--space-6, 24px)",
+            flexWrap: "wrap",
+            gap: "var(--space-3, 12px)",
           }}
         >
           {breadcrumb}
           {title && (
             <h1
               style={{
-                fontSize: 'var(--font-size-3xl)',
+                fontSize: "var(--font-size-3xl)",
                 fontWeight: 700,
-                color: 'var(--content-fg, var(--color-gray-900))',
+                color: "var(--content-fg, var(--color-gray-900))",
                 margin: 0,
               }}
             >

@@ -434,7 +434,7 @@ export const IHEXDSRegistry: React.FC<Props> = ({
                         rowKey="entryUUID"
                         dataSource={selected.documentEntries}
                         pagination={false}
-                        scroll={{ x: "max-content", y: 200 }}
+                        scroll={{ x: "max-content", y: "min(25vh,200px)" }}
                         columns={[
                           {
                             title: "Title",

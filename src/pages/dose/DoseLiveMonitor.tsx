@@ -995,7 +995,7 @@ export default function DoseLiveMonitor() {
                 dataSource={cumulative.exams}
                 columns={doseColumns}
                 showPagination={false}
-                scroll={{ x: "max-content", y: 280 }}
+                scroll={{ x: "max-content", y: "min(35vh,280px)" }}
               />
             ) : (
               <div

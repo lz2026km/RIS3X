@@ -30,8 +30,19 @@ import {
   Avatar,
 } from "antd";
 import {
-  Users, CheckCircle2, XCircle, RefreshCw, FileText, Plus,
-  Scale, MessageSquareQuote, BadgeCheck, Vote, Landmark, ShieldCheck, Eye,
+  Users,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+  FileText,
+  Plus,
+  Scale,
+  MessageSquareQuote,
+  BadgeCheck,
+  Vote,
+  Landmark,
+  ShieldCheck,
+  Eye,
 } from "lucide-react";
 import {
   consultationApi,
@@ -57,9 +68,12 @@ const STATUS_META: Record<string, { color: string }> = {
 };
 
 const statusLabel = (v: string): string =>
-  v === "voting" ? t("committeeRoom.statusVoting")
-    : v === "resolved" ? t("committeeRoom.statusResolved")
-      : v === "cancelled" ? t("committeeRoom.statusCancelled")
+  v === "voting"
+    ? t("committeeRoom.statusVoting")
+    : v === "resolved"
+      ? t("committeeRoom.statusResolved")
+      : v === "cancelled"
+        ? t("committeeRoom.statusCancelled")
         : v;
 
 const CommitteeRoomPage: React.FC = () => {
@@ -144,7 +158,11 @@ const CommitteeRoomPage: React.FC = () => {
 
   // ================= 新建委员会会诊 =================
   const openCreate = () => {
-    createForm.setFieldsValue({ reportId: reportIdParam ?? "", title: "", members: [] });
+    createForm.setFieldsValue({
+      reportId: reportIdParam ?? "",
+      title: "",
+      members: [],
+    });
     setCreateOpen(true);
   };
 
@@ -230,7 +248,11 @@ const CommitteeRoomPage: React.FC = () => {
         appendToReport,
       });
       if (res.success && res.data) {
-        message.success(appendToReport ? t("committeeRoom.resolutionAppended") : t("committeeRoom.resolutionGenerated"));
+        message.success(
+          appendToReport
+            ? t("committeeRoom.resolutionAppended")
+            : t("committeeRoom.resolutionGenerated"),
+        );
         setResolutionOpen(false);
         if (selectedId) void loadDetail(selectedId);
         void loadList();
@@ -259,7 +281,12 @@ const CommitteeRoomPage: React.FC = () => {
         </Space>
       ),
     },
-    { title: t("committeeRoom.colReport"), dataIndex: "reportId", key: "reportId", render: (v: string) => <Tag color="blue">{v}</Tag> },
+    {
+      title: t("committeeRoom.colReport"),
+      dataIndex: "reportId",
+      key: "reportId",
+      render: (v: string) => <Tag color="blue">{v}</Tag>,
+    },
     {
       title: t("committeeRoom.colMembers"),
       key: "members",
@@ -267,7 +294,9 @@ const CommitteeRoomPage: React.FC = () => {
         <Avatar.Group size="small" max={{ count: 4 }}>
           {r.members.map((m) => (
             <Tooltip key={m.memberId} title={m.name}>
-              <Avatar style={{ background: "var(--color-primary-800)" }}>{m.name.slice(0, 1)}</Avatar>
+              <Avatar style={{ background: "var(--color-primary-800)" }}>
+                {m.name.slice(0, 1)}
+              </Avatar>
             </Tooltip>
           ))}
         </Avatar.Group>
@@ -277,13 +306,15 @@ const CommitteeRoomPage: React.FC = () => {
       title: t("committeeRoom.colStatus"),
       dataIndex: "status",
       key: "status",
-      render: (v: string) => <Tag color={STATUS_META[v]?.color ?? "default"}>{statusLabel(v)}</Tag>,
+      render: (v: string) => (
+        <Tag color={STATUS_META[v]?.color ?? "default"}>{statusLabel(v)}</Tag>
+      ),
     },
     {
       title: t("committeeRoom.colMeta"),
       key: "meta",
       render: (_: unknown, r: CommitteeDto) => (
-        <div style={{ fontSize: 12, color: 'var(--text-muted, #64748b)' }}>
+        <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
           <div>{r.createdBy}</div>
           <div>{new Date(r.createdAt).toLocaleString()}</div>
         </div>
@@ -294,8 +325,14 @@ const CommitteeRoomPage: React.FC = () => {
       key: "action",
       width: 90,
       render: (_: unknown, r: CommitteeDto) => (
-        <Button size="small" type={selectedId === r.id ? "primary" : "default"} onClick={() => selectCommittee(r.id)}>
-          {selectedId === r.id ? t("committeeRoom.viewing") : t("committeeRoom.viewBtn")}
+        <Button
+          size="small"
+          type={selectedId === r.id ? "primary" : "default"}
+          onClick={() => selectCommittee(r.id)}
+        >
+          {selectedId === r.id
+            ? t("committeeRoom.viewing")
+            : t("committeeRoom.viewBtn")}
         </Button>
       ),
     },
@@ -304,24 +341,58 @@ const CommitteeRoomPage: React.FC = () => {
   const memberCards = useMemo(() => detail?.members ?? [], [detail]);
 
   return (
-    <div data-testid="committee-room-page" role="region" aria-label={t("committeeRoom.pageTitle")} style={{ padding: 'var(--space-4, 16px)' }}>
+    <div
+      data-testid="committee-room-page"
+      role="region"
+      aria-label={t("committeeRoom.pageTitle")}
+      style={{ padding: "var(--space-4, 16px)" }}
+    >
       <style>{`@keyframes cmtBreath { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }`}</style>
 
       {/* ============ 顶栏 ============ */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 'var(--space-2, 8px)', marginBottom: 'var(--space-3, 12px)' }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-3, 12px)",
+        }}
+      >
         <Space size={10}>
           <Landmark size={20} color="#7c3aed" />
-          <strong style={{ fontSize: 16 }}>{t("committeeRoom.pageTitle")}</strong>
+          <strong style={{ fontSize: 16 }}>
+            {t("committeeRoom.pageTitle")}
+          </strong>
           <Tag color="purple">{t("committeeRoom.multiDoctor")}</Tag>
-          <Tag color={source === "api" ? "green" : "orange"} title={t("committeeRoom.dataSource")}>
-            {source === "api" ? t("committeeRoom.liveData") : t("committeeRoom.demoFallback")}
+          <Tag
+            color={source === "api" ? "green" : "orange"}
+            title={t("committeeRoom.dataSource")}
+          >
+            {source === "api"
+              ? t("committeeRoom.liveData")
+              : t("committeeRoom.demoFallback")}
           </Tag>
         </Space>
         <Space>
-          <Button size="small" icon={<RefreshCw size={12} />} onClick={() => { void loadList(); if (selectedId) void loadDetail(selectedId); }}>
+          <Button
+            size="small"
+            icon={<RefreshCw size={12} />}
+            onClick={() => {
+              void loadList();
+              if (selectedId) void loadDetail(selectedId);
+            }}
+          >
             {t("committeeRoom.refresh")}
           </Button>
-          <Button size="small" type="primary" icon={<Plus size={12} />} onClick={openCreate} data-testid="committee-create">
+          <Button
+            size="small"
+            type="primary"
+            icon={<Plus size={12} />}
+            onClick={openCreate}
+            data-testid="committee-create"
+          >
             {t("committeeRoom.startCommittee")}
           </Button>
         </Space>
@@ -332,7 +403,7 @@ const CommitteeRoomPage: React.FC = () => {
         showIcon
         icon={<Scale size={14} />}
         message={t("committeeRoom.infoMessage")}
-        style={{ marginBottom: 'var(--space-3, 12px)' }}
+        style={{ marginBottom: "var(--space-3, 12px)" }}
       />
 
       <Row gutter={12}>
@@ -340,9 +411,19 @@ const CommitteeRoomPage: React.FC = () => {
         <Col xs={24} lg={10} xl={9}>
           <Card
             size="small"
-            title={<Space><Users size={14} color="#7c3aed" />{t("committeeRoom.listTitle")}<Tag color="purple">{committees.length}</Tag></Space>}
+            title={
+              <Space>
+                <Users size={14} color="#7c3aed" />
+                {t("committeeRoom.listTitle")}
+                <Tag color="purple">{committees.length}</Tag>
+              </Space>
+            }
             extra={
-              reportIdParam ? <Tag color="blue" icon={<Eye size={10} />}>reportId={reportIdParam}</Tag> : undefined
+              reportIdParam ? (
+                <Tag color="blue" icon={<Eye size={10} />}>
+                  reportId={reportIdParam}
+                </Tag>
+              ) : undefined
             }
           >
             <DataTable
@@ -351,9 +432,18 @@ const CommitteeRoomPage: React.FC = () => {
               dataSource={committees}
               columns={columns}
               pagination={false}
-              scroll={{ y: 460 }}
-              locale={{ emptyText: <Empty image={<Users size={48} style={{ opacity: 0.35 }} />} description={t("committeeRoom.noCommittees")} /> }}
-              onRow={(r) => ({ onClick: () => selectCommittee(r.id), style: { cursor: "pointer" } })}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Users size={48} style={{ opacity: 0.35 }} />}
+                    description={t("committeeRoom.noCommittees")}
+                  />
+                ),
+              }}
+              onRow={(r) => ({
+                onClick: () => selectCommittee(r.id),
+                style: { cursor: "pointer" },
+              })}
             />
           </Card>
         </Col>
@@ -365,12 +455,26 @@ const CommitteeRoomPage: React.FC = () => {
               <Empty
                 image={<Landmark size={64} style={{ opacity: 0.25 }} />}
                 description={
-                  <div style={{ fontSize: 12, color: 'var(--text-muted, #64748b)' }}>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-muted, #64748b)",
+                    }}
+                  >
                     {t("committeeRoom.selectHint")}
                     {reportIdParam && (
-                      <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12 }}>
-                        {t("committeeRoom.carryReport")} <Tag color="blue">{reportIdParam}</Tag>, {t("committeeRoom.canStart")}
-                        <Button size="small" type="link" onClick={openCreate}>{t("committeeRoom.startCommittee")}</Button>
+                      <div
+                        style={{
+                          marginTop: "var(--space-2, 8px)",
+                          fontSize: 12,
+                        }}
+                      >
+                        {t("committeeRoom.carryReport")}{" "}
+                        <Tag color="blue">{reportIdParam}</Tag>,{" "}
+                        {t("committeeRoom.canStart")}
+                        <Button size="small" type="link" onClick={openCreate}>
+                          {t("committeeRoom.startCommittee")}
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -378,7 +482,15 @@ const CommitteeRoomPage: React.FC = () => {
               />
             </Card>
           ) : detailLoading ? (
-            <Card size="small" style={{ minHeight: 520, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Card
+              size="small"
+              style={{
+                minHeight: 520,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Spin /> {t("committeeRoom.loadingDetail")}
             </Card>
           ) : detail ? (
@@ -388,16 +500,32 @@ const CommitteeRoomPage: React.FC = () => {
                 <Space wrap>
                   <Landmark size={14} color="#7c3aed" />
                   <span>{detail.title}</span>
-                  <Tag color={STATUS_META[detail.status]?.color ?? "default"}>{statusLabel(detail.status)}</Tag>
+                  <Tag color={STATUS_META[detail.status]?.color ?? "default"}>
+                    {statusLabel(detail.status)}
+                  </Tag>
                   <Tag color="blue">{detail.reportId}</Tag>
-                  {detail.resolution?.appendedToReport && <Tag color="green">{t("committeeRoom.appendedReport")}</Tag>}
+                  {detail.resolution?.appendedToReport && (
+                    <Tag color="green">{t("committeeRoom.appendedReport")}</Tag>
+                  )}
                 </Space>
               }
               extra={
                 <Space>
-                  <Button size="small" icon={<RefreshCw size={11} />} onClick={() => selectedId && void loadDetail(selectedId)}>{t("committeeRoom.refresh")}</Button>
+                  <Button
+                    size="small"
+                    icon={<RefreshCw size={11} />}
+                    onClick={() => selectedId && void loadDetail(selectedId)}
+                  >
+                    {t("committeeRoom.refresh")}
+                  </Button>
                   {detail.status === "voting" && (
-                    <Button size="small" type="primary" icon={<BadgeCheck size={12} />} onClick={openResolution} data-testid="committee-resolve">
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<BadgeCheck size={12} />}
+                      onClick={openResolution}
+                      data-testid="committee-resolve"
+                    >
                       {t("committeeRoom.generateResolution")}
                     </Button>
                   )}
@@ -406,40 +534,100 @@ const CommitteeRoomPage: React.FC = () => {
             >
               {/* 汇总 */}
               {summary && (
-                <Row gutter={12} style={{ marginBottom: 'var(--space-3, 12px)' }}>
-                  <Col span={4}><Statistic title={t("committeeRoom.statMembers")} value={summary.totalMembers} prefix={<Users size={13} />} /></Col>
-                  <Col span={5}><Statistic title={t("committeeRoom.statVoted")} value={summary.votedCount} prefix={<Vote size={13} />} valueStyle={{ color: summary.votedCount === summary.totalMembers ? "#10b981" : "var(--color-warning-500)" }} /></Col>
-                  <Col span={5}><Statistic title={t("committeeRoom.statAgree")} value={summary.agreeCount} prefix={<CheckCircle2 size={13} />} valueStyle={{ color: "#10b981" }} /></Col>
-                  <Col span={5}><Statistic title={t("committeeRoom.statDisagree")} value={summary.disagreeCount} prefix={<XCircle size={13} />} valueStyle={{ color: "var(--color-error-600)" }} /></Col>
+                <Row
+                  gutter={12}
+                  style={{ marginBottom: "var(--space-3, 12px)" }}
+                >
+                  <Col span={4}>
+                    <Statistic
+                      title={t("committeeRoom.statMembers")}
+                      value={summary.totalMembers}
+                      prefix={<Users size={13} />}
+                    />
+                  </Col>
+                  <Col span={5}>
+                    <Statistic
+                      title={t("committeeRoom.statVoted")}
+                      value={summary.votedCount}
+                      prefix={<Vote size={13} />}
+                      valueStyle={{
+                        color:
+                          summary.votedCount === summary.totalMembers
+                            ? "#10b981"
+                            : "var(--color-warning-500)",
+                      }}
+                    />
+                  </Col>
+                  <Col span={5}>
+                    <Statistic
+                      title={t("committeeRoom.statAgree")}
+                      value={summary.agreeCount}
+                      prefix={<CheckCircle2 size={13} />}
+                      valueStyle={{ color: "#10b981" }}
+                    />
+                  </Col>
+                  <Col span={5}>
+                    <Statistic
+                      title={t("committeeRoom.statDisagree")}
+                      value={summary.disagreeCount}
+                      prefix={<XCircle size={13} />}
+                      valueStyle={{ color: "var(--color-error-600)" }}
+                    />
+                  </Col>
                   <Col span={5}>
                     <Statistic
                       title={t("committeeRoom.statAgreeRate")}
                       value={summary.agreeRate}
                       suffix="%"
                       prefix={<ShieldCheck size={13} />}
-                      valueStyle={{ color: summary.agreeRate >= 67 ? "#10b981" : "var(--color-warning-500)" }}
+                      valueStyle={{
+                        color:
+                          summary.agreeRate >= 67
+                            ? "#10b981"
+                            : "var(--color-warning-500)",
+                      }}
                     />
                   </Col>
-                  <Col span={24} style={{ marginTop: 'var(--space-2, 8px)' }}>
+                  <Col span={24} style={{ marginTop: "var(--space-2, 8px)" }}>
                     <Progress
                       percent={summary.agreeRate}
                       success={{ percent: summary.agreeRate }}
-                      strokeColor={summary.agreeRate >= 67 ? "#10b981" : "var(--color-warning-500)"}
+                      strokeColor={
+                        summary.agreeRate >= 67
+                          ? "#10b981"
+                          : "var(--color-warning-500)"
+                      }
                       size="small"
                     />
                     {summary.pendingMembers.length > 0 && (
-                      <div style={{ fontSize: 12, color: "var(--color-warning-500)", marginTop: 'var(--space-1, 4px)' }}>
-                        {t("committeeRoom.pendingVotes")} {summary.pendingMembers.join("、")}
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--color-warning-500)",
+                          marginTop: "var(--space-1, 4px)",
+                        }}
+                      >
+                        {t("committeeRoom.pendingVotes")}{" "}
+                        {summary.pendingMembers.join("、")}
                       </div>
                     )}
                   </Col>
                 </Row>
               )}
 
-              <Divider style={{ margin: "8px 0" }}>{t("committeeRoom.memberOpinions")}</Divider>
+              <Divider style={{ margin: "8px 0" }}>
+                {t("committeeRoom.memberOpinions")}
+              </Divider>
 
               {/* 成员卡片 */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 10, marginBottom: 'var(--space-3, 12px)' }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                  gap: 10,
+                  marginBottom: "var(--space-3, 12px)",
+                }}
+              >
                 {memberCards.map((m) => {
                   const voted = !!m.votedAt;
                   return (
@@ -450,39 +638,118 @@ const CommitteeRoomPage: React.FC = () => {
                         border: `1px solid ${voted ? (m.agree ? "#10b981" : "var(--color-error-600)") : "var(--border-color)"}`,
                         borderRadius: 8,
                         padding: 10,
-                        background: voted ? (m.agree ? "var(--color-success-bg)" : "var(--color-error-bg)") : "var(--bg-card)",
+                        background: voted
+                          ? m.agree
+                            ? "var(--color-success-bg)"
+                            : "var(--color-error-bg)"
+                          : "var(--bg-card)",
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
-                        <Avatar size="small" style={{ background: "var(--color-primary-800)" }}>{m.name.slice(0, 1)}</Avatar>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "var(--space-2, 8px)",
+                        }}
+                      >
+                        <Avatar
+                          size="small"
+                          style={{ background: "var(--color-primary-800)" }}
+                        >
+                          {m.name.slice(0, 1)}
+                        </Avatar>
                         <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 12, fontWeight: 700 }}>{m.name}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>
-                            {m.title ?? t("committeeRoom.doctor")} · {m.department ?? "—"}
+                          <div style={{ fontSize: 12, fontWeight: 700 }}>
+                            {m.name}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 11,
+                              color: "var(--text-muted, #64748b)",
+                            }}
+                          >
+                            {m.title ?? t("committeeRoom.doctor")} ·{" "}
+                            {m.department ?? "—"}
                           </div>
                         </div>
                         {voted ? (
-                          m.agree
-                            ? <Tag color="green" icon={<CheckCircle2 size={10} />}>{t("committeeRoom.agree")}</Tag>
-                            : <Tag color="red" icon={<XCircle size={10} />}>{t("committeeRoom.disagree")}</Tag>
+                          m.agree ? (
+                            <Tag
+                              color="green"
+                              icon={<CheckCircle2 size={10} />}
+                            >
+                              {t("committeeRoom.agree")}
+                            </Tag>
+                          ) : (
+                            <Tag color="red" icon={<XCircle size={10} />}>
+                              {t("committeeRoom.disagree")}
+                            </Tag>
+                          )
                         ) : (
-                          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--color-warning-500)", animation: "cmtBreath 1.2s infinite" }} title={t("committeeRoom.pendingVote")} />
+                          <span
+                            style={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: "50%",
+                              background: "var(--color-warning-500)",
+                              animation: "cmtBreath 1.2s infinite",
+                            }}
+                            title={t("committeeRoom.pendingVote")}
+                          />
                         )}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary, #475569)', marginTop: 'var(--space-2, 8px)', lineHeight: 1.6, minHeight: 36 }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-secondary, #475569)",
+                          marginTop: "var(--space-2, 8px)",
+                          lineHeight: 1.6,
+                          minHeight: 36,
+                        }}
+                      >
                         {voted ? m.opinion : t("committeeRoom.notVoted")}
                       </div>
                       {m.suggestion && (
-                        <div style={{ fontSize: 11, color: "#7c3aed", marginTop: 'var(--space-1, 4px)', background: "rgba(124,58,237,0.08)", borderRadius: 4, padding: "4px 6px" }}>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: "#7c3aed",
+                            marginTop: "var(--space-1, 4px)",
+                            background: "rgba(124,58,237,0.08)",
+                            borderRadius: 4,
+                            padding: "4px 6px",
+                          }}
+                        >
                           {t("committeeRoom.suggestion")} {m.suggestion}
                         </div>
                       )}
                       {m.votedAt && (
-                        <div style={{ fontSize: 10, color: 'var(--text-muted, #94a3b8)', marginTop: 'var(--space-1, 4px)' }}>{t("committeeRoom.votedAt")} {new Date(m.votedAt).toLocaleString()}</div>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: "var(--text-muted, #94a3b8)",
+                            marginTop: "var(--space-1, 4px)",
+                          }}
+                        >
+                          {t("committeeRoom.votedAt")}{" "}
+                          {new Date(m.votedAt).toLocaleString()}
+                        </div>
                       )}
-                      <div style={{ marginTop: 'var(--space-2, 8px)', textAlign: "right" }}>
+                      <div
+                        style={{
+                          marginTop: "var(--space-2, 8px)",
+                          textAlign: "right",
+                        }}
+                      >
                         {detail.status === "voting" && !voted && (
-                          <Button size="small" type="primary" ghost icon={<Vote size={11} />} onClick={() => openVote(m)} data-testid={`committee-vote-${m.memberId}`}>
+                          <Button
+                            size="small"
+                            type="primary"
+                            ghost
+                            icon={<Vote size={11} />}
+                            onClick={() => openVote(m)}
+                            data-testid={`committee-vote-${m.memberId}`}
+                          >
                             {t("committeeRoom.voteAsSelf")}
                           </Button>
                         )}
@@ -493,37 +760,91 @@ const CommitteeRoomPage: React.FC = () => {
               </div>
 
               {/* 决议 */}
-              <Divider style={{ margin: "8px 0" }}>{t("committeeRoom.committeeResolution")}</Divider>
+              <Divider style={{ margin: "8px 0" }}>
+                {t("committeeRoom.committeeResolution")}
+              </Divider>
               {detail.resolution ? (
-                <div style={{ background: "var(--color-success-bg)", border: "1px solid var(--color-success-border)", borderRadius: 8, padding: 'var(--space-3, 12px)' }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)', marginBottom: 6 }}>
+                <div
+                  style={{
+                    background: "var(--color-success-bg)",
+                    border: "1px solid var(--color-success-border)",
+                    borderRadius: 8,
+                    padding: "var(--space-3, 12px)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "var(--space-2, 8px)",
+                      marginBottom: 6,
+                    }}
+                  >
                     <BadgeCheck size={15} color="#10b981" />
-                    <strong style={{ color: "#047857", fontSize: 12 }}>{t("committeeRoom.resolutionGeneratedLabel")}</strong>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted, #94a3b8)' }}>
+                    <strong style={{ color: "#047857", fontSize: 12 }}>
+                      {t("committeeRoom.resolutionGeneratedLabel")}
+                    </strong>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: "var(--text-muted, #94a3b8)",
+                      }}
+                    >
                       {new Date(detail.resolution.generatedAt).toLocaleString()}
                       {detail.resolution.appendedToReport && (
-                        <Tag color="green" style={{ marginLeft: 6 }}>{t("committeeRoom.appendedReportWith")} {detail.resolution.appendedToReport}</Tag>
+                        <Tag color="green" style={{ marginLeft: 6 }}>
+                          {t("committeeRoom.appendedReportWith")}{" "}
+                          {detail.resolution.appendedToReport}
+                        </Tag>
                       )}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-primary, #334155)', lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{detail.resolution.resolution}</div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-primary, #334155)",
+                      lineHeight: 1.8,
+                      whiteSpace: "pre-wrap",
+                    }}
+                  >
+                    {detail.resolution.resolution}
+                  </div>
                 </div>
               ) : (
                 <Empty
-                  image={<MessageSquareQuote size={40} style={{ opacity: 0.3 }} />}
+                  image={
+                    <MessageSquareQuote size={40} style={{ opacity: 0.3 }} />
+                  }
                   description={
-                    <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>
-                      {detail.status === "voting" ? t("committeeRoom.resolutionHintVoting") : t("committeeRoom.resolutionHintNone")}
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text-muted, #94a3b8)",
+                      }}
+                    >
+                      {detail.status === "voting"
+                        ? t("committeeRoom.resolutionHintVoting")
+                        : t("committeeRoom.resolutionHintNone")}
                     </span>
                   }
                   style={{ margin: "8px 0" }}
                 />
               )}
 
-              <Descriptions size="small" column={2} style={{ marginTop: 'var(--space-3, 12px)' }}>
-                <Descriptions.Item label={t("committeeRoom.createdBy")}>{detail.createdBy}</Descriptions.Item>
-                <Descriptions.Item label={t("committeeRoom.createdAt")}>{new Date(detail.createdAt).toLocaleString()}</Descriptions.Item>
-                <Descriptions.Item label={t("committeeRoom.consultationId")}>{detail.id}</Descriptions.Item>
+              <Descriptions
+                size="small"
+                column={2}
+                style={{ marginTop: "var(--space-3, 12px)" }}
+              >
+                <Descriptions.Item label={t("committeeRoom.createdBy")}>
+                  {detail.createdBy}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("committeeRoom.createdAt")}>
+                  {new Date(detail.createdAt).toLocaleString()}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("committeeRoom.consultationId")}>
+                  {detail.id}
+                </Descriptions.Item>
                 <Descriptions.Item label={t("committeeRoom.reportId")}>
                   <Tag color="blue">{detail.reportId}</Tag>
                 </Descriptions.Item>
@@ -531,7 +852,12 @@ const CommitteeRoomPage: React.FC = () => {
             </Card>
           ) : (
             <Card size="small" style={{ minHeight: 520 }}>
-              <Alert type="warning" showIcon message={t("committeeRoom.detailLoadFailed")} description={t("committeeRoom.detailLoadFailedDesc")} />
+              <Alert
+                type="warning"
+                showIcon
+                message={t("committeeRoom.detailLoadFailed")}
+                description={t("committeeRoom.detailLoadFailedDesc")}
+              />
             </Card>
           )}
         </Col>
@@ -539,7 +865,12 @@ const CommitteeRoomPage: React.FC = () => {
 
       {/* ============ 新建弹窗 ============ */}
       <Modal
-        title={<Space><Plus size={14} color="#7c3aed" />{t("committeeRoom.createTitle")}</Space>}
+        title={
+          <Space>
+            <Plus size={14} color="#7c3aed" />
+            {t("committeeRoom.createTitle")}
+          </Space>
+        }
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={submitCreate}
@@ -549,14 +880,53 @@ const CommitteeRoomPage: React.FC = () => {
         width={560}
         destroyOnHidden
       >
-        <Form form={createForm} layout="vertical" style={{ marginTop: 'var(--space-2, 8px)' }} initialValues={{ reportId: reportIdParam ?? "", title: "", members: [] }}>
-          <Form.Item name="reportId" label={t("committeeRoom.formReportId")} rules={[{ required: true, message: t("committeeRoom.formReportIdRequired") }]}>
-            <Input placeholder={t("committeeRoom.formReportIdPlaceholder")} data-testid="committee-create-reportid" />
+        <Form
+          form={createForm}
+          layout="vertical"
+          style={{ marginTop: "var(--space-2, 8px)" }}
+          initialValues={{
+            reportId: reportIdParam ?? "",
+            title: "",
+            members: [],
+          }}
+        >
+          <Form.Item
+            name="reportId"
+            label={t("committeeRoom.formReportId")}
+            rules={[
+              {
+                required: true,
+                message: t("committeeRoom.formReportIdRequired"),
+              },
+            ]}
+          >
+            <Input
+              placeholder={t("committeeRoom.formReportIdPlaceholder")}
+              data-testid="committee-create-reportid"
+            />
           </Form.Item>
-          <Form.Item name="title" label={t("committeeRoom.formTitle")} rules={[{ required: true, message: t("committeeRoom.formTitleRequired") }]}>
-            <Input placeholder={t("committeeRoom.formTitlePlaceholder")} data-testid="committee-create-title" />
+          <Form.Item
+            name="title"
+            label={t("committeeRoom.formTitle")}
+            rules={[
+              { required: true, message: t("committeeRoom.formTitleRequired") },
+            ]}
+          >
+            <Input
+              placeholder={t("committeeRoom.formTitlePlaceholder")}
+              data-testid="committee-create-title"
+            />
           </Form.Item>
-          <Form.Item name="members" label={t("committeeRoom.formMembers")} rules={[{ required: true, message: t("committeeRoom.formMembersRequired") }]}>
+          <Form.Item
+            name="members"
+            label={t("committeeRoom.formMembers")}
+            rules={[
+              {
+                required: true,
+                message: t("committeeRoom.formMembersRequired"),
+              },
+            ]}
+          >
             <Select
               mode="multiple"
               placeholder={t("committeeRoom.formMembersPlaceholder")}
@@ -564,7 +934,7 @@ const CommitteeRoomPage: React.FC = () => {
               data-testid="committee-create-members"
             />
           </Form.Item>
-          <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>
+          <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
             {t("committeeRoom.noteText")}
           </div>
         </Form>
@@ -572,7 +942,12 @@ const CommitteeRoomPage: React.FC = () => {
 
       {/* ============ 投票弹窗 ============ */}
       <Modal
-        title={<Space><Vote size={14} color="#7c3aed" />{t("committeeRoom.voteTitle")} — {voteTarget?.name}</Space>}
+        title={
+          <Space>
+            <Vote size={14} color="#7c3aed" />
+            {t("committeeRoom.voteTitle")} — {voteTarget?.name}
+          </Space>
+        }
         open={!!voteTarget}
         onCancel={() => setVoteTarget(null)}
         onOk={submitVote}
@@ -583,19 +958,45 @@ const CommitteeRoomPage: React.FC = () => {
         destroyOnHidden
       >
         {voteTarget && (
-          <div style={{ marginTop: 'var(--space-2, 8px)' }}>
-            <div style={{ fontSize: 12, color: 'var(--text-muted, #64748b)', marginBottom: 6 }}>
-              {t("committeeRoom.consultationLabel")} {detail?.title} · {t("committeeRoom.reportLabel")} {detail?.reportId}
+          <div style={{ marginTop: "var(--space-2, 8px)" }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted, #64748b)",
+                marginBottom: 6,
+              }}
+            >
+              {t("committeeRoom.consultationLabel")} {detail?.title} ·{" "}
+              {t("committeeRoom.reportLabel")} {detail?.reportId}
             </div>
-            <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
-              <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t("committeeRoom.voteStance")}</div>
-              <Radio.Group value={voteAgree} onChange={(e) => setVoteAgree(e.target.value)} data-testid="committee-vote-agree">
-                <Radio.Button value={true} style={{ color: "#10b981" }}>{t("committeeRoom.agreeOption")}</Radio.Button>
-                <Radio.Button value={false} style={{ color: "var(--color-error-600)" }}>{t("committeeRoom.disagreeOption")}</Radio.Button>
+            <div style={{ marginBottom: "var(--space-3, 12px)" }}>
+              <div
+                style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}
+              >
+                {t("committeeRoom.voteStance")}
+              </div>
+              <Radio.Group
+                value={voteAgree}
+                onChange={(e) => setVoteAgree(e.target.value)}
+                data-testid="committee-vote-agree"
+              >
+                <Radio.Button value={true} style={{ color: "#10b981" }}>
+                  {t("committeeRoom.agreeOption")}
+                </Radio.Button>
+                <Radio.Button
+                  value={false}
+                  style={{ color: "var(--color-error-600)" }}
+                >
+                  {t("committeeRoom.disagreeOption")}
+                </Radio.Button>
               </Radio.Group>
             </div>
-            <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
-              <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t("committeeRoom.opinionRequiredLabel")}</div>
+            <div style={{ marginBottom: "var(--space-3, 12px)" }}>
+              <div
+                style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}
+              >
+                {t("committeeRoom.opinionRequiredLabel")}
+              </div>
               <Input.TextArea
                 rows={3}
                 value={voteOpinion}
@@ -605,7 +1006,11 @@ const CommitteeRoomPage: React.FC = () => {
               />
             </div>
             <div>
-              <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t("committeeRoom.suggestionOptional")}</div>
+              <div
+                style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}
+              >
+                {t("committeeRoom.suggestionOptional")}
+              </div>
               <Input.TextArea
                 rows={2}
                 value={voteSuggestion}
@@ -620,7 +1025,12 @@ const CommitteeRoomPage: React.FC = () => {
 
       {/* ============ 决议弹窗 ============ */}
       <Modal
-        title={<Space><BadgeCheck size={14} color="#10b981" />{t("committeeRoom.resolutionTitle")}</Space>}
+        title={
+          <Space>
+            <BadgeCheck size={14} color="#10b981" />
+            {t("committeeRoom.resolutionTitle")}
+          </Space>
+        }
         open={resolutionOpen}
         onCancel={() => setResolutionOpen(false)}
         onOk={submitResolution}
@@ -630,15 +1040,17 @@ const CommitteeRoomPage: React.FC = () => {
         width={560}
         destroyOnHidden
       >
-        <div style={{ marginTop: 'var(--space-2, 8px)' }}>
+        <div style={{ marginTop: "var(--space-2, 8px)" }}>
           <Alert
             type="info"
             showIcon
             message={`${summary?.votedCount ?? 0}/${summary?.totalMembers ?? 0} 名委员已投票`}
-            style={{ marginBottom: 'var(--space-3, 12px)' }}
+            style={{ marginBottom: "var(--space-3, 12px)" }}
           />
-          <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
-            <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t("committeeRoom.resolutionContent")}</div>
+          <div style={{ marginBottom: "var(--space-3, 12px)" }}>
+            <div style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}>
+              {t("committeeRoom.resolutionContent")}
+            </div>
             <Input.TextArea
               rows={4}
               value={resolutionText}

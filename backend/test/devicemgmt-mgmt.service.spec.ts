@@ -209,7 +209,7 @@ describe("DeviceMgmtService", () => {
     expect(mockPrisma.adverseEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          eventType: "ALLERGY",
+          eventType: "CONTRAST_REACTION",
           severity: "SEVERE",
         }),
       }),
@@ -220,7 +220,7 @@ describe("DeviceMgmtService", () => {
     expect(mockPrisma.adverseEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          eventType: "OTHER",
+          eventType: "CONTRAST_REACTION",
           severity: "MINOR",
         }),
       }),

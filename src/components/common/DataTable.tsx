@@ -747,19 +747,26 @@ export function DataTable<RecordType extends object>({
       ),
     [sortedColumns, disableAutoNumericAlign, cellWrap],
   );
-  // [v3.0.6.16-0] T1 修复: **无条件**用归一后的列宽总和覆盖 scroll.x。
-  // v3.0.6.15-5 只替换 x === 'max-content', 而全站还有 41 处调用点传了
-  // 字面量数字 (如 scroll={{x:390}}); 归一后列宽总和与该数字严重不符时,
-  // table-layout:fixed 会把列按比例压缩 (实测有表格被压到 ~78px/列)。
+  // [v3.0.6.16-6] 归一列宽只在真正超出容器 (或调用方显式要求 max-content) 时写 x。
+  // 调用方显式给的字面量 x 保持原样; 未给且列宽放得下时不写 x, 窄卡不再强制横向滚动条。
   const resolvedScroll = useMemo(() => {
     const next = { ...scroll } as NonNullable<TableProps<RecordType>["scroll"]>;
-    if (normalized.totalWidth > 0) {
-      // rowSelection / expandable 会额外插入列, 必须计入否则右侧留缝
-      const extra = (rowSelection ? 48 : 0) + (restProps.expandable ? 48 : 0);
-      next.x = normalized.totalWidth + extra;
+    // rowSelection / expandable 会额外插入列, 必须计入否则右侧留缝
+    const extra = (rowSelection ? 48 : 0) + (restProps.expandable ? 48 : 0);
+    const total = normalized.totalWidth > 0 ? normalized.totalWidth + extra : 0;
+    if (total > 0 && (next.x === undefined || next.x === "max-content")) {
+      if (next.x === "max-content" || total > effectiveLayoutWidth) {
+        next.x = total;
+      }
     }
     return next;
-  }, [scroll, normalized.totalWidth, rowSelection, restProps.expandable]);
+  }, [
+    scroll,
+    normalized.totalWidth,
+    rowSelection,
+    restProps.expandable,
+    effectiveLayoutWidth,
+  ]);
 
   // [W14-UX] 右键上下文菜单
   const { open: openContextMenu, menu: contextMenuNode } = useContextMenu(
@@ -827,11 +834,11 @@ export function DataTable<RecordType extends object>({
   }, [effectiveColumns, dataSource, exportFileName]);
 
   const showExportBtn = showExport && hasData;
-  // [v3.0.6.16-6] 工具栏默认显示: 全站 672 张表此前 0 处传 toolbar, 导致
-  // 「导出 CSV」按钮 (showExportBtn 挂在 showToolbar 内) 在 98.7% 的表格上
-  // 永不渲染 —— 客户在任意页面右上角找不到导出。现默认渲染工具栏, 内含
-  // 导出 + 列设置; 需要完全隐藏时传 hideToolbar。
-  const showToolbar = !hideToolbar;
+  // [v3.0.6.16-6] 普通表格默认显示工具栏 (导出 + 列设置); 固定高度表格
+  // (传 scroll.y 或 fixedHeader) 自动隐藏, 把有限高度全部让给表体与分页器。
+  const hasFixedHeight =
+    fixedHeader !== undefined || resolvedScroll.y !== undefined;
+  const showToolbar = !hideToolbar && !hasFixedHeight;
 
   const toolbarStyle: CSSProperties = {
     display: "flex",
@@ -943,7 +950,7 @@ export function DataTable<RecordType extends object>({
           ),
           ...locale,
         }}
-        scroll={{ y: fixedHeader, ...resolvedScroll }}
+        scroll={{ ...resolvedScroll, y: resolvedScroll.y ?? fixedHeader }}
         tableLayout={tableLayout}
         size={density === "compact" ? "small" : "middle"}
         rowSelection={resolvedRowSelection}
