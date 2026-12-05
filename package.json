@@ -9,6 +9,7 @@
     "build:real": "node --max-old-space-size=8192 node_modules/vite/bin/vite.js build --mode real",
     "preview:real": "vite preview --port 4173",
     "preview": "vite preview",
+    "serve:local": "node scripts/serve-local.mjs",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
