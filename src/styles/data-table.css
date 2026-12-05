@@ -120,6 +120,18 @@
    (已验证: td line-height / ant-tag / td>* 三种写法均能生效, 此处取最通用的 td>*)。 */
 .data-table .ant-table-tbody > tr > td > * {
   line-height: 1.4;
+  /* [v3.0.6.17-2] 表格行高被直接子元素 (Space/Descriptions) 撑到 200px+:
+     td 的 height 在 table-cell 上只是最小值, 必须给直接子元素设上限 */
+  max-height: calc(var(--dt-row-height) - 2 * var(--dt-cell-pad-y));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.data-table .ant-table-tbody > tr > td.dt-wrap > *,
+.data-table .ant-table-tbody > tr > td.dt-actions > * {
+  max-height: none;
+  overflow: visible;
 }
 
 /* ---------- 斑马纹 ---------- */
