@@ -10,41 +10,54 @@ export interface CriticalValueDto {
   reportId?: string;
   patientName: string;
   patientId?: string;
+  patientGender?: string;
+  patientAge?: number;
+  examItem?: string;
+  accessionNumber?: string;
   finding: string;
+  description?: string;
   severity: string;
   category?: string;
-  description?: string;
   method?: string;
   state?: string;
   status: string;
   triggeredAt: string;
   notifiedAt?: string;
+  notifiedBy?: string;
   voiceCalledAt?: string;
   voiceCalledBy?: string;
   acknowledgedAt?: string;
+  ackedAt?: string;
+  ackedBy?: string;
   confirmedBy?: string;
   confirmedAt?: string;
   confirmedSignature?: string;
   confirmedComment?: string;
+  readBackText?: string;
+  readBackBy?: string;
+  readBackAt?: string;
+  receivedBy?: string;
+  receiveNote?: string;
   resolvedAt?: string;
+  resolvedBy?: string;
+  closedAt?: string;
+  closedBy?: string;
   escalatedAt?: string;
   escalatedTo?: string;
   doctorId?: string;
   notifiedTo?: string;
-  ackedBy?: string;
-  resolvedBy?: string;
   notificationMethod?: NotificationMethod;
   createdAt?: string;
   updatedAt?: string;
   examItemName?: string;
   modality?: string;
+  bodyPart?: string;
   patientNo?: string;
   inpatientNo?: string;
   outpatientNo?: string;
-  notifiedBy?: string;
-  ackedAt?: string;
-  closedAt?: string;
-  closedBy?: string;
+  elapsedMin?: number;
+  notifyOverdue?: boolean;
+  ackOverdue?: boolean;
 }
 
 export interface CriticalStatsDto {
@@ -144,20 +157,6 @@ function normalizeCritical(dto: CriticalValueDto): CriticalValueDto {
   };
 }
 
-// [W6] 与后端 CRITICAL_TRANSITIONS 对齐的状态流转表 (backend/src/criticals/criticals.service.ts)
-const CRITICAL_TRANSITIONS: Record<string, string[]> = {
-  FOUND: ["NOTIFIED", "ESCALATED", "CANCELLED"],
-  NOTIFIED: ["VOICE_CALLED", "ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
-  VOICE_CALLED: ["ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
-  ACKNOWLEDGED: ["RECEIPTED", "RESOLVING", "ESCALATED"],
-  RECEIPTED: ["RESOLVING", "ESCALATED"],
-  RESOLVING: ["RESOLVED", "ESCALATED"],
-  RESOLVED: ["CLOSED_LOOP", "CANCELLED"],
-  CLOSED_LOOP: [],
-  ESCALATED: ["ACKNOWLEDGED", "CANCELLED"],
-  CANCELLED: [],
-};
-
 const STATUS_TO_CRITICAL_STATE: Record<string, string> = {
   pending: "FOUND",
   notified: "NOTIFIED",
@@ -172,73 +171,39 @@ const STATUS_TO_CRITICAL_STATE: Record<string, string> = {
 };
 
 /** 从 DTO 归一化出后端大写状态 (兼容旧 lowercase status) */
-function criticalStateOf(dto?: CriticalValueDto | null): string {
+export function criticalStateOf(dto?: CriticalValueDto | null): string {
   const raw = String(dto?.state ?? "").toUpperCase();
-  if (CRITICAL_TRANSITIONS[raw]) return raw;
+  if (CRITICAL_STATE_TO_STATUS[raw]) return raw;
   const byStatus =
     STATUS_TO_CRITICAL_STATE[String(dto?.status ?? "").toLowerCase()];
   return byStatus ?? (raw || "FOUND");
-}
-
-/** BFS 求 from → to 的最短合法状态链 (不含 from), 无解返回 null */
-function findCriticalPath(from: string, to: string): string[] | null {
-  if (from === to) return [];
-  const queue: Array<{ state: string; path: string[] }> = [
-    { state: from, path: [] },
-  ];
-  const seen = new Set<string>([from]);
-  while (queue.length > 0) {
-    const { state, path } = queue.shift()!;
-    for (const next of CRITICAL_TRANSITIONS[state] ?? []) {
-      if (seen.has(next)) continue;
-      const nextPath = [...path, next];
-      if (next === to) return nextPath;
-      seen.add(next);
-      queue.push({ state: next, path: nextPath });
-    }
-  }
-  return null;
 }
 
 // [W1-C 去重] GET/PATCH /criticals/:id 单一实现 (getById/update/流转链共用)
 function fetchCriticalById(id: string) {
   return api.get<CriticalValueDto>(`/criticals/${id}`);
 }
-function patchCritical<T extends object>(id: string, data: T) {
-  return api.patch<CriticalValueDto>(`/criticals/${id}`, data);
-}
 
 /**
- * [W6] 按后端合法流转表分步流转到目标态: 非法直达 (如 FOUND→RESOLVED) 会被后端 400,
- * 因此先前置补齐中间态 (如 ACKNOWLEDGED→RESOLVING→RESOLVED) 再落目标态。
+ * [v3.0.6.17-4] 单步状态推进: 一次 PATCH 只提交一个合法目标态, 不自动补齐中间态。
+ * 非法跳转由后端状态机返回 400, 前端如实展示错误。
  */
-async function applyCriticalTransition(
+function patchCriticalState(
   id: string,
-  target: string,
+  state: string,
   extra?: Record<string, unknown>,
 ): Promise<ApiResponse<CriticalValueDto>> {
-  let current: string = "FOUND";
-  try {
-    const cur = await fetchCriticalById(id);
-    current = criticalStateOf(cur.data);
-  } catch {
-    // 读取失败时直接提交目标态, 由后端给出准确错误
-    return patchCritical(id, { state: target, ...extra });
-  }
-  const path = findCriticalPath(current, target);
-  if (!path || path.length === 0) {
-    return patchCritical(id, { state: target, ...extra });
-  }
-  let last: ApiResponse<CriticalValueDto> | null = null;
-  for (let i = 0; i < path.length; i++) {
-    if (last && !last.success) return last;
-    const isLast = i === path.length - 1;
-    last = await patchCritical(
-      id,
-      isLast ? { state: path[i], ...extra } : { state: path[i] },
-    );
-  }
-  return last ?? patchCritical(id, { state: target, ...extra });
+  return api.patch<CriticalValueDto>(`/criticals/${id}`, { state, ...extra });
+}
+
+export interface CriticalReceiptInput {
+  /** 接收人复述危急值原文 (后端必填, 关键数值须一致; 缺失返回 400) */
+  readBackText?: string;
+  signature?: string;
+  comment?: string;
+  receiveNote?: string;
+  /** @deprecated 操作人由后端 JWT 决定; 仅为旧调用方兼容保留 */
+  confirmedBy?: string;
 }
 
 export const criticalApi = {
@@ -301,36 +266,32 @@ export const criticalApi = {
       severity?: string;
       state?: string;
       notifiedTo?: string;
-      ackedBy?: string;
-      resolvedBy?: string;
-      closedBy?: string;
+      readBackText?: string;
+      receiveNote?: string;
     },
-  ) => patchCritical(id, data),
+  ) => api.patch<CriticalValueDto>(`/criticals/${id}`, data),
 
   delete: (id: string) => api.delete(`/criticals/${id}`),
 
+  // 操作人由后端从 JWT 推导, calledBy 仅为兼容旧客户端的可选字段
   voiceCall: (
     id: string,
-    data: { calledBy: string; phoneNumber: string; note?: string },
+    data: { phoneNumber: string; note?: string; calledBy?: string },
   ) => api.post<CriticalValueDto>(`/criticals/${id}/voice-call`, data),
 
-  clinicalReceipt: (
-    id: string,
-    data: { confirmedBy: string; signature?: string; comment?: string },
-  ) => api.post<CriticalValueDto>(`/criticals/${id}/clinical-receipt`, data),
+  clinicalReceipt: (id: string, data: CriticalReceiptInput) =>
+    api.post<CriticalValueDto>(`/criticals/${id}/clinical-receipt`, data),
 
-  // [W6] 确认/处理/闭环走合法流转链 (不能 ACK 早于 NOTIFIED / RESOLVE 早于 ACKNOWLEDGED)
-  acknowledge: (id: string) => applyCriticalTransition(id, "ACKNOWLEDGED"),
+  // 单步推进 (每一步由 UI 明确按钮触发, 后端状态机校验)
+  acknowledge: (id: string) => patchCriticalState(id, "ACKNOWLEDGED"),
 
-  resolve: (id: string) => applyCriticalTransition(id, "RESOLVED"),
+  resolving: (id: string) => patchCriticalState(id, "RESOLVING"),
 
-  // [G005-P0] 闭环统一走 PATCH /criticals/:id state=CLOSED_LOOP (原 POST /criticals/close-loop 后端无该端点)
-  closeLoop: (id: string, closedBy?: string) =>
-    applyCriticalTransition(
-      id,
-      "CLOSED_LOOP",
-      closedBy ? { closedBy } : undefined,
-    ),
+  resolve: (id: string) => patchCriticalState(id, "RESOLVED"),
+
+  closeLoop: (id: string) => patchCriticalState(id, "CLOSED_LOOP"),
+
+  cancel: (id: string) => patchCriticalState(id, "CANCELLED"),
 
   notify: (
     id: string,

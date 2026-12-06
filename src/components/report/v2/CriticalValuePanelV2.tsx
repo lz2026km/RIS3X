@@ -190,6 +190,11 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
     decision: "accepted" | "rejected";
   } | null>(null);
   const [confirmComment, setConfirmComment] = useState("");
+  // [v3.0.6.17-4] 触发项处理 (POST /critical-v2/triggers/:id/resolve, 带备注)
+  const [resolveTarget, setResolveTarget] = useState<CriticalTriggerV2 | null>(
+    null,
+  );
+  const [resolveComment, setResolveComment] = useState("");
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -549,7 +554,6 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
     const res = await criticalV2Api.confirmNotification(notification.id, {
       decision,
       comment: confirmComment || undefined,
-      confirmedBy: "当前用户",
     });
     if (res.success) {
       message.success(
@@ -575,6 +579,22 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
       await loadAll();
     } else {
       message.error(res.error?.message ?? t("criticalValueV2.notifyFailed"));
+    }
+  };
+
+  const doResolveTrigger = async () => {
+    if (!resolveTarget) return;
+    const res = await criticalV2Api.resolveTrigger(
+      resolveTarget.id,
+      resolveComment.trim() || undefined,
+    );
+    if (res.success) {
+      message.success(t("criticalCompliance.triggerResolved"));
+      setResolveTarget(null);
+      setResolveComment("");
+      await loadAll();
+    } else {
+      message.error(res.error?.message ?? t("criticalV2.resolveFailed"));
     }
   };
 
@@ -1027,6 +1047,20 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
                         {t("criticalValueV2.sendNotification")}
                       </Button>
                     )}
+                    {!["resolved", "rejected"].includes(
+                      selectedTrigger.status,
+                    ) && (
+                      <Button
+                        size="small"
+                        icon={<CheckCircle2 size={12} />}
+                        onClick={() => {
+                          setResolveTarget(selectedTrigger);
+                          setResolveComment("");
+                        }}
+                      >
+                        {t("criticalCompliance.triggerResolve")}
+                      </Button>
+                    )}
                   </Space>
                 )
               }
@@ -1205,6 +1239,36 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
               placeholder={t("criticalValueV2.modal.commentPlaceholder")}
               value={confirmComment}
               onChange={(e) => setConfirmComment(e.target.value)}
+            />
+          </div>
+        </Space>
+      </Modal>
+      <Modal
+        title={t("criticalCompliance.triggerResolve")}
+        open={!!resolveTarget}
+        onCancel={() => setResolveTarget(null)}
+        onOk={() => void doResolveTrigger()}
+        okText={t("criticalValueV2.submit")}
+        cancelText={t("criticalValueV2.cancel")}
+      >
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <div style={{ fontSize: 12 }}>
+            <strong>{resolveTarget?.patientName}</strong> ·{" "}
+            {resolveTarget?.ruleName}
+            <br />
+            <span style={{ color: "#64748b" }}>
+              {resolveTarget?.description}
+            </span>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}>
+              {t("criticalCompliance.triggerResolveComment")}
+            </div>
+            <TextArea
+              rows={3}
+              placeholder={t("criticalCompliance.triggerResolvePlaceholder")}
+              value={resolveComment}
+              onChange={(e) => setResolveComment(e.target.value)}
             />
           </div>
         </Space>

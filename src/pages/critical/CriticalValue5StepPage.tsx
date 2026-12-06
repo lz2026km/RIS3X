@@ -51,6 +51,8 @@ interface CriticalValue5Step {
   finding: string;
   severity: string;
   currentStep: number;
+  cancelled?: boolean;
+  statusLabel?: string;
   steps: {
     discovered: { done: boolean; time?: string; user?: string };
     voiceCall: { done: boolean; time?: string; user?: string; phone?: string };
@@ -60,6 +62,8 @@ interface CriticalValue5Step {
       time?: string;
       user?: string;
       comment?: string;
+      readBackText?: string;
+      readBackBy?: string;
     };
     closed: { done: boolean; time?: string; user?: string };
   };
@@ -105,6 +109,7 @@ export default function CriticalValue5StepPage() {
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionType, setActionType] = useState<string>("");
   const [actionNote, setActionNote] = useState("");
+  const [actionReadBack, setActionReadBack] = useState("");
   const [actionPhone, setActionPhone] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -162,11 +167,12 @@ export default function CriticalValue5StepPage() {
     setSelected(item);
     setActionType(type);
     setActionNote("");
+    setActionReadBack("");
     setActionPhone("");
     setShowActionModal(true);
   };
 
-  // [G005-P0] 各步骤动作接真 API (PATCH /criticals/:id 等),闭环统一走 CLOSED_LOOP
+  // [v3.0.6.17-4] 单步动作: 每次只推进一个合法状态, 操作人由后端 JWT 决定
   const confirmAction = async () => {
     if (!selected) return;
     setActionLoading(true);
@@ -174,18 +180,23 @@ export default function CriticalValue5StepPage() {
       let res;
       if (actionType === "voiceCall") {
         res = await criticalApi.voiceCall(selected.id, {
-          calledBy: "当前用户",
           phoneNumber: actionPhone,
         });
+      } else if (actionType === "notify") {
+        res = await criticalApi.notify(selected.id);
       } else if (actionType === "acknowledge") {
         res = await criticalApi.acknowledge(selected.id);
       } else if (actionType === "receipt") {
+        if (!actionReadBack.trim()) {
+          message.warning(t("cvModals.readBackRequired"));
+          return;
+        }
         res = await criticalApi.clinicalReceipt(selected.id, {
-          confirmedBy: actionNote || "临床医生",
+          readBackText: actionReadBack.trim(),
+          comment: actionNote || undefined,
         });
-      } else if (actionType === "close") {
-        // 闭环: PATCH /criticals/:id state=CLOSED_LOOP (criticalApi.closeLoop)
-        res = await criticalApi.closeLoop(selected.id, "系统");
+      } else if (actionType === "resolving") {
+        res = await criticalApi.resolving(selected.id);
       }
       if (res?.success) {
         message.success(t("cv5.actionSuccess"));
@@ -250,28 +261,22 @@ export default function CriticalValue5StepPage() {
       title: t("cv5.colActions"),
       key: "actions",
       render: (_: unknown, record: CriticalValue5Step) => {
-        // [F-7] currentStep 0 = 已发现/待电话通知 (与详情 Steps 的 index 0 一致), 必须给可执行动作, 不能标「已完成」
-        if (record.currentStep === 0 || record.currentStep === 1) {
-          return (
-            <Button
-              size="small"
-              type="primary"
-              icon={<Phone size={12} />}
-              onClick={() => handleAction(record, "voiceCall")}
-            >
-              {t("cv5.notify")}
-            </Button>
-          );
+        // [v3.0.6.17-4] 作废≠闭环; 每步只给当前态合法的单步动作
+        if (record.cancelled) {
+          return <Tag>{t("criticalCompliance.cancelled")}</Tag>;
         }
-        if (record.currentStep === 2) {
+        if (record.currentStep >= 5) {
+          return <Tag color="green">{t("criticalCompliance.closedLoop")}</Tag>;
+        }
+        if (record.currentStep === 4) {
           return (
             <Button
               size="small"
               type="primary"
               icon={<CheckCircle size={12} />}
-              onClick={() => handleAction(record, "acknowledge")}
+              onClick={() => handleAction(record, "resolving")}
             >
-              {t("cv5.acknowledge")}
+              {t("cv5.startProcessing")}
             </Button>
           );
         }
@@ -287,19 +292,58 @@ export default function CriticalValue5StepPage() {
             </Button>
           );
         }
-        if (record.currentStep === 4) {
+        if (record.currentStep === 2) {
           return (
             <Button
               size="small"
               type="primary"
-              icon={<Archive size={12} />}
-              onClick={() => handleAction(record, "close")}
+              icon={<CheckCircle size={12} />}
+              onClick={() => handleAction(record, "acknowledge")}
             >
-              {t("cv5.close")}
+              {t("cv5.acknowledge")}
             </Button>
           );
         }
-        return <Tag color="green">{t("cv5.done")}</Tag>;
+        if (record.currentStep === 1) {
+          return (
+            <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
+              <Button
+                size="small"
+                icon={<Phone size={12} />}
+                onClick={() => handleAction(record, "voiceCall")}
+              >
+                {t("cv5.notify")}
+              </Button>
+              <Button
+                size="small"
+                type="primary"
+                icon={<CheckCircle size={12} />}
+                onClick={() => handleAction(record, "acknowledge")}
+              >
+                {t("cv5.acknowledge")}
+              </Button>
+            </div>
+          );
+        }
+        return (
+          <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
+            <Button
+              size="small"
+              type="primary"
+              icon={<Phone size={12} />}
+              onClick={() => handleAction(record, "notify")}
+            >
+              {t("cv5.notify")}
+            </Button>
+            <Button
+              size="small"
+              icon={<Phone size={12} />}
+              onClick={() => handleAction(record, "voiceCall")}
+            >
+              {t("cv5.phoneCall")}
+            </Button>
+          </div>
+        );
       },
     },
   ];
@@ -494,7 +538,11 @@ export default function CriticalValue5StepPage() {
                 const stepData = Object.values(selected.steps)[idx];
                 return {
                   title: (
-                    <span style={{ fontWeight: 600 }}>{t(step.titleKey)}</span>
+                    <span style={{ fontWeight: 600 }}>
+                      {selected.cancelled && idx === 4
+                        ? t("criticalCompliance.cancelled")
+                        : t(step.titleKey)}
+                    </span>
                   ),
                   description: stepData?.done ? (
                     <div style={{ fontSize: 12, color: "#666" }}>
@@ -518,18 +566,32 @@ export default function CriticalValue5StepPage() {
                           {t("cv5.note")}: {stepData.comment}
                         </div>
                       )}
+                      {"readBackText" in stepData && stepData.readBackText && (
+                        <div>
+                          {t("criticalCompliance.readBack")}:{" "}
+                          {stepData.readBackText}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <span style={{ color: "#999", fontSize: 12 }}>
                       {t("cv5.pending")}
                     </span>
                   ),
-                  status: stepData?.done
-                    ? "finish"
-                    : idx === selected.currentStep
-                      ? "process"
-                      : "wait",
-                  icon: stepData?.done ? <CheckCircle size={14} /> : undefined,
+                  status:
+                    selected.cancelled && idx === 4
+                      ? "error"
+                      : stepData?.done
+                        ? "finish"
+                        : idx === selected.currentStep
+                          ? "process"
+                          : "wait",
+                  icon:
+                    selected.cancelled && idx === 4 ? (
+                      <AlertTriangle size={14} />
+                    ) : stepData?.done ? (
+                      <CheckCircle size={14} />
+                    ) : undefined,
                 };
               })}
             />
@@ -540,28 +602,23 @@ export default function CriticalValue5StepPage() {
               marginTop: "var(--space-4, 16px)",
               display: "flex",
               gap: "var(--space-2, 8px)",
+              flexWrap: "wrap",
             }}
           >
-            {/* [F-7] 与列表动作列保持一致: currentStep 0/1 → 电话通知 */}
-            {(selected.currentStep === 0 || selected.currentStep === 1) && (
-              <Button
-                type="primary"
-                icon={<Phone size={14} />}
-                onClick={() => handleAction(selected, "voiceCall")}
-              >
-                {t("cv5.notify")}
-              </Button>
-            )}
-            {selected.currentStep === 2 && (
+            {/* [v3.0.6.17-4] 单步动作, 与列表动作列一致; 作废/已闭环不再给动作 */}
+            {selected.cancelled ? (
+              <Tag>{t("criticalCompliance.cancelled")}</Tag>
+            ) : selected.currentStep >= 5 ? (
+              <Tag color="green">{t("criticalCompliance.closedLoop")}</Tag>
+            ) : selected.currentStep === 4 ? (
               <Button
                 type="primary"
                 icon={<CheckCircle size={14} />}
-                onClick={() => handleAction(selected, "acknowledge")}
+                onClick={() => handleAction(selected, "resolving")}
               >
-                {t("cv5.acknowledge")}
+                {t("cv5.startProcessing")}
               </Button>
-            )}
-            {selected.currentStep === 3 && (
+            ) : selected.currentStep === 3 ? (
               <Button
                 type="primary"
                 icon={<FileCheck size={14} />}
@@ -569,15 +626,46 @@ export default function CriticalValue5StepPage() {
               >
                 {t("cv5.receipt")}
               </Button>
-            )}
-            {selected.currentStep === 4 && (
+            ) : selected.currentStep === 2 ? (
               <Button
                 type="primary"
-                icon={<Archive size={14} />}
-                onClick={() => handleAction(selected, "close")}
+                icon={<CheckCircle size={14} />}
+                onClick={() => handleAction(selected, "acknowledge")}
               >
-                {t("cv5.close")}
+                {t("cv5.acknowledge")}
               </Button>
+            ) : selected.currentStep === 1 ? (
+              <>
+                <Button
+                  icon={<Phone size={14} />}
+                  onClick={() => handleAction(selected, "voiceCall")}
+                >
+                  {t("cv5.notify")}
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<CheckCircle size={14} />}
+                  onClick={() => handleAction(selected, "acknowledge")}
+                >
+                  {t("cv5.acknowledge")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="primary"
+                  icon={<Phone size={14} />}
+                  onClick={() => handleAction(selected, "notify")}
+                >
+                  {t("cv5.notify")}
+                </Button>
+                <Button
+                  icon={<Phone size={14} />}
+                  onClick={() => handleAction(selected, "voiceCall")}
+                >
+                  {t("cv5.phoneCall")}
+                </Button>
+              </>
             )}
             <Button onClick={() => setSelected(null)}>{t("cv5.cancel")}</Button>
           </div>
@@ -587,18 +675,23 @@ export default function CriticalValue5StepPage() {
       {/* 操作模态框 */}
       <Modal
         title={
-          actionType === "voiceCall"
+          actionType === "voiceCall" || actionType === "notify"
             ? t("cv5.notify")
             : actionType === "acknowledge"
               ? t("cv5.confirmClinical")
               : actionType === "receipt"
                 ? t("cv5.receipt")
-                : t("cv5.close")
+                : t("cv5.startProcessing")
         }
         open={showActionModal}
         onOk={() => void confirmAction()}
         onCancel={() => setShowActionModal(false)}
         confirmLoading={actionLoading}
+        okButtonProps={
+          actionType === "receipt"
+            ? { disabled: actionReadBack.trim().length < 4 }
+            : undefined
+        }
       >
         {actionType === "voiceCall" && (
           <div>
@@ -621,8 +714,32 @@ export default function CriticalValue5StepPage() {
             <Alert title={t("cv5.notifyAlert")} type="info" showIcon />
           </div>
         )}
+        {actionType === "notify" && (
+          <Alert title={t("cv5.notifyAlert")} type="info" showIcon />
+        )}
         {actionType === "acknowledge" && (
+          <Alert
+            title={t("cv5.confirmClinical")}
+            description={t("cvModals.readBackHint")}
+            type="info"
+            showIcon
+          />
+        )}
+        {actionType === "receipt" && (
           <div>
+            <div
+              style={{
+                marginBottom: "var(--space-3, 12px)",
+                padding: "10px 12px",
+                background: "var(--color-error-bg)",
+                border: "1px solid var(--color-error-border)",
+                borderRadius: 8,
+                fontSize: 12,
+                color: "var(--color-error-600)",
+              }}
+            >
+              {selected?.finding}
+            </div>
             <div style={{ marginBottom: "var(--space-3, 12px)" }}>
               <div
                 style={{
@@ -631,18 +748,15 @@ export default function CriticalValue5StepPage() {
                   color: "#666",
                 }}
               >
-                {t("cv5.confirmDoctor")}
+                {t("cvModals.readBackLabel")}
               </div>
-              <Input
-                value={actionNote}
-                onChange={(e) => setActionNote(e.target.value)}
-                placeholder={t("cv5.confirmDoctorPlaceholder")}
+              <TextArea
+                rows={3}
+                value={actionReadBack}
+                onChange={(e) => setActionReadBack(e.target.value)}
+                placeholder={t("cvModals.readBackPlaceholder")}
               />
             </div>
-          </div>
-        )}
-        {actionType === "receipt" && (
-          <div>
             <div style={{ marginBottom: "var(--space-3, 12px)" }}>
               <div
                 style={{
@@ -654,7 +768,7 @@ export default function CriticalValue5StepPage() {
                 {t("cv5.clinicalNote")}
               </div>
               <TextArea
-                rows={3}
+                rows={2}
                 value={actionNote}
                 onChange={(e) => setActionNote(e.target.value)}
                 placeholder={t("cv5.clinicalNotePlaceholder")}
@@ -662,8 +776,8 @@ export default function CriticalValue5StepPage() {
             </div>
           </div>
         )}
-        {actionType === "close" && (
-          <Alert title={t("cv5.closeAlert")} type="warning" showIcon />
+        {actionType === "resolving" && (
+          <Alert title={t("cv5.startProcessing")} type="info" showIcon />
         )}
       </Modal>
     </PageContainer>

@@ -698,9 +698,11 @@ export const ClinicalReceiptModal = ({
   doctor,
   comment,
   signature,
+  readBack,
   onSetDoctor,
   onSetComment,
   onSetSignature,
+  onSetReadBack,
   onConfirm,
   onCancel,
   confirmBusy,
@@ -709,9 +711,11 @@ export const ClinicalReceiptModal = ({
   doctor: string;
   comment: string;
   signature: string;
+  readBack: string;
   onSetDoctor: (v: string) => void;
   onSetComment: (v: string) => void;
   onSetSignature: (v: string) => void;
+  onSetReadBack: (v: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
   confirmBusy?: boolean;
@@ -728,6 +732,7 @@ export const ClinicalReceiptModal = ({
     return () => window.removeEventListener("keydown", handleKey);
   }, [cv, onCancel]);
   if (!cv) return null;
+  const canConfirm = readBack.trim().length >= 4 && !confirmBusy;
   return (
     <div
       onClick={onCancel}
@@ -800,6 +805,57 @@ export const ClinicalReceiptModal = ({
                 boxSizing: "border-box",
               }}
             />
+          </div>
+          <div style={{ marginBottom: "var(--space-4, 16px)" }}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                marginBottom: 6,
+              }}
+            >
+              {t("cvModals.readBackLabel")}
+            </div>
+            <div
+              style={{
+                background: "var(--color-error-bg)",
+                border: "1px solid var(--color-error-border)",
+                borderRadius: 8,
+                padding: "10px 12px",
+                fontSize: 12,
+                color: "var(--color-error-600)",
+                marginBottom: "var(--space-2, 8px)",
+              }}
+            >
+              {cv.criticalFinding || cv.findingDetails || "--"}
+            </div>
+            <textarea
+              id="cv-receipt-readback"
+              value={readBack}
+              onChange={(e) => onSetReadBack(e.target.value)}
+              placeholder={t("cvModals.readBackPlaceholder")}
+              aria-label={t("cvModals.readBackLabel")}
+              rows={3}
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: 8,
+                border: "1px solid var(--border-color)",
+                fontSize: 14,
+                resize: "none",
+                boxSizing: "border-box",
+              }}
+            />
+            <div
+              style={{
+                fontSize: 11,
+                color: "var(--text-muted, #64748b)",
+                marginTop: "var(--space-1, 4px)",
+              }}
+            >
+              {t("cvModals.readBackHint")}
+            </div>
           </div>
           <div style={{ marginBottom: "var(--space-4, 16px)" }}>
             <label
@@ -884,15 +940,15 @@ export const ClinicalReceiptModal = ({
             </button>
             <button
               onClick={onConfirm}
-              disabled={!doctor || confirmBusy}
+              disabled={!canConfirm}
               style={{
                 ...footerBtn(true),
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 6,
-                opacity: doctor && !confirmBusy ? 1 : 0.5,
-                cursor: doctor && !confirmBusy ? "pointer" : "not-allowed",
+                opacity: canConfirm ? 1 : 0.5,
+                cursor: canConfirm ? "pointer" : "not-allowed",
               }}
             >
               {confirmBusy ? <Spin size="small" /> : <Edit3 size={14} />}{" "}
@@ -2666,9 +2722,11 @@ export interface CriticalValueModalsProps {
   receiptDoctor: string;
   receiptComment: string;
   receiptSignature: string;
+  receiptReadBack: string;
   onSetReceiptDoctor: (v: string) => void;
   onSetReceiptComment: (v: string) => void;
   onSetReceiptSignature: (v: string) => void;
+  onSetReceiptReadBack: (v: string) => void;
   onConfirmReceipt: () => void;
   onCancelReceipt: () => void;
   showConfirmModal: boolean;
@@ -2733,9 +2791,11 @@ export const CriticalValueModals = (p: CriticalValueModalsProps) => (
         doctor={p.receiptDoctor}
         comment={p.receiptComment}
         signature={p.receiptSignature}
+        readBack={p.receiptReadBack}
         onSetDoctor={p.onSetReceiptDoctor}
         onSetComment={p.onSetReceiptComment}
         onSetSignature={p.onSetReceiptSignature}
+        onSetReadBack={p.onSetReceiptReadBack}
         onConfirm={p.onConfirmReceipt}
         onCancel={p.onCancelReceipt}
         confirmBusy={p.confirmBusy}

@@ -10,7 +10,6 @@ import {
   type CriticalMachine,
   type NotificationMethod as MachineNotificationMethod,
 } from "../machines/criticalValueMachine";
-import { criticalValueService } from "../services/quality/criticalValueService";
 
 type NotificationMethod = MachineNotificationMethod;
 type CriticalValueStatus =
@@ -56,7 +55,12 @@ interface CriticalState {
   acknowledge: (id: string) => Promise<void>;
   clinicalReceipt: (
     id: string,
-    data: { confirmedBy: string; signature?: string; comment?: string },
+    data: {
+      readBackText: string;
+      signature?: string;
+      comment?: string;
+      receiveNote?: string;
+    },
   ) => Promise<void>;
   resolve: (id: string) => Promise<void>;
   notify: (id: string, method?: ApiNotificationMethod) => Promise<void>;
@@ -161,14 +165,59 @@ function buildActorFor(value: CriticalValueDto): Actor<CriticalMachine> {
 }
 
 let _escalationTimer: ReturnType<typeof setInterval> | null = null;
-const STUCK_STATES = [
-  "found",
-  "notified",
-  "voice_called",
-  "acknowledged",
-  "receipted",
-  "resolving",
-];
+// [v3.0.6.17-4] SLA 阈值与后端一致: 发现→通知 5 分钟, 发现→接收 10 分钟。
+const NOTIFY_SLA_MIN = 5;
+const ACK_SLA_MIN = 10;
+const SLA_TERMINAL = ["resolved", "closed_loop", "cancelled", "escalated"];
+
+/**
+ * [v3.0.6.17-4] 真实 SLA: 优先使用后端 notifyOverdue/ackOverdue,
+ * 旧响应缺失时按 createdAt 本地计算, 仅用于展示, 绝不改状态。
+ */
+export function criticalSlaOf(v: CriticalValueDto): {
+  elapsedMin: number;
+  notifyOverdue: boolean;
+  ackOverdue: boolean;
+} {
+  const created = Date.parse(v.createdAt ?? v.triggeredAt ?? "");
+  const elapsedMin = Number.isNaN(created)
+    ? (v.elapsedMin ?? 0)
+    : Math.round(((Date.now() - created) / 60000) * 10) / 10;
+  if (Number.isNaN(created)) {
+    return {
+      elapsedMin,
+      notifyOverdue: Boolean(v.notifyOverdue),
+      ackOverdue: Boolean(v.ackOverdue),
+    };
+  }
+  const status = String(v.status ?? "").toLowerCase();
+  const terminal = SLA_TERMINAL.includes(status);
+  const notified =
+    Boolean(v.notifiedAt || v.voiceCalledAt) ||
+    [
+      "notified",
+      "voice_called",
+      "acknowledged",
+      "receipted",
+      "resolving",
+    ].includes(status);
+  const received =
+    Boolean(v.ackedAt || v.acknowledgedAt) ||
+    ["acknowledged", "receipted", "resolving"].includes(status);
+  return {
+    elapsedMin: Math.max(elapsedMin, v.elapsedMin ?? 0),
+    // 后端标记为准, 本地按 createdAt 持续刷新 (后端未返回时也能计时)
+    notifyOverdue:
+      Boolean(v.notifyOverdue) ||
+      (!terminal &&
+        !notified &&
+        status === "pending" &&
+        elapsedMin > NOTIFY_SLA_MIN),
+    ackOverdue:
+      Boolean(v.ackOverdue) ||
+      (!terminal && !received && elapsedMin > ACK_SLA_MIN),
+  };
+}
 
 export const useCriticalStore = create<CriticalState>((set, get) => ({
   values: [],
@@ -190,7 +239,7 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
           ? (payload as { items: CriticalValueDto[] }).items
           : [];
       if (res.success) {
-        const values = items;
+        const values = items.map((v) => ({ ...v, ...criticalSlaOf(v) }));
         // 清理不再出现的 actor
         const currentIds = new Set(values.map((v) => v.id));
         actorsMap.forEach((actor, id) => {
@@ -220,29 +269,15 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
 
   startEscalationWatcher: () => {
     if (_escalationTimer) clearInterval(_escalationTimer);
+    // [v3.0.6.17-4] 只刷新 SLA 展示标记; 升级由后端定时任务/用户操作走
+    //   POST /criticals/escalate, 前端不得本地改状态。
     _escalationTimer = setInterval(() => {
       const { values } = get();
-      values.forEach((v) => {
-        const actor = actorsMap.get(v.id);
-        if (!actor) return;
-        const state = actor.getSnapshot().value as string;
-        if (STUCK_STATES.includes(state)) {
-          actor.send({ type: "ESCALATE", to: "", reason: "通知超时" });
-          criticalValueService.runEscalationChain(v.id).catch(() => {});
-          set((s) => ({
-            values: s.values.map((x) =>
-              x.id === v.id
-                ? {
-                    ...x,
-                    status: "escalated" as CriticalValueStatus,
-                    escalatedAt: new Date().toISOString(),
-                  }
-                : x,
-            ),
-          }));
-        }
-      });
-    }, 60000);
+      if (values.length === 0) return;
+      set((s) => ({
+        values: s.values.map((v) => ({ ...v, ...criticalSlaOf(v) })),
+      }));
+    }, 30000);
   },
 
   stopEscalationWatcher: () => {
@@ -262,24 +297,26 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
   voiceCall: async (id, phoneNumber) => {
     set({ loading: true, error: null });
     try {
-      const res = await criticalApi.voiceCall(id, {
-        calledBy: "current-user",
-        phoneNumber,
-      });
+      // 操作人由后端从 JWT 推导, 前端不再伪造 current-user
+      const res = await criticalApi.voiceCall(id, { phoneNumber });
       if (!res.success) {
         throw toActionError(res.error?.message, "电话通知失败");
       }
+      const dto = res.data;
       const actor = get().actors.get(id);
       if (actor)
-        actor.send({ type: "VOICE_CALL", by: "current-user", phoneNumber });
+        actor.send({
+          type: "VOICE_CALL",
+          by: dto?.voiceCalledBy ?? "",
+          phoneNumber,
+        });
       set((s) => ({
         values: s.values.map((v) =>
           v.id === id
             ? {
                 ...v,
+                ...(dto ?? {}),
                 status: "voice_called" as const,
-                voiceCalledAt: new Date().toISOString(),
-                voiceCalledBy: "current-user",
               }
             : v,
         ),
@@ -299,11 +336,12 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
       if (!res.success) {
         throw toActionError(res.error?.message, "回执失败");
       }
+      const dto = res.data;
       const actor = get().actors.get(id);
       if (actor)
         actor.send({
           type: "RECEIPT",
-          by: data.confirmedBy,
+          by: dto?.confirmedBy ?? "",
           signature: data.signature,
           comment: data.comment,
         });
@@ -312,11 +350,8 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
           v.id === id
             ? {
                 ...v,
+                ...(dto ?? {}),
                 status: "receipted" as const,
-                confirmedBy: data.confirmedBy,
-                confirmedAt: new Date().toISOString(),
-                confirmedSignature: data.signature,
-                confirmedComment: data.comment,
               }
             : v,
         ),
@@ -336,15 +371,16 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
       if (!res.success) {
         throw toActionError(res.error?.message, "确认失败");
       }
+      const dto = res.data;
       const actor = get().actors.get(id);
-      if (actor) actor.send({ type: "ACKNOWLEDGE", by: "" });
+      if (actor) actor.send({ type: "ACKNOWLEDGE", by: dto?.ackedBy ?? "" });
       set((s) => ({
         values: s.values.map((v) =>
           v.id === id
             ? {
                 ...v,
+                ...(dto ?? {}),
                 status: "acknowledged" as const,
-                acknowledgedAt: new Date().toISOString(),
               }
             : v,
         ),
@@ -364,11 +400,13 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
       if (!res.success) {
         throw toActionError(res.error?.message, "闭环失败");
       }
+      const dto = res.data;
       const actor = get().actors.get(id);
       if (actor) {
-        const current = actor.getSnapshot().value;
-        if (current === "notified") actor.send({ type: "ACKNOWLEDGE", by: "" });
-        actor.send({ type: "START_PROCESSING", doctorId: "" });
+        actor.send({
+          type: "START_PROCESSING",
+          doctorId: dto?.resolvedBy ?? "",
+        });
         actor.send({ type: "COMPLETE_PROCESSING", note: "已闭环" });
       }
       set((s) => ({
@@ -376,8 +414,8 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
           v.id === id
             ? {
                 ...v,
+                ...(dto ?? {}),
                 status: "resolved" as const,
-                resolvedAt: new Date().toISOString(),
               }
             : v,
         ),
@@ -422,7 +460,6 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
             ? {
                 ...v,
                 status: "notified" as const,
-                notifiedAt: new Date().toISOString(),
                 notificationMethod: apiMethod as ApiNotificationMethod,
               }
             : v,
@@ -451,7 +488,6 @@ export const useCriticalStore = create<CriticalState>((set, get) => ({
             ? {
                 ...v,
                 status: "escalated" as const,
-                escalatedAt: new Date().toISOString(),
                 escalatedTo: to,
               }
             : v,

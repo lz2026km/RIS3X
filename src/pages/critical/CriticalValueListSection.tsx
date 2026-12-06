@@ -709,6 +709,8 @@ export const CriticalValueListSection = (
         display: "flex",
         gap: "var(--space-4, 16px)",
         alignItems: "flex-start",
+        flex: 1,
+        minWidth: 0,
       }}
     >
       <div style={{ width: 280, flexShrink: 0 }}>
@@ -717,6 +719,7 @@ export const CriticalValueListSection = (
       <div
         style={{
           flex: 1,
+          minWidth: 0,
           display: "flex",
           flexDirection: "column",
           gap: "var(--space-4, 16px)",

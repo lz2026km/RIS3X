@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import {
   Search,
@@ -16,9 +16,15 @@ import {
   ShieldAlert,
   Download,
 } from "lucide-react";
-import { Button, DatePicker } from "antd";
+import { Button, DatePicker, Pagination } from "antd";
 import type { CriticalValue } from "./types";
-import { STATUS_CONFIG, SEVERITY_CONFIG, CN_STATUS_TO_STORE } from "./types";
+import {
+  STATUS_CONFIG,
+  SEVERITY_CONFIG,
+  CN_STATUS_TO_STORE,
+  displayOrDash,
+  SEVERITY_I18N_KEY,
+} from "./types";
 import { CriticalStateActions } from "./CriticalStateActions";
 // v3.0.6.11: 导入 criticalStore 导出的 MACHINE_STATE_TO_STORE,
 // 把状态机 state value (found/notified/acknowledged/...) 映射到 store status,
@@ -58,7 +64,7 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: "cvList.status.cancelled",
   overdue: "cvList.status.overdue",
 };
-const SEVERITY_LIST = ["全部", "危及生命", "危急", "高危", "紧急", "警告"];
+const SEVERITY_LIST = ["全部", "CRITICAL", "URGENT", "HIGH", "LOW"];
 const TIME_RANGE_LIST = ["全部", "30分钟内", "1小时内", "2小时内", "超时"];
 const MODALITY_I18N: Record<string, string> = {
   全部: "cvList.all",
@@ -66,11 +72,7 @@ const MODALITY_I18N: Record<string, string> = {
 };
 const SEVERITY_I18N: Record<string, string> = {
   全部: "cvList.all",
-  危及生命: "cvList.sev.lifeThreatening",
-  危急: "cvList.sev.critical",
-  高危: "cvList.sev.high",
-  紧急: "cvList.sev.urgent",
-  警告: "cvList.sev.warning",
+  ...SEVERITY_I18N_KEY,
 };
 const TIME_RANGE_I18N: Record<string, string> = {
   全部: "cvList.all",
@@ -416,6 +418,11 @@ interface CriticalValueRowProps {
   actionBusy?: boolean;
 }
 
+// [v3.0.6.17-4] 表头与数据行共用同一 grid 模板, 固定列宽 + 操作列弹性, 外层横向滚动
+const GRID_COLUMNS =
+  "40px 100px 100px 130px 70px 140px 90px 90px 90px 80px minmax(170px, 1fr) 80px 60px";
+const ROW_MIN_WIDTH = 1240;
+
 const CriticalValueRow = ({
   cv,
   isSelected,
@@ -443,13 +450,13 @@ const CriticalValueRow = ({
     <div
       style={{
         display: "grid",
-        gridTemplateColumns:
-          "40px 100px 90px 130px 60px 140px 100px 90px 120px 80px 90px 100px 60px",
+        gridTemplateColumns: GRID_COLUMNS,
+        minWidth: ROW_MIN_WIDTH,
         alignItems: "center",
         padding: "12px 16px",
         borderBottom: "1px solid var(--border-color)",
         background: isSelected ? "var(--color-info-bg)" : "var(--bg-card)",
-        borderLeft: `4px solid ${severityCfg.borderColor}`,
+        boxShadow: `inset 4px 0 0 ${severityCfg.borderColor}`,
         transition: "background 0.15s",
       }}
       onMouseEnter={(e) => {
@@ -493,10 +500,11 @@ const CriticalValueRow = ({
             color: "var(--color-primary-800)",
           }}
         >
-          {cv.patientName}
+          {displayOrDash(cv.patientName)}
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
-          {cv.gender}·{cv.age}岁
+          {displayOrDash(cv.gender)}
+          {cv.age ? `·${cv.age}岁` : ""}
         </div>
       </div>
       <div>
@@ -507,14 +515,14 @@ const CriticalValueRow = ({
             color: "var(--text-primary)",
           }}
         >
-          {cv.examItemName}
+          {displayOrDash(cv.examItemName)}
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
-          {cv.modality}
+          {displayOrDash(cv.modality)}
         </div>
       </div>
       <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
-        {cv.deviceName?.split("（")[0] || cv.modality}
+        {displayOrDash(cv.deviceName?.split("（")[0] || cv.modality)}
       </div>
       <div>
         <div
@@ -524,10 +532,10 @@ const CriticalValueRow = ({
             color: "var(--color-error-600)",
           }}
         >
-          {cv.resultValue} {cv.resultUnit}
+          {displayOrDash(cv.resultValue || cv.criticalFinding)}
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
-          {t("cvList.criticalPrefix")} {cv.criticalRange}
+          {t("cvList.criticalPrefix")} {displayOrDash(cv.criticalRange)}
         </div>
       </div>
       <div>
@@ -538,10 +546,10 @@ const CriticalValueRow = ({
             color: "var(--text-primary)",
           }}
         >
-          {cv.reportedByName}
+          {displayOrDash(cv.reportedByName)}
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
-          {(cv.reportedTime || "").split(" ")[1] || cv.reportedTime}
+          {(cv.reportedTime || "").split(" ")[1] || cv.reportedTime || "--"}
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -558,14 +566,38 @@ const CriticalValueRow = ({
         >
           {t(STATUS_LABEL[cv.status] ?? cv.status)}
         </span>
+        {(cv.notifyOverdue || cv.ackOverdue) && (
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: "var(--color-error-600)",
+              background: "var(--color-error-bg)",
+              border: "1px solid var(--color-error-border)",
+              padding: "1px 6px",
+              borderRadius: 8,
+            }}
+            title={
+              cv.ackOverdue
+                ? t("criticalCompliance.slaAckOverdue")
+                : t("criticalCompliance.slaNotifyOverdue")
+            }
+          >
+            SLA
+          </span>
+        )}
       </div>
       <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
         {cv.processingTime
           ? (cv.processingTime || "").split(" ")[1] || cv.processingTime
-          : "-"}
+          : (cv.confirmedAt || cv.ackedAt || cv.resolvedAt || "-")
+              .toString()
+              .replace("T", " ")
+              .slice(0, 16)}
       </div>
       <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
-        {cv.processingDuration || "-"}
+        {cv.processingDuration ||
+          (cv.elapsedMin !== undefined ? `${cv.elapsedMin} min` : "-")}
       </div>
       <div
         style={{
@@ -729,6 +761,15 @@ export const CriticalValueList = ({
 }: CriticalValueListProps) => {
   const allSelected =
     filtered.length > 0 && selectedIds.size === filtered.length;
+  // [v3.0.6.17-4] 列表分页: 默认 10 条/页, 页大小切换关闭, 页码随筛选收敛
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+  const maxPage = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, maxPage);
+  const pageRows = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   // v3.0.6.11: 从 criticalStore 的 actor pool 读取实时 machine state value,
   // 用 MACHINE_STATE_TO_STORE 映射到 store status,使 map 在 UI 中真正被消费。
@@ -753,52 +794,58 @@ export const CriticalValueList = ({
         overflow: "hidden",
       }}
     >
-      <div
-        style={{
-          padding: "10px 16px",
-          fontSize: 12,
-          fontWeight: 700,
-          color: "var(--text-muted, #64748b)",
-          background: "var(--bg-card)",
-          borderBottom: "1px solid var(--border-color)",
-          display: "flex",
-          alignItems: "center",
-        }}
-      >
+      <div style={{ overflowX: "auto" }}>
         <div
           style={{
-            width: 40,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
+            padding: "10px 16px",
+            fontSize: 12,
+            fontWeight: 700,
+            color: "var(--text-muted, #64748b)",
+            background: "var(--bg-card)",
+            borderBottom: "1px solid var(--border-color)",
           }}
         >
           <div
-            onClick={onToggleSelectAll}
             style={{
-              cursor: "pointer",
-              color: allSelected ? "var(--color-primary-800)" : "#cbd5e1",
+              display: "grid",
+              gridTemplateColumns: GRID_COLUMNS,
+              minWidth: ROW_MIN_WIDTH,
+              alignItems: "center",
             }}
           >
-            {allSelected ? <CheckSquare size={16} /> : <Square size={16} />}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <div
+                onClick={onToggleSelectAll}
+                style={{
+                  cursor: "pointer",
+                  color: allSelected ? "var(--color-primary-800)" : "#cbd5e1",
+                }}
+              >
+                {allSelected ? <CheckSquare size={16} /> : <Square size={16} />}
+              </div>
+            </div>
+            <div>{t("cvList.colId")}</div>
+            <div>{t("cvList.colPatient")}</div>
+            <div>{t("cvList.colExamItem")}</div>
+            <div>{t("cvList.colDevice")}</div>
+            <div>{t("cvList.colResult")}</div>
+            <div>{t("cvList.colReporter")}</div>
+            <div>{t("cvList.colStatus")}</div>
+            <div>{t("cvList.colProcessTime")}</div>
+            <div>{t("cvList.colProcessDuration")}</div>
+            <div>{t("cvList.colActions")}</div>
+            <div>{t("cvList.colTransfer")}</div>
+            <div />
           </div>
         </div>
-        <div style={{ width: 100 }}>{t("cvList.colId")}</div>
-        <div style={{ width: 90 }}>{t("cvList.colPatient")}</div>
-        <div style={{ width: 130 }}>{t("cvList.colExamItem")}</div>
-        <div style={{ width: 60 }}>{t("cvList.colDevice")}</div>
-        <div style={{ width: 140 }}>{t("cvList.colResult")}</div>
-        <div style={{ width: 90 }}>{t("cvList.colReporter")}</div>
-        <div style={{ width: 80 }}>{t("cvList.colStatus")}</div>
-        <div style={{ width: 90 }}>{t("cvList.colProcessTime")}</div>
-        <div style={{ width: 90 }}>{t("cvList.colProcessDuration")}</div>
-        <div style={{ flex: 1 }}>{t("cvList.colActions")}</div>
-        <div style={{ width: 60 }}>{t("cvList.colTransfer")}</div>
-        <div style={{ width: 60 }} />
-      </div>
 
-      {filtered.length > 0 ? (
-        filtered.map((cv) => (
+        {pageRows.map((cv) => (
           <CriticalValueRow
             key={cv.id}
             cv={cv}
@@ -819,8 +866,10 @@ export const CriticalValueList = ({
             onGo5Step={() => onGo5Step(cv)}
             actionBusy={actionBusy}
           />
-        ))
-      ) : (
+        ))}
+      </div>
+
+      {filtered.length === 0 && (
         <div style={{ padding: "48px 24px", textAlign: "center" }}>
           <ShieldAlert
             size={40}
@@ -857,17 +906,39 @@ export const CriticalValueList = ({
           alignItems: "center",
         }}
       >
-        <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
-          {t("cvList.totalRecordsPrefix")}{" "}
-          <span style={{ fontWeight: 700, color: "var(--color-primary-800)" }}>
-            {filtered.length}
-          </span>{" "}
-          {t("cvList.totalRecordsMid")}
-          {t("cvList.selectedPrefix")}{" "}
-          <span style={{ fontWeight: 700, color: "var(--color-primary-800)" }}>
-            {selectedIds.size}
-          </span>{" "}
-          {t("cvList.selectedSuffix")}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-3, 12px)",
+            fontSize: 12,
+            color: "var(--text-muted, #64748b)",
+          }}
+        >
+          <span>
+            {t("cvList.totalRecordsPrefix")}{" "}
+            <span
+              style={{ fontWeight: 700, color: "var(--color-primary-800)" }}
+            >
+              {filtered.length}
+            </span>{" "}
+            {t("cvList.totalRecordsMid")}
+            {t("cvList.selectedPrefix")}{" "}
+            <span
+              style={{ fontWeight: 700, color: "var(--color-primary-800)" }}
+            >
+              {selectedIds.size}
+            </span>{" "}
+            {t("cvList.selectedSuffix")}
+          </span>
+          <Pagination
+            size="small"
+            current={currentPage}
+            pageSize={PAGE_SIZE}
+            total={filtered.length}
+            showSizeChanger={false}
+            onChange={(p) => setPage(p)}
+          />
         </div>
         <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
           {/* v3.0.6.11: STATUS_CONFIG 中英文键(pending/...)优先显示 machine-derived counts */}

@@ -18,7 +18,13 @@ import { RqiIndicatorLink } from "../../components/qc/RqiIndicatorLink";
 import { useCriticalStore } from "../../store";
 import { realtime, type RealtimePayload } from "../../services/realtime";
 import { LoadingBanner, ErrorBanner } from "../../components/feedback";
-import { toStoreStatus, STATUS_CONFIG } from "./types";
+import {
+  toStoreStatus,
+  STATUS_CONFIG,
+  SEVERITY_CONFIG,
+  fromCriticalDto,
+  severityEnum,
+} from "./types";
 import type { CriticalValue, FollowUpRecord } from "./types";
 import type {
   NationalDiagnosesResult,
@@ -110,21 +116,35 @@ const CRITICAL_STATUS_TO_STATE: Record<string, string> = {
   escalated: "ESCALATED",
   cancelled: "CANCELLED",
 };
-const CRITICAL_SEVERITY_TO_API: Record<string, string> = {
-  危及生命: "CRITICAL",
-  危急: "URGENT",
-  高危: "HIGH",
-  警告: "LOW",
-};
+const CRITICAL_SEVERITY_ENUMS = ["CRITICAL", "URGENT", "HIGH", "LOW"] as const;
+
+function toSeverityParam(filter: string): string | undefined {
+  if (!filter || filter === "全部") return undefined;
+  const upper = filter.toUpperCase();
+  return (CRITICAL_SEVERITY_ENUMS as readonly string[]).includes(upper)
+    ? upper
+    : undefined;
+}
 
 export default function CriticalValuePage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { log } = useOperationLog("critical_value");
   // [G005 v3.0.6.11-104 Wave 5B] Tab 枢纽: ?tab=workbench|center|5step|alert|stats
   const [activeTab, setActiveTab] = useState<string>(
     () => searchParams.get("tab") ?? "workbench",
   );
+  // [v3.0.6.17-4] 外部导航/浏览器前进后退时同步 Tab; 点击时回写 URL (对齐 QCPage.selectTab)
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab) setActiveTab(tab);
+  }, [searchParams]);
+  const selectTab = (key: string) => {
+    setActiveTab(key);
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", key);
+    setSearchParams(next, { replace: true });
+  };
   // [v3.0.6.16-4b] 国标诊断字典
   const [nationalDiagnoses, setNationalDiagnoses] =
     useState<NationalDiagnosesResult | null>(null);
@@ -171,7 +191,7 @@ export default function CriticalValuePage() {
     () => ({
       take: 200,
       state: CRITICAL_STATUS_TO_STATE[statusFilter],
-      severity: CRITICAL_SEVERITY_TO_API[severityFilter],
+      severity: toSeverityParam(severityFilter),
       dateFrom: dateRange || undefined,
     }),
     [statusFilter, severityFilter, dateRange],
@@ -212,6 +232,8 @@ export default function CriticalValuePage() {
   const [receiptComment, setReceiptComment] = useState("");
   // [F-6] 临床回执签名 (真实可操作, 随回执提交)
   const [receiptSignature, setReceiptSignature] = useState("");
+  // [v3.0.6.17-4] 接收人复述危急值原文 (后端 readBackText 必填)
+  const [receiptReadBack, setReceiptReadBack] = useState("");
   // [W2-A] 升级操作 (POST /criticals/escalate)
   const [showEscalateModal, setShowEscalateModal] = useState(false);
   const [escalateCV, setEscalateCV] = useState<CriticalValue | null>(null);
@@ -240,7 +262,7 @@ export default function CriticalValuePage() {
       if (cancelled) return;
       const { values, error } = useCriticalStore.getState();
       if (values.length > 0) {
-        setCriticalValues(values as unknown as CriticalValue[]);
+        setCriticalValues(values.map(fromCriticalDto));
         setLoadError(null);
       } else if (error) {
         // [F-1] 接口失败 → 错误横幅; 空列表 → 由列表自身空态承接, 不弹错误横幅
@@ -253,9 +275,7 @@ export default function CriticalValuePage() {
       // [W2-4] 患者详情"危急值"跳转: /critical-value?cvId=xxx 自动打开该危急值详情
       const cvId = new URLSearchParams(window.location.search).get("cvId");
       if (cvId) {
-        const target = (values as unknown as CriticalValue[]).find(
-          (c) => c.id === cvId,
-        );
+        const target = values.map(fromCriticalDto).find((c) => c.id === cvId);
         if (target) setSelectedCV(target);
       }
     })();
@@ -325,28 +345,37 @@ export default function CriticalValuePage() {
 
   const matchesFilters = (cv: CriticalValue): boolean => {
     if (search) {
-      const s = search.toLowerCase();
-      if (
-        !cv.patientName.toLowerCase().includes(s) &&
-        !cv.id.toLowerCase().includes(s) &&
-        !cv.accessionNumber?.toLowerCase().includes(s)
-      )
-        return false;
+      const s = search.trim().toLowerCase();
+      const haystack = [
+        cv.patientName,
+        cv.id,
+        cv.accessionNumber,
+        cv.patientNo,
+        cv.examItemName,
+      ].map((v) => String(v ?? "").toLowerCase());
+      if (!haystack.some((v) => v.includes(s))) return false;
     }
     const cvStoreStatus = toStoreStatus(String(cv.status));
     if (statusFilter === "overdue") {
-      // [v3.0.6.11-107] 超时 = 非终态且发现超过 2 小时 (派生筛选, 后端无此 state)
+      // [v3.0.6.17-4] 优先后端 SLA 标记 (5/10 分钟), 旧数据回退 2 小时
       const ts = cvTimeMs(cv);
       const terminal = ["resolved", "closed_loop", "cancelled"].includes(
         cvStoreStatus,
       );
-      if (terminal || Number.isNaN(ts) || Date.now() - ts <= 120 * 60 * 1000)
-        return false;
+      const overdue =
+        !terminal &&
+        (cv.ackOverdue ||
+          cv.notifyOverdue ||
+          (!Number.isNaN(ts) && Date.now() - ts > 120 * 60 * 1000));
+      if (!overdue) return false;
     } else if (statusFilter !== "全部" && cvStoreStatus !== statusFilter)
       return false;
     if (modalityFilter !== "全部" && cv.modality !== modalityFilter)
       return false;
-    if (severityFilter !== "全部" && cv.severity !== severityFilter)
+    if (
+      severityFilter !== "全部" &&
+      severityEnum(cv.severity) !== severityFilter.toUpperCase()
+    )
       return false;
     // [G005] 时限筛选: createdAt 相对时间窗 (30分钟内/1小时内/2小时内/超时)
     if (timeRangeFilter !== "全部") {
@@ -388,21 +417,17 @@ export default function CriticalValuePage() {
         );
         return;
       }
-      const all = (res.data?.items ?? []) as unknown as CriticalValue[];
+      const all = (res.data?.items ?? []).map(fromCriticalDto);
       const rows = all.filter(matchesFilters);
       if (rows.length === 0) {
         message.warning(t("criticalValuePage.exportRegisterEmpty"));
         return;
       }
       const severityLabel = (raw?: string): string => {
-        const key = String(raw ?? "").toUpperCase();
-        const map: Record<string, string> = {
-          CRITICAL: "危及生命",
-          URGENT: "危急",
-          HIGH: "高危",
-          LOW: "警告",
-        };
-        return map[key] ?? String(raw ?? "");
+        const key = severityEnum(raw);
+        return key
+          ? (SEVERITY_CONFIG[key]?.label ?? String(raw ?? ""))
+          : String(raw ?? "");
       };
       const minutesBetween = (from?: string, to?: string): number | null => {
         if (!from || !to) return null;
@@ -492,9 +517,9 @@ export default function CriticalValuePage() {
           id: cv.id,
           triggeredAt: cv.createdAt || cv.reportedTime || "",
           category:
-            cv.severity === "危及生命"
+            severityEnum(cv.severity) === "CRITICAL"
               ? "LIFE_THREATENING"
-              : cv.severity === "危急"
+              : severityEnum(cv.severity) === "URGENT"
                 ? "URGENT"
                 : "IMPORTANT",
           notifyStatus: acked ? "ACKED" : status.toUpperCase(),
@@ -537,30 +562,9 @@ export default function CriticalValuePage() {
       ]);
       const detail = detailRes.status === "fulfilled" ? detailRes.value : null;
       if (detail?.success && detail.data) {
-        const dto = detail.data as unknown as Record<string, unknown>;
-        const safe: Record<string, unknown> = {};
-        for (const k of [
-          "description",
-          "finding",
-          "state",
-          "notifiedAt",
-          "voiceCalledAt",
-          "voiceCalledBy",
-          "acknowledgedAt",
-          "confirmedBy",
-          "confirmedAt",
-          "confirmedSignature",
-          "confirmedComment",
-          "resolvedAt",
-          "notifiedTo",
-          "ackedBy",
-          "resolvedBy",
-        ]) {
-          const v = dto[k];
-          if (v !== undefined && v !== null && v !== "") safe[k] = v;
-        }
+        const mapped = fromCriticalDto(detail.data);
         setSelectedCV((prev) =>
-          prev && prev.id === cv.id ? { ...prev, ...safe } : prev,
+          prev && prev.id === cv.id ? { ...prev, ...mapped } : prev,
         );
       }
       const history =
@@ -643,19 +647,26 @@ export default function CriticalValuePage() {
     setReceiptDoctor("");
     setReceiptComment("");
     setReceiptSignature("");
+    setReceiptReadBack("");
     setShowReceiptModal(true);
   };
 
   const handleConfirmReceipt = async () => {
     setCvActionBusy(true);
     try {
-      if (receiptCV && receiptDoctor) {
+      if (receiptCV) {
+        if (!receiptReadBack.trim()) {
+          message.warning(t("cvModals.readBackRequired"));
+          return;
+        }
         await useCriticalStore.getState().clinicalReceipt(receiptCV.id, {
-          confirmedBy: receiptDoctor,
+          readBackText: receiptReadBack.trim(),
           signature: receiptSignature || undefined,
           comment: receiptComment,
         });
-        log("clinical_receipt", receiptCV.id, { confirmedBy: receiptDoctor });
+        log("clinical_receipt", receiptCV.id, {
+          readBack: receiptReadBack.trim(),
+        });
         showToast(t("criticalValuePage.receiptRecorded"));
       }
       setShowReceiptModal(false);
@@ -663,6 +674,7 @@ export default function CriticalValuePage() {
       setReceiptDoctor("");
       setReceiptComment("");
       setReceiptSignature("");
+      setReceiptReadBack("");
     } catch (err) {
       showActionError(err);
     } finally {
@@ -720,18 +732,7 @@ export default function CriticalValuePage() {
           reason: escalateReason,
         });
         if (res.success) {
-          const stateRes = await criticalApi.update(escalateCV.id, {
-            state: "ESCALATED",
-          });
-          if (!stateRes.success) {
-            showToast(
-              stateRes.error?.message ?? t("criticalValuePage.escalateFailed"),
-              "error",
-            );
-            setShowEscalateModal(false);
-            setEscalateCV(null);
-            return;
-          }
+          // 后端 POST /criticals/escalate 已在状态机门禁内推进到 ESCALATED, 不再重复 PATCH
           showToast(t("criticalValuePage.escalateSent"));
           setSelectedCV((prev) =>
             prev && prev.id === escalateCV.id
@@ -756,11 +757,11 @@ export default function CriticalValuePage() {
     }
   };
 
-  // [W2-A] 闭环: PATCH /criticals/:id state=CLOSED_LOOP (5 步页可直达, 列表亦可闭环)
+  // [W2-A] 闭环: PATCH /criticals/:id state=CLOSED_LOOP (仅 RESOLVED 合法, 操作人取 JWT)
   const handleCloseLoop = async (cv: CriticalValue) => {
     setCvActionBusy(true);
     try {
-      const res = await criticalApi.closeLoop(cv.id, "current-user");
+      const res = await criticalApi.closeLoop(cv.id);
       log("close_loop", cv.id);
       if (res.success) {
         showToast(t("criticalValuePage.closedLoop"));
@@ -859,7 +860,7 @@ export default function CriticalValuePage() {
   // [W2-A] 直达 5 步闭环工作流
   // [G005 v3.0.6.11-104 Wave 5B] 收敛: 内嵌 Tab 直达 (旧 /critical-value-5step redirect → /critical-value?tab=5step)
   const handleGo5Step = (cv: CriticalValue) => {
-    setActiveTab("5step");
+    selectTab("5step");
     navigate(`/critical-value?tab=5step&cvId=${encodeURIComponent(cv.id)}`);
   };
 
@@ -1094,7 +1095,7 @@ export default function CriticalValuePage() {
             {t("criticalValuePage.ruleConfig")}
           </button>
           <button
-            onClick={() => setActiveTab("stats")}
+            onClick={() => selectTab("stats")}
             style={{
               padding: "5px 10px",
               border: "1px solid rgba(255,255,255,0.4)",
@@ -1186,7 +1187,7 @@ export default function CriticalValuePage() {
           return (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => selectTab(tab.key)}
               style={{
                 flex: 1,
                 padding: "10px 16px",
@@ -1471,9 +1472,11 @@ export default function CriticalValuePage() {
         receiptDoctor={receiptDoctor}
         receiptComment={receiptComment}
         receiptSignature={receiptSignature}
+        receiptReadBack={receiptReadBack}
         onSetReceiptDoctor={setReceiptDoctor}
         onSetReceiptComment={setReceiptComment}
         onSetReceiptSignature={setReceiptSignature}
+        onSetReceiptReadBack={setReceiptReadBack}
         onConfirmReceipt={handleConfirmReceipt}
         onCancelReceipt={() => {
           setShowReceiptModal(false);
@@ -1481,6 +1484,7 @@ export default function CriticalValuePage() {
           setReceiptDoctor("");
           setReceiptComment("");
           setReceiptSignature("");
+          setReceiptReadBack("");
         }}
         showConfirmModal={showConfirmModal}
         confirmMessage={confirmMessage}

@@ -17,7 +17,13 @@ import {
 
 import { FollowUpTab, DocumentsTab } from "./CriticalValueFollowUp";
 import type { CriticalValue, FollowUpRecord, TimelineEvent } from "./types";
-import { STATUS_CONFIG, toStoreStatus } from "./types";
+import {
+  STATUS_CONFIG,
+  toStoreStatus,
+  displayOrDash,
+  severityEnum,
+  SEVERITY_CONFIG,
+} from "./types";
 import { t } from "../../i18n/appI18n";
 
 interface DetailPanelProps {
@@ -102,7 +108,7 @@ export const DetailPanel = ({
               {t("critDetail.title")}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
-              {cv.id} · {cv.patientName}
+              {cv.id} · {displayOrDash(cv.patientName)}
             </div>
           </div>
           <span
@@ -226,7 +232,10 @@ export const DetailPanel = ({
                   {[
                     { label: t("critDetail.name"), value: cv.patientName },
                     { label: t("critDetail.gender"), value: cv.gender },
-                    { label: t("critDetail.age"), value: cv.age + "岁" },
+                    {
+                      label: t("critDetail.age"),
+                      value: cv.age ? cv.age + "岁" : "",
+                    },
                     {
                       label: t("critDetail.patientType"),
                       value: cv.patientType,
@@ -244,7 +253,7 @@ export const DetailPanel = ({
                   ].map((item) => (
                     <div key={item.label}>
                       <div style={labelStyle}>{item.label}</div>
-                      <div style={valueStyle}>{item.value || "-"}</div>
+                      <div style={valueStyle}>{displayOrDash(item.value)}</div>
                     </div>
                   ))}
                 </div>
@@ -311,7 +320,9 @@ export const DetailPanel = ({
                     marginBottom: 6,
                   }}
                 >
-                  {cv.severity} · {cv.modality}
+                  {SEVERITY_CONFIG[severityEnum(cv.severity)]?.label ??
+                    displayOrDash(cv.severity)}{" "}
+                  · {displayOrDash(cv.modality)}
                 </div>
                 <div
                   style={{
@@ -468,7 +479,12 @@ export const DetailPanel = ({
               {[
                 { label: t("critDetail.examItem"), value: cv.examItemName },
                 { label: t("critDetail.deviceType"), value: cv.modality },
-                { label: t("critDetail.severity"), value: cv.severity },
+                {
+                  label: t("critDetail.severity"),
+                  value:
+                    SEVERITY_CONFIG[severityEnum(cv.severity)]?.label ??
+                    cv.severity,
+                },
                 { label: t("critDetail.reportedBy"), value: cv.reportedByName },
               ].map((item) => (
                 <div

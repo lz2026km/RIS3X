@@ -13,13 +13,13 @@ import {
 import type { CriticalValue } from "./types";
 import { t } from "../../i18n/appI18n";
 
-// [v3.0.6.11-107] 来源: backend/src/criticals/criticals.service.ts CRITICAL_TRANSITIONS
-//   (10 态闭环状态机, 前端只渲染当前态合法下一步)
+// [v3.0.6.17-4] 来源: backend/src/criticals/criticals.service.ts CRITICAL_TRANSITIONS
+//   (10 态闭环状态机, 前端只渲染当前态合法下一步; 单步推进, 不自动补状态)
 export const CRITICAL_TRANSITIONS: Record<string, string[]> = {
-  FOUND: ["NOTIFIED", "ESCALATED", "CANCELLED"],
+  FOUND: ["NOTIFIED", "VOICE_CALLED", "ESCALATED", "CANCELLED"],
   NOTIFIED: ["VOICE_CALLED", "ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
   VOICE_CALLED: ["ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
-  ACKNOWLEDGED: ["RECEIPTED", "RESOLVING", "ESCALATED"],
+  ACKNOWLEDGED: ["RECEIPTED", "ESCALATED"],
   RECEIPTED: ["RESOLVING", "ESCALATED"],
   RESOLVING: ["RESOLVED", "ESCALATED"],
   RESOLVED: ["CLOSED_LOOP", "CANCELLED"],
