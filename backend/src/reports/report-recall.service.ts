@@ -1,158 +1,409 @@
 // [G005 W8-Report] 报告召回/撤回通知服务。
 // 报告召回 (recall/withdraw) 时: ① 发召回事件 (WebSocket) ② 向 HIS 发送 HL7 ORU^R01 (结果状态 C=Correction)
 // ③ 生成通知记录 ④ 支持临床回执确认 (acknowledgement)。
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common'
-import type { Prisma } from '@prisma/client'
-import { PrismaService } from '../prisma/prisma.service'
-import { createNoopGateway, NotificationsGateway } from '../notifications/notifications.gateway'
+// [v3.0.6.19] HL7 经 MLLP 真实投递 (失败如实记录, 不谎称已发送); 召回/回执/HL7 ACK 全部落库 report_recalls。
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import { currentTenantId } from "../common/tenant/tenant-utils";
+import {
+  createNoopGateway,
+  NotificationsGateway,
+} from "../notifications/notifications.gateway";
+import { Hl7Service } from "../hl7/hl7.service";
 
 export interface RecallHl7Message {
-  messageType: 'ORU^R01'
-  controlId: string
-  resultStatus: 'C'
-  target: 'HIS'
-  message: string
-  sentAt: string
-  bytes: number
+  messageType: "ORU^R01";
+  controlId: string;
+  resultStatus: "C";
+  target: "HIS";
+  message: string;
+  sentAt: string;
+  bytes: number;
+  ackStatus?: string;
+  ackMessage?: string;
 }
 
 export interface RecallAcknowledgement {
-  ackBy: string
-  ackAt: string
-  note: string
-  source: 'HIS' | 'CLINICIAN'
+  ackBy: string;
+  ackAt: string;
+  note: string;
+  source: "HIS" | "CLINICIAN";
 }
 
 export interface RecallNotification {
-  id: string
-  reportId: string
-  reason: string
-  actorId: string
-  recalledAt: string
-  hl7: RecallHl7Message
-  notify: { channel: 'websocket'; event: 'report-recall'; delivered: boolean }
-  acknowledgement?: RecallAcknowledgement
+  id: string;
+  reportId: string;
+  reason: string;
+  actorId: string;
+  recalledAt: string;
+  hl7: RecallHl7Message;
+  notify: {
+    channel: "websocket";
+    event: "report-recall";
+    delivered: boolean;
+    error?: string;
+  };
+  acknowledgement?: RecallAcknowledgement;
+  persisted: boolean;
+}
+
+export interface RecallInput {
+  reason: string;
+  actorId: string;
+  patientId?: string;
+  patientName?: string;
+  reportSnapshot?: {
+    findings?: string;
+    conclusion?: string;
+    impression?: string;
+  };
 }
 
 @Injectable()
 export class ReportRecallService {
-  private readonly logger = new Logger(ReportRecallService.name)
-  private readonly gateway: NotificationsGateway
-  private readonly records = new Map<string, RecallNotification[]>()
-  private seq = 0
+  private readonly logger = new Logger(ReportRecallService.name);
+  private readonly gateway: NotificationsGateway;
 
   constructor(
     private readonly prisma: PrismaService,
     @Optional() gateway?: NotificationsGateway,
+    @Optional() private readonly hl7?: Hl7Service,
   ) {
-    this.gateway = gateway ?? createNoopGateway()
+    this.gateway = gateway ?? createNoopGateway();
   }
 
-  /** 召回报告: 生成召回事件 + HL7 ORU C 通知 + 通知记录 */
-  recall(reportId: string, input: { reason: string; actorId: string; reportSnapshot?: { findings?: string; conclusion?: string; impression?: string } }): RecallNotification {
-    if (!input.reason?.trim()) throw new BadRequestException('召回原因不能为空')
-    const now = new Date().toISOString()
-    const controlId = `ORU-G005-${reportId}-${Date.now()}`
-    const hl7: RecallHl7Message = {
-      messageType: 'ORU^R01',
+  /** 召回报告: 生成召回事件 + HL7 ORU C 真实投递 + 落库 */
+  async recall(
+    reportId: string,
+    input: RecallInput,
+  ): Promise<RecallNotification> {
+    if (!input.reason?.trim())
+      throw new BadRequestException("召回原因不能为空");
+    const tenantId = currentTenantId();
+    const now = new Date().toISOString();
+    const controlId = `ORU-G005-${reportId}-${Date.now()}`;
+    const message = this.buildOru(
+      reportId,
       controlId,
-      resultStatus: 'C',
-      target: 'HIS',
-      message: this.buildOru(reportId, controlId, 'C', now, input.reportSnapshot),
+      "C",
+      now,
+      input.reportSnapshot,
+    );
+    const hl7: RecallHl7Message = {
+      messageType: "ORU^R01",
+      controlId,
+      resultStatus: "C",
+      target: "HIS",
+      message,
       sentAt: now,
-      bytes: 0,
+      bytes: Buffer.byteLength(message, "utf8"),
+    };
+
+    let delivered = false;
+    let error: string | undefined;
+    const endpoint = this.hl7?.getHisEndpoint();
+    if (this.hl7 && endpoint?.enabled && endpoint.host) {
+      try {
+        const ack = await this.hl7.sendMllpMessage(
+          endpoint.host,
+          endpoint.port,
+          message,
+        );
+        hl7.ackMessage = ack;
+        hl7.ackStatus =
+          ack
+            .split("\r")
+            .find((s) => s.startsWith("MSA"))
+            ?.split("|")[1] ?? "AA";
+        delivered = hl7.ackStatus === "AA";
+        if (!delivered) error = `HIS 返回非 AA ACK (${hl7.ackStatus})`;
+      } catch (err) {
+        error = (err as Error).message;
+      }
+    } else {
+      error = "HIS MLLP 端点未配置, HL7 未发送";
     }
-    hl7.bytes = Buffer.byteLength(hl7.message, 'utf8')
+    if (!delivered) {
+      this.logger.warn(
+        `[ReportRecall] HL7 ORU(C) for ${reportId} not delivered: ${error}`,
+      );
+    }
+
+    let persisted = false;
+    try {
+      await this.prisma.reportRecall.create({
+        data: {
+          tenantId,
+          reportId,
+          patientId: input.patientId ?? null,
+          patientName: input.patientName ?? "",
+          reason: input.reason.trim(),
+          recalledById: input.actorId,
+          recalledAt: new Date(now),
+          hl7ControlId: controlId,
+          notifyStatus: delivered ? "sent" : "failed",
+          hl7AckStatus: hl7.ackStatus ?? null,
+          hl7AckMessage: hl7.ackMessage ?? null,
+        },
+      });
+      persisted = true;
+    } catch (err) {
+      this.logger.warn(
+        `[ReportRecall] persist recall failed: ${(err as Error).message}`,
+      );
+    }
 
     const record: RecallNotification = {
-      id: `RCL-${String(++this.seq).padStart(6, '0')}`,
+      id: controlId,
       reportId,
       reason: input.reason.trim(),
       actorId: input.actorId,
       recalledAt: now,
       hl7,
-      notify: { channel: 'websocket', event: 'report-recall', delivered: true },
-    }
-    const list = this.records.get(reportId) ?? []
-    list.unshift(record)
-    this.records.set(reportId, list)
+      notify: {
+        channel: "websocket",
+        event: "report-recall",
+        delivered,
+        ...(error ? { error } : {}),
+      },
+      persisted,
+    };
 
-    // 召回事件推送 (工作列表刷新 + notify)
-    this.gateway.emitWorklistRefresh()
-    this.gateway.push('*', {
-      event: 'notify',
-      type: 'REPORT',
-      action: 'recall',
-      title: '报告已召回',
-      content: `报告 ${reportId} 已召回, 已通知临床 (HL7 ORU^R01 状态 C)`,
-      notification: { reportId, resultStatus: 'C', reason: record.reason },
+    // [v3.0.6.19] 召回事件推送 (工作列表刷新 + notify): 未投递时如实说明, 不谎称已通知临床
+    this.gateway.emitWorklistRefresh();
+    this.gateway.push("*", {
+      event: "notify",
+      type: "REPORT",
+      action: "recall",
+      title: "报告已召回",
+      content: delivered
+        ? `报告 ${reportId} 已召回, 已通知临床 (HL7 ORU^R01 状态 C)`
+        : `报告 ${reportId} 已召回, 但 HL7 通知未送达: ${error}`,
+      notification: {
+        reportId,
+        resultStatus: "C",
+        reason: record.reason,
+        hl7Delivered: delivered,
+      },
       timestamp: Date.now(),
-    })
-    void this.persistAudit('REPORT_RECALLED', { reportId, reason: record.reason, controlId })
-    this.logger.log(`[ReportRecall] report ${reportId} recalled, HL7 ${controlId} (C) sent to HIS`)
-    return this.clone(record)
+    });
+    void this.persistAudit("REPORT_RECALLED", {
+      reportId,
+      reason: record.reason,
+      controlId,
+      hl7Delivered: delivered,
+      error,
+    });
+    this.logger.log(
+      `[ReportRecall] report ${reportId} recalled, HL7 ${controlId} (C) ${delivered ? "delivered" : "NOT delivered"}`,
+    );
+    return record;
   }
 
-  /** 临床回执确认 */
-  acknowledge(reportId: string, input: { ackBy: string; note?: string; source?: 'HIS' | 'CLINICIAN' }): RecallNotification {
-    const list = this.records.get(reportId)
-    if (!list || list.length === 0) throw new NotFoundException(`报告 ${reportId} 无召回记录`)
-    const record = list[0]!
-    if (!input.ackBy?.trim()) throw new BadRequestException('确认人不能为空')
-    record.acknowledgement = {
+  /** 临床回执确认 (落库) */
+  async acknowledge(
+    reportId: string,
+    input: { ackBy: string; note?: string; source?: "HIS" | "CLINICIAN" },
+  ): Promise<RecallNotification> {
+    if (!input.ackBy?.trim()) throw new BadRequestException("确认人不能为空");
+    const tenantId = currentTenantId();
+    const latest = await this.prisma.reportRecall.findFirst({
+      where: { reportId, tenantId },
+      orderBy: { recalledAt: "desc" },
+    });
+    if (!latest) throw new NotFoundException(`报告 ${reportId} 无召回记录`);
+    const note = input.note?.trim() ?? "";
+    const ackAt = new Date();
+    await this.prisma.reportRecall.update({
+      where: { id: latest.id },
+      data: {
+        notifyStatus: "acked",
+        clinicalReceipt: note,
+        acknowledgedBy: input.ackBy.trim(),
+        acknowledgedAt: ackAt,
+        hl7AckStatus: latest.hl7AckStatus,
+      },
+    });
+    void this.persistAudit("REPORT_RECALL_ACK", {
+      reportId,
       ackBy: input.ackBy.trim(),
-      ackAt: new Date().toISOString(),
-      note: input.note?.trim() ?? '',
-      source: input.source ?? 'CLINICIAN',
-    }
-    void this.persistAudit('REPORT_RECALL_ACK', { reportId, ackBy: record.acknowledgement.ackBy })
-    return this.clone(record)
+    });
+    const ack = await this.getAck(reportId);
+    return {
+      id: latest.id,
+      reportId,
+      reason: latest.reason,
+      actorId: latest.recalledById ?? "",
+      recalledAt: latest.recalledAt.toISOString(),
+      hl7: {
+        messageType: "ORU^R01",
+        controlId: latest.hl7ControlId ?? "",
+        resultStatus: "C",
+        target: "HIS",
+        message: "",
+        sentAt: latest.recalledAt.toISOString(),
+        bytes: 0,
+        ackStatus: latest.hl7AckStatus ?? undefined,
+        ackMessage: latest.hl7AckMessage ?? undefined,
+      },
+      notify: {
+        channel: "websocket",
+        event: "report-recall",
+        delivered: latest.notifyStatus !== "failed",
+      },
+      acknowledgement: ack.acknowledgement ?? {
+        ackBy: input.ackBy.trim(),
+        ackAt: ackAt.toISOString(),
+        note,
+        source: input.source ?? "CLINICIAN",
+      },
+      persisted: true,
+    };
   }
 
-  /** 召回回执状态 */
-  getAck(reportId: string): { reportId: string; recalled: boolean; notifiedAt: string | null; acknowledged: boolean; acknowledgement: RecallAcknowledgement | null; controlId: string | null } {
-    const list = this.records.get(reportId)
-    const latest = list?.[0] ?? null
+  /** 召回回执状态 (从 report_recalls 读取) */
+  async getAck(reportId: string): Promise<{
+    reportId: string;
+    recalled: boolean;
+    notifiedAt: string | null;
+    acknowledged: boolean;
+    acknowledgement: RecallAcknowledgement | null;
+    controlId: string | null;
+    hl7AckStatus: string | null;
+    notifyStatus: string | null;
+  }> {
+    const latest = await this.prisma.reportRecall.findFirst({
+      where: { reportId, tenantId: currentTenantId() },
+      orderBy: { recalledAt: "desc" },
+    });
+    if (!latest) {
+      return {
+        reportId,
+        recalled: false,
+        notifiedAt: null,
+        acknowledged: false,
+        acknowledgement: null,
+        controlId: null,
+        hl7AckStatus: null,
+        notifyStatus: null,
+      };
+    }
     return {
       reportId,
-      recalled: Boolean(latest),
-      notifiedAt: latest?.recalledAt ?? null,
-      acknowledged: Boolean(latest?.acknowledgement),
-      acknowledgement: latest?.acknowledgement ? { ...latest.acknowledgement } : null,
-      controlId: latest?.hl7.controlId ?? null,
-    }
+      recalled: true,
+      notifiedAt: latest.recalledAt.toISOString(),
+      acknowledged: Boolean(latest.acknowledgedAt),
+      acknowledgement: latest.acknowledgedAt
+        ? {
+            ackBy: latest.acknowledgedBy ?? "",
+            ackAt: latest.acknowledgedAt.toISOString(),
+            note: latest.clinicalReceipt ?? "",
+            source: "CLINICIAN",
+          }
+        : null,
+      controlId: latest.hl7ControlId ?? null,
+      hl7AckStatus: latest.hl7AckStatus ?? null,
+      notifyStatus: latest.notifyStatus,
+    };
   }
 
-  list(reportId?: string): { source: 'demo'; generatedAt: string; total: number; data: RecallNotification[] } {
-    const all: RecallNotification[] = []
-    for (const [rid, list] of this.records.entries()) {
-      if (reportId && rid !== reportId) continue
-      for (const r of list) all.push(this.clone(r))
-    }
-    all.sort((a, b) => b.recalledAt.localeCompare(a.recalledAt))
-    return { source: 'demo', generatedAt: new Date().toISOString(), total: all.length, data: all }
-  }
-
-  private clone(r: RecallNotification): RecallNotification {
-    return { ...r, hl7: { ...r.hl7 }, notify: { ...r.notify }, acknowledgement: r.acknowledgement ? { ...r.acknowledgement } : undefined }
+  async list(
+    reportId?: string,
+  ): Promise<{
+    source: "db";
+    generatedAt: string;
+    total: number;
+    data: RecallNotification[];
+  }> {
+    const rows = await this.prisma.reportRecall.findMany({
+      where: { tenantId: currentTenantId(), ...(reportId ? { reportId } : {}) },
+      orderBy: { recalledAt: "desc" },
+      take: 200,
+    });
+    const data: RecallNotification[] = rows.map((r) => ({
+      id: r.id,
+      reportId: r.reportId,
+      reason: r.reason,
+      actorId: r.recalledById ?? "",
+      recalledAt: r.recalledAt.toISOString(),
+      hl7: {
+        messageType: "ORU^R01",
+        controlId: r.hl7ControlId ?? "",
+        resultStatus: "C",
+        target: "HIS",
+        message: "",
+        sentAt: r.recalledAt.toISOString(),
+        bytes: 0,
+        ackStatus: r.hl7AckStatus ?? undefined,
+        ackMessage: r.hl7AckMessage ?? undefined,
+      },
+      notify: {
+        channel: "websocket",
+        event: "report-recall",
+        delivered: r.notifyStatus === "sent" || r.notifyStatus === "acked",
+      },
+      acknowledgement: r.acknowledgedAt
+        ? {
+            ackBy: r.acknowledgedBy ?? "",
+            ackAt: r.acknowledgedAt.toISOString(),
+            note: r.clinicalReceipt ?? "",
+            source: "CLINICIAN",
+          }
+        : undefined,
+      persisted: true,
+    }));
+    return {
+      source: "db",
+      generatedAt: new Date().toISOString(),
+      total: data.length,
+      data,
+    };
   }
 
   /** 构建 HL7 ORU^R01 消息 (结果状态 C = Correction/召回) */
-  private buildOru(reportId: string, controlId: string, status: string, dt: string, snapshot?: { findings?: string; conclusion?: string; impression?: string }): string {
-    const ts = new Date(dt).toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)
-    const msh = `MSH|^~\\&|G005_RIS|G005|HIS|HOSPITAL|${ts}||ORU^R01|${controlId}|P|2.5.1`
-    const pid = `PID|1||${reportId}^^^G005&1.2.840.113556.1.8000.2554.1.300&ISO^MR`
-    const obr = `OBR|1|${reportId}|${reportId}||RAD^Radiology Report|||${ts}|||||||||||||||${status}`
-    const obxFind = `OBX|1|TX|FINDINGS^影像所见||${(snapshot?.findings ?? '').replace(/[\r\n|]/g, ' ')}||||||F`
-    const obxImp = `OBX|2|TX|IMPRESSION^诊断印象||${(snapshot?.conclusion ?? snapshot?.impression ?? '').replace(/[\r\n|]/g, ' ')}||||||F`
-    return [msh, pid, obr, obxFind, obxImp].join('\r')
+  private buildOru(
+    reportId: string,
+    controlId: string,
+    status: string,
+    dt: string,
+    snapshot?: { findings?: string; conclusion?: string; impression?: string },
+  ): string {
+    const ts = new Date(dt)
+      .toISOString()
+      .replace(/[-:T.Z]/g, "")
+      .slice(0, 14);
+    const msh = `MSH|^~\\&|G005_RIS|G005|HIS|HOSPITAL|${ts}||ORU^R01|${controlId}|P|2.5.1`;
+    const pid = `PID|1||${reportId}^^^G005&1.2.840.113556.1.8000.2554.1.300&ISO^MR`;
+    const obr = `OBR|1|${reportId}|${reportId}||RAD^Radiology Report|||${ts}|||||||||||||||${status}`;
+    const obxFind = `OBX|1|TX|FINDINGS^影像所见||${(snapshot?.findings ?? "").replace(/[\r\n|]/g, " ")}||||||F`;
+    const obxImp = `OBX|2|TX|IMPRESSION^诊断印象||${(snapshot?.conclusion ?? snapshot?.impression ?? "").replace(/[\r\n|]/g, " ")}||||||F`;
+    return [msh, pid, obr, obxFind, obxImp].join("\r");
   }
 
-  private async persistAudit(action: string, detail: Record<string, unknown>): Promise<void> {
+  private async persistAudit(
+    action: string,
+    detail: Record<string, unknown>,
+  ): Promise<void> {
     try {
-      await this.prisma?.auditLog.create({ data: { action, resource: 'report-recall', detail: detail as Prisma.InputJsonValue, tenantId: 'tenant-demo' } })
+      await this.prisma.auditLog.create({
+        data: {
+          action,
+          resource: "report-recall",
+          detail: detail as Prisma.InputJsonValue,
+          tenantId: currentTenantId(),
+        },
+      });
     } catch (err) {
-      this.logger.warn(`[ReportRecall] persist ${action} failed (seed 回退): ${(err as Error).message}`)
+      this.logger.warn(
+        `[ReportRecall] persist ${action} failed: ${(err as Error).message}`,
+      );
     }
   }
 }

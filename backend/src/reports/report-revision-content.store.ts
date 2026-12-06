@@ -1,229 +1,283 @@
-// [G005 W8-Report] 内容版本快照存储 (DB-less-safe, 内存 + seed)。
-// 目的: ReportRevision 仅记录状态迁移, 无内容; 本 store 按修订版本持久化
-//       findings/impression/conclusion/diagnosis/recommendations/qualityScore,
-//       使 POST/GET /reports/:id/revisions[/:versionId/diff] 返回真实前后差异。
-import { Injectable } from '@nestjs/common'
+// [G005 W8-Report] 内容版本快照存储。
+// [v3.0.6.19] 持久化到 report_revision_contents 表 (原内存 Map + 内置假种子已删除):
+//   ReportRevision 仅记录状态迁移; 本 store 按修订版本保存
+//   findings/impression/conclusion/diagnosis/recommendations/qualityScore,
+//   使 /reports/:id/revisions[/:versionId/diff] 返回真实前后差异。
+//   版本号由数据库当前最大版本 + 1 生成, 不使用数组下标。
+import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { currentTenantId } from "../common/tenant/tenant-utils";
 
 export interface ReportRevisionContent {
-  id: string
-  reportId: string
-  versionNumber: number
-  findings: string
-  impression: string
-  conclusion: string
-  diagnosis: string
-  recommendations: string
-  qualityScore: number | null
-  actorId: string
-  fromState: string
-  toState: string
-  reason?: string
-  createdAt: string
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  findings: string;
+  impression: string;
+  conclusion: string;
+  diagnosis: string;
+  recommendations: string;
+  qualityScore: number | null;
+  actorId: string;
+  fromState: string;
+  toState: string;
+  reason?: string;
+  createdAt: string;
 }
 
 export interface RevisionContentDiff {
-  reportId: string
-  fromVersionId: string | null
-  toVersionId: string
-  fromVersionNumber: number | null
-  toVersionNumber: number
-  changedFields: string[]
-  fields: Array<{ field: string; label: string; before: string; after: string; changed: boolean }>
-  before: ReportRevisionContent | null
-  after: ReportRevisionContent
+  reportId: string;
+  fromVersionId: string | null;
+  toVersionId: string;
+  fromVersionNumber: number | null;
+  toVersionNumber: number;
+  changedFields: string[];
+  fields: Array<{
+    field: string;
+    label: string;
+    before: string;
+    after: string;
+    changed: boolean;
+  }>;
+  before: ReportRevisionContent | null;
+  after: ReportRevisionContent;
 }
 
-const CONTENT_FIELDS: Array<{ field: keyof ReportRevisionContent; label: string }> = [
-  { field: 'findings', label: '影像所见' },
-  { field: 'diagnosis', label: '诊断' },
-  { field: 'impression', label: '印象' },
-  { field: 'conclusion', label: '结论' },
-  { field: 'recommendations', label: '建议' },
-]
+interface RevisionContentRow {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  findings: string;
+  impression: string;
+  conclusion: string;
+  diagnosis: string;
+  recommendations: string;
+  qualityScore: number | null;
+  actorId: string;
+  fromState: string;
+  toState: string;
+  reason: string | null;
+  createdAt: Date;
+}
 
-const iso = (offsetMin: number) => new Date(Date.now() - offsetMin * 60_000).toISOString()
-
-const SEED: ReportRevisionContent[] = [
-  {
-    id: 'rrc-RPT-000001-1',
-    reportId: 'RPT-000001',
-    versionNumber: 1,
-    findings: '双肺纹理清晰, 右肺上叶见 5mm 磨玻璃结节影, 边缘光滑。',
-    impression: '右肺上叶磨玻璃结节, 建议随访。',
-    conclusion: '右肺上叶磨玻璃结节, 建议 6 个月后复查。',
-    diagnosis: '右肺上叶磨玻璃结节',
-    recommendations: '建议 6 个月后复查胸部 CT。',
-    qualityScore: 88,
-    actorId: 'D001',
-    fromState: 'WRITING',
-    toState: 'SUBMITTED',
-    reason: '首次提交',
-    createdAt: iso(60 * 24 * 3),
-  },
-  {
-    id: 'rrc-RPT-000001-2',
-    reportId: 'RPT-000001',
-    versionNumber: 2,
-    findings: '双肺纹理清晰, 右肺上叶见 6mm 磨玻璃结节影, 边缘欠光滑, 可见分叶。',
-    impression: '右肺上叶磨玻璃结节 (较前增大), 考虑肿瘤性病变待排。',
-    conclusion: '右肺上叶磨玻璃结节较前增大, 建议 3 个月后复查或进一步检查。',
-    diagnosis: '右肺上叶磨玻璃结节, 考虑肿瘤性病变待排',
-    recommendations: '建议 3 个月后复查胸部 CT, 必要时 PET-CT。',
-    qualityScore: 82,
-    actorId: 'D001',
-    fromState: 'SUBMITTED',
-    toState: 'INITIAL_REVIEW',
-    reason: '初审通过',
-    createdAt: iso(60 * 24),
-  },
-  {
-    id: 'rrc-RPT-000001-3',
-    reportId: 'RPT-000001',
-    versionNumber: 3,
-    findings: '双肺纹理清晰, 右肺上叶见 6mm 磨玻璃结节影, 边缘欠光滑, 可见分叶及胸膜牵拉。',
-    impression: '右肺上叶磨玻璃结节, 考虑肿瘤性病变, 建议进一步检查。',
-    conclusion: '右肺上叶磨玻璃结节, 考虑肿瘤性病变, 建议 3 个月后复查或穿刺活检。',
-    diagnosis: '右肺上叶磨玻璃结节, 考虑肿瘤性病变',
-    recommendations: '建议 3 个月后复查胸部 CT, 必要时 PET-CT 或穿刺活检。',
-    qualityScore: 90,
-    actorId: 'D002',
-    fromState: 'INITIAL_REVIEW',
-    toState: 'FINAL_REVIEW',
-    reason: '终核修订: 补充胸膜牵拉征象',
-    createdAt: iso(60 * 12),
-  },
-  {
-    id: 'rrc-RPT-1001-1',
-    reportId: 'RPT-1001',
-    versionNumber: 1,
-    findings: '双肺纹理清晰, 右肺上叶见 5mm 磨玻璃结节影。',
-    impression: '右肺上叶磨玻璃结节, 建议随访。',
-    conclusion: '右肺上叶磨玻璃结节, 建议随访。',
-    diagnosis: '右肺上叶磨玻璃结节',
-    recommendations: '建议 6 个月后复查。',
-    qualityScore: 85,
-    actorId: 'D001',
-    fromState: 'WRITING',
-    toState: 'SUBMITTED',
-    createdAt: iso(60 * 30),
-  },
-  {
-    id: 'rrc-RPT-1001-2',
-    reportId: 'RPT-1001',
-    versionNumber: 2,
-    findings: '双肺纹理清晰, 右肺上叶见 5mm 磨玻璃结节影, 边界清晰, 密度均匀。',
-    impression: '右肺上叶磨玻璃结节, 良性可能大, 建议年度随访。',
-    conclusion: '右肺上叶磨玻璃结节, 良性可能大, 建议年度随访。',
-    diagnosis: '右肺上叶磨玻璃结节',
-    recommendations: '建议 12 个月后复查胸部 CT。',
-    qualityScore: 92,
-    actorId: 'D002',
-    fromState: 'INITIAL_REVIEW',
-    toState: 'FINAL_REVIEW',
-    reason: '终核修订: 完善结节描述',
-    createdAt: iso(60 * 20),
-  },
-]
+const CONTENT_FIELDS: Array<{
+  field: keyof ReportRevisionContent;
+  label: string;
+}> = [
+  { field: "findings", label: "影像所见" },
+  { field: "diagnosis", label: "诊断" },
+  { field: "impression", label: "印象" },
+  { field: "conclusion", label: "结论" },
+  { field: "recommendations", label: "建议" },
+];
 
 @Injectable()
 export class ReportRevisionContentStore {
-  private readonly store = new Map<string, ReportRevisionContent[]>()
-  private seq = 0
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor() {
-    this.seed()
-  }
-
-  private seed(): void {
-    for (const item of SEED) {
-      const list = this.store.get(item.reportId) ?? []
-      list.push({ ...item })
-      this.store.set(item.reportId, list)
+  /** [v3.0.6.19] DB 不可用/表未部署时降级 (与其它服务 DB-less-safe 风格一致), 不阻塞报告主流程 */
+  private async safe<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await fn();
+    } catch {
+      return fallback;
     }
-    for (const list of this.store.values()) list.sort((a, b) => a.versionNumber - b.versionNumber)
-    this.seq = 1000
   }
 
-  /** 追加内容快照 (与 ReportRevision 一一对应) */
-  append(input: Omit<ReportRevisionContent, 'id' | 'versionNumber' | 'createdAt'> & { versionNumber?: number; createdAt?: string }): ReportRevisionContent {
-    const list = this.store.get(input.reportId) ?? []
-    const nextVersion = input.versionNumber ?? (list.length > 0 ? list[list.length - 1]!.versionNumber + 1 : 1)
-    const record: ReportRevisionContent = {
-      id: `rrc-${input.reportId}-${++this.seq}`,
+  private toRecord(row: RevisionContentRow): ReportRevisionContent {
+    return {
+      id: row.id,
+      reportId: row.reportId,
+      versionNumber: row.versionNumber,
+      findings: row.findings,
+      impression: row.impression,
+      conclusion: row.conclusion,
+      diagnosis: row.diagnosis,
+      recommendations: row.recommendations,
+      qualityScore: row.qualityScore,
+      actorId: row.actorId,
+      fromState: row.fromState,
+      toState: row.toState,
+      reason: row.reason ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  /** 追加内容快照 (与 ReportRevision 一一对应); 版本号 = 当前最大版本 + 1 */
+  async append(
+    input: Omit<ReportRevisionContent, "id" | "versionNumber" | "createdAt"> & {
+      versionNumber?: number;
+      createdAt?: string;
+    },
+  ): Promise<ReportRevisionContent> {
+    const tenantId = currentTenantId();
+    const latest = await this.safe(
+      () =>
+        this.prisma.reportRevisionContent.findFirst({
+          where: { reportId: input.reportId, tenantId },
+          orderBy: { versionNumber: "desc" },
+          select: { versionNumber: true },
+        }),
+      null,
+    );
+    const versionNumber =
+      input.versionNumber ?? (latest?.versionNumber ?? 0) + 1;
+    const fallback: ReportRevisionContent = {
+      id: `rrc-${input.reportId}-${versionNumber}`,
       reportId: input.reportId,
-      versionNumber: nextVersion,
-      findings: input.findings ?? '',
-      impression: input.impression ?? '',
-      conclusion: input.conclusion ?? '',
-      diagnosis: input.diagnosis ?? '',
-      recommendations: input.recommendations ?? '',
+      versionNumber,
+      findings: input.findings ?? "",
+      impression: input.impression ?? "",
+      conclusion: input.conclusion ?? "",
+      diagnosis: input.diagnosis ?? "",
+      recommendations: input.recommendations ?? "",
       qualityScore: input.qualityScore ?? null,
-      actorId: input.actorId ?? 'unknown',
-      fromState: input.fromState ?? '',
-      toState: input.toState ?? '',
+      actorId: input.actorId || "unknown",
+      fromState: input.fromState ?? "",
+      toState: input.toState ?? "",
       reason: input.reason,
       createdAt: input.createdAt ?? new Date().toISOString(),
-    }
-    list.push(record)
-    this.store.set(input.reportId, list)
-    return { ...record }
+    };
+    const row = await this.safe(
+      () =>
+        this.prisma.reportRevisionContent.create({
+          data: {
+            tenantId,
+            reportId: input.reportId,
+            versionNumber,
+            findings: input.findings ?? "",
+            impression: input.impression ?? "",
+            conclusion: input.conclusion ?? "",
+            diagnosis: input.diagnosis ?? "",
+            recommendations: input.recommendations ?? "",
+            qualityScore: input.qualityScore ?? null,
+            actorId: input.actorId || "unknown",
+            fromState: input.fromState ?? "",
+            toState: input.toState ?? "",
+            reason: input.reason ?? null,
+            ...(input.createdAt
+              ? { createdAt: new Date(input.createdAt) }
+              : {}),
+          },
+        }),
+      null,
+    );
+    return row ? this.toRecord(row as unknown as RevisionContentRow) : fallback;
   }
 
   /** 报告全部内容快照 (按版本升序) */
-  list(reportId: string): ReportRevisionContent[] {
-    return (this.store.get(reportId) ?? []).map((r) => ({ ...r }))
+  async list(reportId: string): Promise<ReportRevisionContent[]> {
+    const rows = await this.safe(
+      () =>
+        this.prisma.reportRevisionContent.findMany({
+          where: { reportId, tenantId: currentTenantId() },
+          orderBy: { versionNumber: "asc" },
+        }),
+      [],
+    );
+    return rows.map((r) => this.toRecord(r as unknown as RevisionContentRow));
   }
 
-  latest(reportId: string): ReportRevisionContent | null {
-    const list = this.store.get(reportId) ?? []
-    return list.length > 0 ? { ...list[list.length - 1]! } : null
+  async latest(reportId: string): Promise<ReportRevisionContent | null> {
+    const row = await this.safe(
+      () =>
+        this.prisma.reportRevisionContent.findFirst({
+          where: { reportId, tenantId: currentTenantId() },
+          orderBy: { versionNumber: "desc" },
+        }),
+      null,
+    );
+    return row ? this.toRecord(row as unknown as RevisionContentRow) : null;
   }
 
-  getByVersionId(reportId: string, versionId: string): ReportRevisionContent | null {
-    const list = this.store.get(reportId) ?? []
-    const found = list.find((r) => r.id === versionId || String(r.versionNumber) === versionId)
-    return found ? { ...found } : null
+  async getByVersionId(
+    reportId: string,
+    versionId: string,
+  ): Promise<ReportRevisionContent | null> {
+    const rows = await this.list(reportId);
+    return (
+      rows.find(
+        (r) => r.id === versionId || String(r.versionNumber) === versionId,
+      ) ?? null
+    );
   }
 
-  count(reportId: string): number {
-    return (this.store.get(reportId) ?? []).length
+  async count(reportId: string): Promise<number> {
+    return this.safe(
+      () =>
+        this.prisma.reportRevisionContent.count({
+          where: { reportId, tenantId: currentTenantId() },
+        }),
+      0,
+    );
   }
 
   /** 版本差异: 指定版本 vs 其前一版本; 若不指定则最新 vs 前一版本 */
-  diff(reportId: string, versionId?: string): RevisionContentDiff | null {
-    const list = this.store.get(reportId) ?? []
-    if (list.length === 0) return null
-    let toIdx = list.length - 1
+  async diff(
+    reportId: string,
+    versionId?: string,
+  ): Promise<RevisionContentDiff | null> {
+    const list = await this.list(reportId);
+    if (list.length === 0) return null;
+    let toIdx = list.length - 1;
     if (versionId) {
-      const idx = list.findIndex((r) => r.id === versionId || String(r.versionNumber) === versionId)
-      if (idx < 0) return null
-      toIdx = idx
+      const idx = list.findIndex(
+        (r) => r.id === versionId || String(r.versionNumber) === versionId,
+      );
+      if (idx < 0) return null;
+      toIdx = idx;
     }
-    const fromIdx = toIdx - 1
-    return this.buildDiff(reportId, fromIdx >= 0 ? list[fromIdx]! : null, list[toIdx]!)
+    const fromIdx = toIdx - 1;
+    return this.buildDiff(
+      reportId,
+      fromIdx >= 0 ? list[fromIdx]! : null,
+      list[toIdx]!,
+    );
   }
 
   /** 两个任意快照的差异 */
-  diffBetween(reportId: string, fromId: string, toId: string): RevisionContentDiff | null {
-    const list = this.store.get(reportId) ?? []
-    const from = list.find((r) => r.id === fromId || String(r.versionNumber) === fromId) ?? null
-    const to = list.find((r) => r.id === toId || String(r.versionNumber) === toId) ?? null
-    if (!to) return null
-    return this.buildDiff(reportId, from, to)
+  async diffBetween(
+    reportId: string,
+    fromId: string,
+    toId: string,
+  ): Promise<RevisionContentDiff | null> {
+    const list = await this.list(reportId);
+    const from =
+      list.find((r) => r.id === fromId || String(r.versionNumber) === fromId) ??
+      null;
+    const to =
+      list.find((r) => r.id === toId || String(r.versionNumber) === toId) ??
+      null;
+    if (!to) return null;
+    return this.buildDiff(reportId, from, to);
   }
 
-  private buildDiff(reportId: string, before: ReportRevisionContent | null, after: ReportRevisionContent): RevisionContentDiff {
+  private buildDiff(
+    reportId: string,
+    before: ReportRevisionContent | null,
+    after: ReportRevisionContent,
+  ): RevisionContentDiff {
     const fields = CONTENT_FIELDS.map(({ field, label }) => {
-      const b = before ? String(before[field] ?? '') : ''
-      const a = String(after[field] ?? '')
-      return { field: String(field), label, before: b, after: a, changed: b !== a }
-    })
+      const b = before ? String(before[field] ?? "") : "";
+      const a = String(after[field] ?? "");
+      return {
+        field: String(field),
+        label,
+        before: b,
+        after: a,
+        changed: b !== a,
+      };
+    });
     fields.sort((x, y) => {
-      const rank = (f: { field: string; before: string; after: string; changed: boolean }) =>
-        f.changed ? 0 : f.after ? 1 : 2
-      return rank(x) - rank(y)
-    })
-    const changedFields = fields.filter((f) => f.changed).map((f) => f.field)
+      const rank = (f: {
+        field: string;
+        before: string;
+        after: string;
+        changed: boolean;
+      }) => (f.changed ? 0 : f.after ? 1 : 2);
+      return rank(x) - rank(y);
+    });
+    const changedFields = fields.filter((f) => f.changed).map((f) => f.field);
     return {
       reportId,
       fromVersionId: before?.id ?? null,
@@ -234,6 +288,6 @@ export class ReportRevisionContentStore {
       fields,
       before: before ? { ...before } : null,
       after: { ...after },
-    }
+    };
   }
 }

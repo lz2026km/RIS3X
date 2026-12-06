@@ -44,6 +44,7 @@ import type {
   SignatureVerification,
 } from "../modules/report-sign-v2/report-signing.types";
 import type {
+  AuthorSeniority,
   ReviewTierInput,
   ReviewTierResolution,
 } from "../modules/report-rules/review-tier.types";
@@ -152,20 +153,61 @@ export const REPORT_TRANSITIONS: Record<ReportState, ReportState[]> = {
   CO_SIGN_REVIEW: ["REVIEWED", "REJECTED", "ESCALATED"],
   REVIEWED: ["SIGNING", "SIGNED", "REJECTED", "ESCALATED"],
   SIGNING: ["SIGNED", "REJECTED"],
-  SIGNED: ["PUBLISHED", "AMENDING", "AMENDED", "RECTIFYING", "SUPPLEMENTING"],
-  // [v3.0.6.11-92 Wave2A P1] 补发自环: PUBLISHED → PUBLISHED (ReportPage 补发按钮, 记录 reportRevision 审计)
-  PUBLISHED: ["AMENDING", "AMENDED", "SUPPLEMENTING", "ARCHIVED", "PUBLISHED"],
+  SIGNED: [
+    "PUBLISHED",
+    "AMENDING",
+    "AMENDED",
+    "RECTIFYING",
+    "SUPPLEMENTING",
+    "WITHDRAWN",
+  ],
+  // [v3.0.6.19] 删除 PUBLISHED → PUBLISHED 自环: 补发必须走 AMENDING/SUPPLEMENTING → 重新 SIGNED → PUBLISHED
+  PUBLISHED: ["AMENDING", "AMENDED", "SUPPLEMENTING", "ARCHIVED", "WITHDRAWN"],
   AMENDING: ["AMENDED", "REJECTED"],
-  AMENDED: ["SIGNED", "REJECTED"],
+  AMENDED: ["SIGNED", "REJECTED", "WITHDRAWN"],
   REJECTED: ["WRITING"],
   WITHDRAWN: [],
   ESCALATED: ["REVIEWED", "REJECTED"],
   ARCHIVED: [],
   RECTIFYING: ["REVIEWED", "REJECTED"],
   SUPPLEMENTING: ["SUPPLEMENTED", "REJECTED"],
-  SUPPLEMENTED: ["PUBLISHED", "REJECTED"],
+  // [v3.0.6.19] 补充后不得直接再次发布: 必须重新签署 (SUPPLEMENTED → SIGNED → PUBLISHED)
+  SUPPLEMENTED: ["SIGNED", "REJECTED", "WITHDRAWN"],
   REDISTRIBUTING: ["ASSIGNED"],
 };
+
+/** [v3.0.6.19] 已签发/已发布等锁定态: 内容不可静默改写, 必须先进入 AMENDING 修订流程 */
+export const REPORT_LOCKED_STATES: ReportState[] = [
+  "REVIEWED",
+  "SIGNING",
+  "SIGNED",
+  "PUBLISHED",
+  "AMENDED",
+  "SUPPLEMENTED",
+  "ARCHIVED",
+  "WITHDRAWN",
+];
+
+/** [v3.0.6.19] 进行中状态: 超时统计覆盖全部未终态 */
+export const REPORT_ACTIVE_STATES: ReportState[] = [
+  "PENDING_ASSIGNMENT",
+  "ASSIGNED",
+  "WRITING",
+  "SUBMITTED",
+  "INITIAL_REVIEW",
+  "FINAL_REVIEW",
+  "CO_SIGN_REVIEW",
+  "REVIEWED",
+  "SIGNING",
+  "AMENDING",
+  "AMENDED",
+  "REJECTED",
+  "ESCALATED",
+  "RECTIFYING",
+  "SUPPLEMENTING",
+  "SUPPLEMENTED",
+  "REDISTRIBUTING",
+];
 
 // [v3.0.6.11-95 Wave3B P1] exam 关联派生字段: Report 表无 modality/bodyPart/priority,
 //   list 查询 include exam 后在 DTO 透出 (PublishPage/书写页展示用)
@@ -283,7 +325,8 @@ export class ReportsService {
     @Optional() private readonly hl7?: Hl7Service,
   ) {
     this.gateway = gateway ?? createNoopGateway();
-    this.revisions = revisionContent ?? new ReportRevisionContentStore();
+    this.revisions =
+      revisionContent ?? new ReportRevisionContentStore(this.prisma);
   }
 
   /** 从 Report 记录构造签名内容快照 */
@@ -445,7 +488,9 @@ export class ReportsService {
   // [v3.0.6.11-100 Wave 6A (D-4)] 报告关联病灶列表 (GET /reports/:id/lesions)
   // 按 reportId 查 from-report 自动创建的病灶记录
   async getReportLesions(id: string) {
-    const r = await this.prisma.report.findUnique({ where: { id } });
+    const r = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!r) throw new NotFoundException(`Report ${id} not found`);
     if (!this.lesionTracking) return { reportId: id, items: [] };
     return this.lesionTracking.listByReport(id);
@@ -459,6 +504,8 @@ export class ReportsService {
     conclusion: string;
     htmlContent?: string;
   }) {
+    // [v3.0.6.19] isCritical 由服务端派生 (关联检查存在危急值), 客户端 schema 不接受该字段
+    const isCritical = await this.examHasCritical(dto.examId);
     const r = await this.prisma.report.create({
       data: {
         patientId: dto.patientId,
@@ -467,6 +514,7 @@ export class ReportsService {
         findings: dto.findings,
         htmlContent: dto.htmlContent ?? "",
         conclusion: dto.conclusion,
+        isCritical,
         state: "PENDING_ASSIGNMENT",
         tenantId: currentTenantId(),
       },
@@ -477,14 +525,23 @@ export class ReportsService {
 
   async update(
     id: string,
-    dto: { findings?: string; conclusion?: string; htmlContent?: string },
-    actorId = "unknown",
+    dto: {
+      findings?: string;
+      conclusion?: string;
+      htmlContent?: string;
+      reason?: string;
+    },
+    actorId: string,
   ) {
-    const { findings, conclusion, htmlContent } = dto;
+    const { findings, conclusion, htmlContent, reason } = dto;
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException("actorId is required for report update");
+    }
     const tenantId = currentTenantId();
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.report.findUnique({ where: { id, tenantId } });
       if (!current) throw new NotFoundException(`Report ${id} not found`);
+      this.assertReportEditable(current, "直接修改内容");
       try {
         const r = await tx.report.update({
           where: { id, version: current.version, tenantId },
@@ -499,8 +556,8 @@ export class ReportsService {
           },
         });
         // [G005 W8-Report] 内容版本快照: 每次编辑追加一条, 供 /reports/:id/revisions[/diff]
-        const prev = this.revisions.latest(id);
-        this.revisions.append({
+        const prev = await this.revisions.latest(id);
+        await this.revisions.append({
           reportId: id,
           findings: r.findings ?? current.findings ?? "",
           impression: r.impression ?? current.impression ?? "",
@@ -512,7 +569,8 @@ export class ReportsService {
           actorId,
           fromState: current.state,
           toState: current.state,
-          reason: `内容修订 v${(prev?.versionNumber ?? 0) + 1}`,
+          reason:
+            reason?.trim() || `内容修订 v${(prev?.versionNumber ?? 0) + 1}`,
         });
         return toReportDto(r);
       } catch (error: any) {
@@ -521,6 +579,18 @@ export class ReportsService {
         throw error;
       }
     });
+  }
+
+  /** [v3.0.6.19] 锁定态禁止静默改写: 必须走 AMENDING 修订流程 (原因 + actor 记入修订) */
+  private assertReportEditable(
+    report: { id: string; state: ReportState },
+    action: string,
+  ): void {
+    if (REPORT_LOCKED_STATES.includes(report.state)) {
+      throw new ConflictException(
+        `REPORT_LOCKED: 报告 ${report.id} 当前状态 ${report.state} 不可${action}, 请先进入 AMENDING 修订流程并重新签名`,
+      );
+    }
   }
 
   async delete(id: string, reason: string, actorId: string) {
@@ -554,8 +624,8 @@ export class ReportsService {
           },
         });
         // [G005 W8-Report] 撤回 = 召回: 作废签名 + 内容快照
-        this.signing?.supersede(id);
-        this.revisions.append({
+        await this.signing?.supersede(id);
+        await this.revisions.append({
           reportId: id,
           findings: existing.findings ?? "",
           impression: existing.impression ?? "",
@@ -570,12 +640,13 @@ export class ReportsService {
         });
         return toReportDto(r);
       })
-      .then((dto) => {
-        // [G005 W8-Report] 撤回/召回 → HL7 ORU(C) + 通知 + 回执待确认
+      .then(async (dto) => {
+        // [G005 W8-Report] 撤回/召回 → HL7 ORU(C) + 通知 + 回执落库
         try {
-          this.recallService?.recall(id, {
+          await this.recallService?.recall(id, {
             reason,
             actorId,
+            patientId: existing.patientId,
             reportSnapshot: {
               findings: existing.findings,
               conclusion: existing.conclusion,
@@ -596,7 +667,9 @@ export class ReportsService {
     format: string,
     userId: string,
   ): Promise<{ queued: true }> {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException("Report not found");
     await this.queue.addReportExport({ reportId: id, format, userId });
     return { queued: true };
@@ -608,7 +681,9 @@ export class ReportsService {
    * - 无导出记录 → processing (ReportPage 轮询直至 completed)
    */
   async exportStatus(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const latest = await this.prisma.auditLog.findFirst({
       where: {
@@ -659,6 +734,7 @@ export class ReportsService {
    * [SEC] 双签/双阅门禁: 危急报告 (isCritical) 或分级审核链解析为 dual-sign / dual-read 时,
    * 必须先走 CO_SIGN_REVIEW (第二签名) 才能进入 REVIEWED / SIGNED。
    * 分级规则引擎未注入时按 isCritical 兜底。
+   * [v3.0.6.19] 传入作者真实资历 (User.seniority), 低资历规则 RT-AUTHOR-JR 才会生效。
    */
   private async requiresCoSignReview(report: Report): Promise<boolean> {
     if (report.isCritical) return true;
@@ -667,10 +743,12 @@ export class ReportsService {
       const exam = await this.prisma.exam
         .findFirst({ where: { id: report.examId ?? "" } })
         .catch(() => null);
+      const authorSeniority = await this.getAuthorSeniority(report);
       const resolution = this.reviewTierService.resolve({
         reportId: report.id,
         modality: (exam as { modality?: string } | null)?.modality,
         isCritical: report.isCritical,
+        authorSeniority,
         authorId: report.radiologistId ?? undefined,
       });
       return (
@@ -683,6 +761,220 @@ export class ReportsService {
       );
       return false;
     }
+  }
+
+  /** [v3.0.6.19] 操作者档案 (角色/资历/姓名); DB 不可用时返回 null, 不阻塞既有流程 */
+  private async loadActor(actorId: string): Promise<{
+    id: string;
+    fullName?: string | null;
+    role?: string | null;
+    seniority?: string | null;
+    title?: string | null;
+  } | null> {
+    if (!actorId || actorId === "unknown") return null;
+    try {
+      return await this.prisma.user.findFirst({
+        where: { id: actorId, tenantId: currentTenantId() },
+        select: {
+          id: true,
+          fullName: true,
+          role: true,
+          seniority: true,
+          title: true,
+        },
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  private normalizeSeniority(
+    value: string | null | undefined,
+  ): AuthorSeniority | undefined {
+    return value && ["resident", "attending", "senior", "chief"].includes(value)
+      ? (value as AuthorSeniority)
+      : undefined;
+  }
+
+  /** 作者资历: 优先 User.seniority, 缺省按角色推断 (分级审核依赖) */
+  private async getAuthorSeniority(
+    report: Pick<Report, "radiologistId">,
+  ): Promise<AuthorSeniority | undefined> {
+    if (!report.radiologistId) return undefined;
+    try {
+      const u = await this.prisma.user.findFirst({
+        where: { id: report.radiologistId, tenantId: currentTenantId() },
+        select: { seniority: true, role: true },
+      });
+      const explicit = this.normalizeSeniority(u?.seniority);
+      if (explicit) return explicit;
+      if (u?.role === "DIRECTOR" || u?.role === "ADMIN") return "chief";
+      if (u?.role === "DOCTOR") return "attending";
+    } catch {
+      // [v3.0.6.19] DB 不可用 → 无法判定资历
+    }
+    return undefined;
+  }
+
+  /** [v3.0.6.19] 报告是否已关联危急值 (DB 链接或内存链接表) */
+  private async hasLinkedCritical(
+    report: Pick<Report, "id" | "examId" | "isCritical">,
+  ): Promise<boolean> {
+    if (report.isCritical) return true;
+    if ((criticalReportLinks.get(report.id) ?? []).length > 0) return true;
+    if (!report.examId) return false;
+    try {
+      const critical = await (
+        this.prisma as unknown as {
+          criticalValue?: {
+            findFirst?: (args: unknown) => Promise<{ id: string } | null>;
+          };
+        }
+      ).criticalValue?.findFirst?.({
+        where: {
+          examId: report.examId,
+          tenantId: currentTenantId(),
+          state: { not: "CANCELLED" },
+        },
+        select: { id: true },
+      });
+      return Boolean(critical);
+    } catch {
+      return false;
+    }
+  }
+
+  private async examHasCritical(examId?: string | null): Promise<boolean> {
+    if (!examId) return false;
+    try {
+      const critical = await (
+        this.prisma as unknown as {
+          criticalValue?: {
+            findFirst?: (args: unknown) => Promise<{ id: string } | null>;
+          };
+        }
+      ).criticalValue?.findFirst?.({
+        where: {
+          examId,
+          tenantId: currentTenantId(),
+          state: { not: "CANCELLED" },
+        },
+        select: { id: true },
+      });
+      return Boolean(critical);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * [v3.0.6.19] 危急值关联报告 → 服务端置 Report.isCritical=true。
+   * 供 criticals 模块在创建/转入危急值时调用 (也可由内部同步逻辑调用), 客户端不可指定。
+   */
+  async markCritical(
+    reportId: string,
+    actorId: string,
+    criticalValueId?: string,
+  ): Promise<{
+    reportId: string;
+    isCritical: boolean;
+    changed: boolean;
+    criticalValueId?: string;
+  }> {
+    const tenantId = currentTenantId();
+    const report = await this.prisma.report.findFirst({
+      where: { id: reportId, tenantId },
+    });
+    if (!report) throw new NotFoundException(`Report ${reportId} not found`);
+    if (report.isCritical) {
+      return { reportId, isCritical: true, changed: false, criticalValueId };
+    }
+    await this.prisma.report.update({
+      where: { id: reportId, tenantId },
+      data: { isCritical: true },
+    });
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId,
+          userId: actorId,
+          action: "REPORT_CRITICAL_MARKED",
+          resource: "report",
+          resourceId: reportId,
+          detail: { criticalValueId } as Prisma.InputJsonValue,
+          success: true,
+        },
+      });
+    } catch {
+      // [v3.0.6.19] 审计失败不阻塞
+    }
+    this.gateway.emitWorklistRefresh();
+    return { reportId, isCritical: true, changed: true, criticalValueId };
+  }
+
+  /** [v3.0.6.19] 角色/资历门禁: 技师不得签发; 住院医师不得终审; 报告人不得自审自签 */
+  private assertActorAuthority(
+    report: Report,
+    to: ReportState,
+    actorId: string,
+    actor: { role?: string | null; seniority?: string | null } | null,
+  ): void {
+    const guarded: ReportState[] = ["REVIEWED", "SIGNED", "CO_SIGN_REVIEW"];
+    if (!guarded.includes(to)) return;
+    if (actor?.role === "TECHNICIAN") {
+      throw new BadRequestException(
+        `ROLE_FORBIDDEN: 技师不得执行 ${to} (报告签发/终审须医师完成)`,
+      );
+    }
+    if (to === "REVIEWED") {
+      if (actor && this.normalizeSeniority(actor.seniority) === "resident") {
+        throw new BadRequestException(
+          "SENIORITY_REQUIRED: 住院医师不得终审, 须由上级医师终核",
+        );
+      }
+      if (report.radiologistId && report.radiologistId === actorId) {
+        throw new BadRequestException(
+          "SELF_REVIEW_FORBIDDEN: 报告人不得审核/双签自己的报告",
+        );
+      }
+    }
+  }
+
+  /** [v3.0.6.19] 发布前必须存在与当前内容一致的有效电子签名 */
+  private async assertSignatureValidForPublish(report: Report): Promise<void> {
+    if (!this.signing) {
+      throw new ServiceUnavailableException(
+        "报告签署服务未启用 (SIGNING_DISABLED)",
+      );
+    }
+    const verification = await this.signing.verifySignature(report.id, {
+      content: this.toSignatureContent(report),
+    });
+    if (!verification.valid) {
+      throw new BadRequestException(
+        `SIGNATURE_REQUIRED: 报告发布前必须完成有效电子签名 (${verification.reasons.join("; ") || "无签名记录"})`,
+      );
+    }
+  }
+
+  /** [v3.0.6.19] 报告 SLA 小时数: 急诊 2h / 门诊 24h / 住院 48h (SystemConfig 可覆盖) */
+  async slaHoursFor(report: {
+    exam?: { priority?: string | null } | null;
+    patient?: { type?: string | null } | null;
+  }): Promise<number> {
+    const priority = report.exam?.priority?.toUpperCase();
+    const patientType = report.patient?.type;
+    if (
+      patientType === "EMERGENCY" ||
+      priority === "STAT" ||
+      priority === "URGENT"
+    ) {
+      return this.systemConfig.getNumber("report_sla_emergency_hours", 2);
+    }
+    if (patientType === "INPATIENT") {
+      return this.systemConfig.getNumber("report_sla_inpatient_hours", 48);
+    }
+    return this.systemConfig.getNumber("report_sla_outpatient_hours", 24);
   }
 
   async transition(
@@ -709,21 +1001,71 @@ export class ReportsService {
         "INVALID_TRANSITION: REJECTED 必须提供 reason",
       );
     }
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException(
+        "actorId is required for report transition",
+      );
+    }
+    const tenantId = currentTenantId();
+    const entity = report as unknown as Report;
+    // [v3.0.6.19] 角色/资历/作者门禁: 技师不得签发; 住院医师不得终审; 不得自审自签
+    const actor = await this.loadActor(actorId);
+    this.assertActorAuthority(entity, to, actorId, actor);
+    // [v3.0.6.19] 危急标记以服务端关联为准 (危急值链接 → isCritical), 客户端不可指定
+    const isCritical =
+      entity.isCritical || (await this.hasLinkedCritical(entity));
+    // [v3.0.6.19] 提交/签署前必填字段强校验
+    if (to === "SUBMITTED" || to === "SIGNED") {
+      this.assertFieldsForSubmit({
+        findings: entity.findings ?? "",
+        conclusion: entity.conclusion ?? "",
+        impression: entity.impression ?? "",
+        diagnosis: entity.diagnosis ?? "",
+        recommendations: entity.recommendations ?? "",
+        qualityScore: entity.qualityScore ?? undefined,
+      });
+    }
     // [SEC] 双签/双阅门禁: 危急/双签报告未走 CO_SIGN_REVIEW 不得进入 REVIEWED/SIGNED
     if (
       (to === "REVIEWED" || to === "SIGNED") &&
       report.state !== "CO_SIGN_REVIEW" &&
-      (await this.requiresCoSignReview(report as Report))
+      !report.coSignerId &&
+      (isCritical ||
+        (await this.requiresCoSignReview({ ...entity, isCritical })))
     ) {
       throw new BadRequestException(
         `CO_SIGN_REQUIRED: Report ${id} ${report.state} → ${to} 不允许 (危急/双签报告须先进入 CO_SIGN_REVIEW 完成第二签名)`,
       );
     }
+    // [v3.0.6.19] 发布前必须存在有效签名 (防止改完内容绕过重签直接发布; 含发布时质控评分)
+    if (to === "PUBLISHED" && this.signing) {
+      await this.assertSignatureValidForPublish({
+        ...entity,
+        qualityScore: qualityScore ?? entity.qualityScore,
+      } as Report);
+    }
+    // [v3.0.6.19] 签署先于状态落库: 签名失败必须抛错, 绝不置 SIGNED
+    let signedAt: Date | undefined;
+    if (to === "SIGNED") {
+      if (!this.signing) {
+        throw new ServiceUnavailableException(
+          "报告签署服务未启用 (SIGNING_DISABLED)",
+        );
+      }
+      const signature = await this.signing.signReport({
+        reportId: id,
+        content: this.toSignatureContent(entity),
+        signedById: actorId,
+        signerName: actor?.fullName ?? actorId,
+      });
+      signedAt = new Date(signature.signedAt);
+    }
     const now = new Date();
     const data: Prisma.ReportUncheckedUpdateInput = { state: to };
+    if (isCritical && !entity.isCritical) data.isCritical = true;
     switch (to) {
       case "SIGNED":
-        data.signedAt = now;
+        data.signedAt = signedAt ?? now;
         data.signedById = actorId;
         break;
       case "REVIEWED":
@@ -732,6 +1074,9 @@ export class ReportsService {
         break;
       case "REJECTED":
         data.rejectReason = reason;
+        break;
+      case "AMENDING":
+        if (reason?.trim()) data.amendmentReason = reason.trim();
         break;
       case "AMENDED":
         data.rectificationCount = { increment: 1 };
@@ -746,102 +1091,87 @@ export class ReportsService {
         if (qualityScore !== undefined) data.qualityScore = qualityScore;
         break;
     }
-    return this.prisma
-      .$transaction(async (tx) => {
-        const r = await tx.report.update({
-          where: { id, tenantId: currentTenantId() },
-          data,
-          include: {
-            patient: { select: { id: true, name: true, gender: true } },
-          },
-        });
-        await tx.reportRevision.create({
-          data: {
-            reportId: id,
-            actorId,
-            fromState: report.state,
-            toState: to,
-            reason: reason ?? null,
-            tenantId: currentTenantId(),
-          },
-        });
-        // [G005 W8-Report] 状态流转内容快照 (含发布时质控评分)
-        this.revisions.append({
+    const dto = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.report.update({
+        where: { id, tenantId },
+        data,
+        include: {
+          patient: { select: { id: true, name: true, gender: true } },
+        },
+      });
+      await tx.reportRevision.create({
+        data: {
           reportId: id,
-          findings: report.findings ?? "",
-          impression: report.impression ?? "",
-          conclusion: report.conclusion ?? "",
-          diagnosis: report.diagnosis ?? "",
-          recommendations: report.recommendations ?? "",
-          qualityScore: (qualityScore ?? report.qualityScore ?? null) as
-            number | null,
           actorId,
           fromState: report.state,
           toState: to,
-          reason: reason ?? undefined,
-        });
-        return toReportDto(r);
-      })
-      .then(async (dto) => {
-        // W4-2: 报告状态变化 → 工作列表实时刷新; 签署/发布额外推送 notify
-        this.gateway.emitWorklistRefresh();
-        // [G005 W8-Report] 签署 → 真实摘要/RSA 签名/TSA; 修订/补发 → 作废旧签名 (superseded)
-        if (to === "SIGNED") {
-          try {
-            this.signing?.signReport({
-              reportId: id,
-              content: this.toSignatureContent(report),
-              signedById: actorId,
-            });
-          } catch (e) {
-            this.logger.warn(
-              `[ReportSigning] sign on transition failed: ${(e as Error).message}`,
-            );
-          }
-        }
-        if (
-          to === "AMENDING" ||
-          to === "AMENDED" ||
-          to === "RECTIFYING" ||
-          to === "SUPPLEMENTING"
-        ) {
-          this.signing?.supersede(id);
-        }
-        // [v3.0.6.11-100 Wave2C P3] 报告→随访自动触发 (auto 模式自动创建, 失败不阻塞)
-        // [v3.0.6.11-103 Wave 13] 触发点从 SUBMITTED 强化为 PUBLISHED: 报告发布后按规则自动创建随访计划
-        if (to === "PUBLISHED") {
-          await this.maybeTriggerFollowUp(report, actorId);
-          // [v3.0.6.13] 报告发布 → 组装 ORU^R01 投递 HIS (MLLP/stub) + 记录 ACK; 失败不阻塞发布
-          if (this.hl7) {
-            try {
-              await this.hl7.publishOruByReportId(
-                id,
-                (report as any).examId ?? undefined,
-              );
-            } catch (e) {
-              this.logger.warn(
-                `[HIS-ORU] publish ORU failed for report ${id}: ${(e as Error).message}`,
-              );
-            }
-          }
-        }
-        if (to === "SIGNED" || to === "PUBLISHED") {
-          this.gateway.push("*", {
-            event: "notify",
-            type: "REPORT",
-            action: to === "SIGNED" ? "signed" : "published",
-            title: to === "SIGNED" ? "报告已签署" : "报告已发布",
-            content: `报告 ${id} 状态: ${report.state} → ${to}`,
-            notification: {
-              reportId: id,
-              fromState: report.state,
-              toState: to,
-            },
-            timestamp: Date.now(),
-          });
-        }
-        return dto;
+          reason: reason ?? null,
+          tenantId,
+        },
       });
+      return toReportDto(r);
+    });
+    // [G005 W8-Report] 状态流转内容快照 (含发布时质控评分); 版本号来自 DB 版本记录
+    await this.revisions.append({
+      reportId: id,
+      findings: report.findings ?? "",
+      impression: report.impression ?? "",
+      conclusion: report.conclusion ?? "",
+      diagnosis: report.diagnosis ?? "",
+      recommendations: report.recommendations ?? "",
+      qualityScore: (qualityScore ?? report.qualityScore ?? null) as
+        number | null,
+      actorId,
+      fromState: report.state,
+      toState: to,
+      reason: reason ?? undefined,
+    });
+    // [v3.0.6.19] 修订/补发/撤回 → 作废旧签名; 新版本必须重新签名
+    if (
+      to === "AMENDING" ||
+      to === "AMENDED" ||
+      to === "RECTIFYING" ||
+      to === "SUPPLEMENTING" ||
+      to === "WITHDRAWN"
+    ) {
+      await this.signing?.supersede(id);
+    }
+    // W4-2: 报告状态变化 → 工作列表实时刷新; 签署/发布额外推送 notify
+    this.gateway.emitWorklistRefresh();
+    // [v3.0.6.11-100 Wave2C P3] 报告→随访自动触发 (auto 模式自动创建, 失败不阻塞)
+    // [v3.0.6.11-103 Wave 13] 触发点从 SUBMITTED 强化为 PUBLISHED: 报告发布后按规则自动创建随访计划
+    if (to === "PUBLISHED") {
+      await this.maybeTriggerFollowUp(entity, actorId);
+      // [v3.0.6.13] 报告发布 → 组装 ORU^R01 投递 HIS (MLLP/stub) + 记录 ACK; 失败不阻塞发布
+      if (this.hl7) {
+        try {
+          await this.hl7.publishOruByReportId(
+            id,
+            (report as any).examId ?? undefined,
+          );
+        } catch (e) {
+          this.logger.warn(
+            `[HIS-ORU] publish ORU failed for report ${id}: ${(e as Error).message}`,
+          );
+        }
+      }
+    }
+    if (to === "SIGNED" || to === "PUBLISHED") {
+      this.gateway.push("*", {
+        event: "notify",
+        type: "REPORT",
+        action: to === "SIGNED" ? "signed" : "published",
+        title: to === "SIGNED" ? "报告已签署" : "报告已发布",
+        content: `报告 ${id} 状态: ${report.state} → ${to}`,
+        notification: {
+          reportId: id,
+          fromState: report.state,
+          toState: to,
+        },
+        timestamp: Date.now(),
+      });
+    }
+    return dto;
   }
 
   /**
@@ -1073,9 +1403,11 @@ export class ReportsService {
    * [G005 W8-Report] 版本对比: 优先使用内容版本快照 (真实前后差异), 无快照时回退状态迁移 diff。
    */
   async diff(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    const snapshotDiff = this.revisions.diff(id);
+    const snapshotDiff = await this.revisions.diff(id);
     if (snapshotDiff && snapshotDiff.before) {
       return {
         source: "snapshot" as const,
@@ -1140,19 +1472,23 @@ export class ReportsService {
   async listRevisionContents(id: string): Promise<{
     reportId: string;
     total: number;
-    data: ReturnType<ReportRevisionContentStore["list"]>;
+    data: Awaited<ReturnType<ReportRevisionContentStore["list"]>>;
   }> {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    const data = this.revisions.list(id);
+    const data = await this.revisions.list(id);
     return { reportId: id, total: data.length, data };
   }
 
   /** GET /reports/:id/revisions/:versionId/diff — 指定版本相对前一版本的内容差异 */
   async revisionContentDiff(id: string, versionId: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    const diff = this.revisions.diff(id, versionId);
+    const diff = await this.revisions.diff(id, versionId);
     if (!diff)
       throw new NotFoundException(
         `报告 ${id} 的版本 ${versionId} 不存在或无对比基准`,
@@ -1162,15 +1498,13 @@ export class ReportsService {
 
   /** GET /reports/:id/signature — 最新数据签名 (含算法/摘要/证书/TSA) */
   async getSignature(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    const signature = this.signing?.getSignature(id) ?? null;
-    return {
-      reportId: id,
-      signed: Boolean(signature),
-      signature,
-      history: this.signing?.listSignatures(id) ?? [],
-    };
+    const signature = this.signing ? await this.signing.getSignature(id) : null;
+    const history = this.signing ? await this.signing.listSignatures(id) : [];
+    return { reportId: id, signed: Boolean(signature), signature, history };
   }
 
   /**
@@ -1179,10 +1513,11 @@ export class ReportsService {
    * 背景: 前端 `reportApi.recordSignature` 一直 POST 此路径, 后端只有
    * `@Get(':id/signature')` —— 生产 405/404 (演示由 MSW 兜底)。契约门禁
    * 修复后显形。实现直接复用既有的签署机制 (`signing.signReport`), 不新造逻辑。
+   * [v3.0.6.19] 客户端不可覆盖 content: 摘要只由数据库当前报告内容计算。
    */
   async recordSignature(
     id: string,
-    body: {
+    _body: {
       signerName?: string;
       algorithm?: string;
       content?: Partial<SignatureContentSnapshot>;
@@ -1193,22 +1528,40 @@ export class ReportsService {
       where: { id, tenantId: currentTenantId() },
     });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    if (!this.signing?.signReport) {
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException(
+        "actorId is required for report signature (JWT)",
+      );
+    }
+    if (
+      ["SIGNED", "PUBLISHED", "ARCHIVED", "WITHDRAWN"].includes(report.state)
+    ) {
+      throw new ConflictException(
+        `REPORT_LOCKED: 报告 ${id} 当前状态 ${report.state} 不可追加签名, 请先进入 AMENDING 修订流程`,
+      );
+    }
+    if (!this.signing) {
       throw new ServiceUnavailableException(
         "报告签署服务未启用 (SIGNING_DISABLED)",
       );
     }
-    const signature = this.signing.signReport({
+    const actor = await this.loadActor(actorId);
+    if (actor?.role === "TECHNICIAN") {
+      throw new BadRequestException(
+        "ROLE_FORBIDDEN: 技师不得签发报告 (须医师完成)",
+      );
+    }
+    const signature = await this.signing.signReport({
       reportId: id,
-      // 允许前端只传增量内容, 其余字段以报告当前内容补全
-      content: { ...this.toSignatureContent(report), ...(body.content ?? {}) },
-      // [SEC] 签署人只认服务端推导的认证用户, 客户端不可指定
-      signedById: actorId?.trim() || "system",
+      // [SEC] 摘要内容只取数据库当前报告, 忽略客户端传入的 content/signerName/algorithm
+      content: this.toSignatureContent(report),
+      signedById: actorId,
+      signerName: actor?.fullName ?? actorId,
     });
     return {
       reportId: id,
       signature,
-      history: this.signing.listSignatures?.(id) ?? [],
+      history: await this.signing.listSignatures(id),
     };
   }
 
@@ -1217,7 +1570,9 @@ export class ReportsService {
     id: string,
     body: { content?: Partial<SignatureContentSnapshot>; signatureId?: string },
   ): Promise<SignatureVerification> {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const current = this.toSignatureContent(report);
     const content: SignatureContentSnapshot | undefined = body.content
@@ -1249,12 +1604,11 @@ export class ReportsService {
       computedDigest: null,
       verifiedAt: new Date().toISOString(),
     };
-    return (
-      this.signing?.verifySignature(id, {
-        content,
-        signatureId: body.signatureId,
-      }) ?? fallback
-    );
+    if (!this.signing) return fallback;
+    return this.signing.verifySignature(id, {
+      content,
+      signatureId: body.signatureId,
+    });
   }
 
   /** POST /reports/:id/resolve-review-tier — 分级审核链判定 */
@@ -1262,7 +1616,9 @@ export class ReportsService {
     id: string,
     body: Partial<ReviewTierInput>,
   ): Promise<ReviewTierResolution> {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const exam = await this.prisma.exam
       .findUnique({ where: { id: (report as Report).examId ?? "" } })
@@ -1273,9 +1629,14 @@ export class ReportsService {
         body.modality ?? (exam as { modality?: string } | null)?.modality,
       radsCategory: body.radsCategory,
       severity: body.severity,
-      isCritical: body.isCritical ?? (report as Report).isCritical,
-      authorSeniority: body.authorSeniority,
-      authorId: body.authorId ?? (report as Report).radiologistId ?? undefined,
+      // [v3.0.6.19] 危急标记/作者资历由服务端从报告与用户档案派生, 不信任客户端
+      isCritical:
+        (report as Report).isCritical ||
+        (await this.hasLinkedCritical(report as Report)),
+      authorSeniority:
+        (await this.getAuthorSeniority(report as Report)) ??
+        body.authorSeniority,
+      authorId: (report as Report).radiologistId ?? body.authorId ?? undefined,
     };
     if (!this.reviewTierService) {
       return {
@@ -1299,89 +1660,46 @@ export class ReportsService {
     body: { reason: string },
     actorId = "unknown",
   ) {
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException("actorId is required for report recall");
+    }
     const report = await this.prisma.report.findFirst({
       where: { id, tenantId: currentTenantId() },
+      include: { patient: { select: { name: true } } },
     });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    // [SEC] 召回人只认服务端推导的认证用户 (控制器从 JWT 取), 客户端无法伪造
-    const actor = actorId;
+    // [v3.0.6.19] 召回状态流转必须走 REPORT_TRANSITIONS (不再直接写 WITHDRAWN)
+    const allowed = REPORT_TRANSITIONS[report.state] ?? [];
+    if (!allowed.includes("WITHDRAWN")) {
+      throw new BadRequestException(
+        `INVALID_TRANSITION: ${report.state} → WITHDRAWN 不允许 (仅已签发/已发布报告可召回)`,
+      );
+    }
+    await this.transition(id, "WITHDRAWN", actorId, body.reason);
     if (!this.recallService) {
       return {
         reportId: id,
-        recalled: false,
-        message: "召回服务未启用",
+        recalled: true,
+        message: "召回服务未启用, 仅完成状态撤回",
         reason: body.reason,
       };
     }
-    const record = this.recallService.recall(id, {
+    return this.recallService.recall(id, {
       reason: body.reason,
-      actorId: actor,
+      actorId,
+      patientId: report.patientId,
+      patientName:
+        (report as unknown as { patient?: { name?: string } }).patient?.name ??
+        "",
       reportSnapshot: {
         findings: (report as Report).findings,
         conclusion: (report as Report).conclusion,
         impression: (report as Report).impression,
       },
     });
-    // 作废签名
-    this.signing?.supersede(id);
-    // [SEC] 召回 = 撤回: RIS 侧报告状态同步置 WITHDRAWN, 与 HIS 召回口径一致
-    await this.prisma.$transaction(async (tx) => {
-      await tx.report.update({
-        where: { id, tenantId: currentTenantId() },
-        data: { state: "WITHDRAWN" },
-      });
-      await tx.reportRevision.create({
-        data: {
-          reportId: id,
-          actorId: actor,
-          fromState: (report as Report).state,
-          toState: "WITHDRAWN",
-          reason: body.reason,
-          tenantId: currentTenantId(),
-        },
-      });
-    });
-    this.revisions.append({
-      reportId: id,
-      findings: (report as Report).findings ?? "",
-      impression: (report as Report).impression ?? "",
-      conclusion: (report as Report).conclusion ?? "",
-      diagnosis: (report as Report).diagnosis ?? "",
-      recommendations: (report as Report).recommendations ?? "",
-      qualityScore: (report as Report).qualityScore ?? null,
-      actorId: actor,
-      fromState: (report as Report).state,
-      toState: "WITHDRAWN",
-      reason: body.reason,
-    });
-    this.gateway.emitWorklistRefresh();
-    try {
-      const patient = await this.prisma.patient.findUnique({
-        where: { id: report.patientId },
-        select: { name: true },
-      });
-      await this.prisma.reportRecall.create({
-        data: {
-          tenantId: currentTenantId(),
-          reportId: id,
-          patientId: report.patientId,
-          patientName: patient?.name ?? "",
-          reason: body.reason,
-          recalledById: actor,
-          recalledAt: new Date(record.recalledAt),
-          hl7ControlId: record.hl7.controlId,
-          notifyStatus: record.notify.delivered ? "sent" : "pending",
-        },
-      });
-    } catch (err) {
-      this.logger.warn(
-        `[ReportRecall] persist recall failed: ${(err as Error).message}`,
-      );
-    }
-    return record;
   }
 
-  /** GET /reports/recalls — 报告召回台账 (report_recalls 表; 表不可用时回退内存) */
+  /** GET /reports/recalls — 报告召回台账 (report_recalls 表, 回执/HL7 ACK 均落库) */
   async listRecalls(reportId?: string) {
     try {
       const rows = await this.prisma.reportRecall.findMany({
@@ -1401,34 +1719,24 @@ export class ReportsService {
         recalledById: r.recalledById ?? "",
         recalledAt: r.recalledAt.toISOString(),
         notifyStatus: r.notifyStatus,
+        hl7AckStatus: r.hl7AckStatus ?? "",
         clinicalReceipt: r.clinicalReceipt ?? "",
-        acknowledged: r.notifyStatus === "acked" || Boolean(r.clinicalReceipt),
+        acknowledged: r.notifyStatus === "acked" || Boolean(r.acknowledgedAt),
       }));
       return { source: "db", items, total: items.length };
     } catch (err) {
       this.logger.warn(
-        `[ReportRecall] list from table failed, fallback memory: ${(err as Error).message}`,
+        `[ReportRecall] list from table failed: ${(err as Error).message}`,
       );
-      const memory = this.recallService?.list(reportId);
-      const items = (memory?.data ?? []).map((r) => ({
-        id: r.id,
-        reportId: r.reportId,
-        patientId: "",
-        patientName: "--",
-        reason: r.reason,
-        recalledById: r.actorId,
-        recalledAt: r.recalledAt,
-        notifyStatus: r.acknowledgement ? "acked" : "sent",
-        clinicalReceipt: r.acknowledgement?.note ?? "",
-        acknowledged: Boolean(r.acknowledgement),
-      }));
-      return { source: "memory", items, total: items.length };
+      return { source: "db", items: [], total: 0 };
     }
   }
 
-  /** GET /reports/:id/recall-ack — 召回回执状态 */
+  /** GET /reports/:id/recall-ack — 召回回执状态 (report_recalls) */
   async getRecallAck(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     if (!this.recallService)
       return {
@@ -1442,7 +1750,7 @@ export class ReportsService {
     return this.recallService.getAck(id);
   }
 
-  /** POST /reports/:id/recall-ack — 临床回执确认 */
+  /** POST /reports/:id/recall-ack — 临床回执确认 (落库) */
   async acknowledgeRecall(
     id: string,
     body: { ackBy: string; note?: string; source?: "HIS" | "CLINICIAN" },
@@ -1463,7 +1771,9 @@ export class ReportsService {
 
   /** POST /reports/:id/validate-fields — 结构化字段校验 (提交前); 未传 values 时校验报告当前内容 */
   async validateFieldsById(id: string, values?: Record<string, unknown>) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const source =
       values && Object.keys(values).length > 0
@@ -1485,7 +1795,9 @@ export class ReportsService {
   }
 
   async auditTrail(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const revisions = await this.prisma.reportRevision.findMany({
       where: { reportId: id },
@@ -1574,7 +1886,7 @@ export class ReportsService {
         todayPublished,
         criticalCount,
         completedReports,
-        overdueCount,
+        activeReports,
       ] = await Promise.all([
         this.prisma.report.groupBy({
           by: ["state"],
@@ -1596,14 +1908,16 @@ export class ReportsService {
           select: { createdAt: true, signedAt: true },
           take: 500,
         }),
-        this.prisma.report.count({
-          where: {
-            ...where,
-            createdAt: { lte: new Date(Date.now() - 24 * 3600000) },
-            state: {
-              in: ["PENDING_ASSIGNMENT", "ASSIGNED", "WRITING", "SUBMITTED"],
-            },
+        this.prisma.report.findMany({
+          where: { ...where, state: { in: REPORT_ACTIVE_STATES } },
+          select: {
+            id: true,
+            state: true,
+            createdAt: true,
+            exam: { select: { priority: true } },
+            patient: { select: { type: true } },
           },
+          take: 2000,
         }),
       ]);
       const byStatus: Record<string, number> = {};
@@ -1616,6 +1930,18 @@ export class ReportsService {
         (byStatus["PENDING_ASSIGNMENT"] ?? 0) +
         (byStatus["ASSIGNED"] ?? 0) +
         (byStatus["WRITING"] ?? 0);
+      // [v3.0.6.19] 超时统计: 按真实 createdAt + 每份报告 SLA (急诊 2h/门诊 24h/住院 48h), 覆盖全部进行中状态
+      const nowMs = Date.now();
+      const overdueFlags = await Promise.all(
+        activeReports.map(async (r) => {
+          const hours = await this.slaHoursFor({
+            exam: r.exam,
+            patient: r.patient,
+          });
+          return nowMs - r.createdAt.getTime() > hours * 3_600_000;
+        }),
+      );
+      const overdueCount = overdueFlags.filter(Boolean).length;
       if (total === 0 && todayCreated === 0) return this.seedOverview();
       return {
         total,
@@ -1625,7 +1951,7 @@ export class ReportsService {
         todayPublished: todayPublished ?? 0,
         criticalCount,
         pendingCount,
-        overdueCount: overdueCount ?? 0,
+        overdueCount,
         avgTurnaroundHours:
           hours.length > 0
             ? Number(
@@ -2074,11 +2400,11 @@ export class ReportsService {
     id: string,
     templateId: string,
     mode: "append" | "overwrite" = "append",
+    actorId: string,
   ) {
-    const report = await this.prisma.report.findUnique({
-      where: { id, tenantId: currentTenantId() },
-    });
-    if (!report) throw new NotFoundException(`Report ${id} not found`);
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException("actorId is required for template apply");
+    }
     const template = await this.prisma.reportTemplate.findUnique({
       where: { id: templateId, tenantId: currentTenantId() },
     });
@@ -2095,25 +2421,49 @@ export class ReportsService {
         .map((b) => b.content ?? "")
         .filter(Boolean)
         .join("\n");
-    const r = await this.prisma.report.update({
-      where: { id, version: report.version, tenantId: currentTenantId() },
-      data: {
-        ...(mode === "overwrite"
-          ? { findings: content, htmlContent: content }
-          : {
-              findings: [report.findings, content].filter(Boolean).join("\n"),
-              htmlContent: [report.htmlContent, content]
-                .filter(Boolean)
-                .join("\n"),
-            }),
-        version: { increment: 1 },
-      },
-      include: { patient: { select: { id: true, name: true, gender: true } } },
+    return this.prisma.$transaction(async (tx) => {
+      const report = await tx.report.findUnique({
+        where: { id, tenantId: currentTenantId() },
+      });
+      if (!report) throw new NotFoundException(`Report ${id} not found`);
+      // [v3.0.6.19] 已签发/已发布报告不得直接套模板改写内容
+      this.assertReportEditable(report, "应用模板改写内容");
+      const r = await tx.report.update({
+        where: { id, version: report.version, tenantId: currentTenantId() },
+        data: {
+          ...(mode === "overwrite"
+            ? { findings: content, htmlContent: content }
+            : {
+                findings: [report.findings, content].filter(Boolean).join("\n"),
+                htmlContent: [report.htmlContent, content]
+                  .filter(Boolean)
+                  .join("\n"),
+              }),
+          version: { increment: 1 },
+        },
+        include: {
+          patient: { select: { id: true, name: true, gender: true } },
+        },
+      });
+      const prev = await this.revisions.latest(id);
+      await this.revisions.append({
+        reportId: id,
+        findings: r.findings ?? "",
+        impression: r.impression ?? "",
+        conclusion: r.conclusion ?? "",
+        diagnosis: r.diagnosis ?? "",
+        recommendations: r.recommendations ?? "",
+        qualityScore: r.qualityScore ?? null,
+        actorId,
+        fromState: report.state,
+        toState: report.state,
+        reason: `模板应用 ${template.name} v${(prev?.versionNumber ?? 0) + 1}`,
+      });
+      return {
+        ...toReportDto(r),
+        templateApplied: { templateId, name: template.name, mode },
+      };
     });
-    return {
-      ...toReportDto(r),
-      templateApplied: { templateId, name: template.name, mode },
-    };
   }
 
   // ============ [v3.0.6.11-100 Wave 2B] 报告-影像标注双向同步 ============
@@ -2219,7 +2569,9 @@ export class ReportsService {
     dto: SaveReportImageAnnotationsDto,
     actorId = "unknown",
   ) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const rawList = Array.isArray(dto.annotations) ? dto.annotations : [];
     if (rawList.length === 0)
@@ -2251,7 +2603,9 @@ export class ReportsService {
    * GET /reports/:id/image-annotations — 读取报告关联影像标注 (无记录返回空列表形状)。
    */
   async getImageAnnotations(id: string) {
-    const report = await this.prisma.report.findUnique({ where: { id } });
+    const report = await this.prisma.report.findUnique({
+      where: { id, tenantId: currentTenantId() },
+    });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
     const record = this.imageAnnotations.get(id);
     if (!record) {

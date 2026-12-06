@@ -61,6 +61,8 @@ export const UpdateReportSchema = z.object({
   findings: z.string().optional(),
   conclusion: z.string().optional(),
   htmlContent: z.string().optional(),
+  // [v3.0.6.19] 修订原因 (写入内容版本快照, actor 来自 JWT)
+  reason: z.string().max(500).optional(),
 });
 
 // [v3.0.6.11-100 Wave 2B (报告-影像标注双向同步)] POST /reports/:id/image-annotations 请求体
@@ -213,6 +215,7 @@ export class ReportsController {
   // [v3.0.6.11-95 Wave3B P1] 批量状态流转 (参考 worklist batchTransition):
   //   逐条校验过渡 (REPORT_TRANSITIONS), 单条失败不阻断其余 → { succeeded[], failed[] }
   @Post("batch-transition")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
   batchTransition(
     @Body(
       new ZodValidationPipe(
@@ -360,14 +363,22 @@ export class ReportsController {
   }
 
   @Patch(":id")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
   update(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateReportSchema))
     body: z.infer<typeof UpdateReportSchema>,
+    @Req() req: Request,
   ) {
     return this.reports.update(
       id,
-      body as { findings?: string; conclusion?: string; htmlContent?: string },
+      body as {
+        findings?: string;
+        conclusion?: string;
+        htmlContent?: string;
+        reason?: string;
+      },
+      currentUserId(req),
     );
   }
 
@@ -383,6 +394,7 @@ export class ReportsController {
   }
 
   @Post(":id/transition")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
   transition(
     @Param("id") id: string,
     @Body(
@@ -462,6 +474,7 @@ export class ReportsController {
    * 前端 reportApi.recordSignature 一直 POST 此路径, 后端此前只有 GET —— 生产 404。
    */
   @Post(":id/signature")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
   recordSignature(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(RecordSignatureSchema))
@@ -591,6 +604,7 @@ export class ReportsController {
 
   // [v3.0.6.11-99 Wave 10D] 应用模板到报告 (合并 ReportTemplate 内容)
   @Post(":id/templates-apply")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
   templatesApply(
     @Param("id") id: string,
     @Body(
@@ -602,11 +616,13 @@ export class ReportsController {
       ),
     )
     body: { templateId: string; mode?: "append" | "overwrite" },
+    @Req() req: Request,
   ) {
     return this.reports.applyTemplate(
       id,
       body.templateId,
       body.mode ?? "append",
+      currentUserId(req),
     );
   }
 }

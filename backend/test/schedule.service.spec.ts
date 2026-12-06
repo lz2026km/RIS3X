@@ -33,14 +33,12 @@ describe("ScheduleService", () => {
     };
     mockCriticals = { escalate: jest.fn().mockResolvedValue({ count: 1 }) };
     mockBackup = {
-      createBackup: jest
-        .fn()
-        .mockResolvedValue({
-          filename: "x.json",
-          sizeBytes: 1,
-          checksum: "c",
-          recordCount: 1,
-        }),
+      createBackup: jest.fn().mockResolvedValue({
+        filename: "x.json",
+        sizeBytes: 1,
+        checksum: "c",
+        recordCount: 1,
+      }),
     };
     svc = new ScheduleService(mockPrisma, mockCriticals, mockBackup, {
       getNumber: jest.fn().mockResolvedValue(20),
@@ -49,15 +47,24 @@ describe("ScheduleService", () => {
   });
 
   it("checkReportSlaEscalation scans overdue reports", async () => {
-    mockPrisma.report.findMany.mockResolvedValue([{ id: "r1" }, { id: "r2" }]);
+    mockPrisma.report.findMany.mockResolvedValue([
+      {
+        id: "r1",
+        tenantId: "default",
+        state: "WRITING",
+        radiologistId: "u1",
+        reviewerId: null,
+        createdAt: new Date(Date.now() - 3 * 3600000),
+        exam: { priority: "ROUTINE" },
+        patient: { type: "OUTPATIENT" },
+      },
+    ]);
     await svc.checkReportSlaEscalation();
-    expect(mockPrisma.report.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          state: { in: ["PENDING_ASSIGNMENT", "ASSIGNED", "WRITING"] },
-        }),
-      }),
+    const where = mockPrisma.report.findMany.mock.calls[0][0].where;
+    expect(where.state.in).toEqual(
+      expect.arrayContaining(["PENDING_ASSIGNMENT", "ASSIGNED", "WRITING"]),
     );
+    expect(where.createdAt.lt).toBeInstanceOf(Date);
   });
 
   it("checkCriticalTimeout scans overdue critical values and escalates through the state machine", async () => {
@@ -113,7 +120,18 @@ describe("ScheduleService", () => {
   });
 
   it("checkReportTimeoutEscalation scans submitted reports", async () => {
-    mockPrisma.report.findMany.mockResolvedValue([{ id: "r9" }]);
+    mockPrisma.report.findMany.mockResolvedValue([
+      {
+        id: "r9",
+        tenantId: "default",
+        state: "SUBMITTED",
+        radiologistId: "u1",
+        reviewerId: "u2",
+        createdAt: new Date(Date.now() - 1 * 3600000),
+        exam: { priority: "STAT" },
+        patient: { type: "EMERGENCY" },
+      },
+    ]);
     await svc.checkReportTimeoutEscalation();
     expect(mockPrisma.report.findMany).toHaveBeenCalled();
   });

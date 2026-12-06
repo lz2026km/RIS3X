@@ -12,6 +12,28 @@ import { SystemConfigService } from "../system-storage/system-config.service";
 
 const ESCALATION_ACTOR = "system-scheduler";
 
+// [v3.0.6.19] 报告 SLA 统一口径: 急诊 2h / 门诊 24h / 住院 48h (SystemConfig 可覆盖)
+const REPORT_WRITE_STATES: ReportState[] = [
+  "PENDING_ASSIGNMENT",
+  "ASSIGNED",
+  "WRITING",
+  "REJECTED",
+  "REDISTRIBUTING",
+  "AMENDING",
+  "AMENDED",
+  "RECTIFYING",
+  "SUPPLEMENTING",
+  "SUPPLEMENTED",
+];
+const REPORT_REVIEW_STATES: ReportState[] = [
+  "SUBMITTED",
+  "INITIAL_REVIEW",
+  "FINAL_REVIEW",
+  "CO_SIGN_REVIEW",
+  "REVIEWED",
+  "SIGNING",
+];
+
 interface EscalatableReport {
   id: string;
   tenantId: string;
@@ -32,42 +54,79 @@ export class ScheduleService {
   ) {}
 
   /**
-   * 报告 SLA 超时升级(4h 未完成): 状态 → ESCALATED + ReportRevision + 站内通知 + 审计
+   * 报告 SLA 超时升级: 按优先级/患者类型的真实 SLA (急诊 2h、门诊 24h、住院 48h)
+   * 扫描全部进行中状态, 基于 createdAt 真实时间戳; 超时 → ESCALATED + ReportRevision + 站内通知 + 审计
    */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async checkReportSlaEscalation(): Promise<void> {
     this.logger.log("Running report SLA escalation check");
     try {
-      const cutoff = new Date(Date.now() - 4 * 60 * 60 * 1000);
-      const overdue = await this.prisma.report.findMany({
-        where: {
-          state: { in: ["PENDING_ASSIGNMENT", "ASSIGNED", "WRITING"] },
-          updatedAt: { lt: cutoff },
-        },
-        select: {
-          id: true,
-          tenantId: true,
-          state: true,
-          radiologistId: true,
-          reviewerId: true,
-        },
-      });
-      for (const report of overdue) {
-        await this.escalateReport(
-          report,
-          "SLA 超时(4 小时)未完成报告",
-          "REPORT_SLA_TIMEOUT_4H",
-          report.radiologistId,
-        );
-        this.logger.warn(`SLA breach escalated: report ${report.id}`);
-      }
-      if (overdue.length > 0)
-        this.logger.log(`Escalated ${overdue.length} SLA-overdue reports`);
+      await this.escalateOverdueReports(REPORT_WRITE_STATES, "书写");
     } catch (err) {
       this.logger.error(
         `Report SLA escalation check failed: ${(err as Error).message}`,
         (err as Error).stack,
       );
+    }
+  }
+
+  /** [v3.0.6.19] 报告 SLA 小时数: 急诊 2h / 门诊 24h / 住院 48h (SystemConfig 可覆盖) */
+  private async reportSlaHours(
+    priority?: string | null,
+    patientType?: string | null,
+  ): Promise<number> {
+    const p = priority?.toUpperCase();
+    if (patientType === "EMERGENCY" || p === "STAT" || p === "URGENT") {
+      return this.systemConfig.getNumber("report_sla_emergency_hours", 2);
+    }
+    if (patientType === "INPATIENT") {
+      return this.systemConfig.getNumber("report_sla_inpatient_hours", 48);
+    }
+    return this.systemConfig.getNumber("report_sla_outpatient_hours", 24);
+  }
+
+  /** [v3.0.6.19] 统一超时扫描: createdAt 起算, 每份报告按自身 SLA 判定, 覆盖全部进行中状态 */
+  private async escalateOverdueReports(
+    states: ReportState[],
+    stage: string,
+  ): Promise<void> {
+    // [v3.0.6.19] 最小 SLA 为 2h: 先粗筛, 再逐条按真实 SLA 精算
+    const minCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const candidates = await this.prisma.report.findMany({
+      where: { state: { in: states }, createdAt: { lt: minCutoff } },
+      select: {
+        id: true,
+        tenantId: true,
+        state: true,
+        radiologistId: true,
+        reviewerId: true,
+        createdAt: true,
+        exam: { select: { priority: true } },
+        patient: { select: { type: true } },
+      },
+    });
+    let escalated = 0;
+    for (const report of candidates) {
+      const slaHours = await this.reportSlaHours(
+        report.exam?.priority,
+        report.patient?.type,
+      );
+      if (Date.now() - report.createdAt.getTime() <= slaHours * 3_600_000) {
+        continue;
+      }
+      await this.escalateReport(
+        report,
+        `报告${stage}超过 ${slaHours} 小时 SLA 未完成，系统自动升级`,
+        "REPORT_SLA_TIMEOUT",
+        report.reviewerId ?? report.radiologistId,
+      );
+      escalated += 1;
+      this.logger.warn(
+        `SLA breach escalated: report ${report.id} (${slaHours}h)`,
+      );
+    }
+    if (escalated > 0) {
+      this.logger.log(`Escalated ${escalated} SLA-overdue reports (${stage})`);
     }
   }
 
@@ -249,42 +308,14 @@ export class ScheduleService {
   }
 
   /**
-   * 报告超时升级(2h 提交后未审): 状态 → ESCALATED + ReportRevision + 通知审核医师 + 审计
+   * 报告审核超时升级: 与书写阶段同一 SLA 口径 (急诊 2h、门诊 24h、住院 48h),
+   * 基于 createdAt 真实时间戳, 覆盖全部审核/签署中状态。
    */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async checkReportTimeoutEscalation(): Promise<void> {
     this.logger.log("Running report timeout escalation check");
     try {
-      const cutoff = new Date(Date.now() - 2 * 60 * 60 * 1000);
-      const timeoutReports = await this.prisma.report.findMany({
-        where: {
-          state: { in: ["SUBMITTED", "INITIAL_REVIEW"] },
-          updatedAt: { lt: cutoff },
-        },
-        select: {
-          id: true,
-          tenantId: true,
-          state: true,
-          radiologistId: true,
-          reviewerId: true,
-        },
-      });
-      for (const report of timeoutReports) {
-        const userId = report.reviewerId ?? report.radiologistId;
-        await this.escalateReport(
-          report,
-          "报告提交后 2 小时未完成审核，系统自动升级",
-          "REPORT_REVIEW_TIMEOUT_2H",
-          userId,
-        );
-        this.logger.warn(
-          `Report ${report.id} timed out for escalation — ESCALATED`,
-        );
-      }
-      if (timeoutReports.length > 0)
-        this.logger.log(
-          `Escalated ${timeoutReports.length} review-timeout reports`,
-        );
+      await this.escalateOverdueReports(REPORT_REVIEW_STATES, "审核");
     } catch (err) {
       this.logger.error(
         `Report timeout escalation check failed: ${(err as Error).message}`,
@@ -360,7 +391,7 @@ export class ScheduleService {
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.report.update({
-        where: { id: report.id },
+        where: { id: report.id, tenantId: report.tenantId },
         data: { state: "ESCALATED" },
       });
       await tx.reportRevision.create({

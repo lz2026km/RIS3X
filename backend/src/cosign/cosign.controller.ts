@@ -23,7 +23,8 @@ import {
 
 @ApiTags("cosign")
 @ApiBearerAuth()
-@Roles("ADMIN", "DIRECTOR")
+// [v3.0.6.19] 双签是医师职责: 医生/主任/管理员; 规则维护仅主任/管理员
+@Roles("DOCTOR", "DIRECTOR", "ADMIN")
 @Controller("cosign")
 export class CosignController {
   constructor(private readonly svc: CosignService) {}
@@ -65,11 +66,13 @@ export class CosignController {
   }
 
   @Get("rules")
+  @Roles("ADMIN", "DIRECTOR")
   listCosignRules() {
     return this.svc.listCosignRules();
   }
 
   @Post("rules")
+  @Roles("ADMIN", "DIRECTOR")
   createCosignRule(
     @Body(new ZodValidationPipe(CreateCosignRuleSchema))
     body: Record<string, unknown>,
@@ -78,6 +81,7 @@ export class CosignController {
   }
 
   @Delete("rules/:key")
+  @Roles("ADMIN", "DIRECTOR")
   deleteCosignRule(@Param("key") key: string) {
     return this.svc.deleteCosignRule(key);
   }

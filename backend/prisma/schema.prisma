@@ -169,6 +169,9 @@ model User {
   passwordHash        String         @map("password_hash")
   fullName            String         @map("full_name")
   role                UserRole
+  // [v3.0.6.19] 医师职称/资历: 分级审核与终审/双签门禁依据 (migration 37)
+  title               String?
+  seniority           String?
   department          String?
   active              Boolean        @default(true)
   totpSecret          String?        @map("totp_secret")
@@ -301,6 +304,8 @@ model Report {
   exam               Exam?                @relation(fields: [examId], references: [id], onDelete: SetNull)
   radiologist        User?                @relation("ReportRadiologist", fields: [radiologistId], references: [id], onDelete: SetNull)
   revisions          ReportRevision[]
+  signatures         ReportSignature[]
+  revisionContents   ReportRevisionContent[]
   radPathRecords     RadPathRecord[]
   srDocuments        SrDocument[]
   createdAt          DateTime             @default(now()) @map("created_at")
@@ -331,6 +336,77 @@ model ReportRevision {
   @@index([reportId, createdAt])
   @@index([tenantId])
   @@map("report_revisions")
+}
+
+/// [v3.0.6.19] 报告电子签名持久化 (原内存 Map): 内容摘要/证书/TSA/时间戳/取代关系
+model ReportSignature {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  reportId        String    @map("report_id")
+  signerId        String    @map("signer_id")
+  signerName      String    @default("") @map("signer_name")
+  algorithm       String    @default("SHA-256")
+  contentHash     String    @map("content_hash")
+  signature       String    @default("")
+  tsaToken        String    @default("") @map("tsa_token")
+  certificateId   String    @map("certificate_id")
+  content         Json?
+  status          String    @default("valid")
+  signedAt        DateTime  @map("signed_at")
+  supersededAt    DateTime? @map("superseded_at")
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  report          Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, reportId, version])
+  @@index([tenantId, status])
+  @@map("report_signatures")
+}
+
+/// [v3.0.6.19] 报告内容版本快照持久化 (原内存 Map + 假种子): 与 ReportRevision 状态迁移互补
+model ReportRevisionContent {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  reportId        String   @map("report_id")
+  versionNumber   Int      @map("version_number")
+  findings        String   @default("")
+  impression      String   @default("")
+  conclusion      String   @default("")
+  diagnosis       String   @default("")
+  recommendations String   @default("")
+  qualityScore    Int?     @map("quality_score")
+  actorId         String   @map("actor_id")
+  fromState       String   @default("") @map("from_state")
+  toState         String   @default("") @map("to_state")
+  reason          String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  report          Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, versionNumber])
+  @@index([tenantId, reportId, versionNumber])
+  @@map("report_revision_contents")
+}
+
+/// [v3.0.6.19] 签名证书注册表持久化 (原内存数组): 证书/CRL/吊销状态
+model ReportCertificate {
+  id               String    @id @default(cuid())
+  tenantId         String    @map("tenant_id")
+  serial           String    @unique
+  subject          String
+  issuer           String
+  algorithm        String    @default("SHA-256")
+  usage            String    @default("signature")
+  notBefore        DateTime  @map("not_before")
+  notAfter         DateTime  @map("not_after")
+  status           String    @default("valid")
+  keyId            String    @map("key_id")
+  revocationReason String?   @map("revocation_reason")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([tenantId, status])
+  @@map("report_certificates")
 }
 
 model Device {
@@ -2100,7 +2176,11 @@ model ReportRecall {
   recalledAt     DateTime @default(now()) @map("recalled_at")
   hl7ControlId   String?  @map("hl7_control_id")
   notifyStatus   String   @default("pending") // pending | sent | acked | failed
+  hl7AckStatus   String?  @map("hl7_ack_status")
+  hl7AckMessage  String?  @map("hl7_ack_message")
   clinicalReceipt String? @map("clinical_receipt")
+  acknowledgedBy String?  @map("acknowledged_by")
+  acknowledgedAt DateTime? @map("acknowledged_at")
   restatedReportId String? @map("restated_report_id")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")

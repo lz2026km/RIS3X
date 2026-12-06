@@ -160,18 +160,16 @@ describe("ScheduleService", () => {
     it("does not throw when escalate service fails (error is caught & logged)", async () => {
       const prisma = makePrisma({
         criticalValue: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "cv-2",
-                tenantId: "default",
-                severity: "HIGH",
-                state: "FOUND",
-                description: "x",
-                createdAt: new Date(Date.now() - 60 * 60 * 1000),
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "cv-2",
+              tenantId: "default",
+              severity: "HIGH",
+              state: "FOUND",
+              description: "x",
+              createdAt: new Date(Date.now() - 60 * 60 * 1000),
+            },
+          ]),
           update: jest.fn().mockResolvedValue({}),
         },
         systemConfig: {
@@ -198,18 +196,16 @@ describe("ScheduleService", () => {
       const auditCreate = jest.fn().mockResolvedValue({});
       const prisma = makePrisma({
         criticalValue: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "cv-sla",
-                tenantId: "default",
-                severity: "URGENT",
-                state: "NOTIFIED",
-                description: "低血压",
-                createdAt: new Date(Date.now() - 20 * 60 * 1000),
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "cv-sla",
+              tenantId: "default",
+              severity: "URGENT",
+              state: "NOTIFIED",
+              description: "低血压",
+              createdAt: new Date(Date.now() - 20 * 60 * 1000),
+            },
+          ]),
           update: jest.fn().mockResolvedValue({}),
         },
         systemConfig: {
@@ -254,17 +250,18 @@ describe("ScheduleService", () => {
       const tx = txClient();
       const prisma = makePrisma({
         report: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "r-1",
-                tenantId: "default",
-                state: "WRITING",
-                radiologistId: "U1",
-                reviewerId: null,
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "r-1",
+              tenantId: "default",
+              state: "WRITING",
+              radiologistId: "U1",
+              reviewerId: null,
+              createdAt: new Date(Date.now() - 30 * 60 * 60 * 1000),
+              exam: { priority: "ROUTINE" },
+              patient: { type: "OUTPATIENT" },
+            },
+          ]),
         },
       });
       (prisma as any).$transaction = jest.fn(
@@ -280,7 +277,7 @@ describe("ScheduleService", () => {
       await service.checkReportSlaEscalation();
 
       expect(tx.report.update).toHaveBeenCalledWith({
-        where: { id: "r-1" },
+        where: { id: "r-1", tenantId: "default" },
         data: expect.objectContaining({ state: "ESCALATED" }),
       });
       expect(tx.reportRevision.create).toHaveBeenCalledWith({
@@ -289,7 +286,7 @@ describe("ScheduleService", () => {
           actorId: "system-scheduler",
           fromState: "WRITING",
           toState: "ESCALATED",
-          reason: expect.stringContaining("REPORT_SLA_TIMEOUT_4H"),
+          reason: expect.stringContaining("REPORT_SLA_TIMEOUT"),
         }),
       });
       expect(tx.notification.create).toHaveBeenCalledWith({
@@ -301,28 +298,29 @@ describe("ScheduleService", () => {
       });
       expect(tx.auditLog.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          action: "REPORT_SLA_TIMEOUT_4H",
+          action: "REPORT_SLA_TIMEOUT",
           resourceId: "r-1",
         }),
       });
     });
   });
 
-  describe("checkReportTimeoutEscalation (报告 2h 超时升级)", () => {
-    it("escalates submitted reports older than 2h", async () => {
+  describe("checkReportTimeoutEscalation (报告审核 SLA 统一口径)", () => {
+    it("escalates submitted reports older than their SLA", async () => {
       const prisma = makePrisma({
         report: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "r-2",
-                tenantId: "default",
-                state: "SUBMITTED",
-                radiologistId: null,
-                reviewerId: "RV1",
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "r-2",
+              tenantId: "default",
+              state: "SUBMITTED",
+              radiologistId: null,
+              reviewerId: "RV1",
+              createdAt: new Date(Date.now() - 30 * 60 * 60 * 1000),
+              exam: { priority: "ROUTINE" },
+              patient: { type: "OUTPATIENT" },
+            },
+          ]),
         },
       });
       const service = new ScheduleService(
@@ -336,8 +334,15 @@ describe("ScheduleService", () => {
 
       const where = (prisma.report.findMany as jest.Mock).mock.calls[0]![0]!
         .where;
-      expect(where.state.in).toEqual(["SUBMITTED", "INITIAL_REVIEW"]);
-      expect(where.updatedAt.lt).toBeInstanceOf(Date);
+      expect(where.state.in).toEqual(
+        expect.arrayContaining([
+          "SUBMITTED",
+          "INITIAL_REVIEW",
+          "FINAL_REVIEW",
+          "CO_SIGN_REVIEW",
+        ]),
+      );
+      expect(where.createdAt.lt).toBeInstanceOf(Date);
     });
   });
 
@@ -382,17 +387,15 @@ describe("ScheduleService", () => {
       const auditCreate = jest.fn().mockResolvedValue({});
       const prisma = makePrisma({
         device: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "d-1",
-                tenantId: "default",
-                code: "DR-01",
-                name: "DR 一号",
-                updatedAt: new Date(Date.now() - 20 * 60 * 1000),
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "d-1",
+              tenantId: "default",
+              code: "DR-01",
+              name: "DR 一号",
+              updatedAt: new Date(Date.now() - 20 * 60 * 1000),
+            },
+          ]),
           update: deviceUpdate,
         },
         auditLog: { create: auditCreate },

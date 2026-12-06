@@ -158,8 +158,10 @@ describe("ReportsController", () => {
     svc.update.mockResolvedValue(
       mockReport({ findings: "new", version: 2 }) as any,
     );
-    const r = await ctrl.update("r1", { findings: "new" });
-    expect(svc.update).toHaveBeenCalledWith("r1", { findings: "new" });
+    const r = await ctrl.update("r1", { findings: "new" }, {
+      user: { sub: "u1" },
+    } as any);
+    expect(svc.update).toHaveBeenCalledWith("r1", { findings: "new" }, "u1");
   });
 
   it("delete delegates to service", async () => {
@@ -228,10 +230,14 @@ describe("ReportsController", () => {
       state: "PUBLISHED",
     });
     expect(parsed).not.toHaveProperty("state");
-    await ctrl.update("r1", parsed);
-    expect(svc.update).toHaveBeenCalledWith("r1", {
-      findings: "new",
-      conclusion: "c",
-    });
+    await ctrl.update("r1", parsed, { user: { sub: "u1" } } as any);
+    expect(svc.update).toHaveBeenCalledWith(
+      "r1",
+      {
+        findings: "new",
+        conclusion: "c",
+      },
+      "u1",
+    );
   });
 });
