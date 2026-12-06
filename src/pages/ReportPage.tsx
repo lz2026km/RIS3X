@@ -106,6 +106,13 @@ export default function ReportPage() {
   const { checkAccess } = useRBAC();
   const { user } = useAuth();
   const [allReports, setAllReports] = useState<RadiologyReport[]>([]);
+  const [reportOverview, setReportOverview] = useState<{
+    total: number;
+    todayCreated: number;
+    pendingCount: number;
+    criticalCount: number;
+    avgTurnaroundHours: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -209,18 +216,47 @@ export default function ReportPage() {
         }
         return;
       }
-      const res = await reportApi.list({
-        doctorId: reportDoctorFilter || undefined,
-        priority: priorityFilter !== "全部" ? priorityFilter : undefined,
-      });
-      if (cancelled) return;
-      const rows = listItems<RadiologyReport>(res);
-      if (res.success && rows.length > 0) {
-        setAllReports(rows);
+      const collected: RadiologyReport[] = [];
+      const seen = new Set<string>();
+      let serverTotal: number | undefined;
+      let anyOk = false;
+      let firstError: string | undefined;
+      for (let p = 1; p <= 10; p += 1) {
+        const res = await reportApi.list({
+          page: p,
+          pageSize: 200,
+          doctorId: reportDoctorFilter || undefined,
+          priority: priorityFilter !== "全部" ? priorityFilter : undefined,
+        });
+        if (cancelled) return;
+        if (!res.success) {
+          firstError = res.error?.message;
+          break;
+        }
+        anyOk = true;
+        const rows = listItems<RadiologyReport>(res);
+        for (const r of rows) {
+          const key = String(r.id ?? "");
+          if (key) {
+            if (seen.has(key)) continue;
+            seen.add(key);
+          }
+          collected.push(r);
+        }
+        if (res.data && typeof res.data.total === "number")
+          serverTotal = res.data.total;
+        if (
+          rows.length === 0 ||
+          (serverTotal !== undefined && collected.length >= serverTotal)
+        )
+          break;
+      }
+      if (anyOk) {
+        setAllReports(collected);
         setLoadError(null);
       } else {
         setAllReports([]);
-        setLoadError(t("reportPage.apiUnavailable"));
+        setLoadError(firstError ?? t("reportPage.apiUnavailable"));
       }
       setLoading(false);
       // [W2-4] 患者详情"查看报告"跳转: /reports?reportId=xxx 自动打开详情抽屉
@@ -229,8 +265,7 @@ export default function ReportPage() {
         "reportId",
       );
       if (reportId && !cancelled) {
-        const list = listItems<RadiologyReport>(res);
-        const target = list.find(
+        const target = collected.find(
           (r) => r.id === reportId || r.reportId === reportId,
         );
         if (target) {
@@ -255,6 +290,26 @@ export default function ReportPage() {
     reportDoctorFilter,
     priorityFilter,
   ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const res = await reportApi.getOverview();
+      if (cancelled) return;
+      if (res.success && res.data) {
+        setReportOverview({
+          total: Number(res.data.total ?? 0),
+          todayCreated: Number(res.data.todayCreated ?? 0),
+          pendingCount: Number(res.data.pendingCount ?? 0),
+          criticalCount: Number(res.data.criticalCount ?? 0),
+          avgTurnaroundHours: Number(res.data.avgTurnaroundHours ?? 0),
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
 
   const [mfaReportId, setMfaReportId] = useState<string | null>(null);
   // [W2-3] 多版本并排对比 / 危急值一键转入 / 真实导出
@@ -295,18 +350,22 @@ export default function ReportPage() {
       avgTurnaround = Math.round(totalHours / published.length);
     }
     return {
-      todayTotal: todayReports.length,
+      todayTotal: reportOverview?.todayCreated ?? todayReports.length,
       thisWeekTotal: thisWeek.length,
-      pendingReview: allReports.filter((r) =>
-        ["SUBMITTED", "INITIAL_REVIEW"].includes(toEnState(r.status)),
-      ).length,
-      criticalCount: allReports.filter((r) => r.criticalFinding).length,
+      pendingReview:
+        reportOverview?.pendingCount ??
+        allReports.filter((r) =>
+          ["SUBMITTED", "INITIAL_REVIEW"].includes(toEnState(r.status)),
+        ).length,
+      criticalCount:
+        reportOverview?.criticalCount ??
+        allReports.filter((r) => r.criticalFinding).length,
       positiveCount: allReports.filter(
         (r) => r.diagnosis && r.diagnosis !== "结论：未见明显异常。",
       ).length,
-      avgTurnaround,
+      avgTurnaround: reportOverview?.avgTurnaroundHours ?? avgTurnaround,
     };
-  }, [allReports]);
+  }, [allReports, reportOverview]);
 
   const filteredReports = useMemo(() => {
     const myId = user?.id;
@@ -1156,7 +1215,11 @@ export default function ReportPage() {
             sub={t("w9c.reportPage.pendingShareSub", {
               pct:
                 stats.pendingReview > 0
-                  ? Math.round((stats.pendingReview / allReports.length) * 100)
+                  ? Math.round(
+                      (stats.pendingReview /
+                        (reportOverview?.total || allReports.length)) *
+                        100,
+                    )
                   : 0,
             })}
           />

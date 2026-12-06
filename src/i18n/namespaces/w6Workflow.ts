@@ -40,6 +40,28 @@ export default {
     "w6Workflow.timeout.consent_signed": "已签署",
     "w6Workflow.timeout.consent_pending": "待签署",
     "w6Workflow.timeout.consent_not_required": "无需签署",
+    "w6Workflow.timeout.passed": "已通过",
+    "w6Workflow.timeout.notPassed": "未通过",
+    "w6Workflow.timeout.remaining": "还有 {{count}} 项未通过",
+    "w6Workflow.timeout.blockedTitle": "核对未通过, 无法开始检查",
+    "w6Workflow.timeout.blockedHint": "以下核对项未通过: {{items}}",
+    "w6Workflow.timeout.fixHint": "处理建议",
+    "w6Workflow.timeout.statusPending": "需核对",
+    "w6Workflow.timeout.statusVerified": "已核对",
+    "w6Workflow.timeout.entry": "开始核对",
+    "w6Workflow.timeout.recheck": "重新核对",
+    "w6Workflow.timeout.verifiedBy": "核对人",
+    "w6Workflow.timeout.verifiedAt": "核对时间",
+    "w6Workflow.timeout.pendingHint": "开始检查前需完成检查前核对",
+    "w6Workflow.timeout.fix.identity": "请核对患者姓名与住院号/检查号双标识",
+    "w6Workflow.timeout.fix.bodyPart": "请核对检查部位与申请单一致",
+    "w6Workflow.timeout.fix.allergy": "请核对过敏史并在必要时采取预防措施",
+    "w6Workflow.timeout.fix.pregnancy": "请确认妊娠状态并采取防护",
+    "w6Workflow.timeout.fix.isolation": "请确认隔离要求并准备防护用品",
+    "w6Workflow.timeout.fix.consent": "请先在登记站签署知情同意",
+    "w6Workflow.timeout.fix.protocol": "请核对增强扫描协议与对比剂方案",
+    "w6Workflow.timeout.fix.implant": "MR 植入物需评估",
+    "w6Workflow.timeout.fix.egfr": "请补录 eGFR",
 
     // 重拍审批
     "w6Workflow.retake.requested": "重拍申请已提交, 等待审批通过后执行重拍",
@@ -105,6 +127,36 @@ export default {
     "w6Workflow.timeout.consent_signed": "Signed",
     "w6Workflow.timeout.consent_pending": "Pending",
     "w6Workflow.timeout.consent_not_required": "Not required",
+    "w6Workflow.timeout.passed": "Passed",
+    "w6Workflow.timeout.notPassed": "Not passed",
+    "w6Workflow.timeout.remaining": "{{count}} item(s) still failing",
+    "w6Workflow.timeout.blockedTitle": "Time-Out blocked; cannot start",
+    "w6Workflow.timeout.blockedHint": "Blocked items: {{items}}",
+    "w6Workflow.timeout.fixHint": "Suggested action",
+    "w6Workflow.timeout.statusPending": "Verification required",
+    "w6Workflow.timeout.statusVerified": "Verified",
+    "w6Workflow.timeout.entry": "Start verification",
+    "w6Workflow.timeout.recheck": "Re-verify",
+    "w6Workflow.timeout.verifiedBy": "Verified by",
+    "w6Workflow.timeout.verifiedAt": "Verified at",
+    "w6Workflow.timeout.pendingHint":
+      "Complete the pre-exam Time-Out before starting",
+    "w6Workflow.timeout.fix.identity":
+      "Check the patient name against the dual identifier",
+    "w6Workflow.timeout.fix.bodyPart":
+      "Check the body part against the requisition",
+    "w6Workflow.timeout.fix.allergy":
+      "Review the allergy history and take precautions if needed",
+    "w6Workflow.timeout.fix.pregnancy":
+      "Confirm pregnancy status and apply shielding",
+    "w6Workflow.timeout.fix.isolation":
+      "Confirm isolation requirements and prepare protection",
+    "w6Workflow.timeout.fix.consent":
+      "Sign the informed consent at registration first",
+    "w6Workflow.timeout.fix.protocol":
+      "Check the contrast protocol and agent plan",
+    "w6Workflow.timeout.fix.implant": "Evaluate the MR implant",
+    "w6Workflow.timeout.fix.egfr": "Record the eGFR first",
 
     // Retake approval
     "w6Workflow.retake.requested":

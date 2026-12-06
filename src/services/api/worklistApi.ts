@@ -295,7 +295,8 @@ export interface TimeoutChecklistDto {
   checklist: Record<string, unknown> | null;
 }
 export interface TimeoutVerifyDto {
-  verifiedBy: string;
+  /** 兼容旧调用方; 后端以 JWT 身份为准, 不再信任该字段 */
+  verifiedBy?: string;
   note?: string;
   checklist: Partial<Record<TimeoutChecklistKey, boolean>>;
 }

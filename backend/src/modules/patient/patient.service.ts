@@ -95,6 +95,8 @@ export interface ClinicalProfileDto {
   isolationFlag: IsolationFlag;
   vitals: VitalsDto;
   updatedAt: string;
+  /** 数据来源: db=真实病历列, unknown=患者存在但临床列全空, seed=演示/无 DB 回退 */
+  source: "db" | "unknown" | "seed";
 }
 
 function hashSeed(input: string): number {
@@ -175,6 +177,7 @@ export function seedClinicalProfile(patientId: string): ClinicalProfileDto {
       respiratoryRate: 14 + (h % 10),
     },
     updatedAt: new Date(0).toISOString(),
+    source: "seed",
   };
 }
 
@@ -199,6 +202,21 @@ export function mergeClinicalProfile(
       ) / 10;
   }
   return next;
+}
+
+function mapPregnancyStatus(value?: string | null): PregnancyStatus {
+  const v = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (v === "pregnant") return "PREGNANT";
+  if (v === "none" || v === "not_pregnant") return "NONE";
+  if (v === "postpartum") return "POSTPARTUM";
+  if (v === "not_applicable" || v === "na") return "NOT_APPLICABLE";
+  return "UNKNOWN";
+}
+
+function mapIsolationFlag(flag?: boolean | null): IsolationFlag {
+  return flag ? "CONTACT" : "NONE";
 }
 
 @Injectable()
@@ -682,26 +700,80 @@ export class PatientService {
 
   // ============ [G005 W6] 结构化临床档案: 证件/EMPI/医保/身高体重/结构化过敏/妊娠/肾功能/隔离/生命体征 ============
 
-  /** GET /patients/:id/clinical-profile — 结构化临床档案 (内存 overlay, 无记录返回确定性 seed) */
+  /** GET /patients/:id/clinical-profile — 结构化临床档案 (真实列优先; 仅演示/无 DB 才确定性 seed) */
   async getClinicalProfile(id: string): Promise<ClinicalProfileDto> {
     const existing = this.clinicalProfiles.get(id);
     if (existing) return existing;
+    let patient: {
+      id: string;
+      idCard: string | null;
+      allergyHistory: string | null;
+      pregnancyStatus: string | null;
+      isolationFlag: boolean;
+      egfr: number | null;
+      implantHistory: string | null;
+      weight: number | null;
+      updatedAt: Date;
+    } | null = null;
     // 校验患者存在性 (DB 不可用时静默跳过, 保持 DB-less-safe)
     try {
-      const p = await this.prisma.patient.findFirst({
+      patient = await this.prisma.patient.findFirst({
         where: { id, deletedAt: null, tenantId: currentTenantId() },
-        select: { id: true },
+        select: {
+          id: true,
+          idCard: true,
+          allergyHistory: true,
+          pregnancyStatus: true,
+          isolationFlag: true,
+          egfr: true,
+          implantHistory: true,
+          weight: true,
+          updatedAt: true,
+        },
       });
-      if (!p) throw new NotFoundException(`Patient ${id} not found`);
     } catch (err) {
-      if (err instanceof NotFoundException) throw err;
       this.logger.warn(
         `[Patient] clinical-profile patient lookup skipped (DB unavailable): ${(err as Error)?.message}`,
       );
+      return seedClinicalProfile(id);
     }
-    const seeded = seedClinicalProfile(id);
-    this.clinicalProfiles.set(id, seeded);
-    return seeded;
+    // 不存在的演示患者 ID: 允许确定性 seed (DTO 标 source=seed), 不再为真实患者伪造档案
+    if (!patient) return seedClinicalProfile(id);
+    const allergyText = patient.allergyHistory?.trim() ?? "";
+    const pregnancyText = patient.pregnancyStatus?.trim() ?? "";
+    const implantText = patient.implantHistory?.trim() ?? "";
+    const hasRealData =
+      allergyText !== "" ||
+      pregnancyText !== "" ||
+      patient.isolationFlag ||
+      patient.egfr != null ||
+      implantText !== "" ||
+      patient.weight != null;
+    return {
+      patientId: patient.id,
+      idType: patient.idCard ? "ID_CARD" : "OTHER",
+      documentType: patient.idCard ? "居民身份证" : undefined,
+      documentNo: patient.idCard ?? undefined,
+      empiId: patient.id,
+      weightKg: patient.weight ?? undefined,
+      structuredAllergyCodes: allergyText
+        ? [
+            {
+              code: "",
+              display: allergyText,
+              severity: "UNKNOWN",
+            },
+          ]
+        : [],
+      pregnancyStatus: mapPregnancyStatus(patient.pregnancyStatus),
+      renalFunction:
+        patient.egfr != null ? { egfr: patient.egfr, egfrSource: "LIS" } : {},
+      isolationFlag: mapIsolationFlag(patient.isolationFlag),
+      vitals: {},
+      updatedAt:
+        patient.updatedAt?.toISOString?.() ?? new Date(0).toISOString(),
+      source: hasRealData ? "db" : "unknown",
+    };
   }
 
   /** PATCH /patients/:id/clinical-profile — 更新结构化临床档案 (只覆盖显式传入字段) */
@@ -887,9 +959,7 @@ export class PatientService {
   }
 
   // [W4-A] 批量导入: 逐条创建 + 冲突跳过 (idCard 或 name+phone 判重), 错误逐条收集
-  async importMany(
-    rows: CreatePatientDto[],
-  ): Promise<{
+  async importMany(rows: CreatePatientDto[]): Promise<{
     imported: number;
     skipped: number;
     errors: { index: number; message: string }[];

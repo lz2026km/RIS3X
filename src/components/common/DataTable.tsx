@@ -541,11 +541,22 @@ export function normalizeColumnWidths<RecordType extends object>(
     const w = assigned.get(col);
     if (w === undefined) return col; // dt-wrap / 无法确定宽度
     const current = (anyCol as { width?: number | string }).width;
-    if (typeof current === "number" && current > 0) return col; // 已声明, 保持原样
+    // [v3.0.6.18-1] 操作列的 dt-actions 必须在 width 早退之前判定:
+    // 已声明 width 的操作列此前既不能换行也没有 max-height 豁免, 按钮组被 nowrap 裁掉
+    const isAction = isActionColumn(anyCol as AnyColumn<object>);
+    if (typeof current === "number" && current > 0) {
+      if (!isAction) return col; // 已声明, 保持原样
+      return {
+        ...anyCol,
+        className: anyCol.className
+          ? `${anyCol.className} dt-actions`
+          : "dt-actions",
+      };
+    }
     // [v3.0.6.16-0] T6: 操作列统一打上 dt-actions, 由 CSS 放行换行/横向滚动,
     // 避免"被排除 ellipsis + 全局 nowrap"导致的按钮组溢出。
     const next: TableColumnType<RecordType> = { ...anyCol, width: w };
-    if (isActionColumn(anyCol as AnyColumn<object>)) {
+    if (isAction) {
       next.className = anyCol.className
         ? `${anyCol.className} dt-actions`
         : "dt-actions";

@@ -81,9 +81,13 @@ export default function DRLManagement() {
         setDataSource("api");
         return;
       }
-      if (!res.success) setLoadError(t("w9.states.error"));
-    } catch {
-      setLoadError(t("w9.states.error"));
+      if (!res.success) {
+        setLoadError(res.error?.message ?? t("w9.states.error"));
+      }
+    } catch (e) {
+      setLoadError((e as Error)?.message ?? t("w9.states.error"));
+    } finally {
+      setRowsLoading(false);
     }
     setDataSource("demo");
     const demoRows: DrlEntry[] = drlRecords.map((r: DRLRecord) => ({
@@ -116,12 +120,17 @@ export default function DRLManagement() {
     void loadAlerts();
   }, []);
 
+  const rowKeyOf = (row: DrlEntry) =>
+    `${row.modality}:${row.bodyPart}:${row.ageGroup ?? "adult"}`;
+
   const saveDrlRow = async (row: DrlEntry) => {
     const res = await rdsrApi.updateDrl({
       bodyPart: row.bodyPart,
       modality: row.modality,
-      ctdivolDrl: row.ctdivolDrl,
-      dlpDrl: row.dlpDrl,
+      ctdivolDrl: row.ctdivolDrl || undefined,
+      dlpDrl: row.dlpDrl || undefined,
+      agdDrl: row.agdDrl || undefined,
+      dapDrl: row.dapDrl || undefined,
       source: "自定义",
       ageGroup: row.ageGroup,
     });
@@ -133,15 +142,13 @@ export default function DRLManagement() {
     }
     setRows(res.data);
     message.success(
-      `${t("drl.thresholdSaved")}: ${row.modality}/${row.bodyPart} (CTDIvol ${row.ctdivolDrl} / DLP ${row.dlpDrl})`,
+      `${t("drl.thresholdSaved")}: ${row.modality}/${row.bodyPart} (${row.metric === "AGD" ? `AGD ${row.agdDrl ?? 0}` : row.metric === "DAP" ? `DAP ${row.dapDrl ?? 0}` : `CTDIvol ${row.ctdivolDrl} / DLP ${row.dlpDrl}`})`,
     );
   };
 
   const patchRow = (key: string, patch: Partial<DrlEntry>) => {
     setRows((prev) =>
-      prev.map((r) =>
-        `${r.modality}:${r.bodyPart}` === key ? { ...r, ...patch } : r,
-      ),
+      prev.map((r) => (rowKeyOf(r) === key ? { ...r, ...patch } : r)),
     );
   };
 
@@ -152,15 +159,33 @@ export default function DRLManagement() {
   };
 
   const runCheck = async () => {
-    const records: DrlCheckRecordInput[] = checkDrafts.map((d) => ({
-      patientName: d.patientName,
-      modality: d.modality,
-      bodyPart: d.bodyPart,
-      ctdivol: d.ctdivol,
-      dlp: d.dlp,
-      age: d.age,
-    }));
-    if (records.some((r) => r.ctdivol === undefined && r.dlp === undefined)) {
+    const records: DrlCheckRecordInput[] = checkDrafts.map((d) => {
+      const metric =
+        d.modality === "MG"
+          ? "AGD"
+          : d.modality === "DR" || d.modality === "RF" || d.modality === "DSA"
+            ? "DAP"
+            : "CTDIvol";
+      return {
+        patientName: d.patientName,
+        modality: d.modality,
+        bodyPart: d.bodyPart,
+        ctdivol: metric === "CTDIvol" ? d.ctdivol : undefined,
+        dlp: metric === "CTDIvol" ? d.dlp : undefined,
+        agd: metric === "AGD" ? d.ctdivol : undefined,
+        dap: metric === "DAP" ? d.dlp : undefined,
+        age: d.age,
+      };
+    });
+    if (
+      records.some(
+        (r) =>
+          r.ctdivol === undefined &&
+          r.dlp === undefined &&
+          r.agd === undefined &&
+          r.dap === undefined,
+      )
+    ) {
       message.warning(t("drl.fillDoseWarning"));
       return;
     }
@@ -258,30 +283,56 @@ export default function DRLManagement() {
       key: "ctdivolDrl",
       width: 150,
       render: (_: unknown, r: DrlEntry) => (
-        <InputNumber
-          min={0}
-          value={r.ctdivolDrl}
-          onChange={(v) =>
-            patchRow(`${r.modality}:${r.bodyPart}`, { ctdivolDrl: v ?? 0 })
-          }
-          style={{ width: 110 }}
-        />
+        <div>
+          <div
+            style={{
+              fontSize: 10,
+              color: "var(--text-muted, #94a3b8)",
+              marginBottom: "var(--space-1, 4px)",
+            }}
+          >
+            {r.metric ?? "CTDIvol"}
+          </div>
+          {r.metric === "AGD" ? (
+            <InputNumber
+              min={0}
+              value={r.agdDrl ?? 0}
+              onChange={(v) => patchRow(rowKeyOf(r), { agdDrl: v ?? 0 })}
+              style={{ width: 110 }}
+            />
+          ) : r.metric === "DAP" ? (
+            <InputNumber
+              min={0}
+              value={r.dapDrl ?? 0}
+              onChange={(v) => patchRow(rowKeyOf(r), { dapDrl: v ?? 0 })}
+              style={{ width: 110 }}
+            />
+          ) : (
+            <InputNumber
+              min={0}
+              value={r.ctdivolDrl}
+              onChange={(v) => patchRow(rowKeyOf(r), { ctdivolDrl: v ?? 0 })}
+              style={{ width: 110 }}
+            />
+          )}
+        </div>
       ),
     },
     {
       title: t("drl.colDlpThreshold"),
       key: "dlpDrl",
       width: 160,
-      render: (_: unknown, r: DrlEntry) => (
-        <InputNumber
-          min={0}
-          value={r.dlpDrl}
-          onChange={(v) =>
-            patchRow(`${r.modality}:${r.bodyPart}`, { dlpDrl: v ?? 0 })
-          }
-          style={{ width: 120 }}
-        />
-      ),
+      render: (_: unknown, r: DrlEntry) =>
+        r.metric === "AGD" || r.metric === "DAP" ? (
+          <span style={{ color: "var(--text-muted, #94a3b8)" }}>—</span>
+        ) : (
+          <InputNumber
+            min={0}
+            value={r.dlpDrl}
+            onChange={(v) => patchRow(rowKeyOf(r), { dlpDrl: v ?? 0 })}
+            style={{ width: 120 }}
+          />
+        ),
     },
     { title: t("drl.colSource"), dataIndex: "source", key: "source" },
     {
@@ -749,7 +800,15 @@ export default function DRLManagement() {
               style={{ width: 90 }}
             />
             <InputNumber
-              addonBefore="CTDIvol"
+              addonBefore={
+                d.modality === "MG"
+                  ? "AGD"
+                  : d.modality === "DR" ||
+                      d.modality === "RF" ||
+                      d.modality === "DSA"
+                    ? "DAP"
+                    : "CTDIvol"
+              }
               placeholder="mGy"
               value={d.ctdivol}
               onChange={(v) => patchDraft(d.key, { ctdivol: v ?? undefined })}

@@ -134,6 +134,12 @@
   overflow: visible;
 }
 
+/* [v3.0.6.18-1] 展开行是详情区, 不能被行高上限裁成一条 */
+.data-table .ant-table-expanded-row > td > * {
+  max-height: none;
+  overflow: visible;
+}
+
 /* ---------- 斑马纹 ---------- */
 .data-table .ant-table-tbody > tr.dt-zebra > td {
   background: var(--dt-zebra-bg);

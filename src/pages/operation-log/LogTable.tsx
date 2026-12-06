@@ -519,6 +519,7 @@ export default function LogTable({
         borderRadius: 10,
         border: "1px solid var(--border-color, #e2e8f0)",
         boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+        overflowX: "auto",
       }}
     >
       <TableView logs={logs} onViewDetail={onViewDetail} />

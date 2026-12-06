@@ -626,6 +626,7 @@ export default function WorklistPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const [exams, setExams] = useState<RadiologyExam[]>([]);
+  const [totalExams, setTotalExams] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -657,25 +658,47 @@ export default function WorklistPage() {
     const modality = f.modalities.length === 1 ? f.modalities[0] : undefined;
     const dateFrom = f.dateStart || undefined;
     const dateTo = f.dateEnd ? `${f.dateEnd}T23:59:59` : undefined;
-    const res = await examApi.list({
-      state,
-      modality,
-      dateFrom,
-      dateTo,
-      pageSize: 200,
-    });
-    if (!mountedRef.current) return [];
-    const raw = res.data as unknown;
-    const items = extractExamItems(raw);
-    if (res.success && items !== null) {
-      return items.map((item) =>
+    const search = f.search || undefined;
+    const collected: unknown[] = [];
+    let serverTotal: number | undefined;
+    let firstPageOk = false;
+    for (let page = 1; page <= 10; page += 1) {
+      if (!mountedRef.current) return [];
+      const res = await examApi.list({
+        state,
+        modality,
+        dateFrom,
+        dateTo,
+        search,
+        page,
+        pageSize: 200,
+      });
+      if (!mountedRef.current) return [];
+      const items = extractExamItems(res.data as unknown);
+      if (!res.success || items === null) {
+        if (!firstPageOk) break;
+        throw new Error(res.error?.message ?? t("worklistPage.pollingFailed"));
+      }
+      firstPageOk = true;
+      collected.push(...items);
+      if (res.data && typeof res.data.total === "number")
+        serverTotal = res.data.total;
+      if (
+        items.length === 0 ||
+        (serverTotal !== undefined && collected.length >= serverTotal)
+      )
+        break;
+    }
+    if (firstPageOk) {
+      setTotalExams(serverTotal ?? collected.length);
+      return collected.map((item) =>
         toRadiologyExam((item ?? {}) as Record<string, unknown>),
       );
     }
     // mock 兜底: mock 后端无 /exams, 分页拉取 /worklist (MAX_PAGE_SIZE=200)
-    const collected: unknown[] = [];
+    const fallback: unknown[] = [];
     let total = Infinity;
-    for (let page = 1; page <= 6 && collected.length < total; page += 1) {
+    for (let page = 1; page <= 10 && fallback.length < total; page += 1) {
       if (!mountedRef.current) break;
       const wl = await worklistApi.list({
         page,
@@ -684,12 +707,12 @@ export default function WorklistPage() {
         modality,
         dateFrom,
         dateTo,
-        search: f.search || undefined,
+        search,
       });
       const wlRaw = wl.data as unknown;
       const wlItems = extractExamItems(wlRaw);
       if (!wl.success || wlItems === null) break;
-      collected.push(...wlItems);
+      fallback.push(...wlItems);
       // [W4] getList 归一化后 total 位于 data.total (旧 meta.total 兜底保留)
       if (wl.data && typeof wl.data.total === "number") {
         total = wl.data.total;
@@ -698,11 +721,13 @@ export default function WorklistPage() {
         if (typeof meta?.total === "number") total = meta.total;
       }
     }
-    if (collected.length > 0) {
-      return collected.map((item) =>
+    if (fallback.length > 0) {
+      setTotalExams(Number.isFinite(total) ? total : fallback.length);
+      return fallback.map((item) =>
         toRadiologyExam((item ?? {}) as Record<string, unknown>),
       );
     }
+    setTotalExams(initialRadiologyExams.length);
     return initialRadiologyExams.map((e) => ({
       ...e,
       status: normalizeExamStatus(e.status) as ExamStatus,
@@ -1465,7 +1490,7 @@ export default function WorklistPage() {
   const stats = useMemo(() => {
     const statusOf = (e: RadiologyExam) => normalizeExamStatus(e.status);
     return {
-      total: exams.length,
+      total: totalExams || exams.length,
       critical: exams.filter(
         (e) => e.priority === "危重" || e.priority === "紧急",
       ).length,
@@ -1478,7 +1503,7 @@ export default function WorklistPage() {
         ["SCHEDULED", "ARRIVED", "IN_PROGRESS"].includes(statusOf(e)),
       ).length,
     };
-  }, [exams]);
+  }, [exams, totalExams]);
 
   // KPI 卡迷你趋势: 每卡独立序列 (优先按 examDate 真实派生, 空窗则确定性种子)
   const sparkTotal = useMemo(

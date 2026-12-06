@@ -1259,6 +1259,13 @@ export const fhirHandlers = [
     return HttpResponse.json(capabilityStatement());
   }),
 
+  // [v3.0.6.18-1] FhirServerPage 请求的是带 /r4 的真实路径; 此前只注册了无前缀版本,
+  // 请求穿透到未启动的后端返回 500, 能力声明永远不可用。
+  http.get(`${API}/metadata`, async () => {
+    await delay(delayMs());
+    return HttpResponse.json(capabilityStatement());
+  }),
+
   // [W2-B-3] 无 /r4 前缀的资源浏览 (FhirServerPage raw fetch, 直接返回 Bundle 本体)
   http.get(`${API_NO_R4}/:type`, async ({ params, request }) => {
     await delay(delayMs());

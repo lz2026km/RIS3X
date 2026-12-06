@@ -73,16 +73,118 @@ import {
   FolderOpen, // [W1-A v3.0.6.11-79] 文件管理
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { GitCompare, FileDown, Globe, FileSignature, Scan, Mic, Code, Siren, Heart, Bone, Brain, Plug, LayoutGrid, Stethoscope, Smile, Anchor, AlignCenter, Scissors, Baby } from 'lucide-react';
-import { Cable, UserCog, DatabaseZap, Megaphone } from 'lucide-react';
+import {
+  GitCompare,
+  FileDown,
+  Globe,
+  FileSignature,
+  Scan,
+  Mic,
+  Code,
+  Siren,
+  Heart,
+  Bone,
+  Brain,
+  Plug,
+  LayoutGrid,
+  Stethoscope,
+  Smile,
+  Anchor,
+  AlignCenter,
+  Scissors,
+  Baby,
+} from "lucide-react";
+import { Cable, UserCog, DatabaseZap, Megaphone } from "lucide-react";
 // [v3.0.6.11-100 Wave 4A] 语音工作站图标
-import { Headphones } from 'lucide-react';
-import { ScanEye, Microscope, RefreshCw, PlayCircle, MonitorPlay, TimerReset, FlaskConical, Braces, PackageOpen, HeartPulse, Radiation, Boxes, Syringe, Contact, UserRound, UserPlus } from 'lucide-react';
-import { PenLine, TextSelect, BookMarked, FileCheck2, KeyRound, FileSearch, BadgeCheck, Flame, Building2, Share2, Library, HardDrive, QrCode, Ruler, CalendarCheck, AlertTriangle } from 'lucide-react';
-import { Workflow, Route, Bug, Store, Glasses, EyeOff, Focus, Grid3X3, GitMerge, Images } from 'lucide-react';
-import { PenSquare, FolderTree, Blend, BellRing, NotebookText, ToggleRight, Settings2, ListFilter, Cog, Ribbon, Map, Files, SquareStack } from 'lucide-react';
-import { Cuboid, GalleryVerticalEnd, Layers3, ScanLine, ScanSearch, SearchCheck, FolderHeart, Timer } from 'lucide-react';
-import { ChartLine, Command, Crown, ExternalLink, RadioTower, Webhook, Atom, LifeBuoy, Home, Mail, SlidersHorizontal, Repeat2, PieChart } from 'lucide-react';
+import { Headphones } from "lucide-react";
+import {
+  ScanEye,
+  Microscope,
+  RefreshCw,
+  PlayCircle,
+  MonitorPlay,
+  TimerReset,
+  FlaskConical,
+  Braces,
+  PackageOpen,
+  HeartPulse,
+  Radiation,
+  Boxes,
+  Syringe,
+  Contact,
+  UserRound,
+  UserPlus,
+} from "lucide-react";
+import {
+  PenLine,
+  TextSelect,
+  BookMarked,
+  FileCheck2,
+  KeyRound,
+  FileSearch,
+  BadgeCheck,
+  Flame,
+  Building2,
+  Share2,
+  Library,
+  HardDrive,
+  QrCode,
+  Ruler,
+  CalendarCheck,
+  AlertTriangle,
+} from "lucide-react";
+import {
+  Workflow,
+  Route,
+  Bug,
+  Store,
+  Glasses,
+  EyeOff,
+  Focus,
+  Grid3X3,
+  GitMerge,
+  Images,
+} from "lucide-react";
+import {
+  PenSquare,
+  FolderTree,
+  Blend,
+  BellRing,
+  NotebookText,
+  ToggleRight,
+  Settings2,
+  ListFilter,
+  Cog,
+  Ribbon,
+  Map,
+  Files,
+  SquareStack,
+} from "lucide-react";
+import {
+  Cuboid,
+  GalleryVerticalEnd,
+  Layers3,
+  ScanLine,
+  ScanSearch,
+  SearchCheck,
+  FolderHeart,
+  Timer,
+} from "lucide-react";
+import {
+  ChartLine,
+  Command,
+  Crown,
+  ExternalLink,
+  RadioTower,
+  Webhook,
+  Atom,
+  LifeBuoy,
+  Home,
+  Mail,
+  SlidersHorizontal,
+  Repeat2,
+  PieChart,
+} from "lucide-react";
 
 export type Role = "医生" | "技师" | "护士" | "管理员" | "主任";
 
@@ -156,55 +258,49 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/patients",
         icon: <UsersRound size={18} />,
         labelKey: "nav.patientManage",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/appointments",
         icon: <CalendarClock size={18} />,
         labelKey: "nav.appointment",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/queue-call",
         icon: <Megaphone size={18} />,
         labelKey: "nav.queueCall",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/follow-up",
         icon: <CalendarCheck size={18} />,
         labelKey: "nav.followUp",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/kiosk/check-in",
         icon: <QrCode size={18} />,
         labelKey: "nav.kioskCheckIn",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/patient/self-service",
         icon: <UserRound size={18} />,
         labelKey: "nav.selfServicePortal",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/patient/service-management",
         icon: <UserCog size={18} />,
         labelKey: "nav.serviceManagement",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/patient/service-center",
         icon: <Smartphone size={18} />,
         labelKey: "nav.patientServiceCenter",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
-      },
-      {
-        path: "/patients/:id/360",
-        icon: <UserRound size={18} />,
-        labelKey: "nav.patient360",
-        roles: ["医生", "技师", "护士", "主任", "管理员",],
+        roles: ["医生", "技师", "护士", "主任", "管理员"],
       },
       {
         path: "/treatment-plans",
@@ -221,63 +317,63 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/write-report",
         icon: <PenLine size={18} />,
         labelKey: "nav.writeReport",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/reports",
         icon: <FileText size={18} />,
         labelKey: "nav.reportList",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [W6] 已归档报告列表 (只读)
       {
         path: "/reports/archived",
         icon: <Archive size={18} />,
         labelKey: "nav.reportArchive",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/critical-value",
         icon: <Siren size={18} />,
         labelKey: "nav.criticalValue",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/consultation",
         icon: <MessageSquare size={18} />,
         labelKey: "nav.consultation",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/tele/conference",
         icon: <MonitorPlay size={18} />,
         labelKey: "nav.teleConference",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       // [Sprint 4] F16 Tele-Sign
       {
         path: "/tele-sign",
         icon: <PenLine size={18} />,
         labelKey: "nav.teleSign",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-review",
         icon: <FileCheck2 size={18} />,
         labelKey: "nav.reportReview",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-revisions",
         icon: <History size={18} />,
         labelKey: "nav.reportRevisions",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/collaboration",
         icon: <Users size={18} />,
         labelKey: "nav.collaboration",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-104 Wave 5C] 报告审核收敛: /dual-read 已并入 /review-center (综合审核枢纽) Tab, 重复菜单移除
       // [v3.0.6.11-104 Wave 5A] 报告书写收敛: /report-v2/workbench 已并入 /write-report, 移除旧菜单 (旧路径 redirect)
@@ -285,143 +381,143 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/keyword-check",
         icon: <FileSearch size={18} />,
         labelKey: "nav.keywordCheck",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-score-rule",
         icon: <Gauge size={18} />,
         labelKey: "nav.scoreRule",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-defect-library",
         icon: <Bug size={18} />,
         labelKey: "nav.defectLibrary",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/ai-report-draft",
         icon: <Wand2 size={18} />,
         labelKey: "nav.aiReportDraft",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/critical-value-rule",
         icon: <ToggleRight size={18} />,
         labelKey: "nav.cvRule",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-104 Wave 5B] 危急值多入口收敛: /critical-value-stats 已内嵌为 /critical-value Tab, 移除旧菜单 (旧路由 redirect)
       {
         path: "/special-assessment",
         icon: <Award size={18} />,
         labelKey: "nav.specialAssessment",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-export",
         icon: <Download size={18} />,
         labelKey: "nav.reportExport",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/export/approval",
         icon: <Stamp size={18} />,
         labelKey: "nav.exportApproval",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/publish",
         icon: <Send size={18} />,
         labelKey: "nav.publish",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/report-delivery",
         icon: <Mail size={18} />,
         labelKey: "nav.reportDelivery",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/patient-report-portal",
         icon: <ExternalLink size={18} />,
         labelKey: "nav.patientPortal",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/ca-signature",
         icon: <Stamp size={18} />,
         labelKey: "nav.caSignature",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/nlp/spellcheck",
         icon: <TextSelect size={18} />,
         labelKey: "nav.nlpSpellcheck",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/asr/transcribe",
         icon: <Mic size={18} />,
         labelKey: "nav.asrTranscribe",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/snomed/encode",
         icon: <Code size={18} />,
         labelKey: "nav.snomedEncode",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-103 Wave 17] PACS 对标第一批: 结构化报告 V3 / 语音听写 V2 / 自动编码
       {
         path: "/report/v4/structured",
         icon: <Layers size={18} />,
         labelKey: "nav.structuredReportV3",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/asr/dictation",
         icon: <Mic size={18} />,
         labelKey: "nav.asrDictation",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-104 Wave 5C] SNOMED 收敛: /snomed/auto-coding + /snomed/encoder 已并入 /snomed/encode 三 Tab, 重复菜单移除
       {
         path: "/blockchain-proof",
         icon: <Link2 size={18} />,
         labelKey: "nav.blockchainProof",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/cds/management",
         icon: <Settings2 size={18} />,
         labelKey: "nav.cdsManagement",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [G005 W2-B] CDS 6 方法页面: 指南库 / 告警中心 / 剂量监测
       {
         path: "/cds/guidelines",
         icon: <BookOpen size={18} />,
         labelKey: "nav.cdsGuidelines",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/cds/alerts",
         icon: <BellRing size={18} />,
         labelKey: "nav.cdsAlertCenter",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/cds/dose-monitoring",
         icon: <Radiation size={18} />,
         labelKey: "nav.cdsDoseMonitoring",
-        roles: ["主任", "管理员", "技师",],
+        roles: ["主任", "管理员", "技师"],
       },
       {
         path: "/cds/statistics",
         icon: <ChartLine size={18} />,
         labelKey: "nav.cdsStatistics",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/cds/rule-config",
@@ -459,7 +555,7 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
     ],
   },
   {
-      section: "nav.qualityControlV3",
+    section: "nav.qualityControlV3",
     items: [
       {
         path: "/review-center",
@@ -545,7 +641,7 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/radpath/tracker",
         icon: React.createElement(Route, { size: 18 }),
         labelKey: "nav.radpathTracker",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-104 Wave 5B] 危急值多入口收敛: /critical-alert 已内嵌为 /critical-value Tab, 移除旧菜单 (旧路由 redirect)
       // [v3.0.6.11-79] W2-A 危急值接收端门户
@@ -644,39 +740,39 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/dicom-viewer",
         icon: <PlayCircle size={18} />,
         labelKey: "nav.dicomBrowser",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [W1] 真实 DICOM 阅片工作站 (Cornerstone3D 真实像素)
       {
         path: "/dicom/workstation",
         icon: <Monitor size={18} />,
         labelKey: "nav.dicomWorkstation",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/fusion",
         icon: <GitMerge size={18} />,
         labelKey: "nav.dicomFusion",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/fusion-v2",
         icon: <Layers size={18} />,
         labelKey: "nav.fusionV2",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [G005 v3.0.6.11-101 Wave 2A] 影像对比: 多时点/多序列/多模态并排 + 同步浏览
       {
         path: "/imaging-compare",
         icon: <GitCompare size={18} />,
         labelKey: "nav.imagingCompare",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/volume-viewer",
         icon: <Cuboid size={18} />,
         labelKey: "nav.dicomVolume",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.11-62] G005 3D 分割与定量 (对标 Siemens Lesion Quantification)
       {
@@ -748,64 +844,64 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/print-management",
         icon: <Printer size={18} />,
         labelKey: "nav.filmPrint",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/ai-assist",
         icon: <Brain size={18} />,
         labelKey: "nav.aiAssist",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/vna-dashboard",
         icon: <Database size={18} />,
         labelKey: "nav.vnaDashboard",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/web",
         icon: <Globe size={18} />,
         labelKey: "nav.dicomWeb",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/compress",
         icon: <FileDown size={18} />,
         labelKey: "nav.dicomCompress",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/4d",
         icon: <TimerReset size={18} />,
         labelKey: "nav.dicom4d",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [Sprint 4] F14 Cross-Modal Search
       {
         path: "/cross-modal-search",
         icon: <SearchCheck size={18} />,
         labelKey: "nav.crossModalSearch",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       // [v3.0.6.11-60] G005 相似病例检索 (对标 Siemens Similar Patient Search)
       {
         path: "/similar-case",
         icon: <Images size={18} />,
         labelKey: "nav.similarCaseSearch",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       // [P1-fix] 删除上方已重复的 cross-modal-search 条目
       {
         path: "/dicom/sr-manager",
         icon: <ScrollText size={18} />,
         labelKey: "nav.dicomSr",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dicom/radiomics",
         icon: <FlaskConical size={18} />,
         labelKey: "nav.radiomics",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-40] A13 WADO-RS / STOW-RS / SR Report
       {
@@ -867,50 +963,50 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/ai-structured-report",
         icon: <FileCheck2 size={18} />,
         labelKey: "nav.aiStructuredReport",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/ai-medical-device",
         icon: <Cpu size={18} />,
         labelKey: "nav.aiMedicalDevice",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/ai-draft",
         icon: <PenLine size={18} />,
         labelKey: "nav.aiDraft",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       {
         path: "/ai-cad",
         icon: <Crosshair size={18} />,
         labelKey: "nav.aiCad",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       {
         path: "/ai/rads-scoring",
         icon: <Sparkles size={18} />,
         labelKey: "nav.aiRadsScoring",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       {
         path: "/ai/review",
         icon: <Brain size={18} />,
         labelKey: "nav.aiReview",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-101 Wave 3C] AI 增强工作台: 多器官检出 + 草稿评分 + 智能挂片
       {
         path: "/ai/enhanced",
         icon: <Sparkles size={18} />,
         labelKey: "nav.aiEnhanced",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       {
         path: "/ai/providers",
         icon: <Server size={18} />,
         labelKey: "nav.aiProviders",
-        roles: ["管理员",],
+        roles: ["管理员"],
       },
       // [G005 W3] AI 定量分析中心 (概念 UI, 确定性模拟)
       {
@@ -962,7 +1058,7 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/ai-marketplace",
         icon: <Store size={18} />,
         labelKey: "nav.aiMarketplace",
-        roles: ["医生", "主任", "管理员",],
+        roles: ["医生", "主任", "管理员"],
       },
       // [v3.0.6.11-41] A11 AI 集成补齐: 第三方 AI + 深度学习降噪
       {
@@ -1023,7 +1119,7 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/teach/lecture",
         icon: <Video size={18} />,
         labelKey: "nav.teachLecture",
-        roles: ["医生", "主任", "技师", "管理员",],
+        roles: ["医生", "主任", "技师", "管理员"],
       },
       // [G005 v3.0.6.11-103 Wave 18] 教学病例库 (收藏/分类/分享评论/考试模式)
       {
@@ -1349,43 +1445,43 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/cancer-screen",
         icon: <Shield size={18} />,
         labelKey: "nav.cancerScreen",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/patient-portal",
         icon: <ExternalLink size={18} />,
         labelKey: "nav.patientImageQuery",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/clinical-data",
         icon: <FileText size={18} />,
         labelKey: "nav.clinicalData",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/education/patient-education",
         icon: <BookOpen size={18} />,
         labelKey: "nav.patientEducation",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/mobile/patient",
         icon: <Smartphone size={18} />,
         labelKey: "nav.patientMobileApp",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/mobile/doctor",
         icon: <Stethoscope size={18} />,
         labelKey: "nav.doctorMobileWorkstation",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/mobile/nurse",
         icon: <ClipboardCheck size={18} />,
         labelKey: "nav.nurseMobileWorkstation",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       {
         path: "/mobile/tech",
@@ -1397,7 +1493,7 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/mobile/push",
         icon: <BellRing size={18} />,
         labelKey: "nav.mobilePush",
-        roles: ["护士", "医生", "管理员",],
+        roles: ["护士", "医生", "管理员"],
       },
       // [v3.0.6.11-100 Wave 4A] 移动审批 (待办/通过/驳回/委派/历史)
       {
@@ -1559,70 +1655,70 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         labelKey: "nav.hrOperations",
         roles: ["主任", "管理员"],
       },
-  // [v3.0.6.11-104 Wave 5C] 看板收敛: /ops/dashboard 已合并至 /operations-center (旧路由 redirect 兼容), 菜单移除
-  // [v3.0.6.11-88] Wave6A 科室 KPI 大屏 (墙屏模式)
-  {
-    path: "/ops/kpi-wall",
-    icon: <Monitor size={18} />,
-    labelKey: "nav.kpiWall",
-    roles: ["主任", "管理员"],
-  },
-  // [v3.0.6.11-101 Wave 4B (tech-ops)] 技师工作站 V2: 利用率历史 + 紧急插入 + 跨机房优化
-  {
-    path: "/ops/tech-ops",
-    icon: <Radiation size={18} />,
-    labelKey: "nav.techOps",
-    roles: ["主任", "管理员", "技师"],
-  },
-  // [v3.0.6.11-100 Wave 1B] 技师工作站: 检查间实时看板
-  {
-    path: "/tech/room-status",
-    icon: <Monitor size={18} />,
-    labelKey: "nav.roomStatusBoard",
-    roles: ["技师", "主任", "管理员"],
-  },
-  // [v3.0.6.11-100 Wave 1B] 技师工作站: 重拍分析
-  {
-    path: "/tech/retake-analytics",
-    icon: <RefreshCw size={18} />,
-    labelKey: "nav.retakeAnalytics",
-    roles: ["技师", "主任", "管理员"],
-  },
-  // [v3.0.6.11-100 Wave 1A] 技师 KPI 看板
-  {
-    path: "/tech/kpi",
-    icon: <Gauge size={18} />,
-    labelKey: "nav.techKpi",
-    roles: ["主任", "管理员", "技师"],
-  },
-  // [v3.0.6.11-101 Wave 4A] 技师工作站 V2: 双检间轮转 + 工作量预测
-  {
-    path: "/tech/rotation",
-    icon: <Repeat2 size={18} />,
-    labelKey: "nav.techRotation",
-    roles: ["主任", "管理员", "技师"],
-  },
-  // [v3.0.6.11-101 Wave 5] 技师工作站 V2 收尾: 患者预约分布 + 技师值班大屏
-  {
-    path: "/tech/overview",
-    icon: <PieChart size={18} />,
-    labelKey: "nav.techOverview",
-    roles: ["主任", "管理员", "技师"],
-  },
-  // [v3.0.6.11-103 Wave 11] 技师工作站: 端到端应用流程贯通
-  {
-    path: "/tech/workbench",
-    icon: <ClipboardCheck size={18} />,
-    labelKey: "nav.techWorkbench",
-    roles: ["技师", "主任", "管理员"],
-  },
-  // [G005 W7-Exec] MWL 管理 (Modality Worklist 查询 / MPPS 状态)
-  {
-    path: "/tech/mwl",
-    icon: <RadioTower size={18} />,
-    labelKey: "nav.mwlManager",
-    roles: ["技师", "主任", "管理员"],
-  },
+      // [v3.0.6.11-104 Wave 5C] 看板收敛: /ops/dashboard 已合并至 /operations-center (旧路由 redirect 兼容), 菜单移除
+      // [v3.0.6.11-88] Wave6A 科室 KPI 大屏 (墙屏模式)
+      {
+        path: "/ops/kpi-wall",
+        icon: <Monitor size={18} />,
+        labelKey: "nav.kpiWall",
+        roles: ["主任", "管理员"],
+      },
+      // [v3.0.6.11-101 Wave 4B (tech-ops)] 技师工作站 V2: 利用率历史 + 紧急插入 + 跨机房优化
+      {
+        path: "/ops/tech-ops",
+        icon: <Radiation size={18} />,
+        labelKey: "nav.techOps",
+        roles: ["主任", "管理员", "技师"],
+      },
+      // [v3.0.6.11-100 Wave 1B] 技师工作站: 检查间实时看板
+      {
+        path: "/tech/room-status",
+        icon: <Monitor size={18} />,
+        labelKey: "nav.roomStatusBoard",
+        roles: ["技师", "主任", "管理员"],
+      },
+      // [v3.0.6.11-100 Wave 1B] 技师工作站: 重拍分析
+      {
+        path: "/tech/retake-analytics",
+        icon: <RefreshCw size={18} />,
+        labelKey: "nav.retakeAnalytics",
+        roles: ["技师", "主任", "管理员"],
+      },
+      // [v3.0.6.11-100 Wave 1A] 技师 KPI 看板
+      {
+        path: "/tech/kpi",
+        icon: <Gauge size={18} />,
+        labelKey: "nav.techKpi",
+        roles: ["主任", "管理员", "技师"],
+      },
+      // [v3.0.6.11-101 Wave 4A] 技师工作站 V2: 双检间轮转 + 工作量预测
+      {
+        path: "/tech/rotation",
+        icon: <Repeat2 size={18} />,
+        labelKey: "nav.techRotation",
+        roles: ["主任", "管理员", "技师"],
+      },
+      // [v3.0.6.11-101 Wave 5] 技师工作站 V2 收尾: 患者预约分布 + 技师值班大屏
+      {
+        path: "/tech/overview",
+        icon: <PieChart size={18} />,
+        labelKey: "nav.techOverview",
+        roles: ["主任", "管理员", "技师"],
+      },
+      // [v3.0.6.11-103 Wave 11] 技师工作站: 端到端应用流程贯通
+      {
+        path: "/tech/workbench",
+        icon: <ClipboardCheck size={18} />,
+        labelKey: "nav.techWorkbench",
+        roles: ["技师", "主任", "管理员"],
+      },
+      // [G005 W7-Exec] MWL 管理 (Modality Worklist 查询 / MPPS 状态)
+      {
+        path: "/tech/mwl",
+        icon: <RadioTower size={18} />,
+        labelKey: "nav.mwlManager",
+        roles: ["技师", "主任", "管理员"],
+      },
       {
         path: "/operations/occupancy",
         icon: <Monitor size={18} />,
@@ -1749,207 +1845,207 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/eye",
         icon: <Eye size={18} />,
         labelKey: "nav.eyeWorkspace",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs",
         icon: <Image size={18} />,
         labelKey: "nav.eyePacs",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/fundus",
         icon: <Eye size={18} />,
         labelKey: "nav.eyeFundus",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/oct",
         icon: <Eye size={18} />,
         labelKey: "nav.eyeOct",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/oct-a",
         icon: <ScanEye size={18} />,
         labelKey: "nav.eyeOcta",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/visual-field",
         icon: <ScanEye size={18} />,
         labelKey: "nav.eyeVisualField",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/topography",
         icon: <Map size={18} />,
         labelKey: "nav.eyeTopography",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/ffa",
         icon: <FolderHeart size={18} />,
         labelKey: "nav.eyeFfa",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/compare",
         icon: <GitCompare size={18} />,
         labelKey: "nav.eyeCompare",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/montage",
         icon: <LayoutGrid size={18} />,
         labelKey: "nav.eyeMontage",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ris",
         icon: <Eye size={18} />,
         labelKey: "nav.eyeRis",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/report-write",
         icon: <PenLine size={18} />,
         labelKey: "nav.eyeReportWrite",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ris/iol-calculator",
         icon: <Calculator size={18} />,
         labelKey: "nav.eyeIol",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ris/va",
         icon: <Eye size={18} />,
         labelKey: "nav.eyeVa",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ris/iop",
         icon: <Gauge size={18} />,
         labelKey: "nav.eyeIop",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/emr",
         icon: <FileText size={18} />,
         labelKey: "nav.eyeEmr",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ai",
         icon: <Brain size={18} />,
         labelKey: "nav.eyeAi",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/kpi-dashboard",
         icon: <BarChart3 size={18} />,
         labelKey: "nav.eyeKpi",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-85] 补齐 14 条眼科导航(PR1-PR11)
       {
         path: "/eye/pacs/real-viewer",
         icon: <ScanLine size={18} />,
         labelKey: "nav.eyePacsReal",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/pacs/viewer",
         icon: <Eye size={18} />,
         labelKey: "nav.eyePacsViewer",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/ai-report",
         icon: <FileText size={18} />,
         labelKey: "nav.eyeAiReport",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/toric-planner",
         icon: <Calculator size={18} />,
         labelKey: "nav.eyeToric",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/strabismus",
         icon: <ScanEye size={18} />,
         labelKey: "nav.eyeStrabismus",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/neuro",
         icon: <Brain size={18} />,
         labelKey: "nav.eyeNeuro",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/oncology",
         icon: <Microscope size={18} />,
         labelKey: "nav.eyeOncology",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/cornea",
         icon: <ScanLine size={18} />,
         labelKey: "nav.eyeCornea",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/contact-lens",
         icon: <Glasses size={18} />,
         labelKey: "nav.eyeContactLens",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/low-vision",
         icon: <EyeOff size={18} />,
         labelKey: "nav.eyeLowVision",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/cataract",
         icon: <Sparkles size={18} />,
         labelKey: "nav.eyeCataract",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/sub/refractive",
         icon: <Focus size={18} />,
         labelKey: "nav.eyeRefractive",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/tele",
         icon: <Video size={18} />,
         labelKey: "nav.eyeTele",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/case-library",
         icon: <BookOpen size={18} />,
         labelKey: "nav.eyeCaseLibrary",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/eye/optometry-loop",
         icon: <RefreshCw size={18} />,
         labelKey: "nav.eyeOptometryLoop",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [G005 Wave 4B] 影像像素实验室 (EyePixelPage)
       {
         path: "/eye/pixel-lab",
         icon: <Grid3X3 size={18} />,
         labelKey: "nav.eyePixelLab",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
     ],
   },
@@ -1961,131 +2057,131 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         path: "/dental",
         icon: React.createElement(Smile, { size: 18 }),
         labelKey: "nav.dentalWorkspace",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/studies",
         icon: React.createElement(Image, { size: 18 }),
         labelKey: "nav.dentalPacs",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/chart",
         icon: React.createElement(Smile, { size: 18 }),
         labelKey: "nav.dentalChart",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/ai",
         icon: React.createElement(Target, { size: 18 }),
         labelKey: "nav.dentalAi",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/treatment",
         icon: React.createElement(Award, { size: 18 }),
         labelKey: "nav.dentalTreatment",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/implant",
         icon: React.createElement(Anchor, { size: 18 }),
         labelKey: "nav.dentalImplant",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/ortho",
         icon: React.createElement(AlignCenter, { size: 18 }),
         labelKey: "nav.dentalOrtho",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/tele",
         icon: React.createElement(Video, { size: 18 }),
         labelKey: "nav.dentalTele",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/inventory",
         icon: React.createElement(Boxes, { size: 18 }),
         labelKey: "nav.dentalInventory",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       {
         path: "/dental/dashboard",
         icon: React.createElement(Gauge, { size: 18 }),
         labelKey: "nav.dentalDashboard",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-87] Phase 1: 修复 CAD/CAM
       {
         path: "/dental/cad",
         icon: React.createElement(Pen, { size: 18 }),
         labelKey: "nav.dentalCad",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-88] Phase 1: 种植 3D 规划
       {
         path: "/dental/implant-3d",
         icon: React.createElement(Layers3, { size: 18 }),
         labelKey: "nav.dentalImplant3d",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-89] Phase 1: 导板 + 上部
       {
         path: "/dental/guide",
         icon: React.createElement(Wand2, { size: 18 }),
         labelKey: "nav.dentalGuide",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-90] Phase 2: 头影测量
       {
         path: "/dental/ceph",
         icon: React.createElement(Ruler, { size: 18 }),
         labelKey: "nav.dentalCeph",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-92] Phase 2: 隐形矫治
       {
         path: "/dental/aligner",
         icon: React.createElement(Layers, { size: 18 }),
         labelKey: "nav.dentalAligner",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-93] Phase 3: CBCT 体渲染
       {
         path: "/dental/volume-viewer",
         icon: React.createElement(Cuboid, { size: 18 }),
         labelKey: "nav.dentalVolume",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-94] Phase 4: 360° 患者视图
       {
         path: "/dental/patient-view",
         icon: React.createElement(Smile, { size: 18 }),
         labelKey: "nav.dentalEmr",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-95] Phase 4: 收费/划价
       {
         path: "/dental/billing",
         icon: React.createElement(DollarSign, { size: 18 }),
         labelKey: "nav.dentalBilling",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-96] Phase 4: 排班+PSR
       {
         path: "/dental/schedule",
         icon: React.createElement(Calendar, { size: 18 }),
         labelKey: "nav.dentalSchedule",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.8-98] Phase 5: 口内照片
       {
         path: "/dental/photo",
         icon: React.createElement(Camera, { size: 18 }),
         labelKey: "nav.dentalPhoto",
-        roles: ["医生", "技师", "主任", "管理员",],
+        roles: ["医生", "技师", "主任", "管理员"],
       },
       // [v3.0.6.11-42] P2 牙体牙髓
       {

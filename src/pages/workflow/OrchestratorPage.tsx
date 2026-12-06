@@ -438,7 +438,7 @@ export default function OrchestratorPage() {
       key: "steps",
       render: (_, r) => (
         <Space size={4} wrap>
-          {r.stepExecutions.map((se) => (
+          {(r.stepExecutions ?? []).map((se) => (
             <Tooltip key={se.id} title={`${se.stepName}: ${se.status}`}>
               <Tag
                 color={STATUS_COLORS[se.status]}

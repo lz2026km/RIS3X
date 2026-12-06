@@ -459,7 +459,7 @@ export default function TechWorkbenchPage() {
         const data = res.data;
         const checks: Partial<Record<TimeoutChecklistKey, boolean>> = {};
         data.items.forEach((i) => {
-          checks[i.key] = !i.required;
+          checks[i.key] = false;
         });
         setTimeoutModal({ exam, loading: false, data, checks });
       } else {
@@ -484,7 +484,7 @@ export default function TechWorkbenchPage() {
     const state = timeoutModal;
     if (!state || !state.data) return;
     const missing = state.data.items.filter(
-      (i) => i.required && state.checks[i.key] !== true,
+      (i) => i.required && (i.passed !== true || state.checks[i.key] !== true),
     );
     if (missing.length > 0) {
       message.warning(t("techWorkbench.timeoutConfirmAll"));
@@ -493,7 +493,6 @@ export default function TechWorkbenchPage() {
     setBusy(true);
     try {
       const res = await worklistApi.verifyTimeout(state.exam.id, {
-        verifiedBy: user?.name ?? user?.id ?? "当前用户",
         checklist: state.checks,
       });
       if (!res.success) {
@@ -987,7 +986,7 @@ export default function TechWorkbenchPage() {
         ctdivol:
           execDose.ctdivol.trim() === "" ? undefined : Number(execDose.ctdivol),
         ssde: execDose.ssde.trim() === "" ? undefined : Number(execDose.ssde),
-        source: "RDSR",
+        source: "MANUAL",
       });
       if (res.success) {
         message.success(t("w7exec.doseWritten"));
@@ -1484,6 +1483,23 @@ export default function TechWorkbenchPage() {
                       }}
                     >
                       {t("w7exec.doseNone")}
+                    </div>
+                  )}
+                  {execution.dose && (
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color:
+                          execution.dose.source === "RDSR"
+                            ? "var(--color-success-600)"
+                            : "var(--color-warning-600)",
+                        marginBottom: 10,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {execution.dose.source === "RDSR"
+                        ? t("doseTruth.sourceRdsr")
+                        : t("doseTruth.sourceManual")}
                     </div>
                   )}
                   <div
@@ -2895,6 +2911,7 @@ export default function TechWorkbenchPage() {
                 >
                   <Checkbox
                     checked={timeoutModal.checks[item.key] === true}
+                    disabled={item.passed !== true}
                     onChange={(e) =>
                       setTimeoutModal((s) =>
                         s
@@ -2929,6 +2946,14 @@ export default function TechWorkbenchPage() {
                     >
                       {timeoutItemDetail(timeoutModal.data!, item.key)}
                     </span>
+                    {item.required && item.passed !== true && (
+                      <Tag
+                        color="red"
+                        style={{ marginLeft: "var(--space-2, 8px)" }}
+                      >
+                        {t("techWorkbench.timeoutItemFailed")}
+                      </Tag>
+                    )}
                   </span>
                 </label>
               ))}

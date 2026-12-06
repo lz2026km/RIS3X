@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import dayjs from "dayjs";
 import {
   RefreshCw,
   Plus,
@@ -151,26 +152,22 @@ export default function QcPdcaPage() {
     setLoading(true);
     setLoadError(null);
     const [cyclesRes, statsRes] = await Promise.all([
-      qcPdcaApi
-        .listCycles()
-        .catch(() => ({
-          success: false as const,
-          data: null as unknown as {
-            source: "database" | "demo";
-            generatedAt: string;
-            data: PdcaCycle[];
-          },
-        })),
-      qcPdcaApi
-        .getStats()
-        .catch(() => ({
-          success: false as const,
-          data: null as unknown as {
-            source: "database" | "demo";
-            generatedAt: string;
-            data: PdcaStats;
-          },
-        })),
+      qcPdcaApi.listCycles().catch(() => ({
+        success: false as const,
+        data: null as unknown as {
+          source: "database" | "demo";
+          generatedAt: string;
+          data: PdcaCycle[];
+        },
+      })),
+      qcPdcaApi.getStats().catch(() => ({
+        success: false as const,
+        data: null as unknown as {
+          source: "database" | "demo";
+          generatedAt: string;
+          data: PdcaStats;
+        },
+      })),
     ]);
     if (cyclesRes.success && cyclesRes.data?.data) {
       setCycles(cyclesRes.data.data);
@@ -208,7 +205,7 @@ export default function QcPdcaPage() {
       description: c.description,
       target: c.target,
       ownerId: c.ownerId,
-      dueDate: c.dueDate.slice(0, 10),
+      dueDate: c.dueDate ? dayjs(c.dueDate) : undefined,
     });
     setCreateOpen(true);
   };
@@ -226,7 +223,7 @@ export default function QcPdcaPage() {
           target: values.target ?? "",
           ownerId: values.ownerId,
           dueDate: values.dueDate
-            ? new Date(values.dueDate).toISOString()
+            ? dayjs(values.dueDate).toISOString()
             : undefined,
         });
         if (!res.success)
@@ -239,6 +236,9 @@ export default function QcPdcaPage() {
           description: values.description ?? "",
           target: values.target ?? "",
           ownerId: values.ownerId,
+          dueDate: values.dueDate
+            ? dayjs(values.dueDate).toISOString()
+            : undefined,
         });
         if (!res.success)
           throw new Error(res.error?.message ?? t("qcPdca.createFailed"));

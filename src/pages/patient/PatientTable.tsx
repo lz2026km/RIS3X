@@ -39,6 +39,7 @@ export interface PatientTableProps {
   onQuickSearch?: (value: string) => void;
   pagination?: TablePaginationConfig;
   selectedPatientIds: Set<string>;
+  selectedPatients?: Patient[];
   onSelectionChange: (ids: Set<string>) => void;
   onViewPatient: (patient: Patient) => void;
   onEditPatient: (patient: Patient) => void;
@@ -59,6 +60,7 @@ export function PatientTable({
   onQuickSearch,
   pagination,
   selectedPatientIds,
+  selectedPatients,
   onSelectionChange,
   onViewPatient,
   onEditPatient,
@@ -72,7 +74,8 @@ export function PatientTable({
 }: PatientTableProps) {
   // [v3.0.6.11-103 Wave 6] 全选/行选已由 DataTable rowSelection 接管 (antd 复选框)
   const handleBulkExport = () => {
-    const selected = patients.filter((p) => selectedPatientIds.has(p.id));
+    const selected =
+      selectedPatients ?? patients.filter((p) => selectedPatientIds.has(p.id));
     const csvContent = [
       [
         "患者ID",

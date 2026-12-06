@@ -108,7 +108,8 @@ export const DentalCadPage: React.FC = () => {
       dentalApi.getCadMillingUnits().then((r) => {
         if (Array.isArray(r)) {
           setMillingUnits(r);
-          if (r.length > 0 && r.some((u: any) => u.id === selMillUnit)) setSelMillUnit(r[0].id);
+          if (r.length > 0 && r.some((u: any) => u.id === selMillUnit))
+            setSelMillUnit(r[0].id);
         }
       }),
     ]).catch((err) => {
@@ -125,7 +126,7 @@ export const DentalCadPage: React.FC = () => {
       setMode("design");
       setMarginPoints([]);
       setPreview(null);
-      message.success(t('dentalCad.designCreated'));
+      message.success(t("dentalCad.designCreated"));
     } catch (e: any) {
       message.error(e.message);
     } finally {
@@ -143,17 +144,20 @@ export const DentalCadPage: React.FC = () => {
         setCurrent({ ...d, ...detail });
       }
     } catch (e) {
-      console.warn("[F03] getCadDesign fallback to list row:", (e as Error)?.message);
+      console.warn(
+        "[F03] getCadDesign fallback to list row:",
+        (e as Error)?.message,
+      );
     }
   };
 
   const handleSaveMargin = async () => {
     if (!current || marginPoints.length < 3) {
-      message.warning(t('dentalCad.minMarginPoints'));
+      message.warning(t("dentalCad.minMarginPoints"));
       return;
     }
     await dentalApi.saveMarginLine(current.id, marginPoints);
-    message.success(t('dentalCad.marginSaved'));
+    message.success(t("dentalCad.marginSaved"));
   };
 
   // [G005 Wave1A P1] 解剖保存: dentalApi.saveAnatomy (PUT /dental/cad/design/:id/anatomy)
@@ -168,10 +172,11 @@ export const DentalCadPage: React.FC = () => {
         material: current?.material ?? "zirconia",
         updatedBy: "current-doctor",
       });
-      if (res && res.success === false) throw new Error(res.error?.message ?? t('dentalCad.saveFailed'));
-      message.success(t('dentalCad.anatomySaved'));
+      if (res && res.success === false)
+        throw new Error(res.error?.message ?? t("dentalCad.saveFailed"));
+      message.success(t("dentalCad.anatomySaved"));
     } catch (e: any) {
-      message.error(e?.message ?? t('dentalCad.saveFailed'));
+      message.error(e?.message ?? t("dentalCad.saveFailed"));
     }
     setBusy(false);
   };
@@ -205,7 +210,7 @@ export const DentalCadPage: React.FC = () => {
   // 导出 STL：调用后端导出端点并下载文件（后端无真实文件时下载 JSON 记录）
   const handleExportStl = async () => {
     if (!current) {
-      message.warning(t('dentalCad.createFirst'));
+      message.warning(t("dentalCad.createFirst"));
       return;
     }
     setBusy(true);
@@ -213,17 +218,24 @@ export const DentalCadPage: React.FC = () => {
       const r: any = await dentalApi.exportCadStl(current.id);
       const payload = r?.url
         ? { designId: current.id, url: r.url, format: r.format, size: r.size }
-        : { designId: current.id, name: current.name, status: current.status, exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/octet-stream" });
+        : {
+            designId: current.id,
+            name: current.name,
+            status: current.status,
+            exportedAt: new Date().toISOString(),
+          };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/octet-stream",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `${current.id || "design"}.stl`;
       a.click();
       URL.revokeObjectURL(url);
-      message.success(t('dentalCad.stlExported'));
+      message.success(t("dentalCad.stlExported"));
     } catch (e: any) {
-      message.error(e?.message || t('dentalCad.exportFailed'));
+      message.error(e?.message || t("dentalCad.exportFailed"));
     } finally {
       setBusy(false);
     }
@@ -306,27 +318,52 @@ export const DentalCadPage: React.FC = () => {
   if (mode === "list") {
     return (
       <PageContainer padding={24}>
-        <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+        <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
           <Pen size={20} color="var(--color-primary-600)" />
           <span style={{ fontSize: 18, fontWeight: 600 }}>
-            {t('dentalCad.title')}
+            {t("dentalCad.title")}
           </span>
           <Tag color="cyan">v3.0.6.8-87</Tag>
-          <Tag color="blue">{t('dentalCad.tagSirona')}</Tag>
-          <Tag color="purple">{t('dentalCad.tag3Shape')}</Tag>
+          <Tag color="blue">{t("dentalCad.tagSirona")}</Tag>
+          <Tag color="purple">{t("dentalCad.tag3Shape")}</Tag>
         </Space>
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t("w9.states.retry")} />}
-        <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
-          <StatCard title={t('dentalCad.statDesigns')} value={designs.length} icon={<Pen size={16} />} />
-          <StatCard title={t('dentalCad.statPendingMill')} value={designs.filter((d: any) => d.status === "designed").length} />
-          <StatCard title={t('dentalCad.statCemented')} value={designs.filter((d: any) => d.status === "cemented").length} color="success" />
-          <StatCard title={t('dentalCad.statMonthlyOutput')} prefix="¥" value={designs.length * 2500} />
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        <StatCardGrid
+          minWidth={200}
+          gap={16}
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+        >
+          <StatCard
+            title={t("dentalCad.statDesigns")}
+            value={designs.length}
+            icon={<Pen size={16} />}
+          />
+          <StatCard
+            title={t("dentalCad.statPendingMill")}
+            value={designs.filter((d: any) => d.status === "designed").length}
+          />
+          <StatCard
+            title={t("dentalCad.statCemented")}
+            value={designs.filter((d: any) => d.status === "cemented").length}
+            color="success"
+          />
+          <StatCard
+            title={t("dentalCad.statMonthlyOutput")}
+            prefix="¥"
+            value={designs.length * 2500}
+          />
         </StatCardGrid>
         <Row gutter={16}>
           <Col span={8}>
-            <Card size="small" title={t('dentalCad.newDesign')}>
+            <Card size="small" title={t("dentalCad.newDesign")}>
               <Form layout="vertical" size="small">
-                <Form.Item label={t('dentalCad.restorationType')}>
+                <Form.Item label={t("dentalCad.restorationType")}>
                   <Select
                     value={designParams.type}
                     onChange={(v) =>
@@ -335,7 +372,7 @@ export const DentalCadPage: React.FC = () => {
                     options={DESIGN_TYPES}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalCad.toothNoFdi')}>
+                <Form.Item label={t("dentalCad.toothNoFdi")}>
                   <InputNumber
                     value={designParams.toothNo}
                     onChange={(v) =>
@@ -347,7 +384,7 @@ export const DentalCadPage: React.FC = () => {
                     style={{ width: "100%" }}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalCad.patient')}>
+                <Form.Item label={t("dentalCad.patient")}>
                   <Select
                     value={designParams.patientId}
                     onChange={(v) =>
@@ -360,7 +397,7 @@ export const DentalCadPage: React.FC = () => {
                     ]}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalCad.material')}>
+                <Form.Item label={t("dentalCad.material")}>
                   <Select
                     value={designParams.material}
                     onChange={(v) =>
@@ -372,7 +409,7 @@ export const DentalCadPage: React.FC = () => {
                     }))}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalCad.shade')}>
+                <Form.Item label={t("dentalCad.shade")}>
                   <Select
                     value={designParams.shade}
                     onChange={(v) =>
@@ -395,18 +432,18 @@ export const DentalCadPage: React.FC = () => {
                   onClick={handleCreate}
                   loading={busy}
                 >
-                  {t('dentalCad.startDesign')}
+                  {t("dentalCad.startDesign")}
                 </Button>
               </Form>
             </Card>
           </Col>
           <Col span={16}>
-            <Card size="small" title={t('dentalCad.designList')}>
+            <Card size="small" title={t("dentalCad.designList")}>
               <div
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(2, 1fr)",
-                  gap: 'var(--space-3, 12px)',
+                  gap: "var(--space-3, 12px)",
                 }}
               >
                 {designs.map((d: any) => (
@@ -422,8 +459,14 @@ export const DentalCadPage: React.FC = () => {
                     >
                       <div>
                         <Tag>{TYPE_LABELS[d.type] ?? d.type}</Tag>
-                        <Tag color="blue">{MATERIAL_LABELS[d.material] ?? d.material}</Tag>
-                        <Tag>{d.colorShade ? t("dentalCad.shadeUnit", { shade: d.colorShade }) : d.colorShade}</Tag>
+                        <Tag color="blue">
+                          {MATERIAL_LABELS[d.material] ?? d.material}
+                        </Tag>
+                        <Tag>
+                          {d.colorShade
+                            ? t("dentalCad.shadeUnit", { shade: d.colorShade })
+                            : d.colorShade}
+                        </Tag>
                       </div>
                       <Badge
                         status={
@@ -438,7 +481,13 @@ export const DentalCadPage: React.FC = () => {
                         text={STATUS_META[d.status]?.label ?? d.status}
                       />
                     </Space>
-                    <div style={{ marginTop: 'var(--space-1, 4px)', fontSize: 12, color: "var(--text-secondary)" }}>
+                    <div
+                      style={{
+                        marginTop: "var(--space-1, 4px)",
+                        fontSize: 12,
+                        color: "var(--text-secondary)",
+                      }}
+                    >
                       {d.patientName} - FDI {d.toothNo} | {d.designer} |{" "}
                       {d.createdAt?.slice(0, 10)}
                     </div>
@@ -454,18 +503,18 @@ export const DentalCadPage: React.FC = () => {
 
   return (
     <PageContainer padding={16}>
-      <Space style={{ marginBottom: 'var(--space-3, 12px)' }}>
+      <Space style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Button icon={<RotateCcw size={14} />} onClick={() => setMode("list")}>
-          {t('dentalCad.backToList')}
+          {t("dentalCad.backToList")}
         </Button>
         <span style={{ fontSize: 16, fontWeight: 600 }}>
-          {t('dentalCad.restorationDesign')} -{" "}
+          {t("dentalCad.restorationDesign")} -{" "}
           {DESIGN_TYPES.find((dt) => dt.value === current?.type)?.label} #
           {current?.toothNo}
         </span>
         <Tag color="cyan">v3.0.6.8-87</Tag>
         <Tag color="blue" icon={<Settings size={10} />}>
-          {t('dentalCad.marginLineDrawing')}
+          {t("dentalCad.marginLineDrawing")}
         </Tag>
       </Space>
       <Row gutter={12}>
@@ -475,11 +524,11 @@ export const DentalCadPage: React.FC = () => {
             title={
               <Space>
                 <MousePointer2 size={14} />
-                {t('dentalCad.marginLineDrawing')}
+                {t("dentalCad.marginLineDrawing")}
                 {drawing ? (
-                  <Tag color="green">{t('dentalCad.drawing')}</Tag>
+                  <Tag color="green">{t("dentalCad.drawing")}</Tag>
                 ) : (
-                  <Tag>{t('dentalCad.clickToStart')}</Tag>
+                  <Tag>{t("dentalCad.clickToStart")}</Tag>
                 )}
               </Space>
             }
@@ -490,14 +539,16 @@ export const DentalCadPage: React.FC = () => {
                   type={drawing ? "primary" : "default"}
                   onClick={() => setDrawing(!drawing)}
                 >
-                  {drawing ? t('dentalCad.finishDrawing') : t('dentalCad.startDrawing')}
+                  {drawing
+                    ? t("dentalCad.finishDrawing")
+                    : t("dentalCad.startDrawing")}
                 </Button>
                 <Button
                   size="small"
                   icon={<RotateCcw size={10} />}
                   onClick={() => setMarginPoints([])}
                 >
-                  {t('dentalCad.clear')}
+                  {t("dentalCad.clear")}
                 </Button>
                 <Button
                   size="small"
@@ -505,7 +556,7 @@ export const DentalCadPage: React.FC = () => {
                   onClick={handleSaveMargin}
                   icon={<Save size={10} />}
                 >
-                  {t('dentalCad.saveMargin')}
+                  {t("dentalCad.saveMargin")}
                 </Button>
                 <Button
                   size="small"
@@ -513,7 +564,7 @@ export const DentalCadPage: React.FC = () => {
                   icon={<Save size={10} />}
                   loading={busy}
                 >
-                  {t('dentalCad.saveAnatomy')}
+                  {t("dentalCad.saveAnatomy")}
                 </Button>
               </Space>
             }
@@ -530,8 +581,15 @@ export const DentalCadPage: React.FC = () => {
                 cursor: drawing ? "crosshair" : "default",
               }}
             />
-            <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
-              {t('dentalCad.marginHint')} ({marginPoints.length} {t('dentalCad.controlPoints')})
+            <div
+              style={{
+                fontSize: 11,
+                color: "var(--text-secondary)",
+                marginTop: "var(--space-1, 4px)",
+              }}
+            >
+              {t("dentalCad.marginHint")} ({marginPoints.length}{" "}
+              {t("dentalCad.controlPoints")})
             </div>
           </Card>
           <Card
@@ -539,28 +597,41 @@ export const DentalCadPage: React.FC = () => {
             title={
               <Space>
                 <Settings size={14} />
-                {t('dentalCad.designParams')}
+                {t("dentalCad.designParams")}
               </Space>
             }
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           >
             <Row gutter={12}>
               <Col span={8}>
-                <Form.Item label={t('dentalCad.occlusalAnatomy')}>
+                <Form.Item label={t("dentalCad.occlusalAnatomy")}>
                   <Select
                     value={current?.occlusalAnatomy || "anatomic"}
+                    onChange={(v) =>
+                      setCurrent((c: any) =>
+                        c ? { ...c, occlusalAnatomy: String(v) } : c,
+                      )
+                    }
                     options={[
-                      { value: "anatomic", label: t('dentalCad.anatomic') },
-                      { value: "semi-anatomic", label: t('dentalCad.semiAnatomic') },
-                      { value: "flat", label: t('dentalCad.flat') },
+                      { value: "anatomic", label: t("dentalCad.anatomic") },
+                      {
+                        value: "semi-anatomic",
+                        label: t("dentalCad.semiAnatomic"),
+                      },
+                      { value: "flat", label: t("dentalCad.flat") },
                     ]}
                   />
                 </Form.Item>
               </Col>
               <Col span={8}>
-                <Form.Item label={t('dentalCad.thickness')}>
+                <Form.Item label={t("dentalCad.thickness")}>
                   <InputNumber
                     value={current?.thickness || 1.5}
+                    onChange={(v) =>
+                      setCurrent((c: any) =>
+                        c ? { ...c, thickness: Number(v ?? 1.5) } : c,
+                      )
+                    }
                     min={0.5}
                     max={4}
                     step={0.1}
@@ -569,9 +640,14 @@ export const DentalCadPage: React.FC = () => {
                 </Form.Item>
               </Col>
               <Col span={8}>
-                <Form.Item label={t('dentalCad.cementGap')}>
+                <Form.Item label={t("dentalCad.cementGap")}>
                   <InputNumber
                     value={current?.cementGap || 30}
+                    onChange={(v) =>
+                      setCurrent((c: any) =>
+                        c ? { ...c, cementGap: Number(v ?? 30) } : c,
+                      )
+                    }
                     min={10}
                     max={100}
                     step={5}
@@ -588,15 +664,23 @@ export const DentalCadPage: React.FC = () => {
             title={
               <Space>
                 <Palette size={14} />
-                {t('dentalCad.materialShade')}
+                {t("dentalCad.materialShade")}
               </Space>
             }
           >
             <Row gutter={[8, 8]}>
               <Col span={12}>
-                <Form.Item label={t('dentalCad.material')} style={{ margin: 0 }}>
+                <Form.Item
+                  label={t("dentalCad.material")}
+                  style={{ margin: 0 }}
+                >
                   <Select
                     value={current?.material || "zirconia"}
+                    onChange={(v) =>
+                      setCurrent((c: any) =>
+                        c ? { ...c, material: String(v) } : c,
+                      )
+                    }
                     options={materials.map((m: any) => ({
                       value: m.id,
                       label: m.name,
@@ -606,9 +690,17 @@ export const DentalCadPage: React.FC = () => {
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item label={t('dentalCad.vitaShade')} style={{ margin: 0 }}>
+                <Form.Item
+                  label={t("dentalCad.vitaShade")}
+                  style={{ margin: 0 }}
+                >
                   <Select
                     value={current?.colorShade || "A2"}
+                    onChange={(v) =>
+                      setCurrent((c: any) =>
+                        c ? { ...c, colorShade: String(v) } : c,
+                      )
+                    }
                     options={
                       shades
                         ? Object.keys(shades).map((k) => ({
@@ -622,50 +714,59 @@ export const DentalCadPage: React.FC = () => {
               </Col>
             </Row>
             {current?.colorShade && shades[current.colorShade] && (
-              <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12, color: "var(--text-secondary)" }}>
+              <div
+                style={{
+                  marginTop: "var(--space-2, 8px)",
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
                 CIELab: L*={shades[current.colorShade].L} a*=
                 {shades[current.colorShade].a} b*={shades[current.colorShade].b}
               </div>
             )}
             <Divider style={{ margin: "8px 0" }} />
-              <Space style={{ width: "100%", justifyContent: "space-between" }}>
-                <Space>
-                  <Button
-                    icon={<Eye size={14} />}
-                    onClick={handlePreview}
-                    loading={busy}
-                  >
-                    {t('dentalCad.preview3d')}
-                  </Button>
-                  <Select
-                    size="small"
-                    value={selMillUnit}
-                    onChange={setSelMillUnit}
-                    style={{ width: 150 }}
-                    placeholder={t('dentalCad.millingUnit')}
-                    options={millingUnits.map((u: any) => ({ value: u.id, label: u.name }))}
-                  />
-                  <Button
-                    icon={<Download size={14} />}
-                    onClick={handleSubmitMill}
-                    loading={busy}
-                  >
-                    {t('dentalCad.submitMill')}
-                  </Button>
-                </Space>
+            <Space style={{ width: "100%", justifyContent: "space-between" }}>
+              <Space>
+                <Button
+                  icon={<Eye size={14} />}
+                  onClick={handlePreview}
+                  loading={busy}
+                >
+                  {t("dentalCad.preview3d")}
+                </Button>
+                <Select
+                  size="small"
+                  value={selMillUnit}
+                  onChange={setSelMillUnit}
+                  style={{ width: 150 }}
+                  placeholder={t("dentalCad.millingUnit")}
+                  options={millingUnits.map((u: any) => ({
+                    value: u.id,
+                    label: u.name,
+                  }))}
+                />
+                <Button
+                  icon={<Download size={14} />}
+                  onClick={handleSubmitMill}
+                  loading={busy}
+                >
+                  {t("dentalCad.submitMill")}
+                </Button>
+              </Space>
               <Button
                 onClick={() => void handleExportStl()}
                 icon={<Download size={14} />}
                 loading={busy}
               >
-                {t('dentalCad.exportStl')}
+                {t("dentalCad.exportStl")}
               </Button>
             </Space>
             {preview && (
               <div
                 style={{
-                  marginTop: 'var(--space-3, 12px)',
-                  padding: 'var(--space-2, 8px)',
+                  marginTop: "var(--space-3, 12px)",
+                  padding: "var(--space-2, 8px)",
                   background: "#1a1a2e",
                   borderRadius: 6,
                   textAlign: "center",
@@ -674,25 +775,27 @@ export const DentalCadPage: React.FC = () => {
                 }}
               >
                 <div>
-                  {t('dentalCad.triangles')} {preview.triangleCount.toLocaleString()} | {t('dentalCad.volume')}{" "}
-                  {(preview.volume * 1000).toFixed(0)} mm³
+                  {t("dentalCad.triangles")}{" "}
+                  {preview.triangleCount.toLocaleString()} |{" "}
+                  {t("dentalCad.volume")} {(preview.volume * 1000).toFixed(0)}{" "}
+                  mm³
                 </div>
                 <Progress
                   percent={65}
                   size="small"
                   strokeColor="var(--color-primary-600)"
-                  style={{ marginTop: 'var(--space-1, 4px)' }}
+                  style={{ marginTop: "var(--space-1, 4px)" }}
                 />
-                <Tag color="green">{t('dentalCad.previewDone')}</Tag>
+                <Tag color="green">{t("dentalCad.previewDone")}</Tag>
               </div>
             )}
             {current?.status === "milling" && (
               <Alert
-                style={{ marginTop: 'var(--space-2, 8px)' }}
+                style={{ marginTop: "var(--space-2, 8px)" }}
                 title={
                   <Space>
                     <Spin size="small" />
-                    {t('dentalCad.millingInProgress')}
+                    {t("dentalCad.millingInProgress")}
                   </Space>
                 }
                 type="info"
@@ -700,8 +803,12 @@ export const DentalCadPage: React.FC = () => {
               />
             )}
           </Card>
-          <Card size="small" title={t('dentalCad.designFlow')} style={{ marginTop: 'var(--space-2, 8px)' }}>
-            <div style={{ display: "flex", gap: 'var(--space-1, 4px)' }}>
+          <Card
+            size="small"
+            title={t("dentalCad.designFlow")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
+            <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
               {[
                 "draft",
                 "designed",
@@ -727,7 +834,8 @@ export const DentalCadPage: React.FC = () => {
                       padding: "4px 0",
                       borderRadius: 4,
                       fontSize: 10,
-                      background: i <= idx ? "var(--color-primary-600)" : "#e8e8e8",
+                      background:
+                        i <= idx ? "var(--color-primary-600)" : "#e8e8e8",
                       color: i <= idx ? "#fff" : "#999",
                     }}
                   >

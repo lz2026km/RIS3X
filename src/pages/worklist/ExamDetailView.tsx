@@ -43,7 +43,16 @@ import { deviceApi } from "../../services/api/deviceApi";
 import { AppSelectField } from "../../components/common/AppSelectField";
 import { useAuth } from "../../hooks/useAuth";
 import { t } from "../../i18n/appI18n";
-import { Input, InputNumber, Modal, Radio, Select, Tag, message } from "antd";
+import {
+  Button,
+  Input,
+  InputNumber,
+  Modal,
+  Radio,
+  Select,
+  Tag,
+  message,
+} from "antd";
 import type { ExamDto } from "../../types/dto";
 // [v3.0.6.11-100 Wave 1B] 设备维护提醒横幅 (设备信息存在时展示)
 import DeviceMaintenanceBanner from "../../components/tech/DeviceMaintenanceBanner";
@@ -271,6 +280,13 @@ const getDeviceById = (deviceId: string) =>
   initialModalityDevices.find((d) => d.id === deviceId);
 const getRoomById = (roomId: string) =>
   initialExamRooms.find((r) => r.id === roomId);
+const formatTimeoutTime = (value?: string | null): string => {
+  if (!value) return "--";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("zh-CN", { hour12: false });
+};
 
 // ============================================================
 // ExamDetailView (Drawer 主体 / 独立页共用)
@@ -464,6 +480,16 @@ export function ExamDetailView({
   // [W6] 检查前核对 (Time-Out) 门禁弹窗
   const [timeoutOpen, setTimeoutOpen] = useState(false);
   const forceTimeoutRef = useRef(false);
+  // [W6] 核对状态 (后端字段: timeoutVerified / timeoutVerifiedBy / timeoutVerifiedAt)
+  const [timeoutInfo, setTimeoutInfo] = useState<{
+    verified: boolean;
+    by: string | null;
+    at: string | null;
+  }>({
+    verified: exam?.timeoutVerified === true,
+    by: null,
+    at: null,
+  });
 
   // [v3.0.6.11-103 Wave 11] 剂量记录 (DLP / CTDIvol) + 完成检查强制检查项
   const [doseDlp, setDoseDlp] = useState<string>("");
@@ -506,6 +532,30 @@ export function ExamDetailView({
       cancelled = true;
     };
   }, [exam?.id]);
+
+  // [W6] Time-Out 状态回显: 核对人/核对时间以后端字段为准 (不在前端伪造)
+  useEffect(() => {
+    if (!exam) return;
+    let cancelled = false;
+    setTimeoutInfo((prev) => ({
+      ...prev,
+      verified: exam.timeoutVerified === true,
+    }));
+    worklistApi
+      .getTimeoutChecklist(exam.id)
+      .then((res) => {
+        if (cancelled || !res.data) return;
+        setTimeoutInfo({
+          verified: res.data.verified === true,
+          by: res.data.verifiedBy ?? null,
+          at: res.data.verifiedAt ?? null,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [exam?.id, exam?.timeoutVerified]);
 
   const handleSaveDose = async () => {
     if (!exam) return;
@@ -1068,6 +1118,80 @@ export function ExamDetailView({
           busy={statusBusy !== null}
           onAction={(action) => void handleStatusAction(action)}
         />
+      </div>
+
+      {/* [W6] 检查前核对 (Time-Out) 入口/状态: 未核对 → 打开弹窗; 已核对 → 展示核对人与时间 */}
+      <div style={{ padding: "12px 20px 0", background: "var(--content-bg)" }}>
+        <div
+          data-testid="timeout-verify-entry"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2, 8px)",
+            flexWrap: "wrap",
+            border: "1px solid var(--border-color, #e2e8f0)",
+            borderRadius: 8,
+            padding: "8px 12px",
+            background: "var(--bg-card, #ffffff)",
+          }}
+        >
+          <Clock
+            size={13}
+            style={{
+              color: timeoutInfo.verified
+                ? "var(--color-success-600, #16a34a)"
+                : "var(--color-warning-600, #d97706)",
+            }}
+          />
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: "var(--color-primary-800)",
+            }}
+          >
+            {t("w6Workflow.timeout.title")}
+          </span>
+          {timeoutInfo.verified ? (
+            <>
+              <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                {t("w6Workflow.timeout.statusVerified")}
+              </Tag>
+              <span
+                style={{ fontSize: 12, color: "var(--text-secondary)" }}
+                data-testid="timeout-verified-meta"
+              >
+                {t("w6Workflow.timeout.verifiedBy")}: {timeoutInfo.by ?? "--"} ·{" "}
+                {t("w6Workflow.timeout.verifiedAt")}:{" "}
+                {formatTimeoutTime(timeoutInfo.at)}
+              </span>
+              <Button
+                size="small"
+                style={{ marginLeft: "auto" }}
+                onClick={() => setTimeoutOpen(true)}
+              >
+                {t("w6Workflow.timeout.recheck")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                {t("w6Workflow.timeout.statusPending")}
+              </Tag>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {t("w6Workflow.timeout.pendingHint")}
+              </span>
+              <Button
+                size="small"
+                type="primary"
+                style={{ marginLeft: "auto" }}
+                onClick={() => setTimeoutOpen(true)}
+              >
+                {t("w6Workflow.timeout.entry")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* [v3.0.6.11-100 Wave 1B] 设备维护提醒 (设备信息存在时) */}
@@ -3057,6 +3181,18 @@ export function ExamDetailView({
         onVerified={() => {
           setTimeoutOpen(false);
           forceTimeoutRef.current = true;
+          setTimeoutInfo((prev) => ({ ...prev, verified: true }));
+          void worklistApi
+            .getTimeoutChecklist(exam.id)
+            .then((res) => {
+              if (!res.data) return;
+              setTimeoutInfo({
+                verified: res.data.verified === true,
+                by: res.data.verifiedBy ?? null,
+                at: res.data.verifiedAt ?? null,
+              });
+            })
+            .catch(() => undefined);
           void handleStatusAction("start");
         }}
       />

@@ -490,7 +490,7 @@ function HipaaLogTable({
         background: "var(--bg-card)",
         borderRadius: 10,
         border: "1px solid var(--border-color)",
-        overflow: "hidden",
+        overflowX: "auto",
       }}
     >
       <div

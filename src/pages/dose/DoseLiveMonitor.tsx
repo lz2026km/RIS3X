@@ -224,8 +224,8 @@ export default function DoseLiveMonitor() {
         const next: Record<string, { ctdivolDrl: string; dlpDrl: string }> = {};
         for (const d of res.data) {
           next[d.bodyPart] = prev[d.bodyPart] ?? {
-            ctdivolDrl: String(d.ctdivolDrl),
-            dlpDrl: String(d.dlpDrl),
+            ctdivolDrl: String(d.agdDrl ?? d.ctdivolDrl),
+            dlpDrl: String(d.dapDrl ?? d.dlpDrl),
           };
         }
         return next;
@@ -294,8 +294,8 @@ export default function DoseLiveMonitor() {
             {};
           for (const entry of d.data)
             init[entry.bodyPart] = {
-              ctdivolDrl: String(entry.ctdivolDrl),
-              dlpDrl: String(entry.dlpDrl),
+              ctdivolDrl: String(entry.agdDrl ?? entry.ctdivolDrl),
+              dlpDrl: String(entry.dapDrl ?? entry.dlpDrl),
             };
           setEditing(init);
         }
@@ -326,7 +326,12 @@ export default function DoseLiveMonitor() {
       if (!values) return;
       const ctdivolDrl = Number(values.ctdivolDrl);
       const dlpDrl = Number(values.dlpDrl);
-      if (
+      const metric = entry.metric ?? "CTDIvol";
+      if (metric === "AGD") {
+        if (!Number.isFinite(ctdivolDrl) || ctdivolDrl <= 0) return;
+      } else if (metric === "DAP") {
+        if (!Number.isFinite(dlpDrl) || dlpDrl <= 0) return;
+      } else if (
         !Number.isFinite(ctdivolDrl) ||
         ctdivolDrl <= 0 ||
         !Number.isFinite(dlpDrl) ||
@@ -337,8 +342,11 @@ export default function DoseLiveMonitor() {
       const res = await rdsrApi.updateDrl({
         bodyPart: entry.bodyPart,
         modality: entry.modality,
-        ctdivolDrl,
-        dlpDrl,
+        ...(metric === "AGD"
+          ? { agdDrl: ctdivolDrl }
+          : metric === "DAP"
+            ? { dapDrl: dlpDrl }
+            : { ctdivolDrl, dlpDrl }),
         source: "自定义",
       });
       setSaving(null);
@@ -567,19 +575,26 @@ export default function DoseLiveMonitor() {
           ctdivolDrl: String(d.ctdivolDrl),
           dlpDrl: String(d.dlpDrl),
         };
+        if (d.metric === "DAP")
+          return <span style={{ color: "var(--text-muted, #94a3b8)" }}>—</span>;
         return (
-          <input
-            style={{ ...input, width: 90 }}
-            type="number"
-            min={1}
-            value={values.ctdivolDrl}
-            onChange={(e) =>
-              setEditing((prev) => ({
-                ...prev,
-                [d.bodyPart]: { ...values, ctdivolDrl: e.target.value },
-              }))
-            }
-          />
+          <div>
+            <div style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}>
+              {d.metric ?? "CTDIvol"}
+            </div>
+            <input
+              style={{ ...input, width: 90 }}
+              type="number"
+              min={1}
+              value={values.ctdivolDrl}
+              onChange={(e) =>
+                setEditing((prev) => ({
+                  ...prev,
+                  [d.bodyPart]: { ...values, ctdivolDrl: e.target.value },
+                }))
+              }
+            />
+          </div>
         );
       },
     },
@@ -591,19 +606,26 @@ export default function DoseLiveMonitor() {
           ctdivolDrl: String(d.ctdivolDrl),
           dlpDrl: String(d.dlpDrl),
         };
+        if (d.metric === "AGD")
+          return <span style={{ color: "var(--text-muted, #94a3b8)" }}>—</span>;
         return (
-          <input
-            style={{ ...input, width: 100 }}
-            type="number"
-            min={1}
-            value={values.dlpDrl}
-            onChange={(e) =>
-              setEditing((prev) => ({
-                ...prev,
-                [d.bodyPart]: { ...values, dlpDrl: e.target.value },
-              }))
-            }
-          />
+          <div>
+            <div style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}>
+              {d.metric === "DAP" ? "DAP" : "DLP"}
+            </div>
+            <input
+              style={{ ...input, width: 100 }}
+              type="number"
+              min={1}
+              value={values.dlpDrl}
+              onChange={(e) =>
+                setEditing((prev) => ({
+                  ...prev,
+                  [d.bodyPart]: { ...values, dlpDrl: e.target.value },
+                }))
+              }
+            />
+          </div>
         );
       },
     },

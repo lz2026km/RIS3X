@@ -193,19 +193,29 @@ export default function DeviceOpsCenterPage() {
   const [deviceModalityFilter, setDeviceModalityFilter] =
     useState<string>("ALL");
   const [deviceStateFilter, setDeviceStateFilter] = useState<string>("ALL");
+  const [deviceListError, setDeviceListError] = useState("");
+  const [deviceReloadTick, setDeviceReloadTick] = useState(0);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const params: { take: number; modality?: string; state?: string } = {
-          take: 300,
-        };
+        const params: {
+          take: number;
+          skip?: number;
+          modality?: string;
+          state?: string;
+        } = { take: 200 };
         if (deviceModalityFilter !== "ALL")
           params.modality = deviceModalityFilter;
         if (deviceStateFilter !== "ALL") params.state = deviceStateFilter;
         const res = await deviceApi.list(params);
-        const list = listItems<DeviceDto>(res);
         if (cancelled) return;
+        if (!res.success) {
+          setDeviceListError(res.error?.message ?? t("w11Device.loadFailed"));
+          return;
+        }
+        const list = listItems<DeviceDto>(res);
+        setDeviceListError("");
         if (deviceModalityFilter === "ALL" && deviceStateFilter === "ALL") {
           setDeviceOptions(
             list
@@ -239,17 +249,18 @@ export default function DeviceOpsCenterPage() {
             enabled: d.status !== "SCRAPPED",
           })),
         );
-      } catch {
+      } catch (e) {
         if (!cancelled) {
-          setDeviceOptions([]);
-          setDeviceAccounts([]);
+          setDeviceListError(
+            (e as Error)?.message ?? t("w11Device.loadFailed"),
+          );
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [deviceModalityFilter, deviceStateFilter]);
+  }, [deviceModalityFilter, deviceStateFilter, deviceReloadTick]);
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [woStats, setWoStats] = useState<WorkOrderStats | null>(null);
@@ -1471,6 +1482,22 @@ export default function DeviceOpsCenterPage() {
           </Button>
         )}
       </Space>
+      {deviceListError && (
+        <Alert
+          type="warning"
+          showIcon
+          message={deviceListError}
+          style={{ marginBottom: "var(--space-3, 12px)" }}
+          action={
+            <Button
+              size="small"
+              onClick={() => setDeviceReloadTick((n) => n + 1)}
+            >
+              {t("w11Device.retry")}
+            </Button>
+          }
+        />
+      )}
       <DeviceManagement
         devices={deviceAccounts}
         onCreate={handleDeviceCreate}

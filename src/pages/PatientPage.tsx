@@ -45,7 +45,7 @@ import {
   FileSearch,
   Layers3,
 } from "lucide-react";
-import { initialPatients, initialRadiologyExams } from "../data/initialData";
+import { initialRadiologyExams } from "../data/initialData";
 import { patientApi } from "../services/api";
 import type {
   PatientImportRow,
@@ -55,6 +55,7 @@ import type {
 import type { Patient } from "../types";
 import { useRBAC } from "../hooks/useRBAC";
 import { useAuth } from "../hooks/useAuth";
+import { useServerPagedList } from "../hooks/useServerPagedList";
 import { PermissionGate } from "../components/common/PermissionGate";
 import { FieldGate } from "../components/auth/FieldGate";
 import {
@@ -450,7 +451,6 @@ export default function PatientPage() {
   }, [toast.show]);
 
   const [search, setSearch] = useState("");
-  const [apiSearch, setApiSearch] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>({
     gender: "全部",
@@ -462,11 +462,9 @@ export default function PatientPage() {
     modality: "全部",
     diagnosisCategory: "全部",
   });
-  const [currentPage, setCurrentPage] = useState(1);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [selectedPatientForEdit, setSelectedPatientForEdit] =
     useState<Patient | null>(null);
-  const [pageSize, setPageSize] = useState(20);
   const [pmiSearchQuery, setPmiSearchQuery] = useState("");
   const [pmiSearchResults, setPmiSearchResults] = useState<PMISearchResult[]>(
     [],
@@ -507,17 +505,58 @@ export default function PatientPage() {
     Partial<Record<keyof PatientFormData, string>>
   >({});
 
-  const [selectedPatientIds, setSelectedPatientIds] = useState<Set<string>>(
-    new Set(),
-  );
   const [showRegistrationWizard, setShowRegistrationWizard] = useState(false);
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const canReadPatients = checkAccess({
+    resource: { type: "patient" },
+    action: "read",
+    environment: { time: new Date(), location: user?.department },
+  });
+  const accessDenied = !canReadPatients;
   const [exams] = useState(initialRadiologyExams);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [accessDenied, setAccessDenied] = useState(false);
-  const [reloadTick, setReloadTick] = useState(0);
+  const {
+    items: patients,
+    total: patientTotal,
+    loading,
+    error: loadError,
+    page: currentPage,
+    setPage: setCurrentPage,
+    pageSize,
+    setPageSize,
+    setFilters: setPatientServerFilters,
+    reload: reloadPatients,
+  } = useServerPagedList<Patient, { name?: string; phone?: string }>({
+    fetcher: ({ page, pageSize: size, filters }) =>
+      patientApi.list({ page, pageSize: size, ...filters }),
+    initialFilters: {},
+    pageSize: 20,
+    enabled: canReadPatients,
+  });
+
+  const [selectedPatientMap, setSelectedPatientMap] = useState<
+    Map<string, Patient>
+  >(new Map());
+  const selectedPatientIds = useMemo(
+    () => new Set(selectedPatientMap.keys()),
+    [selectedPatientMap],
+  );
+  const selectedPatients = useMemo(
+    () => Array.from(selectedPatientMap.values()),
+    [selectedPatientMap],
+  );
+  const handlePatientSelectionChange = useCallback(
+    (ids: Set<string>) => {
+      setSelectedPatientMap((prev) => {
+        const next = new Map<string, Patient>();
+        ids.forEach((id) => {
+          const p = patients.find((x) => x.id === id) ?? prev.get(id);
+          if (p) next.set(id, p);
+        });
+        return next;
+      });
+    },
+    [patients],
+  );
 
   const [dismissedDuplicateIds, setDismissedDuplicateIds] = useState<
     Set<string>
@@ -564,7 +603,7 @@ export default function PatientPage() {
         const res = await patientApi.merge(removeId, keepId);
         if (!res.success)
           throw new Error(res.error?.message ?? t("patientPage.deleteFailed"));
-        setPatients((prev) => prev.filter((p) => p.id !== removeId));
+        reloadPatients();
         setToast({
           show: true,
           type: "success",
@@ -581,7 +620,7 @@ export default function PatientPage() {
         });
       }
     },
-    [],
+    [reloadPatients],
   );
 
   const handleV3DismissDuplicate = useCallback(
@@ -640,50 +679,11 @@ export default function PatientPage() {
   const pinyinSearched = usePinyinSearch(patients, search);
 
   useEffect(() => {
-    const timer = setTimeout(() => setApiSearch(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      setAccessDenied(false);
-      const canRead = checkAccess({
-        resource: { type: "patient" },
-        action: "read",
-        environment: { time: new Date(), location: user?.department },
-      });
-      if (!canRead) {
-        if (!cancelled) {
-          setAccessDenied(true);
-          setLoading(false);
-        }
-        return;
-      }
-      const term = apiSearch.trim();
-      const res = await patientApi.list(
-        term ? (/^\d+$/.test(term) ? { phone: term } : { name: term }) : {},
-      );
-      if (cancelled) return;
-      // [W4] api.getList 已归一化为 { items, total }
-      const list = res.data?.items ?? [];
-      if (res.success && Array.isArray(list)) {
-        setPatients(list as Patient[]);
-        setLoadError(null);
-      } else if (!term) {
-        setPatients(initialPatients as unknown as Patient[]);
-        setLoadError(t("patientPage.apiUnavailable"));
-      } else {
-        setPatients([]);
-        setLoadError(res.error?.message ?? null);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [checkAccess, user?.department, reloadTick, apiSearch]);
+    const term = search.trim();
+    setPatientServerFilters(
+      term ? (/^\d+$/.test(term) ? { phone: term } : { name: term }) : {},
+    );
+  }, [search, setPatientServerFilters]);
 
   // ============================================================
   // [v3.0.6.11-104 Wave 2B] 患者统计: overview + age-distribution (真实 API, 失败回退演示)
@@ -1073,7 +1073,7 @@ export default function PatientPage() {
         type: "success",
         message: t("patientPage.saveSuccess"),
       });
-      setReloadTick((v) => v + 1);
+      reloadPatients();
       setActiveTab("list");
       setSelectedPatientForEdit(null);
     } catch (err) {
@@ -1145,17 +1145,11 @@ export default function PatientPage() {
         type: "success",
         message: t("patientPage.deleteSuccess", { name: patient.name }),
       });
-      setPatients((prev) => prev.filter((p) => p.id !== patient.id));
       if (selectedPatient?.id === patient.id) {
         setSelectedPatient(null);
         setActiveTab("list");
       }
-      void (async () => {
-        const r = await patientApi.list({});
-        const list = r.data?.items ?? [];
-        if (r.success && Array.isArray(list) && list.length > 0)
-          setPatients(list as Patient[]);
-      })();
+      reloadPatients();
     } catch (e) {
       setToast({
         show: true,
@@ -1309,12 +1303,7 @@ export default function PatientPage() {
       });
     } finally {
       setImporting(false);
-      void (async () => {
-        const r = await patientApi.list({});
-        const list = r.data?.items ?? [];
-        if (r.success && Array.isArray(list) && list.length > 0)
-          setPatients(list as Patient[]);
-      })();
+      reloadPatients();
     }
   };
 
@@ -2888,7 +2877,7 @@ export default function PatientPage() {
       showHeader={false}
       loading={loading}
       error={loadError}
-      onRetry={() => setReloadTick((n) => n + 1)}
+      onRetry={() => reloadPatients()}
       testId="patient-page"
     >
       {accessDenied && (
@@ -2910,7 +2899,7 @@ export default function PatientPage() {
       {loadError && !loading && (
         <ErrorBanner
           message={loadError}
-          onRetry={() => setReloadTick((n) => n + 1)}
+          onRetry={() => reloadPatients()}
           retryLabel={t("w9.states.retry")}
         />
       )}
@@ -3077,7 +3066,7 @@ export default function PatientPage() {
           icon={<Users size={16} />}
           isActive={activeTab === "list"}
           onClick={() => setActiveTab("list")}
-          badge={filteredPatients.length}
+          badge={patientTotal}
         />
         <TabButton
           tabKey="detail"
@@ -3155,15 +3144,15 @@ export default function PatientPage() {
             pagination={{
               current: currentPage,
               pageSize,
-              total: filteredPatients.length,
+              total: patientTotal,
               onChange: setCurrentPage,
               onShowSizeChange: (_current, size) => {
                 setPageSize(size);
-                setCurrentPage(1);
               },
             }}
             selectedPatientIds={selectedPatientIds}
-            onSelectionChange={setSelectedPatientIds}
+            selectedPatients={selectedPatients}
+            onSelectionChange={handlePatientSelectionChange}
             onViewPatient={handleViewPatient}
             onEditPatient={handleEditPatient}
             onDeletePatient={handleDeletePatient}
@@ -3223,7 +3212,7 @@ export default function PatientPage() {
                 });
                 return;
               }
-              setReloadTick((v) => v + 1);
+              reloadPatients();
               setToast({
                 show: true,
                 type: "success",

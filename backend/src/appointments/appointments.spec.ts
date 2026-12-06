@@ -198,7 +198,17 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
     expect(examArgs.data.bodyPart).toBe("胸部");
     // [W5] 检查号改由 AccessionPolicy 生成: {模态}{年}{序列5}{校验位}
     expect(examArgs.data.accessionNumber).toMatch(/^CT\d{4}\d{5}\d$/);
+    expect(examArgs.data.isContrastExam).toBe(false);
     expect(exams.size).toBe(1);
+  });
+
+  it("create 增强预约: contrastAgent 写入 Exam.isContrastExam", async () => {
+    const { prisma, tx } = makePrisma();
+    const service = new AppointmentsService(prisma);
+    await withTenant("default", () =>
+      service.create(baseDto({ contrastAgent: true })),
+    );
+    expect(tx.exam.create.mock.calls[0][0].data.isContrastExam).toBe(true);
   });
 
   it("create 患者自动解析: patientId 无效时按姓名匹配已有患者", async () => {

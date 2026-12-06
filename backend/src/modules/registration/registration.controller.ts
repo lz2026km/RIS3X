@@ -7,79 +7,82 @@
  * - GET  /registration/:visitId/charge       缴费单
  * - POST /registration/:visitId/pay          缴费
  */
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common'
-import { Roles } from '../../common/decorators/roles.decorator'
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
-import { z } from 'zod'
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe'
-import { RegistrationService, type PrepItem } from './registration.service'
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { z } from "zod";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { RegistrationService, type PrepItem } from "./registration.service";
 
 const PrepItemSchema = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
   required: z.boolean().optional(),
   checked: z.boolean().optional(),
-})
+});
 
 const PrepConfirmSchema = z.object({
   items: z.array(PrepItemSchema).max(50).optional(),
   confirmedBy: z.string().optional(),
-})
+});
 
 const ConsentSchema = z.object({
   patientId: z.string().optional(),
+  examId: z.string().optional(),
   consentType: z.string().optional(),
   procedure: z.string().optional(),
   agreed: z.boolean().optional(),
   signedBy: z.string().optional(),
   witnessName: z.string().optional(),
-})
+});
 
 const PaySchema = z.object({
   amount: z.number().positive().optional(),
   method: z.string().optional(),
   operator: z.string().optional(),
-})
+});
 
-@ApiTags('registration')
+@ApiTags("registration")
 @ApiBearerAuth()
-@Roles('ADMIN', 'DIRECTOR', 'NURSE', 'TECHNICIAN', 'DOCTOR')
-@Controller('registration')
+@Roles("ADMIN", "DIRECTOR", "NURSE", "TECHNICIAN", "DOCTOR")
+@Controller("registration")
 export class RegistrationController {
   constructor(private readonly service: RegistrationService) {}
 
   // 静态路径先注册 (避免被 :visitId 参数路由影响)
-  @Get('scan')
-  scan(@Query('code') code: string, @Query('type') type?: string) {
-    return this.service.scan(code, type)
+  @Get("scan")
+  scan(@Query("code") code: string, @Query("type") type?: string) {
+    return this.service.scan(code, type);
   }
 
-  @Get(':visitId/charge')
-  getCharge(@Param('visitId') visitId: string) {
-    return this.service.getCharge(visitId)
+  @Get(":visitId/charge")
+  getCharge(@Param("visitId") visitId: string) {
+    return this.service.getCharge(visitId);
   }
 
-  @Post(':visitId/prep-confirm')
+  @Post(":visitId/prep-confirm")
   prepConfirm(
-    @Param('visitId') visitId: string,
-    @Body(new ZodValidationPipe(PrepConfirmSchema)) body: { items?: PrepItem[]; confirmedBy?: string },
+    @Param("visitId") visitId: string,
+    @Body(new ZodValidationPipe(PrepConfirmSchema))
+    body: { items?: PrepItem[]; confirmedBy?: string },
   ) {
-    return this.service.prepConfirm(visitId, body)
+    return this.service.prepConfirm(visitId, body);
   }
 
-  @Post(':visitId/consent')
+  @Post(":visitId/consent")
   consent(
-    @Param('visitId') visitId: string,
-    @Body(new ZodValidationPipe(ConsentSchema)) body: z.infer<typeof ConsentSchema>,
+    @Param("visitId") visitId: string,
+    @Body(new ZodValidationPipe(ConsentSchema))
+    body: z.infer<typeof ConsentSchema>,
   ) {
-    return this.service.recordConsent(visitId, body)
+    return this.service.recordConsent(visitId, body);
   }
 
-  @Post(':visitId/pay')
+  @Post(":visitId/pay")
   pay(
-    @Param('visitId') visitId: string,
+    @Param("visitId") visitId: string,
     @Body(new ZodValidationPipe(PaySchema)) body: z.infer<typeof PaySchema>,
   ) {
-    return this.service.pay(visitId, body)
+    return this.service.pay(visitId, body);
   }
 }

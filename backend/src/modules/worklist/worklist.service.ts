@@ -64,6 +64,15 @@ const QC_ALLOWED_FROM = [
 // 重拍登记 (QC_REJECT → IN_PROGRESS) 允许的源态
 const RETAKE_ALLOWED_FROM = ["QC_REJECT"];
 
+// [v3.0.6.17-3] 进入检查执行态前必须完成 Time-Out 的源态 (单条/批量/PATCH/拖拽统一门禁)
+const TIMEOUT_GATE_FROM = [
+  "ARRIVED",
+  "SCHEDULED",
+  "CONFIRMED",
+  "REGISTERED",
+  "CHECKED_IN",
+];
+
 // [v3.0.6.11-104 Wave 3D] 重拍审批状态 (门禁: 未审批不得流转 QC_REJECT → IN_PROGRESS)
 export const RETAKE_STATUSES = ["pending", "approved", "rejected"] as const;
 export type RetakeStatus = (typeof RETAKE_STATUSES)[number];
@@ -521,6 +530,16 @@ export class WorklistService {
     if (dto.state !== undefined) {
       // [v3.0.6.11-103 Wave 13] 流程质量门禁: PATCH state 走合法流转表, 非法跳转 (如 ARRIVED→COMPLETED 跳过 IN_PROGRESS) 拒绝
       this.assertExamTransition(exam.state, dto.state, id);
+      // [v3.0.6.17-3] Time-Out 门禁: PATCH 不能绕过检查前核对进入检查执行态 (与 start/batch-start 同一函数)
+      if (
+        dto.state === "IN_PROGRESS" &&
+        TIMEOUT_GATE_FROM.includes(exam.state)
+      ) {
+        this.assertTimeoutVerified(
+          exam as unknown as Record<string, unknown>,
+          id,
+        );
+      }
       // [v3.0.6.11-104 Wave 3D] 重拍审批门禁: QC_REJECT → IN_PROGRESS 必须已审批通过
       if (exam.state === "QC_REJECT" && dto.state === "IN_PROGRESS")
         this.assertRetakeApproved(
@@ -742,11 +761,7 @@ export class WorklistService {
     if (exam.state !== "ARRIVED")
       throw new BadRequestException(`Exam ${id} is not in ARRIVED state`);
     // [v3.0.6.11-104 Wave 3A P0] 检查前核对门禁: 未完成 Time-Out 不得开始检查 (临床安全闭环)
-    if (!(exam as { timeoutVerified?: boolean }).timeoutVerified) {
-      throw new BadRequestException(
-        `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
-      );
-    }
+    this.assertTimeoutVerified(exam as unknown as Record<string, unknown>, id);
     const result = this.prisma.exam.update({
       where: { id, tenantId: currentTenantId() },
       data: { state: "IN_PROGRESS" },
@@ -800,14 +815,6 @@ export class WorklistService {
     );
     if (age === null) return true;
     return age >= 12 && age <= 55;
-  }
-
-  /** 知情同意是否为必填 (增强/造影类检查需签署; 文本来自部位/检查号/模态) */
-  private requiresConsent(
-    exam: Record<string, unknown> | null | undefined,
-  ): boolean {
-    const text = `${exam?.bodyPart ?? ""} ${exam?.accessionNumber ?? ""} ${exam?.modality ?? ""}`;
-    return /增强|造影|对比剂|contrast/i.test(text);
   }
 
   /** 确定性 seed 回退 (DB 不可用/孤儿模式), 与前端工作列表形状对齐 */
@@ -918,28 +925,21 @@ export class WorklistService {
     return { exam: seed.exam, patient: seed.patient, fromDb: false };
   }
 
-  // [v3.0.6.16-9] 对比剂增强检查判定: modality/部位含增强或 exam 带对比剂标记
+  // [v3.0.6.17-3] 对比剂增强检查判定: 以结构化列 isContrastExam 为准, 兼容历史文本标记
   private isContrastExam(exam: Record<string, unknown> | null): boolean {
-    const modality = String(exam?.modality ?? "").toUpperCase();
-    const bodyPart = String(exam?.bodyPart ?? "");
-    const marker = `${modality} ${bodyPart}`;
-    return (
-      /增强|CONTRAST|CE\b/.test(marker) ||
-      Boolean(exam?.contrastUsed) ||
-      Boolean(exam?.contrast) ||
-      Boolean(exam?.contrastEnhanced)
-    );
+    if (exam?.isContrastExam === true) return true;
+    const marker = `${String(exam?.modality ?? "").toUpperCase()} ${String(exam?.bodyPart ?? "")}`;
+    return /增强|造影|对比剂|CONTRAST/.test(marker);
   }
 
   /** 组装核对清单 (患者身份双标识 / 部位 / 过敏 / 妊娠 / 隔离 / 同意 / 协议 / 植入物 / 肾功能) */
   private buildTimeoutChecklist(
     exam: Record<string, unknown> | null,
     patient: Record<string, unknown> | null,
-    stored: Record<string, unknown> | null,
   ): TimeoutChecklistResponse {
     const fertile = this.isFertileFemale(patient);
-    const consentRequired = this.requiresConsent(exam);
     const contrastExam = this.isContrastExam(exam);
+    const consentRequired = contrastExam;
     const isMr = String(exam?.modality ?? "").toUpperCase() === "MR";
     const patientEgfr =
       typeof patient?.egfr === "number" ? (patient.egfr as number) : null;
@@ -957,54 +957,64 @@ export class WorklistService {
     const pregnancyStatus =
       (patient?.pregnancyStatus as string | null) ?? "unknown";
     const isolationFlag = Boolean(patient?.isolationFlag);
-    const storedStatus =
-      (stored?.consentStatus as string | undefined) ?? undefined;
+    const rawConsentStatus = String(exam?.consentStatus ?? "")
+      .trim()
+      .toLowerCase();
+    const consentSigned = rawConsentStatus === "signed";
     const consentStatus: "signed" | "pending" | "not_required" =
-      !consentRequired
-        ? "not_required"
-        : storedStatus === "signed"
-          ? "signed"
-          : "pending";
+      !consentRequired ? "not_required" : consentSigned ? "signed" : "pending";
+    const pregnancyKnown =
+      pregnancyStatus.trim() !== "" &&
+      pregnancyStatus.trim().toLowerCase() !== "unknown";
+    const bodyPart = String(exam?.bodyPart ?? "").trim();
+    const identityPassed = Boolean(
+      String(patient?.name ?? "").trim() && (idCard || exam?.accessionNumber),
+    );
 
     const items: TimeoutCheckItem[] = [
       {
         key: "identity",
         required: true,
-        passed: false,
+        passed: identityPassed,
         detail: `${(patient?.name as string | null) ?? ""} · ${idCardMasked ?? identitySecondary ?? "--"}`,
       },
       {
         key: "bodyPart",
         required: true,
-        passed: false,
-        detail: (exam?.bodyPart as string | null) ?? null,
+        passed: bodyPart.length > 0,
+        detail: bodyPart || null,
       },
-      { key: "allergy", required: true, passed: false, detail: allergen },
+      {
+        key: "allergy",
+        required: true,
+        passed: Boolean(patient),
+        detail: allergen,
+      },
       {
         key: "pregnancy",
         required: fertile,
-        passed: !fertile,
+        passed: !fertile || pregnancyKnown,
         detail: pregnancyStatus,
       },
       {
         key: "isolation",
         required: true,
-        passed: false,
+        passed: Boolean(patient),
         detail: isolationFlag ? "isolated" : "normal",
       },
       {
         key: "consent",
         required: consentRequired,
-        passed: !consentRequired,
-        detail: consentStatus,
+        passed: !consentRequired || consentSigned,
+        detail: consentRequired
+          ? rawConsentStatus || "pending"
+          : "not_required",
       },
       {
         key: "protocol",
         required: contrastExam,
-        passed: !contrastExam,
-        detail: contrastExam
-          ? ((exam?.bodyPart as string | null) ?? null)
-          : null,
+        passed: !contrastExam || bodyPart.length > 0,
+        detail: contrastExam ? bodyPart || null : null,
       },
       {
         key: "implant",
@@ -1062,17 +1072,13 @@ export class WorklistService {
     const ctx = await this.loadTimeoutContext(id);
     if (ctx.fromDb && !ctx.exam)
       throw new NotFoundException(`Exam ${id} not found`);
-    return this.buildTimeoutChecklist(
-      ctx.exam,
-      ctx.patient,
-      this.examExtras.get(id) ?? null,
-    );
+    return this.buildTimeoutChecklist(ctx.exam, ctx.patient);
   }
 
   /**
    * POST /worklist/:id/timeout-verify
-   * 提交核对结果: 所有必填项必须为 true, 否则 400 TIMEOUT_CHECKLIST_INCOMPLETE;
-   * 全部通过才置 timeoutVerified=true 并落库 (新列未迁移时内存回退)。
+   * 提交核对结果: 必填项必须同时满足「服务端临床判定 passed」与「人工勾选 true」,
+   * 任一不满足返回 400 TIMEOUT_BLOCKED (blockedKeys + 每项原因); 全部通过才置 timeoutVerified=true。
    */
   async verifyTimeout(id: string, dto: TimeoutVerifyDto) {
     if (!dto?.verifiedBy || String(dto.verifiedBy).trim() === "") {
@@ -1081,19 +1087,28 @@ export class WorklistService {
     const ctx = await this.loadTimeoutContext(id);
     if (ctx.fromDb && !ctx.exam)
       throw new NotFoundException(`Exam ${id} not found`);
-    const built = this.buildTimeoutChecklist(
-      ctx.exam,
-      ctx.patient,
-      this.examExtras.get(id) ?? null,
-    );
+    const built = this.buildTimeoutChecklist(ctx.exam, ctx.patient);
     const responses = dto.checklist ?? {};
-    const missing = built.items
-      .filter((i) => i.required && responses[i.key] !== true)
-      .map((i) => i.key);
-    if (missing.length > 0) {
-      throw new BadRequestException(
-        `TIMEOUT_CHECKLIST_INCOMPLETE: 未通过的必填核对项: ${missing.join(", ")}`,
-      );
+    const blocked = built.items
+      .filter(
+        (i) => i.required && (i.passed !== true || responses[i.key] !== true),
+      )
+      .map((i) => ({
+        key: i.key,
+        passed: i.passed,
+        confirmed: responses[i.key] === true,
+        reason:
+          i.passed !== true
+            ? `临床数据未通过: ${i.detail ?? "缺少必要数据"}`
+            : "核对人未确认",
+      }));
+    if (blocked.length > 0) {
+      throw new BadRequestException({
+        code: "TIMEOUT_BLOCKED",
+        message: `TIMEOUT_BLOCKED: 未通过的必填核对项: ${blocked.map((b) => b.key).join(", ")}`,
+        blockedKeys: blocked.map((b) => b.key),
+        reasons: blocked,
+      });
     }
 
     const now = new Date();
@@ -1190,6 +1205,21 @@ export class WorklistService {
   }
 
   /**
+   * [v3.0.6.17-3] 检查前核对 (Time-Out) 统一门禁: 单条 start / 批量 start / PATCH state / 拖拽流转共用。
+   * timeoutVerified 只能由 verifyTimeout 在必填项临床数据全部通过后写入。
+   */
+  private assertTimeoutVerified(
+    exam: Record<string, unknown> | null | undefined,
+    id: string,
+  ): void {
+    if (!exam?.timeoutVerified) {
+      throw new BadRequestException(
+        `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
+      );
+    }
+  }
+
+  /**
    * [v3.0.6.11-103 Wave 13] 检查状态机门禁: 校验 from → to 是否在 EXAM_TRANSITIONS 合法流转表内。
    * 同态幂等放行 (PATCH 重复提交不报错); 非法跳转抛 400 并给出当前状态可去向列表。
    */
@@ -1260,12 +1290,13 @@ export class WorklistService {
         continue;
       }
       // [v3.0.6.11-104 Wave 3A P0] 检查前核对门禁: 未完成 Time-Out 不得开始检查 (与单条 start 一致)
-      if (action === "start" && !examRow?.timeoutVerified) {
-        failed.push({
-          id,
-          message: `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
-        });
-        continue;
+      if (action === "start") {
+        try {
+          this.assertTimeoutVerified(examRow, id);
+        } catch (err) {
+          failed.push({ id, message: (err as Error).message });
+          continue;
+        }
       }
       const data: any = { state: to };
       if (action === "checkin") data.startedAt = now;

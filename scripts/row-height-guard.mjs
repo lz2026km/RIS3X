@@ -26,6 +26,8 @@ const cellRules = ruleBody('\\.data-table \\.ant-table-tbody > tr > td(?!\\.)');
 const childRules = ruleBody('\\.data-table \\.ant-table-tbody > tr > td > \\*');
 const optOutMatch = css.match(/\.data-table \.ant-table-tbody > tr > td\.dt-wrap > \*,\s*\.data-table \.ant-table-tbody > tr > td\.dt-actions > \*\s*\{([^}]*)\}/);
 
+const expandedExempt = /\.data-table \.ant-table-expanded-row > td > \*\s*\{[^}]*max-height\s*:\s*none/.test(css);
+
 const hasCellHeight = cellRules.some((b) => /height\s*:\s*var\(--dt-row-height\)/.test(b));
 const hasChildCap = childRules.some((b) => /max-height\s*:\s*calc\(var\(--dt-row-height\)/.test(b));
 const hasOptOut = !!optOutMatch && /max-height\s*:\s*none/.test(optOutMatch[1]);
@@ -34,6 +36,7 @@ const checks = [
   ['cellHeight', hasCellHeight, 'td 必须使用 --dt-row-height 固定基准高度'],
   ['childMaxHeight', hasChildCap, 'td 直接子元素必须有 max-height 上限 (否则行被撑到 200px+)'],
   ['wrapOptOut', hasOptOut, 'dt-wrap / dt-actions 必须保留多行豁免'],
+  ['expandedRowExempt', expandedExempt, '展开行详情不能被行高上限裁切'],
 ];
 
 for (const [name, ok, hint] of checks) {

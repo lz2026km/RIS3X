@@ -133,6 +133,12 @@ const worklistStore: any[] = [
     referringPhysician: "李明",
     isUrgent: false,
     timeoutVerified: false,
+    consentStatus: "pending",
+    egfr: null,
+    implantHistory: null,
+    allergyHistory: "青霉素过敏",
+    pregnancyStatus: "negative",
+    isolationFlag: false,
     retakeStatus: null,
   },
   {
@@ -153,9 +159,11 @@ const worklistStore: any[] = [
     deviceName: "MR-01",
     referringPhysician: "赵敏",
     isUrgent: true,
-    timeoutVerified: true,
-    timeoutVerifiedBy: "李明",
-    timeoutVerifiedAt: "2026-09-21T08:55:00.000Z",
+    timeoutVerified: false,
+    consentStatus: "signed",
+    egfr: null,
+    implantHistory: "心脏起搏器 (MR 不兼容)",
+    pregnancyStatus: "negative",
     retakeStatus: null,
   },
   {
@@ -177,6 +185,8 @@ const worklistStore: any[] = [
     referringPhysician: "孙杰",
     isUrgent: false,
     timeoutVerified: true,
+    timeoutVerifiedBy: "赵敏",
+    timeoutVerifiedAt: "2026-09-21T07:20:00.000Z",
     retakeStatus: null,
   },
   {
@@ -198,6 +208,8 @@ const worklistStore: any[] = [
     referringPhysician: "李明",
     isUrgent: false,
     timeoutVerified: true,
+    timeoutVerifiedBy: "李明",
+    timeoutVerifiedAt: "2026-09-21T09:55:00.000Z",
     retakeStatus: "pending",
     retakeRequestedBy: "李明",
     retakeRequestedAt: "2026-09-21T10:20:00.000Z",
@@ -358,6 +370,165 @@ const criticalStore: any[] = [
 // 1) Worklist (overview / by-modality / technician-stats / timeline / notes /
 //    retake / timeout)
 // ═══════════════════════════════════════════════════════════════════════════
+
+// [W6] Time-Out 演示清单: 与后端 buildTimeoutChecklist 同口径 (passed/detail 由数据决定, 确定性)
+function hashString(text: string): number {
+  let hash = 0;
+  for (let i = 0; i < text.length; i++)
+    hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  return hash;
+}
+
+// [W6] 演示后端身份: 前端不再传核对人, 由"服务端"从本地会话取 (对齐 JWT 身份)
+function timeoutActorName(): string {
+  try {
+    if (typeof window !== "undefined") {
+      const raw = window.localStorage.getItem("ris_current_user");
+      if (raw) {
+        const user = JSON.parse(raw) as Record<string, unknown>;
+        const name = user.name ?? user.username ?? user.fullName;
+        if (typeof name === "string" && name.trim()) return name;
+      }
+    }
+  } catch {
+    /* 本地存储不可用时回退演示技师 */
+  }
+  return "王技师";
+}
+
+function buildTimeoutChecklist(w: Record<string, unknown>, id: string) {
+  const verified = w.timeoutVerified === true;
+  const modality = String(w.modality ?? "CT").toUpperCase();
+  const bodyPart = String(w.bodyPart ?? "");
+  const accession = String(w.accessionNumber ?? w.accessionNo ?? "");
+  const examItem = String(w.examItem ?? w.examItemName ?? "");
+  const marker = `${modality} ${bodyPart} ${accession} ${examItem}`;
+  const isMr = modality === "MR";
+  const hash = hashString(id);
+  // 确定性演示数据: 增强检查 + 少量演示检查覆盖 consent pending / egfr 缺失
+  const contrastExam =
+    w.isContrastExam === true ||
+    w.contrastUsed === true ||
+    /增强|造影|对比剂|CONTRAST/i.test(marker) ||
+    hash % 7 === 0;
+  const gender = String(w.gender ?? w.patientSex ?? "");
+  const age = Number(w.age ?? 0);
+  const fertile =
+    /女|FEMALE/i.test(gender) && (!age || (age >= 12 && age <= 55));
+  const consentStatus = !contrastExam
+    ? "not_required"
+    : verified || w.consentStatus === "signed"
+      ? "signed"
+      : "pending";
+  const egfr = typeof w.egfr === "number" ? w.egfr : verified ? 75 : null;
+  const implantHistory =
+    typeof w.implantHistory === "string" && w.implantHistory.trim()
+      ? w.implantHistory
+      : isMr && !verified
+        ? "心脏起搏器 (MR 不兼容)"
+        : null;
+  const allergyHistory =
+    typeof w.allergyHistory === "string" ? w.allergyHistory : null;
+  const pregnancyStatus =
+    typeof w.pregnancyStatus === "string"
+      ? w.pregnancyStatus
+      : fertile
+        ? "negative"
+        : "not_applicable";
+  const isolationFlag = w.isolationFlag === true;
+  const patientName = String(w.patientName ?? "未知患者");
+  const patientId = typeof w.patientId === "string" ? w.patientId : null;
+  const items = [
+    {
+      key: "identity",
+      required: true,
+      passed: Boolean(patientName) && Boolean(patientId || accession),
+      detail: `${patientName} · ${accession || patientId || "--"}`,
+    },
+    {
+      key: "bodyPart",
+      required: true,
+      passed: Boolean(bodyPart),
+      detail: bodyPart || null,
+    },
+    {
+      key: "allergy",
+      required: true,
+      passed: true,
+      detail: allergyHistory,
+    },
+    {
+      key: "pregnancy",
+      required: fertile,
+      passed: !fertile || pregnancyStatus !== "unknown",
+      detail: pregnancyStatus,
+    },
+    {
+      key: "isolation",
+      required: true,
+      passed: true,
+      detail: isolationFlag ? "isolated" : "normal",
+    },
+    {
+      key: "consent",
+      required: contrastExam,
+      passed: consentStatus !== "pending",
+      detail: consentStatus,
+    },
+    {
+      key: "protocol",
+      required: contrastExam,
+      passed: !contrastExam || verified,
+      detail: contrastExam ? bodyPart || null : null,
+    },
+    {
+      key: "implant",
+      required: isMr,
+      passed: !isMr || !implantHistory,
+      detail: isMr ? implantHistory : null,
+    },
+    {
+      key: "egfr",
+      required: contrastExam,
+      passed: !contrastExam || (egfr !== null && egfr >= 30),
+      detail: egfr === null ? null : `eGFR ${egfr} mL/min/1.73m²`,
+    },
+  ];
+  return {
+    examId: id,
+    verified,
+    verifiedBy:
+      typeof w.timeoutVerifiedBy === "string" ? w.timeoutVerifiedBy : null,
+    verifiedAt:
+      typeof w.timeoutVerifiedAt === "string" ? w.timeoutVerifiedAt : null,
+    patient: {
+      id: patientId,
+      name: patientName,
+      gender,
+      age: Number.isFinite(age) && age > 0 ? age : null,
+      identityPrimary: patientName,
+      identitySecondary: accession || null,
+      identitySecondaryType: "accession",
+      allergyHistory,
+      pregnancyStatus,
+      isolationFlag,
+      egfr,
+      implantHistory,
+    },
+    exam: {
+      id,
+      accessionNumber: accession || null,
+      modality,
+      bodyPart: bodyPart || null,
+    },
+    consent: { required: contrastExam, status: consentStatus },
+    items,
+    checklist:
+      (w.timeoutChecklist as Record<string, unknown> | null | undefined) ??
+      null,
+  };
+}
+
 const worklistHandlers = [
   http.get(`${API_BASE}/worklist/overview`, () => {
     const byStatus: Record<string, number> = {};
@@ -663,43 +834,7 @@ const worklistHandlers = [
   http.get(`${API_BASE}/worklist/:id/timeout-checklist`, ({ params }) => {
     const id = String(params.id);
     const w = readExamRecord(id) ?? worklistStore[0];
-    const verified = w.timeoutVerified === true;
-    return HttpResponse.json({
-      examId: id,
-      verified,
-      verifiedBy: w.timeoutVerifiedBy ?? null,
-      verifiedAt: w.timeoutVerifiedAt ?? null,
-      patient: {
-        id: w.patientId,
-        name: w.patientName,
-        gender: w.gender,
-        age: w.age,
-        identityPrimary: w.patientId,
-        identitySecondary: w.accessionNumber,
-        identitySecondaryType: "accession",
-        allergyHistory: null,
-        pregnancyStatus: "unknown",
-        isolationFlag: false,
-      },
-      exam: {
-        id,
-        accessionNumber: w.accessionNumber,
-        modality: w.modality,
-        bodyPart: w.bodyPart,
-      },
-      consent: { required: true, status: verified ? "signed" : "pending" },
-      items: [
-        { key: "identity", required: true, passed: verified, detail: null },
-        { key: "bodyPart", required: true, passed: verified, detail: null },
-        { key: "allergy", required: true, passed: verified, detail: null },
-        { key: "pregnancy", required: false, passed: true, detail: null },
-        { key: "isolation", required: false, passed: true, detail: null },
-        { key: "consent", required: true, passed: verified, detail: null },
-      ],
-      checklist: verified
-        ? { identity: true, bodyPart: true, allergy: true }
-        : null,
-    });
+    return HttpResponse.json(buildTimeoutChecklist(w, id));
   }),
 
   http.post(
@@ -710,7 +845,6 @@ const worklistHandlers = [
         string,
         unknown
       >;
-      const by = String(body.verifiedBy ?? "当前技师");
       const rec = readExamRecord(id);
       if (!rec)
         return HttpResponse.json(
@@ -720,19 +854,44 @@ const worklistHandlers = [
           },
           { status: 404 },
         );
+      const checklist = (body.checklist ?? {}) as Record<string, unknown>;
+      const built = buildTimeoutChecklist(rec, id);
+      const blockedKeys = built.items
+        .filter(
+          (item) =>
+            item.required &&
+            (item.passed !== true || checklist[item.key] !== true),
+        )
+        .map((item) => item.key);
+      if (blockedKeys.length > 0) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_BLOCKED",
+              message: `TIMEOUT_BLOCKED: 未通过的必填核对项: ${blockedKeys.join(", ")}`,
+              blockedKeys,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const by = timeoutActorName();
+      const at = nowIso();
       patchExamRecord(id, {
         timeoutVerified: true,
         timeoutVerifiedBy: by,
-        timeoutVerifiedAt: nowIso(),
-        timeoutChecklist: body.checklist ?? {},
+        timeoutVerifiedAt: at,
+        timeoutChecklist: checklist,
       });
       return HttpResponse.json({
+        success: true,
         ok: true,
         examId: id,
         timeoutVerified: true,
         timeoutVerifiedBy: by,
-        timeoutVerifiedAt: (rec.timeoutVerifiedAt as string) ?? nowIso(),
-        checklist: body.checklist ?? {},
+        timeoutVerifiedAt: at,
+        checklist,
       });
     },
   ),

@@ -249,21 +249,19 @@ describe("PatientService", () => {
 
   describe("exportCsv [W4-A]", () => {
     it("builds BOM-prefixed CSV with header and rows", async () => {
-      const findMany = jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: "P1",
-            name: "张,三",
-            gender: "MALE",
-            birthDate: null,
-            idCard: "110101199001011234",
-            phone: "13800138000",
-            type: "OUTPATIENT",
-            state: "registered",
-            createdAt: new Date("2026-01-01"),
-          },
-        ]);
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: "P1",
+          name: "张,三",
+          gender: "MALE",
+          birthDate: null,
+          idCard: "110101199001011234",
+          phone: "13800138000",
+          type: "OUTPATIENT",
+          state: "registered",
+          createdAt: new Date("2026-01-01"),
+        },
+      ]);
       const prisma = makePrisma({ patient: { findMany } });
       const service = new PatientService(prisma);
       const res = await service.exportCsv({});
@@ -280,6 +278,68 @@ describe("PatientService", () => {
           where: expect.objectContaining({ deletedAt: null }),
         }),
       );
+    });
+  });
+
+  describe("clinical profile (真实列优先)", () => {
+    const basePatient = {
+      id: "P1",
+      idCard: null,
+      allergyHistory: null,
+      pregnancyStatus: null,
+      isolationFlag: false,
+      egfr: null,
+      implantHistory: null,
+      weight: null,
+      updatedAt: new Date(0),
+    };
+
+    it("真实患者临床列全空时返回 unknown, 不做哈希伪造", async () => {
+      const prisma = makePrisma({
+        patient: { findFirst: jest.fn().mockResolvedValue(basePatient) },
+      });
+      const service = new PatientService(prisma);
+      const res = await service.getClinicalProfile("P1");
+      expect(res.source).toBe("unknown");
+      expect(res.patientId).toBe("P1");
+      expect(res.renalFunction.egfr).toBeUndefined();
+      expect(res.structuredAllergyCodes).toEqual([]);
+    });
+
+    it("优先返回 Patient 真实列", async () => {
+      const prisma = makePrisma({
+        patient: {
+          findFirst: jest.fn().mockResolvedValue({
+            ...basePatient,
+            idCard: "110101199001011234",
+            allergyHistory: "碘对比剂过敏",
+            pregnancyStatus: "pregnant",
+            isolationFlag: true,
+            egfr: 55,
+            implantHistory: "心脏起搏器",
+            weight: 70,
+          }),
+        },
+      });
+      const service = new PatientService(prisma);
+      const res = await service.getClinicalProfile("P1");
+      expect(res.source).toBe("db");
+      expect(res.pregnancyStatus).toBe("PREGNANT");
+      expect(res.renalFunction.egfr).toBe(55);
+      expect(res.isolationFlag).toBe("CONTACT");
+      expect(res.weightKg).toBe(70);
+      expect(res.structuredAllergyCodes[0]?.display).toBe("碘对比剂过敏");
+    });
+
+    it("不存在的演示患者 ID 才 seed 并标 source=seed", async () => {
+      const prisma = makePrisma({
+        patient: { findFirst: jest.fn().mockResolvedValue(null) },
+      });
+      const service = new PatientService(prisma);
+      const a = await service.getClinicalProfile("DEMO-1");
+      const b = await service.getClinicalProfile("DEMO-1");
+      expect(a.source).toBe("seed");
+      expect(a.empiId).toBe(b.empiId);
     });
   });
 });

@@ -689,6 +689,12 @@ export class AppointmentsService {
 
       // 4) 联动创建 Exam → 工作列表 (检查号走 accessionPolicy)
       const accessionNumber = this.nextAccession(dto.modality);
+      // [v3.0.6.17-3] 结构化增强检查标记: 对比剂/增强模态/显式请求 → Exam.isContrastExam (Time-Out 门禁读取)
+      const isContrastExam =
+        Boolean(dto.contrastAgent) ||
+        /增强|造影|对比剂|CONTRAST/i.test(
+          `${dto.modality} ${dto.bodyPart ?? ""}`,
+        );
       await tx.exam.create({
         data: {
           tenantId,
@@ -699,6 +705,7 @@ export class AppointmentsService {
           scheduledAt: startAt,
           deviceId,
           state: "SCHEDULED",
+          isContrastExam,
         },
       });
 

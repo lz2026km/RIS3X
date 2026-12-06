@@ -175,12 +175,13 @@ const STATUS_CONFIG: Record<
 // 设备类型
 const MODALITY_LIST = ["全部", "DR", "CT", "MR", "DSA", "乳腺钼靶"];
 const EXAM_MODALITY_TO_API: Record<string, string> = { 乳腺钼靶: "MG" };
-const toExamServerFilters = (status: string, modality: string) => ({
+const toExamServerFilters = (status: string, modality: string, page = 1) => ({
   state: status !== "全部" ? normalizeExamStatus(status) : undefined,
   modality:
     modality !== "全部"
       ? (EXAM_MODALITY_TO_API[modality] ?? modality)
       : undefined,
+  page,
   pageSize: 200,
 });
 
@@ -426,14 +427,27 @@ export default function ExamPage() {
       } catch {
         /* store handles its own error */
       }
-      const res = await examApi.list(
-        toExamServerFilters(filters.status, filters.modality),
-      );
-      if (cancelled) return;
-      // [W4] api.getList 已归一化为 { items, total }
-      const list = res.data?.items ?? [];
-      if (res.success && Array.isArray(list) && list.length > 0) {
-        setAllExams(list as unknown as typeof initialRadiologyExams);
+      const collected: unknown[] = [];
+      let serverTotal: number | undefined;
+      let anyOk = false;
+      for (let p = 1; p <= 10; p += 1) {
+        const res = await examApi.list(
+          toExamServerFilters(filters.status, filters.modality, p),
+        );
+        if (cancelled) return;
+        if (!res.success) break;
+        anyOk = true;
+        const list = res.data?.items ?? [];
+        collected.push(...list);
+        if (typeof res.data?.total === "number") serverTotal = res.data.total;
+        if (
+          list.length === 0 ||
+          (serverTotal !== undefined && collected.length >= serverTotal)
+        )
+          break;
+      }
+      if (anyOk) {
+        setAllExams(collected as unknown as typeof initialRadiologyExams);
         setLoadError(null);
       } else {
         setAllExams(initialRadiologyExams);
