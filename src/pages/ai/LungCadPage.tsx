@@ -36,6 +36,7 @@ import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
 import {
   DataTable,
+  EmptyState,
   PageContainer,
   StatCard,
   StatCardGrid,
@@ -73,7 +74,9 @@ const LungCadPage: React.FC = () => {
   const [radsOpen, setRadsOpen] = useState(false);
   const [radsTarget, setRadsTarget] = useState<LungCadResult | null>(null);
   const [radsLoading, setRadsLoading] = useState(false);
-  const [radsResult, setRadsResult] = useState<RadsScore | null>(null);
+  const [radsResult, setRadsResult] = useState<
+    (RadsScore & { simulated?: boolean; missing?: string[] }) | null
+  >(null);
   const [radsHistory, setRadsHistory] = useState<RadsHistoryEntry[]>([]);
   const [radsStats, setRadsStats] = useState<{
     total: number;
@@ -184,9 +187,9 @@ const LungCadPage: React.FC = () => {
       null,
     );
     radsForm.setFieldsValue({
-      noduleSizeMm: largest ? Math.round(largest.diameter) : 8,
+      noduleSizeMm: largest ? Math.round(largest.diameter) : undefined,
       spiculatedMargin: false,
-      solidComponent: largest ? largest.density === "solid" : true,
+      solidComponent: largest ? largest.density === "solid" : undefined,
     });
     setRadsOpen(true);
   };
@@ -198,7 +201,10 @@ const LungCadPage: React.FC = () => {
     setRadsLoading(true);
     try {
       const res = await radsApi.scoreLung(valid as Record<string, unknown>);
-      if (res.success && res.data) setRadsResult(res.data);
+      if (res.success && res.data)
+        setRadsResult(
+          res.data as RadsScore & { simulated?: boolean; missing?: string[] },
+        );
       else message.error(res.error?.message ?? t("aiRads.historyFail"));
     } catch (e) {
       message.error((e as Error)?.message ?? t("aiRads.historyFail"));
@@ -234,6 +240,7 @@ const LungCadPage: React.FC = () => {
       title: t("lungCad.colNoduleCount"),
       dataIndex: "noduleCount",
       key: "noduleCount",
+      render: (v?: number) => (typeof v === "number" ? v : "--"),
     },
     {
       title: t("lungCad.colOverallRisk"),
@@ -243,7 +250,7 @@ const LungCadPage: React.FC = () => {
         v ? (
           <Tag color={riskColor[v] ?? "default"}>{t(riskLabel[v] ?? v)}</Tag>
         ) : (
-          <span>-</span>
+          <span>--</span>
         ),
     },
     {
@@ -327,6 +334,20 @@ const LungCadPage: React.FC = () => {
           {t("lungCad.retrainModel")}
         </Button>
       </Space>
+      {results.some((r) => {
+        const ext = r as LungCadResult & {
+          simulated?: boolean;
+          missing?: string[];
+        };
+        return ext.simulated === true || (ext.missing?.length ?? 0) > 0;
+      }) && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+          message={t("demoDataUi.aiDemoResult")}
+        />
+      )}
       <StatCardGrid
         minWidth={200}
         gap={16}
@@ -432,53 +453,69 @@ const LungCadPage: React.FC = () => {
       >
         {selected && (
           <>
-            <DataTable
-              rowKey="id"
-              dataSource={nodulePagination.pageData}
-              scroll={{ x: "max-content" }}
-              pagination={nodulePagination.pagination}
-              columns={[
-                {
-                  title: t("lungCad.colLocation"),
-                  dataIndex: "sliceLocation",
-                  key: "sliceLocation",
-                  render: (
-                    _: unknown,
-                    n: {
-                      sliceLocation: number;
-                      x: number;
-                      y: number;
-                      z: number;
-                    },
-                  ) =>
-                    t("w9d.lungCad.sliceLocation", {
-                      slice: n.sliceLocation,
-                      x: n.x,
-                      y: n.y,
-                      z: n.z,
-                    }),
-                },
-                {
-                  title: t("lungCad.colDiameter"),
-                  dataIndex: "diameter",
-                  key: "diameter",
-                },
-                {
-                  title: t("lungCad.colDensity"),
-                  dataIndex: "density",
-                  key: "density",
-                },
-                {
-                  title: t("lungCad.colMalignancyRisk"),
-                  dataIndex: "malignancyRisk",
-                  key: "malignancyRisk",
-                  render: (v: number) => `${(v * 100).toFixed(0)}%`,
-                },
-              ]}
-            />
+            {(selected as LungCadResult & { simulated?: boolean }).simulated ===
+              true && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+                message={t("demoDataUi.aiDemoResult")}
+              />
+            )}
+            {(selected.nodules?.length ?? 0) === 0 ? (
+              <EmptyState description={t("demoDataUi.noFindings")} />
+            ) : (
+              <DataTable
+                rowKey="id"
+                dataSource={nodulePagination.pageData}
+                scroll={{ x: "max-content" }}
+                pagination={nodulePagination.pagination}
+                columns={[
+                  {
+                    title: t("lungCad.colLocation"),
+                    dataIndex: "sliceLocation",
+                    key: "sliceLocation",
+                    render: (
+                      _: unknown,
+                      n: {
+                        sliceLocation?: number;
+                        x?: number;
+                        y?: number;
+                        z?: number;
+                      },
+                    ) =>
+                      t("w9d.lungCad.sliceLocation", {
+                        slice: n.sliceLocation ?? "--",
+                        x: n.x ?? "--",
+                        y: n.y ?? "--",
+                        z: n.z ?? "--",
+                      }),
+                  },
+                  {
+                    title: t("lungCad.colDiameter"),
+                    dataIndex: "diameter",
+                    key: "diameter",
+                    render: (v?: number) => (typeof v === "number" ? v : "--"),
+                  },
+                  {
+                    title: t("lungCad.colDensity"),
+                    dataIndex: "density",
+                    key: "density",
+                    render: (v?: string) => v ?? "--",
+                  },
+                  {
+                    title: t("lungCad.colMalignancyRisk"),
+                    dataIndex: "malignancyRisk",
+                    key: "malignancyRisk",
+                    render: (v?: number) =>
+                      typeof v === "number" ? `${(v * 100).toFixed(0)}%` : "--",
+                  },
+                ]}
+              />
+            )}
             <Card size="small" style={{ marginTop: "var(--space-4, 16px)" }}>
               <Text strong>{t("lungCad.recommendationLabel")} </Text>
-              <Text>{selected.recommendation}</Text>
+              <Text>{selected.recommendation ?? "--"}</Text>
             </Card>
           </>
         )}
@@ -557,6 +594,22 @@ const LungCadPage: React.FC = () => {
                 </Form.Item>
               </Space>
             </Form>
+            {radsResult?.simulated && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+                message={t("demoDataUi.aiDemoResult")}
+              />
+            )}
+            {radsResult?.missing && radsResult.missing.length > 0 && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+                message={`${t("demoDataUi.missingFields")}: ${radsResult.missing.join(", ")}`}
+              />
+            )}
             <RadsScoring
               result={radsResult}
               history={radsHistory}

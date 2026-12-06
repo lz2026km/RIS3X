@@ -46,6 +46,8 @@ export const DentalAiOnnxPage: React.FC = () => {
   );
   const [result, setResult] = useState<DentalAiResult | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelStatus>("idle");
+  // [v3.0.6.17-7B] 模型不可用时只能运行明确标注的模拟推理, 不得宣告初始化成功
+  const [demoMode, setDemoMode] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileRef = useRef<File | null>(null);
 
@@ -64,7 +66,7 @@ export const DentalAiOnnxPage: React.FC = () => {
       } catch {
         /* wasm 配置失败不阻断, 由下方 try-catch 回退 */
       }
-      let sess: InferenceSession;
+      let sess: InferenceSession | null = null;
       try {
         const response = await fetch("/models/yolov8n-dental.onnx");
         if (!response.ok) throw new Error("Model file not found");
@@ -81,12 +83,16 @@ export const DentalAiOnnxPage: React.FC = () => {
         sess = await ort.InferenceSession.create(modelData);
       } catch {
         message.warning(t("dentalAiOnnx.modelNotFound"));
-        // Real fallback: instantiate a minimal InferenceSession-like via ort
-        // but if no model available, mark as null and use offline branch
-        sess = null as unknown as InferenceSession;
+      }
+      if (!sess) {
+        setSession(null);
+        setModelStatus("error");
+        setDemoMode(true);
+        return;
       }
       setSession(sess);
       setModelStatus("ready");
+      setDemoMode(false);
       message.success(t("dentalAiOnnx.initSuccess"));
     } catch (e) {
       const err = e as Error;
@@ -169,7 +175,7 @@ export const DentalAiOnnxPage: React.FC = () => {
   };
 
   const runInference = async () => {
-    if (modelStatus !== "ready") {
+    if (modelStatus !== "ready" && !demoMode) {
       message.warning(t("dentalAiOnnx.loadModelFirst"));
       return;
     }
@@ -188,20 +194,25 @@ export const DentalAiOnnxPage: React.FC = () => {
           (ortLib.InferenceSession as unknown as new (
             ...args: never[]
           ) => unknown);
+      const startedAt = performance.now();
       let detections: DentalDetection[];
       if (isRealSession && ortLib && session) {
         detections = await runRealInference(ortLib, session, tensor);
       } else {
         detections = await runOfflineInference();
       }
+      const inferenceTimeMs = Math.round(performance.now() - startedAt);
       setResult({
         detections,
-        inferenceTimeMs: Date.now(),
-        model: "YOLOv8n-dental-v1.3",
-        framework: "ONNX Runtime Web",
+        inferenceTimeMs,
+        model: isRealSession ? "YOLOv8n-dental-v1.3" : "--",
+        framework: isRealSession
+          ? "ONNX Runtime Web"
+          : t("demoDataUi.simulatedInference"),
         isRealInference: isRealSession,
       });
-      message.success(t("dentalAiOnnx.inferenceDone"));
+      if (isRealSession) message.success(t("dentalAiOnnx.inferenceDone"));
+      else message.warning(t("demoDataUi.simulatedResult"));
     } catch (e) {
       const err = e as Error;
       message.error(
@@ -261,7 +272,15 @@ export const DentalAiOnnxPage: React.FC = () => {
                 showIcon
               />
             )}
-            {modelStatus === "ready" && (
+            {modelStatus === "error" && demoMode && (
+              <Alert
+                type="warning"
+                title={t("demoDataUi.dentalModelUnavailable")}
+                style={{ marginTop: "var(--space-2, 8px)" }}
+                showIcon
+              />
+            )}
+            {(modelStatus === "ready" || demoMode) && (
               <>
                 <AntdUpload
                   accept="image/*"
@@ -325,14 +344,23 @@ export const DentalAiOnnxPage: React.FC = () => {
             {result ? (
               <div>
                 <Alert
-                  type="success"
-                  title={t("dentalAiOnnx.detected", {
-                    count: result.detections.length,
-                  })}
-                  description={t("dentalAiOnnx.frameworkModel", {
+                  type={result.isRealInference ? "success" : "warning"}
+                  title={
+                    <Space>
+                      {t("dentalAiOnnx.detected", {
+                        count: result.detections.length,
+                      })}
+                      {!result.isRealInference && (
+                        <Tag color="orange">
+                          {t("demoDataUi.simulatedInference")}
+                        </Tag>
+                      )}
+                    </Space>
+                  }
+                  description={`${t("dentalAiOnnx.frameworkModel", {
                     framework: result.framework,
                     model: result.model,
-                  })}
+                  })} · ${result.inferenceTimeMs}ms`}
                   style={{ marginBottom: "var(--space-3, 12px)" }}
                   showIcon
                 />

@@ -8,6 +8,7 @@ import {
   Spin,
   message as antdMessage,
   Select,
+  Tag,
   Typography,
   DatePicker,
 } from "antd";
@@ -43,6 +44,7 @@ import {
 } from "../services/api/screeningApi";
 import { t } from "../i18n/appI18n";
 import { uniqueId } from "../utils/uniqueId";
+import { seededInt, seededUnit } from "../utils/seededRandom";
 import { StatCard as CommonStatCard } from "../components/common/StatCard";
 import { DataTable } from "../components/common/DataTable";
 import { StatusTag } from "../components/common/StatusTag";
@@ -798,15 +800,18 @@ const CancerScreenPage = () => {
 
   const [tasks, setTasks] = useState(() =>
     Array.from({ length: 60 }, (_, i) => {
-      const status = taskStatuses[Math.floor(Math.random() * 4)]!;
+      const seed = `screening-task-${i + 1}`;
+      const status = taskStatuses[seededInt(`${seed}-status`, 0, 3)]!;
       const type = screenTypes[i % 4]!;
-      const target = 150 + Math.floor(Math.random() * 600);
+      const target = 150 + seededInt(`${seed}-target`, 0, 599);
       const completed =
         status === "已完成"
           ? target
           : status === "已终止"
-            ? Math.floor(target * Math.random() * 0.3)
-            : Math.floor(target * (0.1 + Math.random() * 0.85));
+            ? Math.floor(target * seededUnit(`${seed}-completed`) * 0.3)
+            : Math.floor(
+                target * (0.1 + seededUnit(`${seed}-completed`) * 0.85),
+              );
       const year = i < 30 ? 2025 : 2026;
       const month = 1 + (i % 11);
       const day = 10 + (i % 18);
@@ -872,7 +877,8 @@ const CancerScreenPage = () => {
   const assessments = useMemo(
     () =>
       Array.from({ length: 30 }, (_, i) => {
-        const totalScore = 5 + Math.floor(Math.random() * 45);
+        const seed = `screening-assess-${i + 1}`;
+        const totalScore = 5 + seededInt(`${seed}-score`, 0, 44);
         let risk: string;
         if (totalScore < 15) risk = "低危";
         else if (totalScore < 25) risk = "中危";
@@ -885,7 +891,7 @@ const CancerScreenPage = () => {
           id: i + 1,
           date: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
           name: names[i],
-          age: 35 + Math.floor(Math.random() * 40),
+          age: 35 + seededInt(`${seed}-age`, 0, 39),
           totalScore,
           risk,
           doctor: `李${["敏", "娜", "霞", "琳", "燕", "芳", "娟", "玲", "婷", "颖"][i % 10]}医生`,
@@ -1055,6 +1061,7 @@ const CancerScreenPage = () => {
   const detections = useMemo(
     () =>
       Array.from({ length: 25 }, (_, i) => {
+        const seed = `screening-detection-${i + 1}`;
         const year = i < 12 ? 2025 : 2026;
         const month = 1 + (i % 11);
         const day = 5 + (i % 20);
@@ -1070,13 +1077,13 @@ const CancerScreenPage = () => {
           id: i + 1,
           date: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
           name: patientNames[i],
-          age: 30 + Math.floor(Math.random() * 45),
+          age: 30 + seededInt(`${seed}-age`, 0, 44),
           gender: i % 2 === 0 ? "男" : "女",
           lesionType: type,
           location: locations[i % locations.length],
-          rads: rList[Math.floor(Math.random() * rList.length)]!,
+          rads: rList[seededInt(`${seed}-rads`, 0, rList.length - 1)]!,
           treatment: treatments[i % treatments.length]!,
-          followUp: followUpStatuses[Math.floor(Math.random() * 4)]!,
+          followUp: followUpStatuses[seededInt(`${seed}-followup`, 0, 3)]!,
         };
       }),
     [],
@@ -1667,6 +1674,7 @@ const CancerScreenPage = () => {
           <div style={s.sectionTitle}>
             <Target size={16} color={severityColor("critical")} />
             {t("cancerScreen.tabTaskManage")}
+            <Tag color="orange">{t("demoDataUi.demoData")}</Tag>
           </div>
           <div style={s.taskToolbar}>
             <input
@@ -1974,7 +1982,8 @@ const CancerScreenPage = () => {
                   marginBottom: "var(--space-3, 12px)",
                 }}
               >
-                {t("cancerScreen.historyAssess", { count: assessments.length })}
+                {t("cancerScreen.historyAssess", { count: assessments.length })}{" "}
+                <Tag color="orange">{t("demoDataUi.demoData")}</Tag>
               </div>
               <div style={s.scrollBox}>
                 {assessments.length === 0 ? (
@@ -2052,6 +2061,7 @@ const CancerScreenPage = () => {
           <div style={s.sectionTitle}>
             <Microscope size={16} color={severityColor("critical")} />
             {t("cancerScreen.detectionTrack")}
+            <Tag color="orange">{t("demoDataUi.demoData")}</Tag>
           </div>
           {detections.length === 0 ? (
             <div style={s.emptyState}>
