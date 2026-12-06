@@ -16,7 +16,7 @@ import {
 import { t } from "../i18n/appI18n";
 import { DataTable } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
-import { Typography } from "antd";
+import { Typography, message } from "antd";
 import { LoadingBanner, ErrorBanner, AppEmpty } from "../components/feedback";
 import {
   orthoSpecialtyApi,
@@ -118,6 +118,7 @@ const OrthoSpecialtyPage = () => {
     klGrade: "II",
   });
   const [studies, setStudies] = useState<OrthoStudy[]>(mockStudies);
+  const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -163,26 +164,33 @@ const OrthoSpecialtyPage = () => {
     ["III", "IV"].includes(r.klGrade),
   ).length;
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!newStudy.name.trim()) return;
-    const kl = newStudy.klGrade as "0" | "I" | "II" | "III" | "IV";
-    setStudies((prev) => [
-      ...prev,
-      {
-        id: `OX${String(prev.length + 1).padStart(3, "0")}`,
+    setCreating(true);
+    try {
+      const res = await orthoSpecialtyApi.createStudy({
         name: newStudy.name.trim(),
-        age: 50,
-        gender: "M",
         joint: newStudy.joint,
         modality: newStudy.modality,
-        klGrade: kl,
-        oaScore: { "0": 0, I: 2, II: 4.2, III: 7.5, IV: 9.1 }[kl],
-        fracture: false,
-        date: new Date().toISOString().slice(0, 10),
-      },
-    ]);
-    setShowCreateModal(false);
-    setNewStudy({ name: "", joint: "knee", modality: "XR", klGrade: "II" });
+        klGrade: newStudy.klGrade,
+      });
+      if (!res.success || !res.data) {
+        message.error(res.error?.message ?? t("stage8b.ortho.createFailed"));
+        return;
+      }
+      message.success(
+        t("stage8b.ortho.createSuccess", { name: res.data.name }),
+      );
+      setShowCreateModal(false);
+      setNewStudy({ name: "", joint: "knee", modality: "XR", klGrade: "II" });
+      setReloadTick((n) => n + 1);
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("stage8b.ortho.createFailed"),
+      );
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
@@ -475,14 +483,16 @@ const OrthoSpecialtyPage = () => {
                   {t("ortho.cancel")}
                 </button>
                 <button
-                  onClick={handleCreate}
+                  onClick={() => void handleCreate()}
+                  disabled={creating}
                   style={{
                     padding: "8px 20px",
                     background: "#9333ea",
                     color: "#fff",
                     border: "none",
                     borderRadius: 8,
-                    cursor: "pointer",
+                    cursor: creating ? "not-allowed" : "pointer",
+                    opacity: creating ? 0.6 : 1,
                     fontSize: 12,
                     fontWeight: 600,
                     display: "flex",
@@ -491,7 +501,9 @@ const OrthoSpecialtyPage = () => {
                   }}
                 >
                   <Plus size={14} />
-                  {t("ortho.createAnalysis")}
+                  {creating
+                    ? t("stage8b.ortho.creating")
+                    : t("ortho.createAnalysis")}
                 </button>
               </div>
             </div>

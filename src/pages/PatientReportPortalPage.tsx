@@ -4,7 +4,7 @@
 // ============================================================
 
 import React, { useState, useEffect } from "react";
-import { message, Modal, Rate, Input, Typography } from "antd";
+import { message, Modal, Rate, Input, Typography, Button, Alert } from "antd";
 import {
   Smartphone,
   Download,
@@ -19,7 +19,6 @@ import {
   PATIENT_REPORT_ACCESS,
   type PatientReportAccess,
 } from "../data/deliveryExportSignatureMock";
-import ShareDialog from "../components/portal/ShareDialog";
 import QrShareButton from "../components/portal/QrShareButton";
 import { DataTable } from "../components/common/DataTable";
 import { StatusTag } from "../components/common/StatusTag";
@@ -46,7 +45,13 @@ export default function PatientReportPortalPage() {
   const [selectedAccessId, setSelectedAccessId] = useState<string | null>(
     "pa-001",
   );
-  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLink, setShareLink] = useState<{
+    url: string;
+    password?: string;
+  } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareCreating, setShareCreating] = useState(false);
 
   // [G005 Wave1B] 宣教材料卡 (listEducation/getEducation) + 报告详情 (getReport)
   const [educationItems, setEducationItems] = useState<any[]>([]);
@@ -252,6 +257,51 @@ export default function PatientReportPortalPage() {
 
   const selectedAccess = access.find((a) => a.id === selectedAccessId);
 
+  const handleCreateShare = async () => {
+    if (!selectedAccess) return;
+    setShareCreating(true);
+    setShareError(null);
+    setShareLink(null);
+    try {
+      const res = await shareApi.create({
+        studyId: selectedAccess.reportId,
+        patientName: selectedAccess.patientName,
+        toDept: "patient-portal",
+        protocol: "wado",
+        expiresAt: selectedAccess.expiresAt || undefined,
+      });
+      if (!res.success || !res.data) {
+        setShareError(
+          res.error?.message ?? t("stage8b.portal.shareCreateFailed"),
+        );
+        return;
+      }
+      let url = res.data.url;
+      let password = res.data.password;
+      if (!url) {
+        const linkRes = await shareApi.copyLink(res.data.id);
+        if (!linkRes.success || !linkRes.data?.url) {
+          setShareError(
+            linkRes.error?.message ?? t("stage8b.portal.shareNoUrl"),
+          );
+          return;
+        }
+        url = linkRes.data.url;
+        password = linkRes.data.password;
+      }
+      setShareLink({
+        url: url.startsWith("http") ? url : `${window.location.origin}${url}`,
+        password,
+      });
+    } catch (e) {
+      setShareError(
+        e instanceof Error ? e.message : t("stage8b.portal.shareCreateFailed"),
+      );
+    } finally {
+      setShareCreating(false);
+    }
+  };
+
   const accessColumns: ColumnsType<PatientReportAccess> = [
     {
       title: t("patientPortal.patient"),
@@ -368,7 +418,7 @@ export default function PatientReportPortalPage() {
         </div>
         <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
           <QrShareButton
-            shortUrl="https://r.hospital.cn/portal"
+            shortUrl={`${window.location.origin}/patient-report-portal`}
             label={t("patientPortal.patientEntry")}
           />
           <button
@@ -389,7 +439,12 @@ export default function PatientReportPortalPage() {
             <MessageSquarePlus size={14} /> {t("patientPortal.serviceFeedback")}
           </button>
           <button
-            onClick={() => setShowShareDialog(true)}
+            onClick={() => {
+              setShareOpen(true);
+              setShareError(null);
+              setShareLink(null);
+            }}
+            disabled={!selectedAccess}
             style={{
               padding: "6px 12px",
               border: "1px solid #7c3aed",
@@ -397,7 +452,8 @@ export default function PatientReportPortalPage() {
               background: "#8b5cf622",
               color: "#6d28d9",
               fontSize: 12,
-              cursor: "pointer",
+              cursor: selectedAccess ? "pointer" : "not-allowed",
+              opacity: selectedAccess ? 1 : 0.5,
               display: "flex",
               alignItems: "center",
               gap: "var(--space-1, 4px)",
@@ -891,24 +947,68 @@ export default function PatientReportPortalPage() {
         </div>
       )}
 
-      <ShareDialog
-        open={showShareDialog}
-        onClose={() => setShowShareDialog(false)}
-        patientId={selectedAccess?.reportId ?? "p-000"}
-        patientName={selectedAccess?.patientName ?? t("patientPortal.patient")}
-        doctorId="dr-001"
-        doctorName="张医师"
-        resourceIds={selectedAccess ? [selectedAccess.id] : []}
-        resourceSummary={`${selectedAccess?.patientName ?? ""} 检查报告`}
-        onCreated={async (url) => {
-          try {
-            await navigator.clipboard.writeText(url);
-            message.success(t("patientPortal.shareCopied"));
-          } catch {
-            message.success(t("patientPortal.shareGeneratedUrl", { url }));
-          }
-        }}
-      />
+      <Modal
+        title={t("patientPortal.shareLink")}
+        open={shareOpen}
+        onCancel={() => setShareOpen(false)}
+        footer={null}
+        width={480}
+      >
+        {!selectedAccess ? (
+          <Alert
+            type="warning"
+            showIcon
+            message={t("stage8b.portal.shareSelectReport")}
+          />
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-3, 12px)",
+            }}
+          >
+            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+              {t("stage8b.portal.shareSummary", {
+                name: selectedAccess.patientName,
+                id: selectedAccess.reportId,
+              })}
+            </div>
+            {shareLink ? (
+              <>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>
+                  {t("stage8b.portal.shareLinkReady")}
+                </div>
+                <Typography.Paragraph
+                  copyable={{
+                    text: shareLink.password
+                      ? `${shareLink.url}  ${t("stage8b.portal.password")}: ${shareLink.password}`
+                      : shareLink.url,
+                  }}
+                  style={{ marginBottom: 0, wordBreak: "break-all" }}
+                >
+                  {shareLink.url}
+                </Typography.Paragraph>
+                {shareLink.password && (
+                  <div style={{ fontSize: 12 }}>
+                    {t("stage8b.portal.password")}:{" "}
+                    <code>{shareLink.password}</code>
+                  </div>
+                )}
+              </>
+            ) : (
+              <Button
+                type="primary"
+                loading={shareCreating}
+                onClick={() => void handleCreateShare()}
+              >
+                {t("stage8b.portal.generateShare")}
+              </Button>
+            )}
+            {shareError && <Alert type="error" showIcon message={shareError} />}
+          </div>
+        )}
+      </Modal>
 
       {/* [G005 Wave1B] 宣教材料详情 Modal (getEducation) */}
       <Modal
@@ -1358,33 +1458,44 @@ const PhoneMockup: React.FC<{
   };
 
   const handleShare = async () => {
-    const fallback = `https://r.hospital.cn/portal/${access.accessToken}`;
     try {
       const res = await shareApi.create({
         studyId: access.reportId,
         patientName: access.patientName,
         toDept: "patient-portal",
         protocol: "wado",
-        expiresAt: access.expiresAt,
+        expiresAt: access.expiresAt || undefined,
       });
-      if (res.success && res.data?.url) {
-        const url = res.data.url.startsWith("http") ? res.data.url : fallback;
-        try {
-          await navigator.clipboard.writeText(url);
-          message.success(t("patientPortal.shareCopied"));
-        } catch {
-          message.success(`${t("patientPortal.shareGenerated")}: ${url}`);
-        }
+      if (!res.success || !res.data) {
+        message.error(
+          res.error?.message ?? t("stage8b.portal.shareCreateFailed"),
+        );
         return;
       }
+      let url = res.data.url;
+      if (!url) {
+        const linkRes = await shareApi.copyLink(res.data.id);
+        if (!linkRes.success || !linkRes.data?.url) {
+          message.error(
+            linkRes.error?.message ?? t("stage8b.portal.shareNoUrl"),
+          );
+          return;
+        }
+        url = linkRes.data.url;
+      }
+      const fullUrl = url.startsWith("http")
+        ? url
+        : `${window.location.origin}${url}`;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        message.success(t("patientPortal.shareCopied"));
+      } catch {
+        message.info(`${t("patientPortal.shareGenerated")}: ${fullUrl}`);
+      }
     } catch (e) {
-      console.warn("[Portal] shareApi.create failed, fallback:", e);
-    }
-    try {
-      await navigator.clipboard.writeText(fallback);
-      message.success(t("patientPortal.shareCopied"));
-    } catch {
-      message.success(`${t("patientPortal.shareGenerated")}: ${fallback}`);
+      message.error(
+        e instanceof Error ? e.message : t("stage8b.portal.shareCreateFailed"),
+      );
     }
   };
 

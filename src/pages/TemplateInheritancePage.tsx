@@ -345,78 +345,30 @@ export default function TemplateInheritancePage() {
     setExpandedIds(next);
   };
 
-  // 克隆节点: API 源 → POST /templates/:id/clone 真实创建; 演示源 → 本地克隆
+  // [v3.0.6.18-8B] 克隆节点: 后端仅有 POST /templates/:id/clone (无继承创建端点), 成功后刷新真实列表
   const cloneNode = async (id: string) => {
-    const src = nodes.find((n) => n.id === id);
-    if (!src) return;
-    if (source === "api") {
-      try {
-        const res = await templatesApi.clone(id);
-        const created: TemplateNode = {
-          ...src,
-          id: res.data?.id || `tpl-clone-${Date.now()}`,
-          name: res.data?.name || `${src.name}（克隆）`,
-          version: res.data ? `v${(res.data as any)?.version ?? 1}.0` : "v1.0",
-          childIds: [],
-          parentId: id,
-          createdBy: res.data?.createdById || t("tinh.currentDoctor"),
-          createdAt:
-            String(res.data?.createdAt || "").slice(0, 10) ||
-            new Date().toISOString().slice(0, 10),
-          usageCount: 0,
-          status: "draft",
-          type: "child",
-        };
-        setNodes((prev) =>
-          prev.map((n) =>
-            n.id === id ? { ...n, childIds: [...n.childIds, created.id] } : n,
-          ),
-        );
-        setNodes((prev) => [created, ...prev]);
-        setSelectedId(created.id);
-        if (!expandedIds.has(id)) setExpandedIds(new Set([...expandedIds, id]));
-        message.success(
-          `已通过 templatesApi 克隆为新模板：${created.name} (ID: ${created.id})`,
-        );
-        return;
-      } catch (e) {
-        message.error(
-          "克隆失败: " + (e instanceof Error ? e.message : "未知错误"),
-        );
+    if (source !== "api") {
+      message.error(t("stage8b.tinh.cloneRequiresApi"));
+      return;
+    }
+    try {
+      const res = await templatesApi.clone(id);
+      if (!res.success || !res.data) {
+        message.error(res.error?.message ?? t("stage8b.tinh.cloneFailed"));
         return;
       }
+      const createdId = res.data.id;
+      message.success(t("stage8b.tinh.cloneSuccess", { name: res.data.name }));
+      await loadTemplates();
+      setSelectedId(createdId);
+      setExpandedIds((prev) => new Set([...prev, id]));
+    } catch (e) {
+      message.error(
+        `${t("stage8b.tinh.cloneFailed")}: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
     }
-    const newNode: TemplateNode = {
-      ...src,
-      id: `tpl-clone-${Date.now()}`,
-      name: `${src.name}（克隆）`,
-      version: "v1.0",
-      childIds: [],
-      parentId: src.id,
-      createdBy: t("tinh.currentDoctor"),
-      createdAt: new Date().toISOString().slice(0, 10),
-      usageCount: 0,
-      status: "draft",
-      type: "child",
-    };
-    setNodes([...nodes, newNode]);
-    setNodes((prev) =>
-      prev.map((n) =>
-        n.id === id ? { ...n, childIds: [...n.childIds, newNode.id] } : n,
-      ),
-    );
-    setSelectedId(newNode.id);
-    if (!expandedIds.has(id)) {
-      setExpandedIds(new Set([...expandedIds, id]));
-    }
-    message.success(
-      `已克隆为新模板：${newNode.name} (ID: ${newNode.id})，可在模板设计器中编辑。`,
-    );
-  };
-
-  // 继承
-  const inheritNode = (id: string) => {
-    cloneNode(id); // 同样实现
   };
 
   // 树视图渲染
@@ -995,24 +947,15 @@ export default function TemplateInheritancePage() {
                   >
                     <Copy size={11} /> {t("tinh.clone")}
                   </button>
-                  <button
-                    onClick={() => void inheritNode(selectedNode.id)}
+                  <span
                     style={{
-                      padding: "5px 10px",
-                      border: "none",
-                      borderRadius: 4,
-                      background: "#7c3aed",
-                      color: "#fff",
                       fontSize: 12,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "var(--space-1, 4px)",
+                      color: "var(--text-secondary)",
+                      alignSelf: "center",
                     }}
                   >
-                    <GitFork size={11} /> {t("tinh.inherit")}
-                  </button>
+                    {t("stage8b.tinh.cloneOnlyHint")}
+                  </span>
                   <button
                     onClick={() => setPreviewNode(selectedNode)}
                     style={{
