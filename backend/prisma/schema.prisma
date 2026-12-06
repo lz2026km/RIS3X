@@ -262,6 +262,7 @@ model Exam {
   device          Device?   @relation(fields: [deviceId], references: [id])
   reports         Report[]
   criticalValues  CriticalValue[]
+  appointments    Appointment[]
   createdAt       DateTime  @default(now()) @map("created_at")
 
   @@index([patientId, modality])
@@ -483,28 +484,94 @@ model CriticalValue {
 }
 
 model Appointment {
-  id          String              @id @default(cuid())
-  tenantId    String              @map("tenant_id")
-  patientId   String              @map("patient_id")
-  deviceId    String?             @map("device_id")
-  modality    String
-  patientName String              @default("") @map("patient_name")
-  bodyPart    String?             @map("body_part")
-  scheduledAt DateTime            @map("scheduled_at")
-  endAt       DateTime?           @map("end_at")
-  priority    AppointmentPriority @default(ROUTINE)
-  createdById String?             @map("created_by_id")
-  state       AppointmentState    @default(SCHEDULED)
-  version     Int                 @default(0)
-  patient     Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  device      Device?             @relation(fields: [deviceId], references: [id])
-  createdAt   DateTime            @default(now()) @map("created_at")
+  id                String              @id @default(cuid())
+  tenantId          String              @map("tenant_id")
+  patientId         String              @map("patient_id")
+  deviceId          String?             @map("device_id")
+  examId            String?             @map("exam_id")
+  modality          String
+  patientName       String              @default("") @map("patient_name")
+  bodyPart          String?             @map("body_part")
+  scheduledAt       DateTime            @map("scheduled_at")
+  endAt             DateTime?           @map("end_at")
+  priority          AppointmentPriority @default(ROUTINE)
+  createdById       String?             @map("created_by_id")
+  state             AppointmentState    @default(SCHEDULED)
+  roomId            String?             @map("room_id")
+  technicianId      String?             @map("technician_id")
+  rescheduledFromId String?             @map("rescheduled_from_id")
+  cancelReason      String?             @map("cancel_reason")
+  cancelledAt       DateTime?           @map("cancelled_at")
+  cancelledBy       String?             @map("cancelled_by")
+  noShowAt          DateTime?           @map("no_show_at")
+  noShowFromState   String?             @map("no_show_from_state")
+  greenChannel      Boolean             @default(false) @map("green_channel")
+  version           Int                 @default(0)
+  patient           Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  device            Device?             @relation(fields: [deviceId], references: [id])
+  exam              Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  createdAt         DateTime            @default(now()) @map("created_at")
 
   @@index([patientId])
   @@index([scheduledAt, state])
   @@index([deviceId, scheduledAt])
   @@index([tenantId])
+  @@index([tenantId, state])
+  @@index([examId])
   @@map("appointments")
+}
+
+model AppointmentRule {
+  id                   String   @id @default(cuid())
+  tenantId             String   @map("tenant_id")
+  deviceId             String   @map("device_id")
+  deviceName           String   @default("") @map("device_name")
+  modality             String
+  maxDailyAppointments Int      @default(60) @map("max_daily_appointments")
+  maxPerTimeSlot       Int      @default(4) @map("max_per_time_slot")
+  minAdvanceDays       Int      @default(0) @map("min_advance_days")
+  maxAdvanceDays       Int      @default(30) @map("max_advance_days")
+  noShowPenalty        Int      @default(3) @map("no_show_penalty")
+  enabled              Boolean  @default(true)
+  openTime             String   @default("08:00") @map("open_time")
+  closeTime            String   @default("18:00") @map("close_time")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, deviceId])
+  @@index([tenantId, modality])
+  @@map("appointment_rules")
+}
+
+model AppointmentReminderPlan {
+  id            String    @id @default(cuid())
+  tenantId      String    @map("tenant_id")
+  appointmentId String?   @map("appointment_id")
+  patientName   String    @map("patient_name")
+  phone         String    @default("")
+  channel       String
+  scheduledAt   DateTime  @map("scheduled_at")
+  status        String    @default("PENDING")
+  template      String    @default("")
+  message       String    @default("")
+  sentAt        DateTime? @map("sent_at")
+  failureReason String?   @map("failure_reason")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([tenantId, status, scheduledAt])
+  @@map("appointment_reminder_plans")
+}
+
+model AccessionCounter {
+  tenantId  String   @map("tenant_id")
+  modality  String
+  year      Int
+  lastSeq   Int      @default(0) @map("last_seq")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@id([tenantId, modality, year])
+  @@map("accession_counters")
 }
 
 model RadsTemplate {

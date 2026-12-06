@@ -240,8 +240,17 @@ describe("AppointmentsService", () => {
         ...mockAppointment,
         state: "CANCELLED",
       });
+      mockPrismaService.$transaction.mockImplementation((cb: any) => cb(tx));
       const result = await svc.cancel("a1");
       expect(result.state).toBe("CANCELLED");
+      expect(tx.appointment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "CANCELLED",
+            cancelledAt: expect.any(Date),
+          }),
+        }),
+      );
     });
 
     it("rejects cancelling a terminal (COMPLETED) appointment", async () => {
@@ -251,6 +260,7 @@ describe("AppointmentsService", () => {
         ...mockAppointment,
         state: "COMPLETED",
       });
+      mockPrismaService.$transaction.mockImplementation((cb: any) => cb(tx));
       await expect(svc.cancel("a1")).rejects.toThrow(BadRequestException);
       expect(tx.appointment.update).not.toHaveBeenCalled();
     });
@@ -259,6 +269,7 @@ describe("AppointmentsService", () => {
       const tx = createTxMock();
       mockPrismaService.appointment = tx.appointment;
       tx.appointment.findFirst.mockResolvedValue(null);
+      mockPrismaService.$transaction.mockImplementation((cb: any) => cb(tx));
       await expect(svc.cancel("a1")).rejects.toThrow(NotFoundException);
     });
   });

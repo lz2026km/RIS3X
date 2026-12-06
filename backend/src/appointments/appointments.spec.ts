@@ -19,6 +19,7 @@ const makePrisma = () => {
   const patients = new Map<string, AnyRow>();
   const devices = new Map<string, AnyRow>();
   const exams = new Map<string, AnyRow>();
+  const appointmentRules = new Map<string, AnyRow>();
 
   let seq = 0;
   const nextId = () => `id-${++seq}`;
@@ -102,6 +103,21 @@ const makePrisma = () => {
         exams.set(e.id, e);
         return e;
       }),
+      findFirst: async ({ where }: any) => {
+        for (const e of exams.values()) {
+          if (where?.id && e.id !== where.id) continue;
+          if (where?.tenantId && e.tenantId !== where.tenantId) continue;
+          return e;
+        }
+        return null;
+      },
+      update: async ({ where, data }: any) => {
+        const e = exams.get(where.id);
+        if (!e) throw { code: "P2025" };
+        const updated = { ...e, ...data };
+        exams.set(e.id, updated);
+        return updated;
+      },
     },
   };
 
@@ -136,9 +152,59 @@ const makePrisma = () => {
     device: {
       findMany: async () => [...devices.values()],
     },
+    appointmentRule: {
+      findMany: async ({ where }: any = {}) =>
+        [...appointmentRules.values()].filter(
+          (r) => !where?.tenantId || r.tenantId === where.tenantId,
+        ),
+      findFirst: async ({ where }: any) => {
+        for (const r of appointmentRules.values()) {
+          if (where?.id && r.id !== where.id) continue;
+          if (where?.tenantId && r.tenantId !== where.tenantId) continue;
+          if (where?.deviceId && r.deviceId !== where.deviceId) continue;
+          return r;
+        }
+        return null;
+      },
+      create: async ({ data }: any) => {
+        const r: AnyRow = {
+          ...data,
+          id: nextId(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        appointmentRules.set(r.id, r);
+        return r;
+      },
+      update: async ({ where, data }: any) => {
+        const r = appointmentRules.get(where.id);
+        if (!r) throw { code: "P2025" };
+        const updated = { ...r, ...data, updatedAt: new Date() };
+        appointmentRules.set(r.id, updated);
+        return updated;
+      },
+      deleteMany: async ({ where }: any) => {
+        let count = 0;
+        for (const [id, r] of appointmentRules) {
+          if (where?.id && r.id !== where.id) continue;
+          if (where?.tenantId && r.tenantId !== where.tenantId) continue;
+          appointmentRules.delete(id);
+          count += 1;
+        }
+        return { count };
+      },
+    },
   };
 
-  return { prisma: prisma as any, tx, appointments, patients, devices, exams };
+  return {
+    prisma: prisma as any,
+    tx,
+    appointments,
+    patients,
+    devices,
+    exams,
+    appointmentRules,
+  };
 };
 
 const withTenant = async <T>(
@@ -312,15 +378,17 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
     expect(rules[0]).toHaveProperty("enabled");
   });
 
-  it("reminders / reschedules / cancellations 返回 seed 记录", () => {
+  it("reminders / reschedules / cancellations 显式 source:'seed' 返回 seed 记录", async () => {
     const { prisma } = makePrisma();
     const service = new AppointmentsService(prisma);
     expect(service.reminders().length).toBeGreaterThan(0);
     expect(service.reminders()[0]).toHaveProperty("channel");
-    expect(service.reschedules().length).toBeGreaterThan(0);
-    expect(service.reschedules()[0]).toHaveProperty("reason");
-    expect(service.cancellations().length).toBeGreaterThan(0);
-    expect(service.cancellations()[0]).toHaveProperty("rebooked");
+    const reschedules = await service.reschedules({ source: "seed" });
+    expect(reschedules.length).toBeGreaterThan(0);
+    expect(reschedules[0]).toHaveProperty("reason");
+    const cancellations = await service.cancellations({ source: "seed" });
+    expect(cancellations.length).toBeGreaterThan(0);
+    expect(cancellations[0]).toHaveProperty("rebooked");
   });
 
   it("cancel 将状态置为 CANCELLED", async () => {
@@ -401,6 +469,195 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
       seedAppointment(appointments, "SCHEDULED");
       const updated = await service.update("a-1", { state: "SCHEDULED" });
       expect(updated.state).toBe("SCHEDULED");
+    });
+  });
+
+  describe("预约↔检查关联与级联", () => {
+    it("create 回填 Appointment.examId 并持久化 roomId/technicianId", async () => {
+      const { prisma, appointments, exams } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      const created = await withTenant("default", () =>
+        service.create(
+          baseDto({ roomId: "ROOM-CT-01", technicianId: "TECH-CT-01" }),
+        ),
+      );
+      const stored = appointments.get(created.id)!;
+      expect(stored.examId).toBeTruthy();
+      expect(exams.has(stored.examId)).toBe(true);
+      expect(stored.roomId).toBe("ROOM-CT-01");
+      expect(stored.technicianId).toBe("TECH-CT-01");
+    });
+
+    it("cancel → 未开始的 Exam 同步 CANCELLED, 取消元数据落库", async () => {
+      const { prisma, appointments, exams } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      appointments.set("a-1", {
+        id: "a-1",
+        patientName: "张三",
+        modality: "CT",
+        state: "SCHEDULED",
+        tenantId: "default",
+        scheduledAt: new Date(),
+        version: 0,
+        examId: "e-1",
+      });
+      exams.set("e-1", {
+        id: "e-1",
+        tenantId: "default",
+        state: "SCHEDULED",
+      });
+      const cancelled = await service.cancel("a-1", "患者主动取消", "u-1");
+      expect(cancelled.state).toBe("CANCELLED");
+      expect(cancelled.cancelReason).toBe("患者主动取消");
+      expect(cancelled.cancelledAt).toBeInstanceOf(Date);
+      expect(cancelled.cancelledBy).toBe("u-1");
+      expect(exams.get("e-1")!.state).toBe("CANCELLED");
+    });
+
+    it("cancel 不影响已开始的 Exam", async () => {
+      const { prisma, appointments, exams } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      appointments.set("a-1", {
+        id: "a-1",
+        patientName: "张三",
+        modality: "CT",
+        state: "SCHEDULED",
+        tenantId: "default",
+        scheduledAt: new Date(),
+        version: 0,
+        examId: "e-1",
+      });
+      exams.set("e-1", {
+        id: "e-1",
+        tenantId: "default",
+        state: "IN_PROGRESS",
+        startedAt: new Date(),
+      });
+      await service.cancel("a-1");
+      expect(exams.get("e-1")!.state).toBe("IN_PROGRESS");
+    });
+
+    it("改约 → 同步 Exam scheduledAt/deviceId/roomId", async () => {
+      const { prisma, appointments, exams } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      appointments.set("a-1", {
+        id: "a-1",
+        patientName: "张三",
+        modality: "CT",
+        state: "SCHEDULED",
+        tenantId: "default",
+        scheduledAt: new Date("2026-08-05T01:00:00Z"),
+        deviceId: "dev-1",
+        version: 0,
+        examId: "e-1",
+      });
+      exams.set("e-1", {
+        id: "e-1",
+        tenantId: "default",
+        state: "SCHEDULED",
+        scheduledAt: new Date("2026-08-05T01:00:00Z"),
+      });
+      await service.update("a-1", {
+        startAt: "2026-08-06T02:00:00.000Z",
+        deviceId: "dev-2",
+        roomId: "ROOM-CT-02",
+      });
+      const exam = exams.get("e-1")!;
+      expect(exam.scheduledAt.toISOString()).toBe("2026-08-06T02:00:00.000Z");
+      expect(exam.deviceId).toBe("dev-2");
+      expect(exam.roomId).toBe("ROOM-CT-02");
+    });
+
+    it("失约落库并联动 Exam; 恢复从 DB 读取前态", async () => {
+      const { prisma, appointments, exams } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      appointments.set("a-1", {
+        id: "a-1",
+        patientName: "张三",
+        modality: "CT",
+        state: "SCHEDULED",
+        tenantId: "default",
+        scheduledAt: new Date(),
+        version: 0,
+        examId: "e-1",
+      });
+      exams.set("e-1", {
+        id: "e-1",
+        tenantId: "default",
+        state: "SCHEDULED",
+      });
+      const rec = await service.markNoShow("a-1", 0, "u-1");
+      expect(rec.status).toBe("NO_SHOW");
+      const stored = appointments.get("a-1")!;
+      expect(stored.state).toBe("NO_SHOW");
+      expect(stored.noShowAt).toBeInstanceOf(Date);
+      expect(stored.noShowFromState).toBe("SCHEDULED");
+      expect(exams.get("e-1")!.state).toBe("CANCELLED");
+
+      const restored = await service.restoreNoShow("a-1", "u-1");
+      expect(restored.status).toBe("RESTORED");
+      expect(appointments.get("a-1")!.state).toBe("SCHEDULED");
+      expect(appointments.get("a-1")!.noShowAt).toBeNull();
+      expect(exams.get("e-1")!.state).toBe("SCHEDULED");
+    });
+
+    it("cancellations 从 DB 读取, DB 非空时不返回 seed", async () => {
+      const { prisma, appointments } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      appointments.set("a-1", {
+        id: "a-1",
+        patientName: "张三",
+        modality: "CT",
+        state: "CANCELLED",
+        cancelledAt: new Date("2026-08-02T02:00:00Z"),
+        cancelReason: "患者主动取消",
+        tenantId: "default",
+        scheduledAt: new Date(),
+      });
+      const list = await service.cancellations();
+      expect(list).toHaveLength(1);
+      expect(list[0].appointmentId).toBe("a-1");
+      expect(list[0].reason).toBe("患者主动取消");
+    });
+
+    it("rules CRUD 持久化并返回 source", async () => {
+      const { prisma } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      const defaults = await service.rules();
+      expect(defaults.every((r) => r.source === "default")).toBe(true);
+      const created = await service.createRule({
+        deviceId: "DEV-CT-01",
+        deviceName: "CT-1",
+        modality: "CT",
+        maxPerTimeSlot: 6,
+      });
+      expect(created.source).toBe("db");
+      const dbRules = await service.rules();
+      expect(dbRules).toHaveLength(1);
+      expect(dbRules[0]!.source).toBe("db");
+      const updated = await service.updateRule(created.id!, {
+        maxPerTimeSlot: 8,
+      });
+      expect(updated.maxPerTimeSlot).toBe(8);
+      await service.deleteRule(created.id!);
+      expect((await service.rules()).every((r) => r.source === "default")).toBe(
+        true,
+      );
+    });
+
+    it("reminder 无网关 → FAILED (绝不置 SENT)", async () => {
+      const { prisma } = makePrisma();
+      const service = new AppointmentsService(prisma);
+      const plan = await service.createReminderPlan({
+        patientName: "张三",
+        phone: "13800138000",
+        channel: "SMS",
+        scheduledAt: new Date().toISOString(),
+      });
+      const fired = await service.fireReminderPlan(plan.id);
+      expect(fired.status).toBe("FAILED");
+      expect(fired.failureReason).toBe("NO_GATEWAY_CONFIGURED");
+      expect(fired.sentAt).toBeNull();
     });
   });
 });

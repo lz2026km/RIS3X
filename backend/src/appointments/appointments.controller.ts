@@ -23,6 +23,7 @@ import {
   AppointmentsService,
   CreateAppointmentDto,
   UpdateAppointmentDto,
+  type AppointmentRuleDto,
   type ReminderChannel,
 } from "./appointments.service";
 
@@ -90,6 +91,20 @@ const UpdateSchema = z.object({
   greenChannel: z.boolean().optional(),
   insuranceType: z.string().optional(),
   insurancePreAuthNo: z.string().optional(),
+});
+
+const RuleSchema = z.object({
+  deviceId: z.string().min(1),
+  deviceName: z.string().optional(),
+  modality: z.string().min(1),
+  maxDailyAppointments: z.number().int().positive().optional(),
+  maxPerTimeSlot: z.number().int().positive().optional(),
+  minAdvanceDays: z.number().int().min(0).optional(),
+  maxAdvanceDays: z.number().int().positive().optional(),
+  noShowPenalty: z.number().int().min(0).optional(),
+  enabled: z.boolean().optional(),
+  openTime: z.string().optional(),
+  closeTime: z.string().optional(),
 });
 
 const RoomSchema = z.object({
@@ -172,6 +187,27 @@ export class AppointmentsController {
   @Get("rules")
   rules() {
     return this.service.rules();
+  }
+
+  @Post("rules")
+  createRule(
+    @Body(new ZodValidationPipe(RuleSchema)) body: AppointmentRuleDto,
+  ) {
+    return this.service.createRule(body);
+  }
+
+  @Patch("rules/:id")
+  updateRule(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(RuleSchema.partial()))
+    body: Partial<AppointmentRuleDto>,
+  ) {
+    return this.service.updateRule(id, body);
+  }
+
+  @Delete("rules/:id")
+  deleteRule(@Param("id") id: string) {
+    return this.service.deleteRule(id);
   }
 
   // ---- [W5] 机房资源 CRUD ----
@@ -323,12 +359,12 @@ export class AppointmentsController {
 
   // ---- [W5] 编号策略 ----
   @Get("accession/next")
-  nextAccession(
+  async nextAccession(
     @Query("modality") modality?: string,
     @Query("year") year?: string,
   ) {
     return {
-      accessionNumber: this.service.nextAccession(
+      accessionNumber: await this.service.nextAccession(
         modality ?? "CT",
         year ? { year: Number(year) } : undefined,
       ),
@@ -347,18 +383,18 @@ export class AppointmentsController {
   }
 
   @Get("reschedules")
-  reschedules() {
-    return this.service.reschedules();
+  reschedules(@Query("source") source?: string) {
+    return this.service.reschedules({ source });
   }
 
   @Get("reschedule-history")
-  rescheduleHistory() {
-    return this.service.rescheduleHistory();
+  rescheduleHistory(@Query("source") source?: string) {
+    return this.service.rescheduleHistory({ source });
   }
 
   @Get("cancellations")
-  cancellations() {
-    return this.service.cancellations();
+  cancellations(@Query("source") source?: string) {
+    return this.service.cancellations({ source });
   }
 
   @Get("audit")

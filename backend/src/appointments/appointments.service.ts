@@ -16,10 +16,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentTenantId } from "../common/tenant/tenant-utils";
+import { NotificationChannelService } from "../modules/notification-channel/notification-channel.service";
 import type {
   Appointment,
   AppointmentPriority,
@@ -35,7 +37,11 @@ import {
   type RoomResource,
   type TechnicianResource,
 } from "./conflict.engine";
-import { accessionPolicy } from "./accession.policy";
+import {
+  AccessionPolicy,
+  type AccessionCounter,
+  type AccessionCounterInput,
+} from "./accession.policy";
 
 export interface CreateAppointmentDto {
   patientName: string;
@@ -94,6 +100,22 @@ export interface UpdateAppointmentDto {
   greenChannel?: boolean;
   insuranceType?: string;
   insurancePreAuthNo?: string;
+}
+
+export interface AppointmentRuleDto {
+  id?: string;
+  deviceId: string;
+  deviceName?: string;
+  modality: string;
+  maxDailyAppointments?: number;
+  maxPerTimeSlot?: number;
+  minAdvanceDays?: number;
+  maxAdvanceDays?: number;
+  noShowPenalty?: number;
+  enabled?: boolean;
+  openTime?: string;
+  closeTime?: string;
+  source?: "db" | "default";
 }
 
 export interface RoomDto {
@@ -528,8 +550,17 @@ export class AppointmentsService {
   private reminderSeq = 0;
   private auditSeq = 0;
   private noShowSeq = 0;
+  private readonly accession: AccessionPolicy;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly notificationChannel?: NotificationChannelService,
+  ) {
+    this.accession = new AccessionPolicy(new Date().getFullYear(), (input) =>
+      this.incrementAccessionSeq(this.prisma, input),
+    );
+  }
 
   private now(): Date {
     return new Date();
@@ -669,33 +700,18 @@ export class AppointmentsService {
       }
       const deviceId = device?.id ?? null;
 
-      // 3) 预约完整落库
-      const appointment = await tx.appointment.create({
-        data: {
-          tenantId,
-          patientId: patient.id,
-          patientName: dto.patientName,
-          modality: dto.modality,
-          bodyPart: dto.bodyPart ?? null,
-          deviceId,
-          scheduledAt: startAt,
-          endAt,
-          priority: (PRIORITY_MAP[dto.priority ?? "ROUTINE"] ??
-            "ROUTINE") as AppointmentPriority,
-          createdById: dto.createdById ?? null,
-          state: "SCHEDULED",
-        },
+      // 3) 联动创建 Exam → 工作列表 (检查号走 DB 号池), 预约回填 examId
+      const accessionNumber = await this.accession.next(dto.modality, {
+        tenantId,
+        counter: this.accessionCounter(tx),
       });
-
-      // 4) 联动创建 Exam → 工作列表 (检查号走 accessionPolicy)
-      const accessionNumber = this.nextAccession(dto.modality);
       // [v3.0.6.17-3] 结构化增强检查标记: 对比剂/增强模态/显式请求 → Exam.isContrastExam (Time-Out 门禁读取)
       const isContrastExam =
         Boolean(dto.contrastAgent) ||
         /增强|造影|对比剂|CONTRAST/i.test(
           `${dto.modality} ${dto.bodyPart ?? ""}`,
         );
-      await tx.exam.create({
+      const exam = await tx.exam.create({
         data: {
           tenantId,
           patientId: patient.id,
@@ -704,8 +720,33 @@ export class AppointmentsService {
           bodyPart: dto.bodyPart || "未指定",
           scheduledAt: startAt,
           deviceId,
+          roomId: dto.roomId ?? room?.id ?? null,
           state: "SCHEDULED",
+          priority: (PRIORITY_MAP[dto.priority ?? "ROUTINE"] ??
+            "ROUTINE") as AppointmentPriority,
           isContrastExam,
+        },
+      });
+
+      const appointment = await tx.appointment.create({
+        data: {
+          tenantId,
+          patientId: patient.id,
+          patientName: dto.patientName,
+          modality: dto.modality,
+          bodyPart: dto.bodyPart ?? null,
+          deviceId,
+          examId: exam.id,
+          roomId: dto.roomId ?? room?.id ?? null,
+          technicianId: dto.technicianId ?? tech?.id ?? null,
+          rescheduledFromId: dto.rescheduleOf ?? null,
+          greenChannel: dto.greenChannel ?? false,
+          scheduledAt: startAt,
+          endAt,
+          priority: (PRIORITY_MAP[dto.priority ?? "ROUTINE"] ??
+            "ROUTINE") as AppointmentPriority,
+          createdById: dto.createdById ?? null,
+          state: "SCHEDULED",
         },
       });
 
@@ -797,8 +838,11 @@ export class AppointmentsService {
         const conflicts = await this.detectConflicts({
           id,
           deviceId: dto.deviceId ?? current.deviceId ?? undefined,
-          roomId: dto.roomId ?? this.extended.get(id)?.roomId,
-          technicianId: dto.technicianId ?? this.extended.get(id)?.technicianId,
+          roomId: dto.roomId ?? current.roomId ?? this.extended.get(id)?.roomId,
+          technicianId:
+            dto.technicianId ??
+            current.technicianId ??
+            this.extended.get(id)?.technicianId,
           patientId: current.patientId,
           modality: current.modality,
           startAt,
@@ -813,11 +857,12 @@ export class AppointmentsService {
           );
         }
       }
-      const data: any = { ...dto };
-      delete data.id;
-      delete data.cancelReason;
+      const now = this.now();
+      const data: any = {};
+      if (dto.state !== undefined) data.state = dto.state;
       if (dto.startAt) data.scheduledAt = new Date(dto.startAt);
-      if (dto.durationMin !== undefined && !dto.endAt) {
+      if (dto.endAt) data.endAt = new Date(dto.endAt);
+      else if (dto.durationMin !== undefined) {
         data.endAt = new Date(
           (dto.startAt
             ? new Date(dto.startAt)
@@ -826,11 +871,27 @@ export class AppointmentsService {
             dto.durationMin * 60000,
         );
       }
+      if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
+      if (dto.roomId !== undefined) data.roomId = dto.roomId;
+      if (dto.technicianId !== undefined) data.technicianId = dto.technicianId;
+      if (dto.cancelReason !== undefined) data.cancelReason = dto.cancelReason;
+      if (dto.rescheduleOf !== undefined)
+        data.rescheduledFromId = dto.rescheduleOf;
+      if (dto.greenChannel !== undefined) data.greenChannel = dto.greenChannel;
+      if (dto.state === "CANCELLED") {
+        data.cancelledAt = now;
+        data.cancelledBy = actorId ?? null;
+      }
+      if (dto.state === "NO_SHOW") {
+        data.noShowAt = now;
+        data.noShowFromState = current.state;
+      }
       try {
         const updated = await tx.appointment.update({
           where: { id, version: current.version, tenantId },
           data: { ...data, version: { increment: 1 } },
         });
+        await this.syncExamFromAppointment(tx, current, dto, tenantId);
         // [W5] 合并增强字段
         const patch: ExtendedAppointmentFields = {};
         for (const k of [
@@ -885,23 +946,71 @@ export class AppointmentsService {
     actorId?: string,
   ): Promise<Appointment> {
     const tenantId = currentTenantId();
-    const current = await this.prisma.appointment.findFirst({
-      where: { id, tenantId },
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.appointment.findFirst({
+        where: { id, tenantId },
+      });
+      if (!current) throw new NotFoundException(`Appointment ${id} not found`);
+      // [v3.0.6.11-104 Wave 1B] 流程质量门禁: 取消同样走合法流转表 (COMPLETED/NO_SHOW/CANCELLED 为终态)
+      this.assertAppointmentTransition(current.state, "CANCELLED", id);
+      const updated = await tx.appointment.update({
+        where: { id, tenantId },
+        data: {
+          state: "CANCELLED",
+          cancelReason: reason ?? current.cancelReason ?? null,
+          cancelledAt: this.now(),
+          cancelledBy: actorId ?? null,
+        },
+      });
+      await this.cancelExamIfNotStarted(tx, current, tenantId);
+      this.pushAudit(id, "CANCEL", actorId ?? null, { reason });
+      return this.decorate(updated);
     });
-    if (!current) throw new NotFoundException(`Appointment ${id} not found`);
-    // [v3.0.6.11-104 Wave 1B] 流程质量门禁: 取消同样走合法流转表 (COMPLETED/NO_SHOW/CANCELLED 为终态)
-    this.assertAppointmentTransition(current.state, "CANCELLED", id);
-    const updated = await this.prisma.appointment.update({
-      where: { id, tenantId },
+  }
+
+  private async cancelExamIfNotStarted(
+    db: any,
+    appointment: any,
+    tenantId: string,
+  ): Promise<void> {
+    if (!appointment?.examId || !db?.exam?.findFirst || !db?.exam?.update)
+      return;
+    const exam = await db.exam.findFirst({
+      where: { id: appointment.examId, tenantId },
+    });
+    if (!exam || exam.startedAt) return;
+    if (!["SCHEDULED", "ARRIVED"].includes(String(exam.state ?? "SCHEDULED")))
+      return;
+    await db.exam.update({
+      where: { id: exam.id, tenantId },
       data: { state: "CANCELLED" },
     });
-    if (reason)
-      this.extended.set(id, {
-        ...(this.extended.get(id) ?? {}),
-        cancelReason: reason,
-      });
-    this.pushAudit(id, "CANCEL", actorId ?? null, { reason });
-    return this.decorate(updated);
+  }
+
+  private async syncExamFromAppointment(
+    db: any,
+    current: any,
+    dto: UpdateAppointmentDto,
+    tenantId: string,
+  ): Promise<void> {
+    if (!current?.examId || !db?.exam?.findFirst || !db?.exam?.update) return;
+    const exam = await db.exam.findFirst({
+      where: { id: current.examId, tenantId },
+    });
+    if (!exam) return;
+    const data: any = {};
+    if (dto.startAt) data.scheduledAt = new Date(dto.startAt);
+    if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
+    if (dto.roomId !== undefined) data.roomId = dto.roomId;
+    if (dto.state === "CANCELLED" || dto.state === "NO_SHOW") {
+      if (
+        !exam.startedAt &&
+        ["SCHEDULED", "ARRIVED"].includes(String(exam.state ?? "SCHEDULED"))
+      )
+        data.state = "CANCELLED";
+    }
+    if (Object.keys(data).length === 0) return;
+    await db.exam.update({ where: { id: exam.id, tenantId }, data });
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -940,8 +1049,9 @@ export class AppointmentsService {
       existing = (rows as any[]).map((a) => ({
         id: a.id,
         deviceId: a.deviceId ?? null,
-        roomId: this.extended.get(a.id)?.roomId ?? null,
-        technicianId: this.extended.get(a.id)?.technicianId ?? null,
+        roomId: a.roomId ?? this.extended.get(a.id)?.roomId ?? null,
+        technicianId:
+          a.technicianId ?? this.extended.get(a.id)?.technicianId ?? null,
         patientId: a.patientId,
         state: a.state,
         scheduledAt:
@@ -972,9 +1082,31 @@ export class AppointmentsService {
         `[Appointments] conflict DB query failed, in-memory only: ${(err as Error).message}`,
       );
     }
-    const deviceRule = {
-      ...(DEFAULT_DEVICE_RULES[candidate.modality ?? ""] ?? DEFAULT_RULE),
-    };
+    let ruleRow: any = null;
+    try {
+      const ruleRows = (await (this.prisma as any).appointmentRule.findMany({
+        where: { tenantId: currentTenantId() },
+      })) as any[];
+      ruleRow =
+        ruleRows.find(
+          (r) => candidate.deviceId && r.deviceId === candidate.deviceId,
+        ) ??
+        ruleRows.find((r) => r.modality === candidate.modality) ??
+        null;
+    } catch (err) {
+      this.logger.warn(
+        `[Appointments] rule DB query failed, use default rule: ${(err as Error).message}`,
+      );
+    }
+    const deviceRule = ruleRow
+      ? {
+          maxPerSlot: Number(ruleRow.maxPerTimeSlot ?? 4),
+          openTime: ruleRow.openTime ?? "08:00",
+          closeTime: ruleRow.closeTime ?? "18:00",
+        }
+      : {
+          ...(DEFAULT_DEVICE_RULES[candidate.modality ?? ""] ?? DEFAULT_RULE),
+        };
     const room = candidate.roomId
       ? this.rooms.find((r) => r.id === candidate.roomId)
       : undefined;
@@ -1125,7 +1257,8 @@ export class AppointmentsService {
         if (params.deviceId && a.deviceId !== params.deviceId) return false;
         if (
           params.roomId &&
-          (this.extended.get(a.id)?.roomId ?? null) !== params.roomId
+          (a.roomId ?? this.extended.get(a.id)?.roomId ?? null) !==
+            params.roomId
         )
           return false;
         const mins = at.getHours() * 60 + at.getMinutes();
@@ -1139,97 +1272,194 @@ export class AppointmentsService {
   // ══════════════════════════════════════════════════════════════════
   // 旧 5 子资源
   // ══════════════════════════════════════════════════════════════════
-  async rules() {
+  async rules(): Promise<AppointmentRuleDto[]> {
+    try {
+      const rows = (await (this.prisma as any).appointmentRule.findMany({
+        where: { tenantId: currentTenantId() },
+        orderBy: { deviceName: "asc" },
+      })) as any[];
+      if (rows.length > 0) return rows.map((r) => this.mapRule(r, "db"));
+    } catch (err) {
+      this.logger.warn(
+        `[Appointments] rules DB query failed, fallback to default rules: ${(err as Error).message}`,
+      );
+    }
     try {
       const devices = await this.prisma.device.findMany({
         where: { tenantId: currentTenantId() },
         orderBy: { name: "asc" },
       });
-      if (devices.length === 0) {
-        return [
-          {
-            deviceId: "DEV-CT-01",
-            deviceName: "CT-1（GE Revolution CT）",
-            maxDailyAppointments: 60,
-            maxPerTimeSlot: 4,
-            minAdvanceDays: 0,
-            maxAdvanceDays: 30,
-            noShowPenalty: 3,
-            enabled: true,
-          },
-          {
-            deviceId: "DEV-MR-01",
-            deviceName: "MR-1（西门子MAGNETOM Vida）",
-            maxDailyAppointments: 40,
-            maxPerTimeSlot: 3,
-            minAdvanceDays: 1,
-            maxAdvanceDays: 30,
-            noShowPenalty: 3,
-            enabled: true,
-          },
-          {
-            deviceId: "DEV-DR-01",
-            deviceName: "DR-1（飞利浦DigitalDiagnost）",
-            maxDailyAppointments: 80,
-            maxPerTimeSlot: 5,
-            minAdvanceDays: 0,
-            maxAdvanceDays: 14,
-            noShowPenalty: 2,
-            enabled: true,
-          },
-        ];
+      if (devices.length > 0) {
+        return devices.map((d) => ({
+          deviceId: d.id,
+          deviceName: d.name,
+          modality: d.modality,
+          maxDailyAppointments:
+            d.modality === "MR" ? 40 : d.modality === "CT" ? 60 : 80,
+          maxPerTimeSlot: DEFAULT_DEVICE_RULES[d.modality]?.maxPerSlot ?? 4,
+          minAdvanceDays: 0,
+          maxAdvanceDays: 30,
+          noShowPenalty: 3,
+          enabled:
+            d.state !== "MAINTENANCE" &&
+            d.state !== "BROKEN" &&
+            d.state !== "OFFLINE",
+          openTime: DEFAULT_DEVICE_RULES[d.modality]?.openTime ?? "08:00",
+          closeTime: DEFAULT_DEVICE_RULES[d.modality]?.closeTime ?? "18:00",
+          source: "default" as const,
+        }));
       }
-      return devices.map((d) => ({
-        deviceId: d.id,
-        deviceName: d.name,
-        maxDailyAppointments:
-          d.modality === "MR" ? 40 : d.modality === "CT" ? 60 : 80,
-        maxPerTimeSlot: DEFAULT_DEVICE_RULES[d.modality]?.maxPerSlot ?? 4,
+    } catch (err) {
+      this.logger.warn(
+        `[Appointments] device DB query failed, fallback to default rules: ${(err as Error).message}`,
+      );
+    }
+    return this.defaultRules();
+  }
+
+  private defaultRules(): AppointmentRuleDto[] {
+    return [
+      {
+        deviceId: "DEV-CT-01",
+        deviceName: "CT-1（GE Revolution CT）",
+        modality: "CT",
+        maxDailyAppointments: 60,
+        maxPerTimeSlot: 4,
         minAdvanceDays: 0,
         maxAdvanceDays: 30,
         noShowPenalty: 3,
-        enabled:
-          d.state !== "MAINTENANCE" &&
-          d.state !== "BROKEN" &&
-          d.state !== "OFFLINE",
-      }));
-    } catch (err) {
-      this.logger.warn(
-        `[Appointments] rules DB query failed, fallback to default rules: ${(err as Error).message}`,
-      );
-      return [
-        {
-          deviceId: "DEV-CT-01",
-          deviceName: "CT-1（GE Revolution CT）",
-          maxDailyAppointments: 60,
-          maxPerTimeSlot: 4,
-          minAdvanceDays: 0,
-          maxAdvanceDays: 30,
-          noShowPenalty: 3,
-          enabled: true,
-        },
-        {
-          deviceId: "DEV-MR-01",
-          deviceName: "MR-1（西门子MAGNETOM Vida）",
-          maxDailyAppointments: 40,
-          maxPerTimeSlot: 3,
-          minAdvanceDays: 1,
-          maxAdvanceDays: 30,
-          noShowPenalty: 3,
-          enabled: true,
-        },
-        {
-          deviceId: "DEV-DR-01",
-          deviceName: "DR-1（飞利浦DigitalDiagnost）",
-          maxDailyAppointments: 80,
-          maxPerTimeSlot: 5,
-          minAdvanceDays: 0,
-          maxAdvanceDays: 14,
-          noShowPenalty: 2,
-          enabled: true,
-        },
-      ];
+        enabled: true,
+        openTime: "07:30",
+        closeTime: "20:00",
+        source: "default",
+      },
+      {
+        deviceId: "DEV-MR-01",
+        deviceName: "MR-1（西门子MAGNETOM Vida）",
+        modality: "MR",
+        maxDailyAppointments: 40,
+        maxPerTimeSlot: 3,
+        minAdvanceDays: 1,
+        maxAdvanceDays: 30,
+        noShowPenalty: 3,
+        enabled: true,
+        openTime: "08:00",
+        closeTime: "18:00",
+        source: "default",
+      },
+      {
+        deviceId: "DEV-DR-01",
+        deviceName: "DR-1（飞利浦DigitalDiagnost）",
+        modality: "DR",
+        maxDailyAppointments: 80,
+        maxPerTimeSlot: 5,
+        minAdvanceDays: 0,
+        maxAdvanceDays: 14,
+        noShowPenalty: 2,
+        enabled: true,
+        openTime: "07:00",
+        closeTime: "21:00",
+        source: "default",
+      },
+    ];
+  }
+
+  private mapRule(r: any, source: "db" | "default"): AppointmentRuleDto {
+    return {
+      id: r.id,
+      deviceId: r.deviceId,
+      deviceName: r.deviceName,
+      modality: r.modality,
+      maxDailyAppointments: r.maxDailyAppointments,
+      maxPerTimeSlot: r.maxPerTimeSlot,
+      minAdvanceDays: r.minAdvanceDays,
+      maxAdvanceDays: r.maxAdvanceDays,
+      noShowPenalty: r.noShowPenalty,
+      enabled: r.enabled,
+      openTime: r.openTime,
+      closeTime: r.closeTime,
+      source,
+    };
+  }
+
+  async createRule(dto: AppointmentRuleDto): Promise<AppointmentRuleDto> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).appointmentRule;
+    if (!model?.create) throw new ConflictException("预约规则存储不可用");
+    const existing = await model.findFirst({
+      where: { tenantId, deviceId: dto.deviceId },
+    });
+    if (existing)
+      throw new ConflictException(`设备 ${dto.deviceId} 的预约规则已存在`);
+    const row = await model.create({
+      data: {
+        tenantId,
+        deviceId: dto.deviceId,
+        deviceName: dto.deviceName ?? "",
+        modality: dto.modality,
+        maxDailyAppointments: dto.maxDailyAppointments ?? 60,
+        maxPerTimeSlot:
+          dto.maxPerTimeSlot ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.maxPerSlot ??
+          4,
+        minAdvanceDays: dto.minAdvanceDays ?? 0,
+        maxAdvanceDays: dto.maxAdvanceDays ?? 30,
+        noShowPenalty: dto.noShowPenalty ?? 3,
+        enabled: dto.enabled ?? true,
+        openTime:
+          dto.openTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.openTime ??
+          "08:00",
+        closeTime:
+          dto.closeTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.closeTime ??
+          "18:00",
+      },
+    });
+    return this.mapRule(row, "db");
+  }
+
+  async updateRule(
+    id: string,
+    dto: Partial<AppointmentRuleDto>,
+  ): Promise<AppointmentRuleDto> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).appointmentRule;
+    if (!model?.update)
+      throw new NotFoundException(`AppointmentRule ${id} not found`);
+    const existing = await model.findFirst({ where: { id, tenantId } });
+    if (!existing)
+      throw new NotFoundException(`AppointmentRule ${id} not found`);
+    const data: Record<string, unknown> = {};
+    for (const key of [
+      "deviceId",
+      "deviceName",
+      "modality",
+      "maxDailyAppointments",
+      "maxPerTimeSlot",
+      "minAdvanceDays",
+      "maxAdvanceDays",
+      "noShowPenalty",
+      "enabled",
+      "openTime",
+      "closeTime",
+    ] as const) {
+      const value = (dto as Record<string, unknown>)[key];
+      if (value !== undefined) data[key] = value;
     }
+    const row = await model.update({ where: { id, tenantId }, data });
+    return this.mapRule(row, "db");
+  }
+
+  async deleteRule(id: string): Promise<{ ok: boolean; id: string }> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).appointmentRule;
+    if (!model?.deleteMany)
+      throw new NotFoundException(`AppointmentRule ${id} not found`);
+    const result = await model.deleteMany({ where: { id, tenantId } });
+    if (!result?.count)
+      throw new NotFoundException(`AppointmentRule ${id} not found`);
+    return { ok: true, id };
   }
 
   /** 等候名单: 待确认预约 (SCHEDULED) + [W5] 托管队列 (WAITING), 按优先级+序号排序 */
@@ -1333,72 +1563,216 @@ export class AppointmentsService {
     return seedReminders;
   }
 
-  /** [W5] 提醒计划列表 */
-  listReminderPlans(): Array<Record<string, any>> {
-    return this.reminderPlans.map((p) => ({ ...p }));
+  /** [W5] 提醒计划列表 (DB 优先) */
+  async listReminderPlans(): Promise<Array<Record<string, any>>> {
+    try {
+      const rows = await (this.prisma as any).appointmentReminderPlan.findMany({
+        where: { tenantId: currentTenantId() },
+        orderBy: { scheduledAt: "asc" },
+      });
+      return (rows as any[]).map((r) => this.mapReminderPlan(r));
+    } catch {
+      return this.reminderPlans.map((p) => ({ ...p }));
+    }
   }
 
-  /** [W5] 创建提醒计划 (按渠道套用模板) */
-  createReminderPlan(dto: ReminderPlanDto): Record<string, any> {
+  /** [W5] 创建提醒计划 (按渠道套用模板, DB 持久化) */
+  async createReminderPlan(dto: ReminderPlanDto): Promise<Record<string, any>> {
     const channel = dto.channel;
     const template =
       dto.template ?? REMINDER_TEMPLATES[channel] ?? REMINDER_TEMPLATES.SMS;
-    const plan = {
-      id: `RP-${String(++this.reminderSeq).padStart(3, "0")}`,
-      appointmentId: dto.appointmentId ?? null,
-      patientName: dto.patientName,
-      phone: dto.phone ?? "",
-      channel,
-      scheduledAt: new Date(dto.scheduledAt).toISOString(),
-      status: "PENDING",
-      template,
-      message: template,
-      sentAt: null as string | null,
-      createdAt: this.now().toISOString(),
-    };
-    this.reminderPlans.push(plan);
-    return { ...plan };
+    const scheduledAt = new Date(dto.scheduledAt);
+    try {
+      const row = await (this.prisma as any).appointmentReminderPlan.create({
+        data: {
+          tenantId: currentTenantId(),
+          appointmentId: dto.appointmentId ?? null,
+          patientName: dto.patientName,
+          phone: dto.phone ?? "",
+          channel,
+          scheduledAt,
+          status: "PENDING",
+          template,
+          message: template,
+        },
+      });
+      return this.mapReminderPlan(row);
+    } catch {
+      const plan = {
+        id: `RP-${String(++this.reminderSeq).padStart(3, "0")}`,
+        appointmentId: dto.appointmentId ?? null,
+        patientName: dto.patientName,
+        phone: dto.phone ?? "",
+        channel,
+        scheduledAt: scheduledAt.toISOString(),
+        status: "PENDING",
+        template,
+        message: template,
+        sentAt: null as string | null,
+        failureReason: null as string | null,
+        createdAt: this.now().toISOString(),
+      };
+      this.reminderPlans.push(plan);
+      return { ...plan };
+    }
   }
 
-  /** [W5] 手动触发单个提醒 (模拟发送: 渲染模板 + 标记 SENT + 归档) */
-  fireReminderPlan(id: string): Record<string, any> {
-    const plan = this.reminderPlans.find((p) => p.id === id);
+  /** [W5] 手动触发单个提醒 (真实网关发送; 无网关 → FAILED, 不得置 SENT) */
+  async fireReminderPlan(id: string): Promise<Record<string, any>> {
+    const tenantId = currentTenantId();
+    let plan: any = null;
+    try {
+      plan = await (this.prisma as any).appointmentReminderPlan.findFirst({
+        where: { id, tenantId },
+      });
+    } catch {
+      plan = null;
+    }
+    if (!plan) plan = this.reminderPlans.find((p) => p.id === id) ?? null;
     if (!plan) throw new NotFoundException(`ReminderPlan ${id} not found`);
-    const rendered = String(plan.template)
+    if (String(plan.status) === "SENT") return this.mapReminderPlan(plan);
+    const rendered = String(plan.template ?? "")
       .replace(/{{patient}}/g, String(plan.patientName))
       .replace(/{{exam}}/g, String(plan.exam ?? "影像检查"))
       .replace(/{{time}}/g, String(plan.scheduledAt))
       .replace(/{{room}}/g, String(plan.room ?? "放射科"))
       .replace(/{{prep}}/g, String(plan.prepInstruction ?? "按预约须知准备"));
-    plan.message = rendered;
-    plan.status = "SENT";
-    plan.sentAt = this.now().toISOString();
-    this.logger.log(
-      `[Reminder][${plan.channel}] → ${plan.patientName} (${plan.phone}): ${rendered}`,
+    const delivery = await this.deliverReminder(
+      String(plan.channel),
+      String(plan.phone ?? ""),
+      rendered,
     );
-    return { ...plan };
+    const sentAt = delivery.ok ? this.now() : null;
+    const patch = {
+      message: rendered,
+      status: delivery.ok ? "SENT" : "FAILED",
+      sentAt,
+      failureReason: delivery.ok
+        ? null
+        : (delivery.reason ?? "DELIVERY_FAILED"),
+    };
+    try {
+      const row = await (this.prisma as any).appointmentReminderPlan.update({
+        where: { id, tenantId },
+        data: patch,
+      });
+      return this.mapReminderPlan(row);
+    } catch {
+      const mem = this.reminderPlans.find((p) => p.id === id);
+      if (mem)
+        Object.assign(mem, patch, { sentAt: sentAt?.toISOString() ?? null });
+      return {
+        ...plan,
+        ...patch,
+        sentAt: sentAt?.toISOString() ?? null,
+      };
+    }
+  }
+
+  private reminderGatewayConfigured(channel: string): boolean {
+    if (channel === "WECHAT")
+      return Boolean(
+        process.env["WECHAT_GATEWAY_URL"] || process.env["WECHAT_APP_ID"],
+      );
+    if (channel === "PHONE") return Boolean(process.env["VOICE_GATEWAY_URL"]);
+    return Boolean(process.env["SMS_GATEWAY_URL"]);
+  }
+
+  private async deliverReminder(
+    channel: string,
+    recipient: string,
+    message: string,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    if (!this.reminderGatewayConfigured(channel))
+      return { ok: false, reason: "NO_GATEWAY_CONFIGURED" };
+    if (!this.notificationChannel)
+      return { ok: false, reason: "NO_NOTIFICATION_SERVICE" };
+    try {
+      const mapped =
+        channel === "WECHAT"
+          ? "WECHAT_TEMPLATE"
+          : channel === "PHONE"
+            ? "VOICE"
+            : "SMS";
+      const log = this.notificationChannel.send({
+        templateCode: "APPOINTMENT_REMINDER",
+        channel: mapped,
+        recipient,
+        variables: { message },
+      });
+      if (log.status === "SENT") return { ok: true };
+      return { ok: false, reason: log.lastError ?? "DELIVERY_FAILED" };
+    } catch (err) {
+      return { ok: false, reason: (err as Error).message };
+    }
   }
 
   /** [W5] 扫描到期提醒并发送 (cron 与手动端点共用) */
-  fireDueReminders(at: Date = this.now()): Array<Record<string, any>> {
-    const due = this.reminderPlans.filter(
-      (p) =>
-        p.status === "PENDING" &&
-        new Date(p.scheduledAt).getTime() <= at.getTime(),
-    );
-    return due.map((p) => this.fireReminderPlan(String(p.id)));
+  async fireDueReminders(
+    at: Date = this.now(),
+  ): Promise<Array<Record<string, any>>> {
+    let due: any[] = [];
+    try {
+      due = await (this.prisma as any).appointmentReminderPlan.findMany({
+        where: {
+          tenantId: currentTenantId(),
+          status: "PENDING",
+          scheduledAt: { lte: at },
+        },
+      });
+    } catch {
+      due = this.reminderPlans.filter(
+        (p) =>
+          p.status === "PENDING" &&
+          new Date(p.scheduledAt).getTime() <= at.getTime(),
+      );
+    }
+    const fired: Array<Record<string, any>> = [];
+    for (const p of due) fired.push(await this.fireReminderPlan(String(p.id)));
+    return fired;
   }
 
   /** [W5] Cron: 每 5 分钟扫描待发提醒 */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async reminderTick(): Promise<void> {
     try {
-      const fired = this.fireDueReminders();
+      const fired = await this.fireDueReminders();
       if (fired.length > 0)
         this.logger.log(`[Reminder] fired ${fired.length} due reminders`);
     } catch (err) {
       this.logger.error(`[Reminder] tick failed: ${(err as Error).message}`);
     }
+  }
+
+  private mapReminderPlan(p: any): Record<string, any> {
+    return {
+      id: p.id,
+      appointmentId: p.appointmentId ?? null,
+      patientName: p.patientName,
+      phone: p.phone ?? "",
+      channel: p.channel,
+      scheduledAt: this.toIsoString(p.scheduledAt),
+      status: p.status,
+      template: p.template ?? "",
+      message: p.message ?? "",
+      sentAt: p.sentAt ? this.toIsoString(p.sentAt) : null,
+      failureReason: p.failureReason ?? null,
+      createdAt: this.toIsoString(p.createdAt),
+    };
+  }
+
+  private toIsoString(value: any): string {
+    if (!value) return "";
+    const d = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(d.getTime()) ? String(value) : d.toISOString();
+  }
+
+  private formatDateTime(value: any): string {
+    if (!value) return "";
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   /** [W5] 提醒模板清单 */
@@ -1408,34 +1782,116 @@ export class AppointmentsService {
     );
   }
 
-  /** 改期记录 (内存 seed, 兼容旧端点) */
-  reschedules() {
-    return this.rescheduleList;
+  /** 改期记录 (DB 优先; 仅显式 source:'seed' 且 DB 为空时回退 seed) */
+  async reschedules(opts?: {
+    source?: string;
+  }): Promise<Array<Record<string, any>>> {
+    let rows: Array<Record<string, any>> = [];
+    try {
+      const tenantId = currentTenantId();
+      const items = (await this.prisma.appointment.findMany({
+        where: { tenantId, rescheduledFromId: { not: null } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: { patient: true },
+      })) as any[];
+      for (const a of items) {
+        let original: any = null;
+        if (a.rescheduledFromId) {
+          original = await this.prisma.appointment.findFirst({
+            where: { id: a.rescheduledFromId, tenantId },
+          });
+        }
+        rows.push({
+          id: a.id,
+          appointmentId: a.id,
+          patientName: a.patientName,
+          phone: a.patient?.phone ?? "",
+          examType: a.bodyPart ? `${a.modality} ${a.bodyPart}` : a.modality,
+          originalDate: this.toIsoString(
+            original?.scheduledAt ?? a.scheduledAt,
+          ).slice(0, 10),
+          originalTime: this.toIsoString(
+            original?.scheduledAt ?? a.scheduledAt,
+          ).slice(11, 16),
+          newDate: this.toIsoString(a.scheduledAt).slice(0, 10),
+          newTime: this.toIsoString(a.scheduledAt).slice(11, 16),
+          reason: "reschedule",
+          operateTime: this.formatDateTime(a.createdAt),
+        });
+      }
+    } catch {
+      rows = [];
+    }
+    if (rows.length > 0) return rows;
+    return opts?.source === "seed" ? seedReschedules : [];
   }
 
   /** [W5] 改期历史 (别名, 结构化) */
-  rescheduleHistory() {
-    return this.rescheduleList;
+  async rescheduleHistory(opts?: {
+    source?: string;
+  }): Promise<Array<Record<string, any>>> {
+    return this.reschedules(opts);
   }
 
-  /** 取消记录 (内存 seed, 兼容旧端点) */
-  cancellations() {
-    return seedCancellations;
+  /** 取消记录 (DB 优先; 仅显式 source:'seed' 且 DB 为空时回退 seed) */
+  async cancellations(opts?: {
+    source?: string;
+  }): Promise<Array<Record<string, any>>> {
+    let rows: Array<Record<string, any>> = [];
+    try {
+      const tenantId = currentTenantId();
+      const items = (await this.prisma.appointment.findMany({
+        where: { tenantId, state: "CANCELLED", cancelledAt: { not: null } },
+        orderBy: { cancelledAt: "desc" },
+        take: 200,
+        include: { patient: true },
+      })) as any[];
+      let rebookedIds = new Set<string>();
+      try {
+        const rebooked = (await this.prisma.appointment.findMany({
+          where: { tenantId, rescheduledFromId: { not: null } },
+          select: { rescheduledFromId: true },
+        })) as any[];
+        rebookedIds = new Set(
+          rebooked
+            .map((r) => r.rescheduledFromId)
+            .filter((v): v is string => Boolean(v)),
+        );
+      } catch {
+        rebookedIds = new Set();
+      }
+      rows = items.map((a) => ({
+        id: a.id,
+        appointmentId: a.id,
+        patientName: a.patientName,
+        phone: a.patient?.phone ?? "",
+        examType: a.bodyPart ? `${a.modality} ${a.bodyPart}` : a.modality,
+        cancelTime: this.formatDateTime(a.cancelledAt),
+        reason: a.cancelReason ?? "",
+        rebooked: rebookedIds.has(a.id) ? "是" : "否",
+      }));
+    } catch {
+      rows = [];
+    }
+    if (rows.length > 0) return rows;
+    return opts?.source === "seed" ? seedCancellations : [];
   }
 
   // ══════════════════════════════════════════════════════════════════
   // [W5] 失约引擎 (No-show)
   // ══════════════════════════════════════════════════════════════════
-  /** 扫描超时未到检的预约, 标记 NO_SHOW */
+  /** 扫描超时未到检的预约, 标记 NO_SHOW (元数据落库 + Exam 联动) */
   async runNoShowScan(
     thresholdMin = 30,
     actorId?: string,
   ): Promise<{ scanned: number; marked: string[] }> {
     const cutoff = new Date(this.now().getTime() - thresholdMin * 60 * 1000);
+    const tenantId = currentTenantId();
     let rows: any[] = [];
     try {
       rows = (await this.prisma.appointment.findMany({
-        where: { tenantId: currentTenantId() },
+        where: { tenantId },
       })) as any[];
     } catch (err) {
       this.logger.warn(
@@ -1453,32 +1909,26 @@ export class AppointmentsService {
       const at =
         a.scheduledAt instanceof Date ? a.scheduledAt : new Date(a.scheduledAt);
       if (at.getTime() > cutoff.getTime()) continue;
-      // DB 可用时更新状态; DB-less 时仅登记
       try {
-        await this.prisma.appointment.update({
-          where: { id: a.id, tenantId: currentTenantId() },
-          data: { state: "NO_SHOW" },
+        this.assertAppointmentTransition(a.state, "NO_SHOW", a.id);
+        await this.prisma.$transaction(async (tx) => {
+          await tx.appointment.update({
+            where: { id: a.id, tenantId },
+            data: {
+              state: "NO_SHOW",
+              noShowAt: this.now(),
+              noShowFromState: a.state,
+            },
+          });
+          await this.cancelExamIfNotStarted(tx, a, tenantId);
         });
-      } catch {
-        /* noop */
+        this.pushAudit(a.id, "NO_SHOW", actorId ?? null, { thresholdMin });
+        marked.push(a.id);
+      } catch (err) {
+        this.logger.warn(
+          `[NoShow] mark ${a.id} failed: ${(err as Error).message}`,
+        );
       }
-      this.extended.set(a.id, {
-        ...(this.extended.get(a.id) ?? {}),
-        noShowAt: this.now().toISOString(),
-        noShowFromState: a.state,
-      });
-      this.noShowRecords.push({
-        id: `NS-${String(++this.noShowSeq).padStart(3, "0")}`,
-        appointmentId: a.id,
-        patientName: a.patientName,
-        modality: a.modality,
-        scheduledAt: at.toISOString(),
-        thresholdMin,
-        markedAt: this.now().toISOString(),
-        status: "NO_SHOW",
-      });
-      this.pushAudit(a.id, "NO_SHOW", actorId ?? null, { thresholdMin });
-      marked.push(a.id);
     }
     return { scanned: rows.length, marked };
   }
@@ -1495,8 +1945,26 @@ export class AppointmentsService {
     }
   }
 
-  listNoShow(): Array<Record<string, any>> {
-    return this.noShowRecords.map((r) => ({ ...r }));
+  async listNoShow(): Promise<Array<Record<string, any>>> {
+    try {
+      const rows = (await this.prisma.appointment.findMany({
+        where: { tenantId: currentTenantId(), noShowAt: { not: null } },
+        orderBy: { noShowAt: "desc" },
+        take: 200,
+      })) as any[];
+      return rows.map((a) => ({
+        id: `NS-${a.id}`,
+        appointmentId: a.id,
+        patientName: a.patientName,
+        modality: a.modality,
+        scheduledAt: this.toIsoString(a.scheduledAt),
+        thresholdMin: 0,
+        markedAt: this.toIsoString(a.noShowAt),
+        status: "NO_SHOW",
+      }));
+    } catch {
+      return this.noShowRecords.map((r) => ({ ...r }));
+    }
   }
 
   /** 手工标记失约: 与扫描路径一致写 Appointment.state = NO_SHOW */
@@ -1505,62 +1973,112 @@ export class AppointmentsService {
     thresholdMin = 0,
     actorId?: string,
   ): Promise<Record<string, any>> {
-    const ext = this.extended.get(id) ?? {};
     const tenantId = currentTenantId();
-    let fromState: string | null = ext.noShowFromState ?? null;
+    let current: any = null;
     try {
-      const current = await this.prisma.appointment.findFirst({
+      current = await this.prisma.appointment.findFirst({
         where: { id, tenantId },
-      });
-      if (current && !fromState) fromState = String(current.state ?? "");
-      await this.prisma.appointment.update({
-        where: { id, tenantId },
-        data: { state: "NO_SHOW" },
       });
     } catch {
-      /* DB 不可用时仅登记内存记录 */
+      current = null;
     }
-    ext.noShowAt = this.now().toISOString();
-    ext.noShowFromState = fromState;
-    this.extended.set(id, ext);
+    if (!current) throw new NotFoundException(`Appointment ${id} not found`);
+    this.assertAppointmentTransition(current.state, "NO_SHOW", id);
+    const now = this.now();
+    let updated: any = current;
+    try {
+      updated = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.appointment.update({
+          where: { id, tenantId },
+          data: {
+            state: "NO_SHOW",
+            noShowAt: now,
+            noShowFromState: current.state,
+          },
+        });
+        await this.cancelExamIfNotStarted(tx, current, tenantId);
+        return row;
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[NoShow] manual mark ${id} DB failed: ${(err as Error).message}`,
+      );
+    }
     const record = {
-      id: `NS-${String(++this.noShowSeq).padStart(3, "0")}`,
+      id: `NS-${id}`,
       appointmentId: id,
+      patientName: updated.patientName,
+      modality: updated.modality,
+      scheduledAt: this.toIsoString(updated.scheduledAt),
       thresholdMin,
-      markedAt: ext.noShowAt,
+      markedAt: now.toISOString(),
       status: "NO_SHOW",
     };
-    this.noShowRecords.push(record);
     this.pushAudit(id, "NO_SHOW_MANUAL", actorId ?? null, { thresholdMin });
     return record;
   }
 
-  /** 恢复失约: 回写 Appointment.state (恢复为标记前状态, 缺省 SCHEDULED) */
+  /** 恢复失约: 从 DB 读取标记前状态并回写 (Exam 同步恢复) */
   async restoreNoShow(
     id: string,
     actorId?: string,
   ): Promise<Record<string, any>> {
-    const idx = this.noShowRecords.findIndex((r) => r.appointmentId === id);
-    if (idx < 0)
-      throw new NotFoundException(`No-show record for ${id} not found`);
-    const [rec] = this.noShowRecords.splice(idx, 1);
-    const ext = this.extended.get(id);
-    const restoreState =
-      (ext?.noShowFromState as string | undefined) || "SCHEDULED";
-    if (ext) {
-      ext.noShowAt = null;
-      ext.noShowFromState = null;
-    }
+    const tenantId = currentTenantId();
+    let current: any = null;
     try {
-      await this.prisma.appointment.update({
-        where: { id, tenantId: currentTenantId() },
-        data: { state: restoreState as AppointmentState },
+      current = await this.prisma.appointment.findFirst({
+        where: { id, tenantId },
       });
     } catch {
-      /* DB 不可用时仅恢复内存记录 */
+      current = null;
     }
+    if (!current?.noShowAt) {
+      const idx = this.noShowRecords.findIndex((r) => r.appointmentId === id);
+      if (idx < 0)
+        throw new NotFoundException(`No-show record for ${id} not found`);
+      const [rec] = this.noShowRecords.splice(idx, 1);
+      return { ...rec, status: "RESTORED" };
+    }
+    const restoreState = String(
+      current.noShowFromState ?? "SCHEDULED",
+    ) as AppointmentState;
+    if (!(APPOINTMENT_TRANSITIONS[restoreState] ?? []).includes("NO_SHOW"))
+      throw new BadRequestException(
+        `RESTORE_INVALID: ${restoreState} 不是 NO_SHOW 的合法前态`,
+      );
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.appointment.update({
+        where: { id, tenantId },
+        data: {
+          state: restoreState,
+          noShowAt: null,
+          noShowFromState: null,
+        },
+      });
+      if (current.examId && tx.exam?.findFirst && tx.exam?.update) {
+        const exam = await tx.exam.findFirst({
+          where: { id: current.examId, tenantId },
+        });
+        if (exam && exam.state === "CANCELLED" && !exam.startedAt) {
+          await tx.exam.update({
+            where: { id: exam.id, tenantId },
+            data: { state: "SCHEDULED" },
+          });
+        }
+      }
+      return row;
+    });
     this.pushAudit(id, "NO_SHOW_RESTORE", actorId ?? null, { restoreState });
-    return { ...rec, status: "RESTORED" };
+    return {
+      id: `NS-${id}`,
+      appointmentId: id,
+      patientName: updated.patientName,
+      modality: updated.modality,
+      scheduledAt: this.toIsoString(updated.scheduledAt),
+      thresholdMin: 0,
+      markedAt: this.toIsoString(current.noShowAt),
+      status: "RESTORED",
+    };
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -1630,14 +2148,58 @@ export class AppointmentsService {
   // ══════════════════════════════════════════════════════════════════
   // [W5] 编号策略 / 审计
   // ══════════════════════════════════════════════════════════════════
-  /** 生成下一个检查号 (accession policy) */
-  nextAccession(modality: string, opts?: { year?: number }): string {
-    return accessionPolicy.next(modality, opts);
+  /** 生成下一个检查号 (DB 号池, 并发安全) */
+  async nextAccession(
+    modality: string,
+    opts?: { year?: number },
+  ): Promise<string> {
+    return this.accession.next(modality, {
+      year: opts?.year,
+      tenantId: currentTenantId(),
+      counter: this.accessionCounter(this.prisma),
+    });
+  }
+
+  private accessionCounter(client: any): AccessionCounter | undefined {
+    if (
+      !client ||
+      typeof client.$queryRaw !== "function" ||
+      typeof client.$executeRaw !== "function"
+    )
+      return undefined;
+    return (input) => this.incrementAccessionSeq(client, input);
+  }
+
+  private async incrementAccessionSeq(
+    client: any,
+    input: AccessionCounterInput,
+  ): Promise<number> {
+    const lockKey = `accession:${input.modality}:${input.year}`;
+    const run = async (db: any): Promise<number> => {
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      const rows = await db.$queryRaw`
+        INSERT INTO "accession_counters" ("tenant_id", "modality", "year", "last_seq", "updated_at")
+        VALUES (${input.tenantId}, ${input.modality}, ${input.year},
+          COALESCE((SELECT MAX("last_seq") FROM "accession_counters" WHERE "modality" = ${input.modality} AND "year" = ${input.year}), 0) + 1,
+          CURRENT_TIMESTAMP)
+        ON CONFLICT ("tenant_id", "modality", "year")
+        DO UPDATE SET
+          "last_seq" = GREATEST(
+            "accession_counters"."last_seq" + 1,
+            COALESCE((SELECT MAX("last_seq") FROM "accession_counters" WHERE "modality" = ${input.modality} AND "year" = ${input.year}), 0) + 1
+          ),
+          "updated_at" = CURRENT_TIMESTAMP
+        RETURNING "last_seq"`;
+      return Number((rows as any[])?.[0]?.last_seq ?? 0);
+    };
+    if (typeof client.$transaction === "function")
+      return client.$transaction(run);
+    return run(client);
   }
 
   /** 解析检查号 */
   parseAccession(accession: string) {
-    return accessionPolicy.parse(accession);
+    return this.accession.parse(accession);
   }
 
   appointmentAudit(appointmentId?: string): Array<Record<string, any>> {
@@ -1663,10 +2225,10 @@ export class AppointmentsService {
     });
   }
 
-  /** 合并增强字段到预约对象 */
+  /** 合并增强字段到预约对象 (DB 字段优先) */
   private decorate<T extends Record<string, any>>(a: T): T {
     const ext = this.extended.get(a.id);
     if (!ext) return a;
-    return { ...a, ...ext };
+    return { ...ext, ...a };
   }
 }

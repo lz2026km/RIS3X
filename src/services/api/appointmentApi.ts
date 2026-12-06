@@ -230,14 +230,19 @@ export interface AccessionParseResultDto {
 }
 
 export interface AppointmentRulesDto {
+  id?: string;
   deviceId: string;
   deviceName: string;
+  modality?: string;
   maxDailyAppointments: number;
   maxPerTimeSlot: number;
   minAdvanceDays: number;
   maxAdvanceDays: number;
   noShowPenalty: number;
   enabled: boolean;
+  openTime?: string;
+  closeTime?: string;
+  source?: "db" | "default";
 }
 
 export const appointmentApi = {
@@ -275,20 +280,34 @@ export const appointmentApi = {
 
   getRules: () => api.get<AppointmentRulesDto[]>("/appointments/rules"),
 
+  createRule: (data: AppointmentRulesDto) =>
+    api.post<AppointmentRulesDto>("/appointments/rules", data),
+
+  updateRule: (id: string, data: Partial<AppointmentRulesDto>) =>
+    api.patch<AppointmentRulesDto>(`/appointments/rules/${id}`, data),
+
+  deleteRule: (id: string) => api.delete<void>(`/appointments/rules/${id}`),
+
   getWaitlist: () => api.get<WaitlistPatientDto[]>("/appointments/waitlist"),
 
   getReminderRecords: () =>
     api.get<ReminderRecordDto[]>("/appointments/reminders"),
 
-  getRescheduleRecords: () =>
-    api.get<RescheduleRecordDto[]>("/appointments/reschedules"),
+  getRescheduleRecords: (source?: "seed") =>
+    api.get<RescheduleRecordDto[]>(
+      `/appointments/reschedules${source ? `?source=${source}` : ""}`,
+    ),
 
   // [G005 W4B] 改期历史 (结构化, GET /appointments/reschedule-history)
-  getRescheduleHistory: () =>
-    api.get<RescheduleRecordDto[]>("/appointments/reschedule-history"),
+  getRescheduleHistory: (source?: "seed") =>
+    api.get<RescheduleRecordDto[]>(
+      `/appointments/reschedule-history${source ? `?source=${source}` : ""}`,
+    ),
 
-  getCancellationRecords: () =>
-    api.get<CancellationRecordDto[]>("/appointments/cancellations"),
+  getCancellationRecords: (source?: "seed") =>
+    api.get<CancellationRecordDto[]>(
+      `/appointments/cancellations${source ? `?source=${source}` : ""}`,
+    ),
 
   // ===== [W5] 资源模型 =====
   getRooms: () => api.get<RoomDto[]>("/appointments/rooms"),
