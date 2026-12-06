@@ -329,9 +329,14 @@ const ReportFlowBar: React.FC<ReportFlowBarProps> = ({
   );
 
   const reportState = String(integrity?.state ?? statusEn ?? "");
-  const resignStates = ["AMENDING", "AMENDED", "SUPPLEMENTING", "SUPPLEMENTED"];
+  const resignStates: Record<string, true> = {
+    AMENDING: true,
+    AMENDED: true,
+    SUPPLEMENTING: true,
+    SUPPLEMENTED: true,
+  };
   const pendingResign =
-    resignStates.includes(reportState) ||
+    resignStates[reportState] === true ||
     (signature != null && signature.status !== "valid");
   const sigLabel = pendingResign
     ? t("reportIntegrity.sig.pendingResign")

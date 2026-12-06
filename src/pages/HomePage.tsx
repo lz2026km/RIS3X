@@ -3617,7 +3617,7 @@ const HomePage: FC = () => {
                                 ...badgeStyle,
                                 background: `${item.badgeColor}22`,
                                 color: item.badgeColor,
-                                fontSize: 10,
+                                fontSize: 12,
                                 padding: "0 6px",
                               }}
                             >
@@ -3801,7 +3801,7 @@ const HomePage: FC = () => {
                       <span
                         style={{
                           ...badgeStyle,
-                          fontSize: 10,
+                          fontSize: 12,
                           padding: "0 8px",
                           background: `${CATEGORY_COLOR[a.category] ?? COLORS.textMuted}1a`,
                           color: CATEGORY_COLOR[a.category] ?? COLORS.textMuted,

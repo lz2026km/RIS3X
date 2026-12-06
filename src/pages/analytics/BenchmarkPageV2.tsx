@@ -433,7 +433,7 @@ export default function BenchmarkPageV2() {
                   color="success"
                   style={{
                     marginLeft: "var(--space-1, 4px)",
-                    fontSize: 10,
+                    fontSize: 12,
                     lineHeight: "16px",
                   }}
                 >
@@ -445,7 +445,7 @@ export default function BenchmarkPageV2() {
                   color="error"
                   style={{
                     marginLeft: "var(--space-1, 4px)",
-                    fontSize: 10,
+                    fontSize: 12,
                     lineHeight: "16px",
                   }}
                 >

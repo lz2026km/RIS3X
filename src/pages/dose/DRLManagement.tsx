@@ -286,7 +286,7 @@ export default function DRLManagement() {
         <div>
           <div
             style={{
-              fontSize: 10,
+              fontSize: 12,
               color: "var(--text-muted, #94a3b8)",
               marginBottom: "var(--space-1, 4px)",
             }}

@@ -442,7 +442,7 @@ export const MprViewerPage: React.FC = () => {
                 bottom: 4,
                 left: 8,
                 color: "var(--text-secondary)",
-                fontSize: 10,
+                fontSize: 12,
               }}
             >
               WW: {ww} WC: {wc}

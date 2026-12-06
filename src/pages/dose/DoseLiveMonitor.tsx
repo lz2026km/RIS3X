@@ -579,7 +579,7 @@ export default function DoseLiveMonitor() {
           return <span style={{ color: "var(--text-muted, #94a3b8)" }}>—</span>;
         return (
           <div>
-            <div style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
               {d.metric ?? "CTDIvol"}
             </div>
             <input
@@ -610,7 +610,7 @@ export default function DoseLiveMonitor() {
           return <span style={{ color: "var(--text-muted, #94a3b8)" }}>—</span>;
         return (
           <div>
-            <div style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
               {d.metric === "DAP" ? "DAP" : "DLP"}
             </div>
             <input
