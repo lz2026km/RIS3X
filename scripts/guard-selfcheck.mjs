@@ -346,6 +346,14 @@ function checkTrue(name, actual) {
   // 单段根路径 (B3)
   const pat = collectFrontendCalls([`${root}/src/services/api/patientApi.ts`.replace(/\\/g, '/')], root);
   checkTrue('真实: patientApi 单段 patients (B3 回归)', pat.byPath.has('patients'));
+
+  // @Controller 数组前缀: @Controller(['voice-workstation', 'voice']) 两个前缀都必须展开
+  const voice = parseBackendRoutes(
+    [`${root}/backend/src/modules/voice-workstation/voice-workstation.controller.ts`.replace(/\\/g, '/')],
+    root,
+  );
+  checkTrue('真实: 数组前缀 voice-workstation 展开', voice.routes.has('voice-workstation/transcriptions/:id/insert'));
+  checkTrue('真实: 数组前缀 voice 别名展开', voice.routes.has('voice/transcriptions/:id/insert'));
 }
 
 // ============================================================================

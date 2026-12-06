@@ -662,27 +662,33 @@ export function parseBackendRoutes(files, root) {
     const raw = readFileSync(f, 'utf8');
     const src = stripComments(raw);
     const rel = norm(relative(root, f));
-    let prefix = null;
-    const re = /@(Controller|Get|Post|Put|Patch|Delete|Head|Options)\(\s*(?:['"]([^'"]*)['"]\s*)?\)/g;
+    let prefixes = null;
+    const re = /@(Controller|Get|Post|Put|Patch|Delete|Head|Options)\(\s*(?:\[([^\]]*)\]|(?:['"]([^'"]*)['"]\s*)?)\)/g;
     let m;
     while ((m = re.exec(src))) {
       const kind = m[1];
-      const arg = m[2] ?? '';
       if (kind === 'Controller') {
-        prefix = arg;
+        // @Controller 支持数组前缀: @Controller(['voice-workstation', 'voice'])
+        const list = m[2];
+        prefixes = list
+          ? Array.from(list.matchAll(/['"]([^'"]*)['"]/g)).map((x) => x[1])
+          : [m[3] ?? ''];
         continue;
       }
-      if (prefix === null) continue; // 无 @Controller 的 handler 不计
+      if (prefixes === null) continue; // 无 @Controller 的 handler 不计
+      const arg = m[3] ?? '';
       const verb = kind.toUpperCase();
-      const path = [prefix, arg]
-        .filter(Boolean)
-        .join('/')
-        .replace(/^\/+/, '')
-        .replace(/\/+$/, '');
-      routes.add(path);
-      const key = `${verb} ${path}`;
-      if (!verbRoutes.has(key)) verbRoutes.set(key, new Set());
-      verbRoutes.get(key).add(rel);
+      for (const prefix of prefixes) {
+        const path = [prefix, arg]
+          .filter(Boolean)
+          .join('/')
+          .replace(/^\/+/, '')
+          .replace(/\/+$/, '');
+        routes.add(path);
+        const key = `${verb} ${path}`;
+        if (!verbRoutes.has(key)) verbRoutes.set(key, new Set());
+        verbRoutes.get(key).add(rel);
+      }
     }
   }
   return { routes, verbRoutes };
