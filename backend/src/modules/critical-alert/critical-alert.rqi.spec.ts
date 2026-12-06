@@ -40,12 +40,16 @@ describe("CriticalAlertService → RQI overlay (Wave 1B)", () => {
     expect(rec!.foundAt).toBeTruthy();
   });
 
-  it("confirm 补写 receivedBy/receiveNote (内存 overlay)", async () => {
+  it("confirm 补写 receivedBy/receiveNote (DB 不可用时内存 overlay)", async () => {
     const service = new CriticalAlertService(makePrisma());
     await service.notify("CA-005", { method: "sms" }, "dr-zhang");
     await service.confirm(
       "CA-005",
-      { receiver: "forged-user", comment: "已接收" },
+      {
+        receiver: "forged-user",
+        comment: "已接收",
+        readBackText: "BI-RADS 5 已接收",
+      },
       "dr-zhang",
     );
 
@@ -57,9 +61,18 @@ describe("CriticalAlertService → RQI overlay (Wave 1B)", () => {
 
   it("confirm 无备注时不写空 receiveNote", async () => {
     const service = new CriticalAlertService(makePrisma());
-    await service.notify("CA-001", { method: "sms" }, "dr-li");
-    await service.confirm("CA-001", { receiver: "forged-user" }, "dr-li");
-    const rec = criticalRqiOverlay.get("CA-001");
+    const created = await service.create({
+      level: "critical",
+      patientName: "复述患者",
+      description: "急性脑出血",
+    });
+    await service.notify(created.id, { method: "sms" }, "dr-li");
+    await service.confirm(
+      created.id,
+      { receiver: "forged-user", readBackText: "急性脑出血 已复述" },
+      "dr-li",
+    );
+    const rec = criticalRqiOverlay.get(created.id);
     expect(rec?.receivedBy).toBe("dr-li");
     expect(rec?.receiveNote).toBeUndefined();
   });

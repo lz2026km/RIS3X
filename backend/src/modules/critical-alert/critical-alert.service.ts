@@ -11,6 +11,10 @@ import {
 import { PrismaService } from "../../prisma/prisma.service";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
 import { recordCriticalNotification } from "../../criticals/national-critical";
+import {
+  assertCriticalReadBack,
+  assertCriticalTransition,
+} from "../../criticals/criticals.service";
 
 export type AlertStatus = "active" | "acknowledged" | "resolved" | "escalated";
 export type AlertSeverity = "info" | "warning" | "critical" | "emergency";
@@ -167,9 +171,9 @@ export const CRITICAL_FLOW_STEPS: CriticalFlowStep[] = [
 
 // 每步可执行时的前置状态集合 (不能跳步)
 const NOTIFY_FROM = ["FOUND"];
-const CONFIRM_FROM = ["NOTIFIED", "VOICE_CALLED"];
-const TREAT_FROM = ["RECEIPTED", "ACKNOWLEDGED"];
-const CLOSE_FROM = ["RESOLVING"];
+const CONFIRM_FROM = ["NOTIFIED", "VOICE_CALLED", "ACKNOWLEDGED"];
+const TREAT_FROM = ["RECEIPTED"];
+const CLOSE_FROM = ["RESOLVING", "RESOLVED"];
 
 // 种子告警 (无 DB state) 从 status 推导步骤状态
 const SEED_STATE_FROM_STATUS: Record<string, string> = {
@@ -628,7 +632,9 @@ export class CriticalAlertService {
     if (hit) return hit;
     // [v3.0.6.11-103 Wave 13] 终态 (已闭环/已解决) 告警: 直接查库/种子, 保证闭环后详情仍可查
     try {
-      const cv = await this.prisma.criticalValue.findUnique({ where: { id } });
+      const cv = await this.prisma.criticalValue.findFirst({
+        where: { id, tenantId: currentTenantId() },
+      });
       if (cv) return this.toAlert(cv);
     } catch {
       /* DB 不可用 */
@@ -648,7 +654,9 @@ export class CriticalAlertService {
   private async currentFlowState(id: string): Promise<string> {
     if (this.flowState.has(id)) return this.flowState.get(id)!;
     try {
-      const cv = await this.prisma.criticalValue.findUnique({ where: { id } });
+      const cv = await this.prisma.criticalValue.findFirst({
+        where: { id, tenantId: currentTenantId() },
+      });
       if (cv) return String((cv as any).state ?? "FOUND");
     } catch {
       /* DB 不可用 */
@@ -658,17 +666,23 @@ export class CriticalAlertService {
     return "FOUND";
   }
 
-  /** 落库/落内存 5 步状态 (DB 不可用时回退内存 + 种子 status 同步) */
+  /**
+   * 落库/落内存 5 步状态: 必须先过统一状态机门禁 (assertCriticalTransition),
+   * 禁止任意态直接写 ACKNOWLEDGED/RESOLVED/ESCALATED, 禁止终态重开。
+   */
   private async persistFlowState(
     id: string,
     state: string,
     extra?: Record<string, unknown>,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const current = await this.currentFlowState(id);
+    assertCriticalTransition(current, state, id);
     try {
       await this.prisma.criticalValue.update({
-        where: { id },
+        where: { id, tenantId: currentTenantId() },
         data: { state, ...(extra ?? {}) } as any,
       });
+      return true;
     } catch {
       this.flowState.set(id, state);
       const seed = SEED_ALERTS.find((a) => a.id === id);
@@ -683,7 +697,18 @@ export class CriticalAlertService {
           seed.status = "active";
         if (state === "RESOLVED" || state === "CLOSED_LOOP")
           seed.status = "resolved";
+        if (state === "ACKNOWLEDGED") {
+          seed.acknowledgedBy = String(extra?.ackedBy ?? "unknown");
+          seed.acknowledgedAt = new Date().toISOString();
+        }
+        if (state === "RESOLVED") {
+          seed.resolvedAt = new Date().toISOString();
+        }
+        if (state === "ESCALATED" && extra?.notifiedTo) {
+          seed.assignee = String(extra.notifiedTo);
+        }
       }
+      return false;
     }
   }
 
@@ -723,20 +748,23 @@ export class CriticalAlertService {
     const toState = isPhone ? "VOICE_CALLED" : "NOTIFIED";
     const recipient = dto.recipient?.trim() || dto.phone?.trim() || undefined;
     const operator = actorId?.trim() || "unknown";
-    const notifiedAt = new Date().toISOString();
-    await this.persistFlowState(id, toState, {
-      voiceCalledAt: new Date(),
-      voiceCalledBy: operator,
+    const now = new Date();
+    const persisted = await this.persistFlowState(id, toState, {
+      notifiedAt: now,
+      notifiedBy: operator,
+      ...(isPhone ? { voiceCalledAt: now, voiceCalledBy: operator } : {}),
       ...(recipient ? { notifiedTo: recipient } : {}),
     });
     this.recordFlowStep(id, "notified");
-    // [v3.0.6.11-105 Wave 1B] 补充 notifiedAt/notifiedBy 内存 overlay (RQI 10 分钟通报口径)
-    const alert = await this.getAlert(id);
-    recordCriticalNotification(id, {
-      notifiedAt,
-      notifiedBy: operator,
-      foundAt: alert.createdAt,
-    });
+    // DB 不可用时才回退内存 overlay (RQI 10 分钟通报口径), 真实数据一律落库
+    if (!persisted) {
+      const alert = await this.getAlert(id);
+      recordCriticalNotification(id, {
+        notifiedAt: now.toISOString(),
+        notifiedBy: operator,
+        foundAt: alert.createdAt,
+      });
+    }
     await this.recordAudit("FLOW_NOTIFY", id, {
       method: isPhone ? "phone" : "sms",
       phone: dto.phone,
@@ -746,42 +774,66 @@ export class CriticalAlertService {
     return this.getAlert(id);
   }
 
-  /** 步骤 3 确认: NOTIFIED/VOICE_CALLED → RECEIPTED (接收人确认), 记录 confirmedAt/confirmedBy/comment */
+  /**
+   * 步骤 3 确认: NOTIFIED/VOICE_CALLED → ACKNOWLEDGED → RECEIPTED。
+   * 先记录接收确认 (ackedAt/ackedBy), 再要求接收人复述 (read-back) 后写回执。
+   */
   async confirm(
     id: string,
-    dto: { receiver?: string; comment?: string } = {},
+    dto: { receiver?: string; comment?: string; readBackText?: string } = {},
     actorId?: string,
   ): Promise<CriticalAlertItem> {
     await this.ensureExists(id);
     const state = await this.currentFlowState(id);
     this.assertFlowStep(id, state, CONFIRM_FROM, "confirm", "确认");
     const receiver = actorId?.trim() || "unknown";
-    await this.persistFlowState(id, "RECEIPTED", {
+    const alert = await this.getAlert(id);
+    // [v3.0.6.17-4] 复述确认: 优先 readBackText, 兼容旧客户端 comment; 均缺失 → 400 (状态不变)
+    const readBackText = assertCriticalReadBack(
+      alert.description,
+      dto.readBackText ?? dto.comment,
+    );
+    if (state !== "ACKNOWLEDGED") {
+      await this.persistFlowState(id, "ACKNOWLEDGED", {
+        ackedBy: receiver,
+        ackedAt: new Date(),
+      });
+    }
+    const note = dto.comment?.trim();
+    const now = new Date();
+    const persisted = await this.persistFlowState(id, "RECEIPTED", {
       confirmedBy: receiver,
-      confirmedAt: new Date(),
-      ...(dto.comment?.trim() ? { confirmedComment: dto.comment.trim() } : {}),
+      confirmedAt: now,
+      receivedBy: receiver,
+      readBackText,
+      readBackBy: receiver,
+      readBackAt: now,
+      ...(note ? { confirmedComment: note, receiveNote: note } : {}),
     });
     this.recordFlowStep(id, "confirmed");
-    // [v3.0.6.11-105 Wave 1B] 补充 receivedBy/receiveNote 内存 overlay (署名记录完整性)
-    const receiveNote = dto.comment?.trim();
-    recordCriticalNotification(
-      id,
-      receiveNote
-        ? { receivedBy: receiver, receiveNote }
-        : { receivedBy: receiver },
-    );
+    // DB 不可用时才回退内存 overlay (署名记录完整性)
+    if (!persisted) {
+      recordCriticalNotification(
+        id,
+        note
+          ? { receivedBy: receiver, receiveNote: note }
+          : { receivedBy: receiver },
+      );
+    }
     await this.recordAudit("FLOW_CONFIRM", id, {
       receiver,
       comment: dto.comment,
+      readBackText,
       toState: "RECEIPTED",
     });
     return this.getAlert(id);
   }
 
-  /** 步骤 4 处置: RECEIPTED/ACKNOWLEDGED → RESOLVING (医嘱/处理中), 记录处置时间戳 */
+  /** 步骤 4 处置: RECEIPTED → RESOLVING (医嘱/处理中), 记录处置时间戳 */
   async treat(
     id: string,
     dto: { treatment?: string; orders?: string } = {},
+    actorId?: string,
   ): Promise<CriticalAlertItem> {
     await this.ensureExists(id);
     const state = await this.currentFlowState(id);
@@ -791,12 +843,13 @@ export class CriticalAlertService {
     await this.recordAudit("FLOW_TREAT", id, {
       treatment: dto.treatment,
       orders: dto.orders,
+      operator: actorId?.trim() || "unknown",
       toState: "RESOLVING",
     });
     return this.getAlert(id);
   }
 
-  /** 步骤 5 记录 (闭环): RESOLVING → CLOSED_LOOP, 记录 closedAt/closedBy + 闭环摘要 */
+  /** 步骤 5 记录 (闭环): RESOLVING → RESOLVED → CLOSED_LOOP, 记录 closedAt/closedBy + 闭环摘要 */
   async close(
     id: string,
     dto: { summary?: string; closedBy?: string } = {},
@@ -806,6 +859,12 @@ export class CriticalAlertService {
     const state = await this.currentFlowState(id);
     this.assertFlowStep(id, state, CLOSE_FROM, "close", "记录闭环");
     const closedBy = actorId?.trim() || "unknown";
+    if (state !== "RESOLVED") {
+      await this.persistFlowState(id, "RESOLVED", {
+        resolvedBy: closedBy,
+        resolvedAt: new Date(),
+      });
+    }
     await this.persistFlowState(id, "CLOSED_LOOP", {
       closedBy,
       closedAt: new Date(),
@@ -825,22 +884,16 @@ export class CriticalAlertService {
     actorId?: string,
   ): Promise<CriticalAlertItem> {
     await this.ensureExists(id);
-    void dto;
     const ackedBy = actorId?.trim() || "unknown";
-    try {
-      await this.prisma.criticalValue.update({
-        where: { id },
-        data: { state: "ACKNOWLEDGED", ackedBy, ackedAt: new Date() } as any,
-      });
-    } catch {
-      // DB 不可用 → 仅内存处理
-      const seed = SEED_ALERTS.find((a) => a.id === id);
-      if (seed) {
-        seed.status = "acknowledged";
-        seed.acknowledgedBy = ackedBy;
-        seed.acknowledgedAt = new Date().toISOString();
-      }
-    }
+    await this.persistFlowState(id, "ACKNOWLEDGED", {
+      ackedBy,
+      ackedAt: new Date(),
+    });
+    await this.recordAudit("FLOW_ACKNOWLEDGE", id, {
+      ackedBy,
+      comment: dto.comment,
+      toState: "ACKNOWLEDGED",
+    });
     return this.getAlert(id);
   }
 
@@ -850,41 +903,35 @@ export class CriticalAlertService {
     actorId?: string,
   ): Promise<CriticalAlertItem> {
     await this.ensureExists(id);
-    void dto;
     const resolvedBy = actorId?.trim() || "unknown";
-    try {
-      await this.prisma.criticalValue.update({
-        where: { id },
-        data: { state: "RESOLVED", resolvedBy, resolvedAt: new Date() } as any,
-      });
-    } catch {
-      const seed = SEED_ALERTS.find((a) => a.id === id);
-      if (seed) {
-        seed.status = "resolved";
-        seed.resolvedAt = new Date().toISOString();
-      }
-    }
+    await this.persistFlowState(id, "RESOLVED", {
+      resolvedBy,
+      resolvedAt: new Date(),
+    });
+    await this.recordAudit("FLOW_RESOLVE", id, {
+      resolvedBy,
+      resolution: dto.resolution,
+      comment: dto.comment,
+      toState: "RESOLVED",
+    });
     return this.getAlert(id);
   }
 
-  async escalate(id: string, assignee?: string): Promise<CriticalAlertItem> {
+  async escalate(
+    id: string,
+    assignee?: string,
+    actorId?: string,
+  ): Promise<CriticalAlertItem> {
     await this.ensureExists(id);
     this.extras.set(id, { assignee: assignee || "值班主任医师" });
-    try {
-      await this.prisma.criticalValue.update({
-        where: { id },
-        data: {
-          state: "ESCALATED",
-          notifiedTo: assignee || "值班主任医师",
-        } as any,
-      });
-    } catch {
-      const seed = SEED_ALERTS.find((a) => a.id === id);
-      if (seed) {
-        seed.status = "escalated";
-        seed.assignee = assignee || "值班主任医师";
-      }
-    }
+    await this.persistFlowState(id, "ESCALATED", {
+      notifiedTo: assignee || "值班主任医师",
+    });
+    await this.recordAudit("FLOW_ESCALATE", id, {
+      assignee: assignee || "值班主任医师",
+      operator: actorId?.trim() || "unknown",
+      toState: "ESCALATED",
+    });
     return this.getAlert(id);
   }
 
@@ -904,10 +951,10 @@ export class CriticalAlertService {
     const description = dto.description ?? dto.title ?? "危急值告警";
     let id = dto.criticalValueId;
     if (id) {
-      // 关联已有 criticalValue: 仅非终态可重置为 FOUND (已闭环/已取消的危急值不得重开)
+      // 关联已有 criticalValue: 不得重置状态 (禁止任意态 → FOUND), 终态不得重开
       try {
-        const existing = await this.prisma.criticalValue.findUnique({
-          where: { id },
+        const existing = await this.prisma.criticalValue.findFirst({
+          where: { id, tenantId: currentTenantId() },
         });
         if (existing) {
           if (
@@ -919,17 +966,15 @@ export class CriticalAlertService {
             );
           }
           await this.prisma.criticalValue.update({
-            where: { id },
-            data: { state: "FOUND", severity: severity as any } as any,
+            where: { id, tenantId: currentTenantId() },
+            data: { severity: severity as any } as any,
           });
         } else {
           id = undefined;
         }
       } catch (err) {
         if (err instanceof BadRequestException) throw err;
-        // DB 不可用, 保留 id (若命中种子告警则重置状态)
-        const seed = SEED_ALERTS.find((a) => a.id === id);
-        if (seed) seed.status = "active";
+        // DB 不可用, 保留 id (若命中种子告警则不重置状态)
       }
     }
     if (!id) {
@@ -983,8 +1028,8 @@ export class CriticalAlertService {
     let examId: string | null = null;
     let patientId: string | null = null;
     try {
-      const report = await this.prisma.report.findUnique({
-        where: { id: reportId },
+      const report = await this.prisma.report.findFirst({
+        where: { id: reportId, tenantId: currentTenantId() },
       });
       if (report) {
         examId = report.examId ?? null;
@@ -1011,8 +1056,8 @@ export class CriticalAlertService {
     if (!alerts.some((a) => a.id === id)) {
       // 兼容: id 为已终态 criticalValue 时也允许操作 (确认/解决历史告警)
       try {
-        const cv = await this.prisma.criticalValue.findUnique({
-          where: { id },
+        const cv = await this.prisma.criticalValue.findFirst({
+          where: { id, tenantId: currentTenantId() },
         });
         if (!cv) throw new NotFoundException(`Critical alert ${id} not found`);
       } catch (err) {

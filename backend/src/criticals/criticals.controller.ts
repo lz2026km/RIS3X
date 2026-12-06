@@ -7,11 +7,14 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Roles } from "../common/decorators/roles.decorator";
 import { z } from "zod";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
+import { currentUserId } from "../common/auth/current-user";
+import type { Request } from "express";
 import {
   CriticalsService,
   NotifyDto,
@@ -54,16 +57,21 @@ const EscalateSchema = z.object({
 });
 
 const VoiceCallSchema = z.object({
-  calledBy: z.string().min(1),
+  // 兼容旧客户端; 操作人由服务端从 JWT 推导
+  calledBy: z.string().optional(),
   phoneNumber: z.string().min(1),
   note: z.string().optional(),
 });
 
 const ClinicalReceiptSchema = z.object({
-  confirmedBy: z.string().min(1),
+  // 兼容旧客户端; 操作人由服务端从 JWT 推导
+  confirmedBy: z.string().optional(),
   confirmedAt: z.string().datetime().optional(),
   signature: z.string().optional(),
   comment: z.string().optional(),
+  // 接收人复述确认: 由 service 校验 (缺失 → 400 CRITICAL_READBACK_REQUIRED)
+  readBackText: z.string().optional(),
+  receiveNote: z.string().optional(),
 });
 
 const CreateCriticalSchema = z.object({
@@ -98,6 +106,8 @@ const UpdateCriticalSchema = z.object({
   ackedBy: z.string().optional(),
   resolvedBy: z.string().optional(),
   closedBy: z.string().optional(),
+  readBackText: z.string().optional(),
+  receiveNote: z.string().optional(),
 });
 
 @ApiTags("criticals")
@@ -204,8 +214,10 @@ export class CriticalsController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateCriticalSchema))
     body: z.infer<typeof UpdateCriticalSchema>,
+    @Req() req?: Request,
   ) {
-    return this.service.update(id, body);
+    // 操作人取 JWT, 不信任 body 中的 ackedBy/resolvedBy/closedBy
+    return this.service.update(id, body, req ? currentUserId(req) : undefined);
   }
 
   @Delete(":id")
@@ -217,8 +229,13 @@ export class CriticalsController {
   voiceCall(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(VoiceCallSchema)) body: VoiceCallDto,
+    @Req() req?: Request,
   ) {
-    return this.service.voiceCall(id, body);
+    return this.service.voiceCall(
+      id,
+      body,
+      req ? currentUserId(req) : undefined,
+    );
   }
 
   @Post(":id/clinical-receipt")
@@ -226,18 +243,29 @@ export class CriticalsController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(ClinicalReceiptSchema))
     body: ClinicalReceiptDto,
+    @Req() req?: Request,
   ) {
-    return this.service.clinicalReceipt(id, body);
+    return this.service.clinicalReceipt(
+      id,
+      body,
+      req ? currentUserId(req) : undefined,
+    );
   }
 
   @Post("notify")
-  notify(@Body(new ZodValidationPipe(NotifySchema)) body: NotifyDto) {
-    return this.service.notify(body);
+  notify(
+    @Body(new ZodValidationPipe(NotifySchema)) body: NotifyDto,
+    @Req() req?: Request,
+  ) {
+    return this.service.notify(body, req ? currentUserId(req) : undefined);
   }
 
   @Post("escalate")
-  escalate(@Body(new ZodValidationPipe(EscalateSchema)) body: EscalateDto) {
-    return this.service.escalate(body);
+  escalate(
+    @Body(new ZodValidationPipe(EscalateSchema)) body: EscalateDto,
+    @Req() req?: Request,
+  ) {
+    return this.service.escalate(body, req ? currentUserId(req) : undefined);
   }
 
   @Get(":criticalId/history")
@@ -252,7 +280,10 @@ export class CriticalsController {
   }
 
   @Post(":id/escalation-chain")
-  runEscalationChain(@Param("id") id: string) {
-    return this.service.runEscalationChain(id);
+  runEscalationChain(@Param("id") id: string, @Req() req?: Request) {
+    return this.service.runEscalationChain(
+      id,
+      req ? currentUserId(req) : undefined,
+    );
   }
 }

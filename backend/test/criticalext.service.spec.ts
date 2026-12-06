@@ -109,18 +109,61 @@ describe("CriticalExtService", () => {
     });
   });
 
-  it("getCriticalTimeline and getReceiverPortal list notifications", async () => {
+  it("getCriticalTimeline and getReceiverPortal list pending receipt values", async () => {
     mockPrisma.criticalValueNotification.findMany.mockResolvedValue([
       { id: "n1" },
     ]);
     await expect(svc.getCriticalTimeline()).resolves.toMatchObject({
       items: [{ id: "n1" }],
     });
-    await svc.getReceiverPortal();
-    expect(
-      mockPrisma.criticalValueNotification.findMany,
-    ).toHaveBeenLastCalledWith(
-      expect.objectContaining({ where: { status: "PENDING" } }),
+    mockPrisma.criticalValue.findMany.mockResolvedValue([
+      {
+        id: "v1",
+        patientId: "p1",
+        description: "急性脑出血",
+        severity: "CRITICAL",
+        state: "NOTIFIED",
+        method: "PHONE",
+        createdAt: new Date(),
+        notifiedAt: new Date(),
+        voiceCalledAt: null,
+        ackedAt: null,
+        notifiedBy: "李技师",
+        receivedBy: null,
+        ackedBy: null,
+        notifiedTo: "王医生",
+        patient: { name: "张三", gender: "MALE", birthDate: null },
+        exam: {
+          accessionNumber: "A1",
+          modality: "CT",
+          bodyPart: "头",
+          referringDept: "急诊",
+        },
+        CriticalValueNotification: [
+          {
+            channel: "PHONE",
+            recipientDept: "急诊",
+            recipientPhone: "138",
+            finding: "急性脑出血",
+          },
+        ],
+      },
+    ]);
+    const portal = await svc.getReceiverPortal();
+    expect(portal.total).toBe(1);
+    expect(portal.items[0]).toMatchObject({
+      id: "v1",
+      patientName: "张三",
+      finding: "急性脑出血",
+      status: "NOTIFIED",
+    });
+    expect(mockPrisma.criticalValue.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: expect.anything(),
+          state: { in: ["NOTIFIED", "VOICE_CALLED", "ACKNOWLEDGED"] },
+        }),
+      }),
     );
   });
 
@@ -137,11 +180,11 @@ describe("CriticalExtService", () => {
   });
 
   it("getCriticalCenterItem wraps value or empty", async () => {
-    mockPrisma.criticalValue.findUnique.mockResolvedValue({ id: "v1" });
+    mockPrisma.criticalValue.findFirst.mockResolvedValue({ id: "v1" });
     await expect(svc.getCriticalCenterItem("v1")).resolves.toMatchObject({
       id: "v1",
     });
-    mockPrisma.criticalValue.findUnique.mockResolvedValue(null);
+    mockPrisma.criticalValue.findFirst.mockResolvedValue(null);
     await expect(svc.getCriticalCenterItem("x")).resolves.toBeNull();
   });
 

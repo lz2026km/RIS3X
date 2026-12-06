@@ -138,31 +138,44 @@ describe("CriticalsService", () => {
   });
 
   describe("update", () => {
-    it("updates critical fields and sets ackedAt when ackedBy provided", async () => {
-      mockPrisma.criticalValue.findFirst.mockResolvedValue(mockCritical);
+    it("writes server-side ackedAt/ackedBy when state becomes ACKNOWLEDGED", async () => {
+      mockPrisma.criticalValue.findFirst.mockResolvedValue({
+        ...mockCritical,
+        state: "NOTIFIED",
+      });
       mockPrisma.criticalValue.update.mockResolvedValue({
         ...mockCritical,
         description: "updated",
       });
-      const result = await svc.update("c1", {
-        description: "updated",
-        ackedBy: "d1",
-      });
+      const result = await svc.update(
+        "c1",
+        {
+          description: "updated",
+          state: "ACKNOWLEDGED",
+        },
+        "d1",
+      );
       expect(result.description).toBe("updated");
       expect(mockPrisma.criticalValue.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ ackedAt: expect.any(Date) }),
+          data: expect.objectContaining({
+            ackedAt: expect.any(Date),
+            ackedBy: "d1",
+          }),
         }),
       );
     });
 
-    it("sets resolvedAt when resolvedBy provided", async () => {
-      mockPrisma.criticalValue.findFirst.mockResolvedValue(mockCritical);
+    it("sets resolvedAt when state becomes RESOLVED", async () => {
+      mockPrisma.criticalValue.findFirst.mockResolvedValue({
+        ...mockCritical,
+        state: "RESOLVING",
+      });
       mockPrisma.criticalValue.update.mockResolvedValue({
         ...mockCritical,
         state: "RESOLVED",
       });
-      await svc.update("c1", { resolvedBy: "d1" });
+      await svc.update("c1", { state: "RESOLVED", resolvedBy: "d1" });
       expect(mockPrisma.criticalValue.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ resolvedAt: expect.any(Date) }),
@@ -195,8 +208,33 @@ describe("CriticalsService", () => {
       expect(result.state).toBe("VOICE_CALLED");
     });
 
-    it("rejects voice call before the value was notified", async () => {
+    it("allows phone call as the first step from FOUND (5-minute rule)", async () => {
       mockPrisma.criticalValue.findFirst.mockResolvedValue(mockCritical);
+      mockPrisma.criticalValue.update.mockResolvedValue({
+        ...mockCritical,
+        state: "VOICE_CALLED",
+      });
+      const result = await svc.voiceCall(
+        "c1",
+        { calledBy: "d1", phoneNumber: "13800138000" },
+        "dr-jwt",
+      );
+      expect(result.state).toBe("VOICE_CALLED");
+      expect(mockPrisma.criticalValue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "VOICE_CALLED",
+            voiceCalledBy: "dr-jwt",
+          }),
+        }),
+      );
+    });
+
+    it("rejects voice call on a terminal critical value", async () => {
+      mockPrisma.criticalValue.findFirst.mockResolvedValue({
+        ...mockCritical,
+        state: "CLOSED_LOOP",
+      });
       await expect(
         svc.voiceCall("c1", { calledBy: "d1", phoneNumber: "13800138000" }),
       ).rejects.toThrow(BadRequestException);
@@ -212,7 +250,7 @@ describe("CriticalsService", () => {
   });
 
   describe("clinicalReceipt", () => {
-    it("updates state to RECEIPTED with confirmation", async () => {
+    it("updates state to RECEIPTED with confirmation and read-back", async () => {
       mockPrisma.criticalValue.findFirst.mockResolvedValue({
         ...mockCritical,
         state: "ACKNOWLEDGED",
@@ -221,11 +259,53 @@ describe("CriticalsService", () => {
         ...mockCritical,
         state: "RECEIPTED",
       });
-      const result = await svc.clinicalReceipt("c1", {
-        confirmedBy: "d1",
-        comment: "已确认",
-      });
+      const result = await svc.clinicalReceipt(
+        "c1",
+        {
+          confirmedBy: "d1",
+          comment: "已确认",
+          readBackText: "危急值测试, 已复述",
+        },
+        "dr-jwt",
+      );
       expect(result.state).toBe("RECEIPTED");
+      expect(mockPrisma.criticalValue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            readBackText: "危急值测试, 已复述",
+            readBackBy: "dr-jwt",
+            readBackAt: expect.any(Date),
+            receivedBy: "dr-jwt",
+            confirmedBy: "dr-jwt",
+          }),
+        }),
+      );
+    });
+
+    it("rejects receipt without read-back (400 CRITICAL_READBACK_REQUIRED)", async () => {
+      mockPrisma.criticalValue.findFirst.mockResolvedValue({
+        ...mockCritical,
+        state: "ACKNOWLEDGED",
+      });
+      await expect(
+        svc.clinicalReceipt("c1", { confirmedBy: "d1" }),
+      ).rejects.toThrow("CRITICAL_READBACK_REQUIRED");
+      expect(mockPrisma.criticalValue.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects read-back that does not contain the key numeric value", async () => {
+      mockPrisma.criticalValue.findFirst.mockResolvedValue({
+        ...mockCritical,
+        state: "ACKNOWLEDGED",
+        description: "血钾 7.2 mmol/L",
+      });
+      await expect(
+        svc.clinicalReceipt("c1", {
+          confirmedBy: "d1",
+          readBackText: "血钾升高, 已复述",
+        }),
+      ).rejects.toThrow("CRITICAL_READBACK_MISMATCH");
+      expect(mockPrisma.criticalValue.update).not.toHaveBeenCalled();
     });
 
     it("rejects receipt when the critical value is not acknowledged yet", async () => {

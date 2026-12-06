@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   CreateCriticalRuleSchema,
@@ -12,7 +8,7 @@ import {
 } from "./criticalext.schema";
 import { currentTenantId } from "../common/tenant/tenant-utils";
 // [SEC] 危急值状态机流转表与 criticals 模块共用 (闭环只允许从 RESOLVED 进入)
-import { CRITICAL_TRANSITIONS } from "../criticals/criticals.service";
+import { assertCriticalTransition } from "../criticals/criticals.service";
 import { matchNationalDiagnosis } from "../criticals/national-critical";
 import { z } from "zod";
 
@@ -68,13 +64,18 @@ export class CriticalExtService {
   }
 
   async getCriticalStats() {
-    const total = await this.prisma.criticalValue.count();
+    const tenantId = currentTenantId();
+    const total = await this.prisma.criticalValue.count({
+      where: { tenantId },
+    });
     const byState = await this.prisma.criticalValue.groupBy({
       by: ["state"],
+      where: { tenantId },
       _count: { id: true },
     });
     const bySeverity = await this.prisma.criticalValue.groupBy({
       by: ["severity"],
+      where: { tenantId },
       _count: { id: true },
     });
     return { total, byState, bySeverity };
@@ -82,6 +83,7 @@ export class CriticalExtService {
 
   async getCriticalSummary() {
     const items = await this.prisma.criticalValue.findMany({
+      where: { tenantId: currentTenantId() },
       orderBy: { createdAt: "desc" },
       take: 50,
     });
@@ -90,6 +92,7 @@ export class CriticalExtService {
 
   async getCriticalTimeline() {
     const items = await this.prisma.criticalValueNotification.findMany({
+      where: { tenantId: currentTenantId() },
       orderBy: { triggeredAt: "desc" },
       take: 100,
     });
@@ -98,13 +101,16 @@ export class CriticalExtService {
 
   async listCriticalCenter() {
     const items = await this.prisma.criticalValue.findMany({
+      where: { tenantId: currentTenantId() },
       orderBy: { createdAt: "desc" },
     });
     return { items, total: items.length };
   }
 
   async getCriticalCenterItem(id: string) {
-    return this.prisma.criticalValue.findUnique({ where: { id } });
+    return this.prisma.criticalValue.findFirst({
+      where: { id, tenantId: currentTenantId() },
+    });
   }
 
   /**
@@ -147,13 +153,7 @@ export class CriticalExtService {
     if (!existing)
       throw new NotFoundException(`CriticalValue ${criticalId} not found`);
     const from = String(existing.state ?? "");
-    const allowed =
-      (CRITICAL_TRANSITIONS as Record<string, string[]>)[from] ?? [];
-    if (!allowed.includes("CLOSED_LOOP")) {
-      throw new BadRequestException(
-        `INVALID_TRANSITION: CriticalValue ${criticalId} ${from} → CLOSED_LOOP 不允许 (非法跳转; 合法流转: ${from} → ${allowed.length > 0 ? allowed.join("/") : "无 (终态)"})`,
-      );
-    }
+    assertCriticalTransition(from, "CLOSED_LOOP", criticalId);
     const now = resolvedAt ? new Date(resolvedAt) : new Date();
     const resolvedBy = actorId?.trim() || "unknown";
     return this.prisma.criticalValue.update({
@@ -168,10 +168,55 @@ export class CriticalExtService {
     });
   }
 
+  /**
+   * [v3.0.6.17-4] 接收端门户: 查询「已通知未接收」的危急值 (不再依赖通知 status=PENDING,
+   * 该值实际不存在 → 原查询恒空)。范围: NOTIFIED / VOICE_CALLED / ACKNOWLEDGED (未回执)。
+   */
   async getReceiverPortal() {
-    const items = await this.prisma.criticalValueNotification.findMany({
-      where: { status: "PENDING" },
-      orderBy: { triggeredAt: "desc" },
+    const values = await this.prisma.criticalValue.findMany({
+      where: {
+        tenantId: currentTenantId(),
+        state: { in: ["NOTIFIED", "VOICE_CALLED", "ACKNOWLEDGED"] },
+      },
+      include: {
+        patient: { select: { name: true, gender: true, birthDate: true } },
+        exam: {
+          select: {
+            accessionNumber: true,
+            modality: true,
+            bodyPart: true,
+            referringDept: true,
+          },
+        },
+        CriticalValueNotification: {
+          orderBy: { triggeredAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
+    const items = values.map((v) => {
+      const n = v.CriticalValueNotification?.[0];
+      return {
+        id: v.id,
+        criticalId: v.id,
+        patientId: v.patientId ?? undefined,
+        patientName: v.patient?.name ?? "未知患者",
+        finding: v.description,
+        severity: v.severity,
+        status: v.state,
+        state: v.state,
+        channel: n?.channel ?? v.method,
+        triggeredAt: v.notifiedAt ?? v.voiceCalledAt ?? v.createdAt,
+        notifiedAt: v.notifiedAt ?? v.voiceCalledAt ?? undefined,
+        notifiedBy: v.notifiedBy ?? v.voiceCalledBy ?? undefined,
+        acknowledgedAt: v.ackedAt ?? undefined,
+        receiverName: v.receivedBy ?? v.ackedBy ?? v.notifiedTo ?? undefined,
+        receiverDept: n?.recipientDept ?? v.exam?.referringDept ?? undefined,
+        receiverPhone: n?.recipientPhone ?? undefined,
+        content: n?.finding ?? v.description,
+      };
     });
     return { items, total: items.length };
   }
@@ -179,6 +224,7 @@ export class CriticalExtService {
   // [G005-P0] 危急值随访记录 (与 MSW criticalExtHandlers /follow-up-records 对齐)
   async getFollowUpRecords() {
     const items = await this.prisma.criticalValueNotification.findMany({
+      where: { tenantId: currentTenantId() },
       orderBy: { triggeredAt: "desc" },
       take: 100,
     });

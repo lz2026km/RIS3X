@@ -6,10 +6,12 @@ const makePrisma = () => {
   return {
     criticalValue: {
       findMany: reject,
+      findFirst: reject,
       findUnique: reject,
       create: reject,
       update: reject,
     },
+    auditLog: { create: reject },
   } as never;
 };
 
@@ -41,37 +43,65 @@ describe("CriticalAlertService", () => {
   });
 
   describe("处理闭环", () => {
-    it("acknowledge → status=acknowledged", async () => {
-      const service = new CriticalAlertService(makePrisma());
-      const alerts = await service.listAlerts();
-      const target = alerts.find((a) => a.status === "active")!;
-      const done = await service.acknowledge(target.id, {
-        comment: "已电话确认",
-      });
+    const fresh = () => new CriticalAlertService(makePrisma());
+    const newActiveId = async (
+      service: CriticalAlertService,
+      description = "急性脑出血 30ml",
+    ) =>
+      (
+        await service.create({
+          level: "critical",
+          patientName: "闭环患者",
+          description,
+        })
+      ).id;
+
+    it("notify → acknowledge → status=acknowledged", async () => {
+      const service = fresh();
+      const id = await newActiveId(service);
+      await service.notify(id, { method: "phone" }, "dr-li");
+      const done = await service.acknowledge(
+        id,
+        { comment: "已电话确认" },
+        "dr-wang",
+      );
       expect(done.status).toBe("acknowledged");
-      expect(done.acknowledgedBy).toBeTruthy();
+      expect(done.acknowledgedBy).toBe("dr-wang");
     });
 
-    it("resolve → status=resolved", async () => {
-      const service = new CriticalAlertService(makePrisma());
-      const alerts = await service.listAlerts();
-      const done = await service.resolve(alerts[0].id, {
-        resolution: "已处理完毕",
-      });
+    it("不能跳过回执直接 resolve → 400", async () => {
+      const service = fresh();
+      const id = await newActiveId(service);
+      await expect(
+        service.resolve(id, { resolution: "x" }, "dr-x"),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it("全链路 resolve → status=resolved", async () => {
+      const service = fresh();
+      const id = await newActiveId(service);
+      await service.notify(id, { method: "sms" }, "dr-li");
+      await service.confirm(id, { comment: "已接收 30ml" }, "dr-wang");
+      await service.treat(id, {}, "dr-wang");
+      const done = await service.resolve(
+        id,
+        { resolution: "已处理完毕" },
+        "dr-wang",
+      );
       expect(done.status).toBe("resolved");
       expect(done.resolvedAt).toBeTruthy();
     });
 
     it("escalate → status=escalated + assignee", async () => {
-      const service = new CriticalAlertService(makePrisma());
-      const alerts = await service.listAlerts();
-      const done = await service.escalate(alerts[0].id, "值班主任医师");
+      const service = fresh();
+      const id = await newActiveId(service);
+      const done = await service.escalate(id, "值班主任医师", "dr-admin");
       expect(done.status).toBe("escalated");
       expect(done.assignee).toBe("值班主任医师");
     });
 
     it("create 生成新告警", async () => {
-      const service = new CriticalAlertService(makePrisma());
+      const service = fresh();
       const created = await service.create({
         level: "emergency",
         patientName: "测试患者",
@@ -84,18 +114,18 @@ describe("CriticalAlertService", () => {
     });
 
     it("未知 id 操作 → NotFoundException", async () => {
-      const service = new CriticalAlertService(makePrisma());
+      const service = fresh();
       await expect(service.resolve("unknown-id", {})).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
 
     it("闭环留痕记录真实操作人 (actorId 优先, 缺省回退 unknown)", async () => {
-      const service = new CriticalAlertService(makePrisma());
-      const alerts = await service.listAlerts();
-      const target = alerts.find((a) => a.status === "active")!;
+      const service = fresh();
+      const id = await newActiveId(service);
+      await service.notify(id, { method: "sms" }, "dr-li");
       const done = await service.acknowledge(
-        target.id,
+        id,
         { comment: "已电话确认" },
         "dr-zhang",
       );
@@ -199,7 +229,7 @@ describe("CriticalAlertService", () => {
       const service = freshService();
       const id = await pickActiveId();
       await service.notify(id, { method: "sms" });
-      await service.confirm(id, {});
+      await service.confirm(id, { readBackText: "危急值 5 已复述" });
       await expect(service.notify(id, { method: "sms" })).rejects.toThrow(
         "INVALID_FLOW_STEP",
       );

@@ -47,16 +47,22 @@ export interface EscalateDto {
 }
 
 export interface VoiceCallDto {
-  calledBy: string;
+  /** 兼容旧客户端; 实际操作人优先取 JWT (currentUserId) */
+  calledBy?: string;
   phoneNumber: string;
   note?: string;
 }
 
 export interface ClinicalReceiptDto {
-  confirmedBy: string;
+  /** 兼容旧客户端; 实际操作人优先取 JWT (currentUserId) */
+  confirmedBy?: string;
   confirmedAt?: string;
   signature?: string;
   comment?: string;
+  /** 接收人复述的危急值原文 (read-back, 必填并由服务端校验) */
+  readBackText?: string;
+  /** 接收备注 */
+  receiveNote?: string;
 }
 
 // [G005 Wave 8] 报告→危急值反向引用: 内存链接表 reportId → 创建时的危急值记录
@@ -117,6 +123,8 @@ export interface CriticalRqiStats {
   source: "db" | "seed";
   /** 分母: 国标 13 类危急值总例数 */
   nationalTotal: number;
+  /** 未归入国标 13 类的危急值例数 (单列, 不静默丢弃) */
+  unclassifiedCount: number;
   /** 分子: 发现→通报 ≤10min 的例数 */
   within10MinCount: number;
   overdueCount: number;
@@ -153,14 +161,14 @@ const SEVERITY_LABEL: Record<string, string> = {
 
 // [v3.0.6.11-104 Wave 1B] 危急值状态机合法流转表 (5 步闭环门禁, 对齐 Prisma CriticalState 10 态):
 //   主链: FOUND→NOTIFIED/VOICE_CALLED→ACKNOWLEDGED→RECEIPTED→RESOLVING→RESOLVED→CLOSED_LOOP
-//   侧链: 任意态可 ESCALATED (升级); ESCALATED→ACKNOWLEDGED/CANCELLED; 部分态可 CANCELLED
+//   侧链: 未终态可 ESCALATED (升级); ESCALATED→ACKNOWLEDGED/CANCELLED; 部分态可 CANCELLED
 //   终态: CLOSED_LOOP (闭环) / CANCELLED 不可再流转。
-//   对照前端 src/machines/criticalValueMachine.ts 的 5 步闭环 + escalate/cancel 侧链。
+//   ACKNOWLEDGED 不得跳过临床回执 (RECEIPTED) 直接处置。
 export const CRITICAL_TRANSITIONS: Record<CriticalState, CriticalState[]> = {
-  FOUND: ["NOTIFIED", "ESCALATED", "CANCELLED"],
+  FOUND: ["NOTIFIED", "VOICE_CALLED", "ESCALATED", "CANCELLED"],
   NOTIFIED: ["VOICE_CALLED", "ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
   VOICE_CALLED: ["ACKNOWLEDGED", "ESCALATED", "CANCELLED"],
-  ACKNOWLEDGED: ["RECEIPTED", "RESOLVING", "ESCALATED"],
+  ACKNOWLEDGED: ["RECEIPTED", "ESCALATED"],
   RECEIPTED: ["RESOLVING", "ESCALATED"],
   RESOLVING: ["RESOLVED", "ESCALATED"],
   RESOLVED: ["CLOSED_LOOP", "CANCELLED"],
@@ -168,6 +176,67 @@ export const CRITICAL_TRANSITIONS: Record<CriticalState, CriticalState[]> = {
   ESCALATED: ["ACKNOWLEDGED", "CANCELLED"],
   CANCELLED: [],
 };
+
+/** [v3.0.6.17-4] 危急值 SLA: 发现→电话通知 5 分钟, 发现→接收确认 10 分钟 (三甲/国标) */
+export const CRITICAL_NOTIFY_SLA_MIN = 5;
+export const CRITICAL_ACK_SLA_MIN = 10;
+
+/**
+ * [v3.0.6.17-4] 状态机唯一门禁: 所有危急值状态变更 (criticals / critical-alert /
+ * criticalext / schedule) 必须调用本函数, 禁止任意态直接写库。
+ * 同态幂等放行; 非法跳转抛 400 并给出当前态可去向列表。
+ */
+export function assertCriticalTransition(
+  from: string,
+  to: string,
+  id: string,
+): void {
+  if (from === to) return;
+  const allowed =
+    (CRITICAL_TRANSITIONS as Record<string, CriticalState[]>)[from] ?? [];
+  if (!allowed.includes(to as CriticalState)) {
+    throw new BadRequestException(
+      `INVALID_TRANSITION: CriticalValue ${id} ${from} → ${to} 不允许 (非法跳转; 合法流转: ${from} → ${allowed.length > 0 ? allowed.join("/") : "无 (终态)"})`,
+    );
+  }
+}
+
+/**
+ * [v3.0.6.17-4] read-back 校验: 复述内容规范化后必须包含原始危急值的关键数值;
+ * 原文无数值时要求非空且长度 ≥4。缺失/过短统一 400 CRITICAL_READBACK_REQUIRED。
+ */
+export function assertCriticalReadBack(
+  description: string,
+  readBackText?: string,
+): string {
+  const text = (readBackText ?? "").trim();
+  if (!text) {
+    throw new BadRequestException(
+      "CRITICAL_READBACK_REQUIRED: 接收人复述确认 (readBackText) 必填",
+    );
+  }
+  if (text.length < 4) {
+    throw new BadRequestException(
+      "CRITICAL_READBACK_REQUIRED: 复述内容过短 (至少 4 个字符)",
+    );
+  }
+  const normalize = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\s+/g, "")
+      .replace(/[，。；、,.;:：]/g, "");
+  const normalized = normalize(text);
+  const keyNumbers = description.match(/\d+(?:\.\d+)?/g) ?? [];
+  if (
+    keyNumbers.length > 0 &&
+    !keyNumbers.some((n) => normalized.includes(normalize(n)))
+  ) {
+    throw new BadRequestException(
+      `CRITICAL_READBACK_MISMATCH: 复述内容未包含危急值关键数值 (${keyNumbers.join("/")})`,
+    );
+  }
+  return text;
+}
 
 @Injectable()
 export class CriticalsService {
@@ -210,10 +279,101 @@ export class CriticalsService {
         skip: params.skip ?? 0,
         take,
         orderBy: { createdAt: "desc" },
+        // [v3.0.6.17-4] 列表带出患者/检查信息 + 真实 SLA 计时字段
+        include: {
+          patient: { select: { name: true, gender: true, birthDate: true } },
+          exam: {
+            select: {
+              accessionNumber: true,
+              modality: true,
+              bodyPart: true,
+              referringDept: true,
+            },
+          },
+        },
       }),
       this.prisma.criticalValue.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map((v) => this.toListDto(v)), total };
+  }
+
+  /** [v3.0.6.17-4] 列表 DTO: 患者/检查字段 + notifyOverdue/ackOverdue/elapsedMin */
+  private toListDto(v: any) {
+    const patient = v.patient ?? {};
+    const exam = v.exam ?? {};
+    const sla = CriticalsService.slaOf(v);
+    return {
+      ...v,
+      patientName: patient.name ?? "未知患者",
+      patientGender: patient.gender ?? undefined,
+      patientAge: CriticalsService.ageFromBirthDate(patient.birthDate),
+      examItem: exam.bodyPart ?? exam.modality ?? undefined,
+      accessionNumber: exam.accessionNumber ?? undefined,
+      modality: exam.modality ?? undefined,
+      bodyPart: exam.bodyPart ?? undefined,
+      referringDept: exam.referringDept ?? undefined,
+      ...sla,
+    };
+  }
+
+  /** 由出生日期计算年龄 (岁), 无出生日期返回 undefined */
+  private static ageFromBirthDate(
+    birthDate?: Date | string | null,
+  ): number | undefined {
+    if (!birthDate) return undefined;
+    const d = new Date(birthDate);
+    if (Number.isNaN(d.getTime())) return undefined;
+    const now = new Date();
+    let age = now.getFullYear() - d.getFullYear();
+    const beforeBirthday =
+      now.getMonth() < d.getMonth() ||
+      (now.getMonth() === d.getMonth() && now.getDate() < d.getDate());
+    if (beforeBirthday) age -= 1;
+    return age >= 0 ? age : undefined;
+  }
+
+  /**
+   * [v3.0.6.17-4] 真实 SLA:
+   *  - notifyOverdue: 尚未通报 (notifiedAt/voiceCalledAt 均空且未越过 FOUND) 且发现 >5 分钟
+   *  - ackOverdue: 尚未接收 (ackedAt 空且未进入回执/处置/终态) 且发现 >10 分钟
+   *  - elapsedMin: 发现至今分钟数
+   */
+  static slaOf(
+    v: any,
+    now: Date = new Date(),
+  ): {
+    elapsedMin: number;
+    notifyOverdue: boolean;
+    ackOverdue: boolean;
+  } {
+    const createdAt = v?.createdAt ? new Date(v.createdAt) : undefined;
+    if (!createdAt || Number.isNaN(createdAt.getTime())) {
+      return { elapsedMin: 0, notifyOverdue: false, ackOverdue: false };
+    }
+    const elapsedMin =
+      Math.round(((now.getTime() - createdAt.getTime()) / 60000) * 10) / 10;
+    const state = String(v.state ?? "FOUND");
+    const notifiedAt = v.notifiedAt ?? v.voiceCalledAt;
+    const received =
+      Boolean(v.ackedAt) ||
+      [
+        "ACKNOWLEDGED",
+        "RECEIPTED",
+        "RESOLVING",
+        "RESOLVED",
+        "CLOSED_LOOP",
+      ].includes(state);
+    const terminalOrEscalated = ["CANCELLED", "ESCALATED"].includes(state);
+    return {
+      elapsedMin,
+      notifyOverdue:
+        !notifiedAt &&
+        !terminalOrEscalated &&
+        state === "FOUND" &&
+        elapsedMin > CRITICAL_NOTIFY_SLA_MIN,
+      ackOverdue:
+        !received && !terminalOrEscalated && elapsedMin > CRITICAL_ACK_SLA_MIN,
+    };
   }
 
   async get(id: string) {
@@ -231,8 +391,8 @@ export class CriticalsService {
   async forReport(reportId: string) {
     let examId: string | null = null;
     try {
-      const report = await this.prisma.report.findUnique({
-        where: { id: reportId },
+      const report = await this.prisma.report.findFirst({
+        where: { id: reportId, tenantId: currentTenantId() },
       });
       if (!report) throw new NotFoundException(`Report ${reportId} not found`);
       examId = report.examId;
@@ -295,8 +455,8 @@ export class CriticalsService {
   }) {
     let patientId: string | undefined;
     if (dto.examId) {
-      const exam = await this.prisma.exam.findUnique({
-        where: { id: dto.examId },
+      const exam = await this.prisma.exam.findFirst({
+        where: { id: dto.examId, tenantId: currentTenantId() },
       });
       if (!exam) throw new BadRequestException(`Exam ${dto.examId} not found`);
       patientId = exam.patientId;
@@ -350,14 +510,7 @@ export class CriticalsService {
    * 同态幂等放行; 非法跳转抛 400 并给出当前态可去向列表。
    */
   private assertCriticalTransition(from: string, to: string, id: string): void {
-    if (from === to) return;
-    const allowed =
-      (CRITICAL_TRANSITIONS as Record<string, CriticalState[]>)[from] ?? [];
-    if (!allowed.includes(to as CriticalState)) {
-      throw new BadRequestException(
-        `INVALID_TRANSITION: CriticalValue ${id} ${from} → ${to} 不允许 (非法跳转; 合法流转: ${from} → ${allowed.length > 0 ? allowed.join("/") : "无 (终态)"})`,
-      );
-    }
+    assertCriticalTransition(from, to, id);
   }
 
   async update(
@@ -370,27 +523,63 @@ export class CriticalsService {
       ackedBy?: string;
       resolvedBy?: string;
       closedBy?: string;
+      readBackText?: string;
+      receiveNote?: string;
     },
+    actorId?: string,
   ) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id, tenantId },
     });
     if (!existing) throw new NotFoundException(`CriticalValue ${id} not found`);
+    const actor = actorId?.trim() || undefined;
+    const now = new Date();
+    // [v3.0.6.17-4] 白名单取字段, 不把请求体整体展开进 Prisma
+    const data: any = {};
+    if (dto.description !== undefined) data.description = dto.description;
+    if (dto.severity !== undefined) data.severity = dto.severity;
+    if (dto.notifiedTo !== undefined) data.notifiedTo = dto.notifiedTo;
     // [v3.0.6.11-104 Wave 1B] 流程质量门禁: state 变更走合法流转表, 非法跳转 (如 FOUND→RESOLVED 跳过通知/确认) 拒绝
     if (dto.state !== undefined) {
       this.assertCriticalTransition(String(existing.state), dto.state, id);
-    }
-    const data: any = { ...dto };
-    if (dto.ackedBy) data.ackedAt = new Date();
-    if (dto.resolvedBy) data.resolvedAt = new Date();
-    // CLOSED_LOOP 终态:写 closedAt/closedBy,保证 5 步闭环时间可溯源
-    if (dto.state === "CLOSED_LOOP") {
-      data.closedAt = new Date();
-      if (dto.closedBy || dto.resolvedBy)
-        data.closedBy = dto.closedBy ?? dto.resolvedBy;
-      if (!data.resolvedAt) data.resolvedAt = data.closedAt;
-      if (!data.resolvedBy) data.resolvedBy = data.closedBy;
+      data.state = dto.state;
+      // [v3.0.6.17-4] 时间戳/身份由服务端写入, 不信任 body
+      if (dto.state === "NOTIFIED") {
+        data.notifiedAt = existing.notifiedAt ?? now;
+        data.notifiedBy = existing.notifiedBy ?? actor ?? "unknown";
+      } else if (dto.state === "VOICE_CALLED") {
+        data.voiceCalledAt = now;
+        data.voiceCalledBy = actor ?? dto.ackedBy ?? "unknown";
+        data.notifiedAt = existing.notifiedAt ?? now;
+        data.notifiedBy = existing.notifiedBy ?? data.voiceCalledBy;
+      } else if (dto.state === "ACKNOWLEDGED") {
+        data.ackedAt = now;
+        data.ackedBy = actor ?? dto.ackedBy ?? "unknown";
+      } else if (dto.state === "RECEIPTED") {
+        const readBackText = assertCriticalReadBack(
+          existing.description,
+          dto.readBackText,
+        );
+        data.readBackText = readBackText;
+        data.readBackBy = actor ?? "unknown";
+        data.readBackAt = now;
+        data.receivedBy = actor ?? "unknown";
+        data.receiveNote = dto.receiveNote ?? null;
+        data.confirmedBy = actor ?? "unknown";
+        data.confirmedAt = now;
+      } else if (dto.state === "RESOLVED") {
+        data.resolvedAt = now;
+        data.resolvedBy = actor ?? dto.resolvedBy ?? "unknown";
+      } else if (dto.state === "ESCALATED") {
+        data.notifiedAt = existing.notifiedAt ?? now;
+        data.notifiedBy = existing.notifiedBy ?? actor ?? "unknown";
+      } else if (dto.state === "CLOSED_LOOP") {
+        data.closedAt = now;
+        data.closedBy = actor ?? dto.closedBy ?? dto.resolvedBy ?? "unknown";
+        data.resolvedAt = existing.resolvedAt ?? now;
+        data.resolvedBy = existing.resolvedBy ?? data.closedBy;
+      }
     }
     const result = this.prisma.criticalValue.update({
       where: { id, tenantId },
@@ -403,14 +592,14 @@ export class CriticalsService {
       action: "updated",
       title: "危急值状态更新",
       content: `危急值 ${id} 状态变更为 ${dto.state ?? "更新"}`,
-      notification: { id, ...dto },
+      notification: { id, state: dto.state },
       timestamp: Date.now(),
     });
     this.gateway.emitWorklistRefresh();
     return result;
   }
 
-  async voiceCall(id: string, dto: VoiceCallDto) {
+  async voiceCall(id: string, dto: VoiceCallDto, actorId?: string) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id, tenantId },
@@ -418,17 +607,21 @@ export class CriticalsService {
     if (!existing) throw new NotFoundException(`CriticalValue ${id} not found`);
     // [v3.0.6.11-104 Wave 1B] 状态机门禁: 电话通知同样走合法流转表, 不得重开已闭环危急值
     this.assertCriticalTransition(String(existing.state), "VOICE_CALLED", id);
+    const actor = actorId?.trim() || dto.calledBy?.trim() || "unknown";
+    const now = new Date();
     return this.prisma.criticalValue.update({
       where: { id, tenantId },
       data: {
         state: "VOICE_CALLED",
-        voiceCalledAt: new Date(),
-        voiceCalledBy: dto.calledBy,
+        voiceCalledAt: now,
+        voiceCalledBy: actor,
+        notifiedAt: existing.notifiedAt ?? now,
+        notifiedBy: existing.notifiedBy ?? actor,
       },
     });
   }
 
-  async clinicalReceipt(id: string, dto: ClinicalReceiptDto) {
+  async clinicalReceipt(id: string, dto: ClinicalReceiptDto, actorId?: string) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id, tenantId },
@@ -436,14 +629,26 @@ export class CriticalsService {
     if (!existing) throw new NotFoundException(`CriticalValue ${id} not found`);
     // [v3.0.6.11-104 Wave 1B] 状态机门禁: 临床回执走合法流转表 (须先 ACKNOWLEDGED)
     this.assertCriticalTransition(String(existing.state), "RECEIPTED", id);
+    // [v3.0.6.17-4] read-back: 接收人必须复述危急值原文, 关键数值须匹配
+    const readBackText = assertCriticalReadBack(
+      existing.description,
+      dto.readBackText,
+    );
+    const actor = actorId?.trim() || dto.confirmedBy?.trim() || "unknown";
+    const now = new Date();
     const result = this.prisma.criticalValue.update({
       where: { id, tenantId },
       data: {
         state: "RECEIPTED",
-        confirmedBy: dto.confirmedBy,
-        confirmedAt: dto.confirmedAt ? new Date(dto.confirmedAt) : new Date(),
+        confirmedBy: actor,
+        confirmedAt: now,
         confirmedSignature: dto.signature,
         confirmedComment: dto.comment,
+        readBackText,
+        readBackBy: actorId?.trim() || dto.confirmedBy?.trim() || "unknown",
+        readBackAt: now,
+        receivedBy: actor,
+        receiveNote: dto.receiveNote ?? dto.comment ?? null,
       },
     });
     this.gateway.push("*", {
@@ -451,8 +656,8 @@ export class CriticalsService {
       type: "CRITICAL",
       action: "receipted",
       title: "临床回执已确认",
-      content: `危急值 ${id} 临床回执确认 (${dto.confirmedBy})`,
-      notification: { criticalId: id, confirmedBy: dto.confirmedBy },
+      content: `危急值 ${id} 临床回执确认 (${actor})`,
+      notification: { criticalId: id, confirmedBy: actor },
       timestamp: Date.now(),
     });
     return result;
@@ -474,7 +679,7 @@ export class CriticalsService {
     return { ok: true };
   }
 
-  async notify(dto: NotifyDto) {
+  async notify(dto: NotifyDto, actorId?: string) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id: dto.criticalId, tenantId },
@@ -487,6 +692,8 @@ export class CriticalsService {
       "NOTIFIED",
       dto.criticalId,
     );
+    const now = new Date();
+    const operator = actorId?.trim() || "unknown";
     const finding = dto.finding?.trim() || existing.description;
     const category =
       dto.category ?? SEVERITY_TO_CATEGORY[existing.severity] ?? "URGENT";
@@ -503,13 +710,19 @@ export class CriticalsService {
       recipientDept: dto.recipientDept?.trim() || "临床科室",
       recipientPhone: dto.recipientPhone ?? "",
       status: statuses[channel],
-      triggeredAt: new Date(),
-      tenantId: currentTenantId() ?? "default",
+      triggeredAt: now,
+      tenantId,
     }));
     await this.prisma.criticalValueNotification.createMany({ data: records });
     await this.prisma.criticalValue.update({
       where: { id: dto.criticalId, tenantId },
-      data: { state: "NOTIFIED", notifiedTo: dto.recipientName || null },
+      data: {
+        state: "NOTIFIED",
+        notifiedTo: dto.recipientName || null,
+        // [v3.0.6.17-4] 通报时间/通报人落库 (JWT 身份, 不信任 body)
+        notifiedAt: existing.notifiedAt ?? now,
+        notifiedBy: existing.notifiedBy ?? operator,
+      },
     });
     // W4-2: 危急值通知发送后即时推送 (通知中心 / 危急值页面)
     this.gateway.push("*", {
@@ -529,13 +742,19 @@ export class CriticalsService {
     return { count: records.length, status: "NOTIFIED" };
   }
 
-  async escalate(dto: EscalateDto) {
+  async escalate(dto: EscalateDto, actorId?: string) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id: dto.criticalId, tenantId },
     });
     if (!existing)
       throw new NotFoundException(`CriticalValue ${dto.criticalId} not found`);
+    // [v3.0.6.17-4] 升级同样走唯一状态机门禁 (禁止重置 FOUND / 终态重开)
+    this.assertCriticalTransition(
+      String(existing.state),
+      "ESCALATED",
+      dto.criticalId,
+    );
     // [SEC] 升级通知使用真实危急值记录的患者与严重度, 不再写占位数据
     let patientName = "未知患者";
     if (existing.patientId) {
@@ -551,6 +770,8 @@ export class CriticalsService {
     }
     const patientId = existing.patientId ?? "";
     const category = SEVERITY_TO_CATEGORY[existing.severity] ?? "URGENT";
+    const now = new Date();
+    const operator = actorId?.trim() || "unknown";
     const records = dto.newRecipients.flatMap((r) =>
       (["SMS", "PHONE", "APP"] as const).map((channel) => ({
         criticalId: dto.criticalId,
@@ -564,13 +785,27 @@ export class CriticalsService {
         recipientPhone: r.phone,
         status: this.resolveDeliveryStatusSync(channel),
         escalated: true,
-        triggeredAt: new Date(),
-        tenantId: currentTenantId(),
+        triggeredAt: now,
+        tenantId,
       })),
     );
-    const result = this.prisma.criticalValueNotification.createMany({
-      data: records,
-    });
+    const result =
+      records.length > 0
+        ? await this.prisma.criticalValueNotification.createMany({
+            data: records,
+          })
+        : { count: 0 };
+    // 状态由服务端推进 (调用方不再直接 update 覆盖状态)
+    if (String(existing.state) !== "ESCALATED") {
+      await this.prisma.criticalValue.update({
+        where: { id: dto.criticalId, tenantId },
+        data: {
+          state: "ESCALATED",
+          notifiedAt: existing.notifiedAt ?? now,
+          notifiedBy: existing.notifiedBy ?? operator,
+        },
+      });
+    }
     this.gateway.push("*", {
       event: "notify",
       type: "CRITICAL",
@@ -585,22 +820,24 @@ export class CriticalsService {
 
   async listHistory(criticalId: string) {
     return this.prisma.criticalValueNotification.findMany({
-      where: { criticalId },
+      where: { criticalId, tenantId: currentTenantId() },
       orderBy: { triggeredAt: "desc" },
     });
   }
 
   async getStats() {
+    const tenantId = currentTenantId();
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const [grouped, total, todayCount] = await Promise.all([
       this.prisma.criticalValue.groupBy({
         by: ["state"],
+        where: { tenantId },
         _count: { _all: true },
       }),
-      this.prisma.criticalValue.count(),
+      this.prisma.criticalValue.count({ where: { tenantId } }),
       this.prisma.criticalValue.count({
-        where: { createdAt: { gte: todayStart } },
+        where: { tenantId, createdAt: { gte: todayStart } },
       }),
     ]);
     const count = (state: string) =>
@@ -618,10 +855,13 @@ export class CriticalsService {
   }
 
   async getMissedStats() {
+    const tenantId = currentTenantId();
     const missed = await this.prisma.criticalValue.count({
-      where: { state: "FOUND" },
+      where: { tenantId, state: "FOUND" },
     });
-    const total = await this.prisma.criticalValue.count();
+    const total = await this.prisma.criticalValue.count({
+      where: { tenantId },
+    });
     return {
       missed,
       total,
@@ -633,39 +873,76 @@ export class CriticalsService {
     };
   }
 
+  /**
+   * [v3.0.6.17-4] 真实通报统计: 发现→通报 ≤10 分钟的病例数 (基于时间戳, 非投递成功数),
+   * 完成率 = 分子/分母 (全部危急值), 平均通报耗时按真实时间戳平均 (无数据 null)。
+   */
   async getNotificationStats() {
-    const byStatus = await this.prisma.criticalValueNotification.groupBy({
-      by: ["status"],
-      _count: { id: true },
-    });
-    const total = await this.prisma.criticalValueNotification.count();
+    const tenantId = currentTenantId();
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-    const [todayTotal, todaySuccess] = await Promise.all([
-      this.prisma.criticalValueNotification.count({
-        where: { triggeredAt: { gte: todayStart } },
+    const [values, byStatus] = await Promise.all([
+      this.prisma.criticalValue.findMany({
+        where: { tenantId },
+        select: {
+          id: true,
+          state: true,
+          createdAt: true,
+          notifiedAt: true,
+          voiceCalledAt: true,
+          ackedAt: true,
+        },
       }),
-      this.prisma.criticalValueNotification.count({
-        where: { triggeredAt: { gte: todayStart }, status: "SUCCESS" },
+      this.prisma.criticalValueNotification.groupBy({
+        by: ["status"],
+        where: { tenantId },
+        _count: { id: true },
       }),
     ]);
-    const statusCount = (s: string) =>
-      byStatus.find((g) => g.status === s)?._count?.id ?? 0;
-    const success = statusCount("SUCCESS");
+    const notifyDurations = values
+      .map((v) => {
+        const at = v.notifiedAt ?? v.voiceCalledAt;
+        if (!at || !v.createdAt) return undefined;
+        const mins = (at.getTime() - v.createdAt.getTime()) / 60000;
+        return Number.isFinite(mins) && mins >= 0 ? mins : undefined;
+      })
+      .filter((m): m is number => m !== undefined);
+    const within10 = notifyDurations.filter(
+      (m) => m <= NATIONAL_NOTIFY_DEADLINE_MIN,
+    ).length;
+    const avgNotificationTime =
+      notifyDurations.length > 0
+        ? Math.round(
+            (notifyDurations.reduce((a, b) => a + b, 0) /
+              notifyDurations.length) *
+              10,
+          ) / 10
+        : null;
+    const todayValues = values.filter(
+      (v) => v.createdAt && v.createdAt >= todayStart,
+    );
+    const todayCompleted = todayValues.filter((v) => {
+      const at = v.notifiedAt ?? v.voiceCalledAt;
+      if (!at) return false;
+      const mins = (at.getTime() - v.createdAt.getTime()) / 60000;
+      return mins >= 0 && mins <= NATIONAL_NOTIFY_DEADLINE_MIN;
+    }).length;
     return {
-      total,
+      total: values.length,
       byStatus,
-      totalCount: total,
-      completedWithin10Min: success,
-      completionRate: total > 0 ? Math.round((success / total) * 100) : 0,
-      avgNotificationTime: "10",
-      todayCount: todayTotal,
-      todayCompleted: todaySuccess,
-      todayRate: `${todayTotal > 0 ? Math.round((todaySuccess / todayTotal) * 100) : 0}%`,
+      totalCount: values.length,
+      notifiedCount: notifyDurations.length,
+      completedWithin10Min: within10,
+      completionRate:
+        values.length > 0 ? Math.round((within10 / values.length) * 100) : 0,
+      avgNotificationTime,
+      todayCount: todayValues.length,
+      todayCompleted,
+      todayRate: `${todayValues.length > 0 ? Math.round((todayCompleted / todayValues.length) * 100) : 0}%`,
     };
   }
 
-  async runEscalationChain(id: string) {
+  async runEscalationChain(id: string, actorId?: string) {
     const tenantId = currentTenantId();
     const existing = await this.prisma.criticalValue.findFirst({
       where: { id, tenantId },
@@ -673,9 +950,14 @@ export class CriticalsService {
     if (!existing) throw new NotFoundException(`CriticalValue ${id} not found`);
     // [v3.0.6.11-104 Wave 1B] 状态机门禁: 升级走合法流转表, 不得重开已闭环危急值
     this.assertCriticalTransition(String(existing.state), "ESCALATED", id);
+    const now = new Date();
     return this.prisma.criticalValue.update({
       where: { id, tenantId },
-      data: { state: "ESCALATED" },
+      data: {
+        state: "ESCALATED",
+        notifiedAt: existing.notifiedAt ?? now,
+        notifiedBy: existing.notifiedBy ?? (actorId?.trim() || "unknown"),
+      },
     });
   }
 
@@ -686,10 +968,12 @@ export class CriticalsService {
   async getValue5StepList() {
     const [values, notifications] = await Promise.all([
       this.prisma.criticalValue.findMany({
+        where: { tenantId: currentTenantId() },
         orderBy: { createdAt: "desc" },
         take: 200,
       }),
       this.prisma.criticalValueNotification.findMany({
+        where: { tenantId: currentTenantId() },
         orderBy: { triggeredAt: "desc" },
         take: 2000,
       }),
@@ -714,13 +998,13 @@ export class CriticalsService {
       .filter((x): x is string => Boolean(x));
     if (examIds.length > 0) {
       const exams = await this.prisma.exam.findMany({
-        where: { id: { in: examIds } },
+        where: { id: { in: examIds }, tenantId: currentTenantId() },
       });
       const patientIds = [...new Set(exams.map((e) => e.patientId))];
       const patients =
         patientIds.length > 0
           ? await this.prisma.patient.findMany({
-              where: { id: { in: patientIds } },
+              where: { id: { in: patientIds }, tenantId: currentTenantId() },
             })
           : [];
       const nameById = new Map(patients.map((p) => [p.id, p.name]));
@@ -740,17 +1024,19 @@ export class CriticalsService {
 
   private to5StepRecord(v: any, notifications: any[], patientName: string) {
     const state = String(v.state ?? "");
+    const cancelled = state === "CANCELLED";
     let currentStep = 0;
     if (state === "NOTIFIED") currentStep = 1;
     else if (state === "VOICE_CALLED" || state === "ESCALATED") currentStep = 2;
     else if (state === "ACKNOWLEDGED") currentStep = 3;
     else if (state === "RECEIPTED") currentStep = 4;
-    else if (
-      state === "RESOLVED" ||
-      state === "CLOSED_LOOP" ||
-      state === "CANCELLED"
-    )
-      currentStep = 5;
+    else if (state === "RESOLVED" || state === "CLOSED_LOOP") currentStep = 5;
+    else if (cancelled) {
+      // [v3.0.6.17-4] 作废≠闭环: 按已留痕步骤展示, 不得计为第 5 步完成
+      if (v.confirmedAt) currentStep = 4;
+      else if (v.ackedAt) currentStep = 3;
+      else if (v.voiceCalledAt || v.notifiedAt) currentStep = 2;
+    }
     const fmt = (d?: Date | string | null) =>
       d ? new Date(d).toLocaleString("zh-CN", { hour12: false }) : undefined;
     const deliveryNotif =
@@ -761,12 +1047,14 @@ export class CriticalsService {
       finding: v.description || "危急值",
       severity: SEVERITY_LABEL[v.severity] ?? String(v.severity),
       currentStep,
+      cancelled,
+      statusLabel: cancelled ? "已作废" : undefined,
       steps: {
         discovered: { done: true, time: fmt(v.createdAt), user: "放射科" },
         voiceCall: {
           done: currentStep >= 2,
-          time: fmt(v.voiceCalledAt),
-          user: v.voiceCalledBy ?? undefined,
+          time: fmt(v.voiceCalledAt ?? v.notifiedAt),
+          user: v.voiceCalledBy ?? v.notifiedBy ?? undefined,
           phone: deliveryNotif?.recipientPhone ?? undefined,
         },
         acknowledged: {
@@ -777,11 +1065,13 @@ export class CriticalsService {
         receipted: {
           done: currentStep >= 4,
           time: fmt(v.confirmedAt),
-          user: v.confirmedBy ?? undefined,
-          comment: v.confirmedComment ?? undefined,
+          user: v.confirmedBy ?? v.receivedBy ?? undefined,
+          comment: v.confirmedComment ?? v.receiveNote ?? undefined,
+          readBackText: v.readBackText ?? undefined,
+          readBackBy: v.readBackBy ?? undefined,
         },
         closed: {
-          done: currentStep >= 5,
+          done: !cancelled && currentStep >= 5,
           time: fmt(v.closedAt ?? v.resolvedAt),
           user: v.closedBy ?? v.resolvedBy ?? undefined,
         },
@@ -911,6 +1201,7 @@ export class CriticalsService {
         .filter((m) => Number.isFinite(m) && m >= 0);
       if (total === 0 && todayCount === 0) {
         return {
+          source: "seed" as const,
           total: 18,
           todayCount: 3,
           unhandled: 5,
@@ -929,6 +1220,7 @@ export class CriticalsService {
         };
       }
       return {
+        source: "db" as const,
         total,
         todayCount,
         unhandled,
@@ -951,6 +1243,7 @@ export class CriticalsService {
         `[Criticals] getOverview failed, fallback seed: ${(err as Error)?.message}`,
       );
       return {
+        source: "seed" as const,
         total: 18,
         todayCount: 3,
         unhandled: 5,
@@ -1011,6 +1304,7 @@ export class CriticalsService {
       }));
       if (items.reduce((a, i) => a + i.found, 0) === 0) {
         return {
+          source: "seed" as const,
           items: dates.map((date, idx) => ({
             date,
             found: (idx * 3) % 6,
@@ -1019,13 +1313,14 @@ export class CriticalsService {
           total: n,
         };
       }
-      return { items, total: n };
+      return { source: "db" as const, items, total: n };
     } catch (err) {
       this.logger.warn(
         `[Criticals] getDailyTrend failed, fallback seed: ${(err as Error)?.message}`,
       );
       const dates = this.lastNDays(n);
       return {
+        source: "seed" as const,
         items: dates.map((date, idx) => ({
           date,
           found: (idx * 3) % 6,
@@ -1087,6 +1382,7 @@ export class CriticalsService {
         .sort((a, b) => b.total - a.total);
       if (items.length === 0) {
         return {
+          source: "seed" as const,
           items: [
             {
               department: "急诊科",
@@ -1124,12 +1420,13 @@ export class CriticalsService {
           total: 4,
         };
       }
-      return { items, total: items.length };
+      return { source: "db" as const, items, total: items.length };
     } catch (err) {
       this.logger.warn(
         `[Criticals] getByDepartment failed, fallback seed: ${(err as Error)?.message}`,
       );
       return {
+        source: "seed" as const,
         items: [
           {
             department: "急诊科",
@@ -1205,7 +1502,7 @@ export class CriticalsService {
     try {
       const notifications =
         await this.prisma.criticalValueNotification.findMany({
-          where: { criticalId: id },
+          where: { criticalId: id, tenantId: currentTenantId() },
           orderBy: { triggeredAt: "asc" },
           select: {
             channel: true,
@@ -1239,7 +1536,9 @@ export class CriticalsService {
       voiceCalled: Boolean(c.voiceCalledAt),
       acknowledged: Boolean(c.ackedAt),
       receipted: Boolean(c.confirmedAt),
-      closed: ["RESOLVED", "CLOSED_LOOP", "CANCELLED"].includes(c.state),
+      // [v3.0.6.17-4] 作废不是闭环完成
+      closed: ["RESOLVED", "CLOSED_LOOP"].includes(c.state),
+      cancelled: c.state === "CANCELLED",
     };
     return {
       criticalId: id,
@@ -1330,8 +1629,8 @@ export class CriticalsService {
       merged = [...map.values()];
     }
 
-    const details: CriticalRqiDetail[] = merged
-      .filter((r) => isNationalDiagnosisCode(r.diagnosisCode))
+    // [v3.0.6.17-4] 分母 = 全部国标相关危急值; 未归入国标字典的病例单列, 不静默丢弃
+    const allDetails: CriticalRqiDetail[] = merged
       .map((r) => {
         const foundAt = r.foundAt ?? new Date().toISOString();
         const mins = notifyMinutes(foundAt, r.notifiedAt);
@@ -1339,8 +1638,8 @@ export class CriticalsService {
           criticalId: r.criticalId,
           patientId: r.patientId,
           patientName: r.patientName,
-          diagnosisCode: r.diagnosisCode as string,
-          diagnosisName: r.diagnosisName ?? (r.diagnosisCode as string),
+          diagnosisCode: r.diagnosisCode ?? "UNCLASSIFIED",
+          diagnosisName: r.diagnosisName ?? "未分类",
           foundAt,
           notifiedAt: r.notifiedAt,
           notifiedBy: r.notifiedBy || undefined,
@@ -1358,6 +1657,10 @@ export class CriticalsService {
         };
       })
       .sort((a, b) => b.foundAt.localeCompare(a.foundAt));
+    const details = allDetails.filter((d) =>
+      isNationalDiagnosisCode(d.diagnosisCode),
+    );
+    const unclassifiedCount = allDetails.length - details.length;
 
     const total = details.length;
     const within = details.filter((d) => d.within10Min).length;
@@ -1369,6 +1672,7 @@ export class CriticalsService {
       deadlineMin: NATIONAL_NOTIFY_DEADLINE_MIN,
       source,
       nationalTotal: total,
+      unclassifiedCount,
       within10MinCount: within,
       overdueCount: total - within,
       completionRate: total ? Math.round((within / total) * 1000) / 10 : 0,
@@ -1387,7 +1691,7 @@ export class CriticalsService {
     };
   }
 
-  /** DB 行 → RQI 记录 (描述匹配国标字典 + overlay 覆盖既有列) */
+  /** DB 行 → RQI 记录 (优先真实 DB 列, 内存 overlay 仅作 seed/演示回退) */
   private mergeRqiRow(
     v: any,
     overlay?: CriticalRqiOverlayRecord,
@@ -1404,11 +1708,20 @@ export class CriticalsService {
         overlay?.foundAt ??
         (v.createdAt ? new Date(v.createdAt).toISOString() : undefined),
       notifiedAt:
-        overlay?.notifiedAt ??
-        (v.voiceCalledAt ? new Date(v.voiceCalledAt).toISOString() : undefined),
-      notifiedBy: overlay?.notifiedBy ?? v.voiceCalledBy ?? undefined,
-      receivedBy: overlay?.receivedBy ?? v.confirmedBy ?? undefined,
-      receiveNote: overlay?.receiveNote ?? v.confirmedComment ?? undefined,
+        (v.notifiedAt ? new Date(v.notifiedAt).toISOString() : undefined) ??
+        (v.voiceCalledAt
+          ? new Date(v.voiceCalledAt).toISOString()
+          : undefined) ??
+        overlay?.notifiedAt,
+      notifiedBy:
+        v.notifiedBy ?? v.voiceCalledBy ?? overlay?.notifiedBy ?? undefined,
+      receivedBy:
+        v.receivedBy ?? v.confirmedBy ?? overlay?.receivedBy ?? undefined,
+      receiveNote:
+        v.receiveNote ??
+        v.confirmedComment ??
+        overlay?.receiveNote ??
+        undefined,
     };
   }
 }

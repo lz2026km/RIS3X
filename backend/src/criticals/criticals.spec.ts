@@ -31,6 +31,7 @@ const makePrisma = (overrides: Record<string, unknown> = {}) => {
     },
     exam: {
       findMany: jest.fn().mockRejectedValue(new Error("no db")),
+      findFirst: jest.fn().mockRejectedValue(new Error("no db")),
       findUnique: jest.fn().mockRejectedValue(new Error("no db")),
     },
     patient: { findMany: jest.fn().mockRejectedValue(new Error("no db")) },
@@ -50,7 +51,7 @@ describe("CriticalsService", () => {
         .mockResolvedValue({ id: "cv-new", patientId: "P1" });
       const prisma = makePrisma({
         exam: {
-          findUnique: jest
+          findFirst: jest
             .fn()
             .mockResolvedValue({ id: "EX-1", patientId: "P1" }),
         },
@@ -77,11 +78,11 @@ describe("CriticalsService", () => {
 
     it("keeps patientId undefined when no examId provided", async () => {
       const create = jest.fn().mockResolvedValue({ id: "cv-new" });
-      const findUnique = jest.fn().mockRejectedValue(new Error("no db"));
+      const findFirst = jest.fn().mockRejectedValue(new Error("no db"));
       const prisma = makePrisma({
         exam: {
           findMany: jest.fn().mockRejectedValue(new Error("no db")),
-          findUnique,
+          findFirst,
         },
         criticalValue: { create },
       });
@@ -99,12 +100,12 @@ describe("CriticalsService", () => {
           }),
         }),
       );
-      expect(findUnique).not.toHaveBeenCalled();
+      expect(findFirst).not.toHaveBeenCalled();
     });
 
     it("throws 400 when linked exam does not exist", async () => {
       const prisma = makePrisma({
-        exam: { findUnique: jest.fn().mockResolvedValue(null) },
+        exam: { findFirst: jest.fn().mockResolvedValue(null) },
         criticalValue: { create: jest.fn() },
       });
       const service = new CriticalsService(prisma, makeSystemConfig());
@@ -538,29 +539,86 @@ describe("CriticalsService", () => {
       });
     });
 
-    it("getNotificationStats returns completion metrics", async () => {
+    it("getNotificationStats computes real 10-min completion from timestamps", async () => {
+      const base = new Date("2026-08-01T08:00:00Z");
+      const rows = [
+        {
+          id: "1",
+          state: "NOTIFIED",
+          createdAt: base,
+          notifiedAt: new Date(base.getTime() + 8 * 60000),
+          voiceCalledAt: null,
+          ackedAt: null,
+        },
+        {
+          id: "2",
+          state: "NOTIFIED",
+          createdAt: base,
+          notifiedAt: new Date(base.getTime() + 12 * 60000),
+          voiceCalledAt: null,
+          ackedAt: null,
+        },
+        {
+          id: "3",
+          state: "FOUND",
+          createdAt: base,
+          notifiedAt: null,
+          voiceCalledAt: null,
+          ackedAt: null,
+        },
+        {
+          id: "4",
+          state: "VOICE_CALLED",
+          createdAt: base,
+          notifiedAt: null,
+          voiceCalledAt: new Date(base.getTime() + 3 * 60000),
+          ackedAt: null,
+        },
+      ];
       const prisma = makePrisma({
+        criticalValue: { findMany: jest.fn().mockResolvedValue(rows) },
         criticalValueNotification: {
-          groupBy: jest.fn().mockResolvedValue([
-            { status: "SUCCESS", _count: { id: 9 } },
-            { status: "FAILED", _count: { id: 1 } },
-          ]),
-          count: jest
+          groupBy: jest
             .fn()
-            .mockResolvedValueOnce(10)
-            .mockResolvedValueOnce(3)
-            .mockResolvedValueOnce(2),
+            .mockResolvedValue([{ status: "SUCCESS", _count: { id: 3 } }]),
         },
       });
       const service = new CriticalsService(prisma, makeSystemConfig());
       const stats = await service.getNotificationStats();
-      expect(stats.total).toBe(10);
-      expect(stats.totalCount).toBe(10);
-      expect(stats.completedWithin10Min).toBe(9);
-      expect(stats.completionRate).toBe(90);
-      expect(stats.todayCount).toBe(3);
-      expect(stats.todayCompleted).toBe(2);
-      expect(stats.todayRate).toBe("67%");
+      expect(stats.total).toBe(4);
+      expect(stats.totalCount).toBe(4);
+      expect(stats.notifiedCount).toBe(3);
+      // 8min 与 3min 计入, 12min 不计
+      expect(stats.completedWithin10Min).toBe(2);
+      expect(stats.completionRate).toBe(50);
+      // (8 + 12 + 3) / 3 = 7.666 → 7.7
+      expect(stats.avgNotificationTime).toBe(7.7);
+    });
+
+    it("getNotificationStats returns null avg when nothing was notified", async () => {
+      const prisma = makePrisma({
+        criticalValue: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              {
+                id: "1",
+                state: "FOUND",
+                createdAt: new Date(),
+                notifiedAt: null,
+                voiceCalledAt: null,
+                ackedAt: null,
+              },
+            ]),
+        },
+        criticalValueNotification: {
+          groupBy: jest.fn().mockResolvedValue([]),
+        },
+      });
+      const service = new CriticalsService(prisma, makeSystemConfig());
+      const stats = await service.getNotificationStats();
+      expect(stats.completedWithin10Min).toBe(0);
+      expect(stats.avgNotificationTime).toBeNull();
     });
   });
 

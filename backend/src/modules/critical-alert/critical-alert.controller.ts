@@ -88,6 +88,8 @@ const ConfirmStepSchema = z
   .object({
     receiver: z.string().max(64).optional(),
     comment: z.string().max(500).optional(),
+    // 接收人复述确认 (缺失时兼容旧 comment, 均缺失 → 400)
+    readBackText: z.string().max(1000).optional(),
   })
   .optional();
 
@@ -178,8 +180,13 @@ export class CriticalAlertController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(EscalateSchema))
     body?: z.infer<typeof EscalateSchema>,
+    @Req() req?: Request,
   ) {
-    return this.service.escalate(id, body?.assignee);
+    return this.service.escalate(
+      id,
+      body?.assignee,
+      req ? currentUserId(req) : undefined,
+    );
   }
 
   // ===== [v3.0.6.11-103 Wave 13] 危急值 5 步流程 (触发→通知→确认→处置→记录) =====
@@ -208,8 +215,13 @@ export class CriticalAlertController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(TreatStepSchema))
     body?: z.infer<typeof TreatStepSchema>,
+    @Req() req?: Request,
   ) {
-    return this.service.treat(id, body ?? {});
+    return this.service.treat(
+      id,
+      body ?? {},
+      req ? currentUserId(req) : undefined,
+    );
   }
 
   @Post("alerts/:id/close")

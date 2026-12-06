@@ -1,5 +1,17 @@
-
-import { List, LayoutGrid, BarChart3, AlertOctagon, Printer, Download, CheckCircle, XCircle, ShieldCheck, PenLine, Send, Archive } from 'lucide-react';
+import {
+  List,
+  LayoutGrid,
+  BarChart3,
+  AlertOctagon,
+  Printer,
+  Download,
+  CheckCircle,
+  XCircle,
+  ShieldCheck,
+  PenLine,
+  Send,
+  Archive,
+} from "lucide-react";
 import type { RadiologyReport } from "../../types";
 import { PRIMARY, GRAY, ACCENT, DANGER, SUCCESS, WHITE } from "./reportUtils";
 import { normalizeReportStatus } from "../../components/report/statusMeta";
@@ -43,11 +55,11 @@ export default function ReportToolbar({
   selectedIds,
   filteredReports,
   allReports,
-  setDetailReport,
   setExportModal,
   setBulkActionModal,
   onBulkExport,
-}: ReportToolbarProps) {useNavigate();
+}: ReportToolbarProps) {
+  useNavigate();
 
   return (
     <div
@@ -106,8 +118,8 @@ export default function ReportToolbar({
           display: "flex",
           alignItems: "center",
           gap: 6,
-          marginLeft: 'var(--space-2, 8px)',
-          paddingLeft: 'var(--space-3, 12px)',
+          marginLeft: "var(--space-2, 8px)",
+          paddingLeft: "var(--space-3, 12px)",
           borderLeft: "1px solid var(--border-color, #e2e8f0)",
         }}
       >
@@ -122,8 +134,17 @@ export default function ReportToolbar({
             border: "1px solid var(--border-color, #e2e8f0)",
           }}
         >
-          <BarChart3 size={13} style={{ color: 'var(--text-muted, #64748b)' }} />
-          <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)', fontWeight: 600 }}>
+          <BarChart3
+            size={13}
+            style={{ color: "var(--text-muted, #64748b)" }}
+          />
+          <span
+            style={{
+              fontSize: 12,
+              color: "var(--text-muted, #94a3b8)",
+              fontWeight: 600,
+            }}
+          >
             质量
           </span>
           <span
@@ -148,7 +169,9 @@ export default function ReportToolbar({
           >
             {avgQuality}
           </span>
-          <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>/100</span>
+          <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+            /100
+          </span>
         </div>
 
         {criticalCount > 0 && (
@@ -156,7 +179,7 @@ export default function ReportToolbar({
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-1, 4px)',
+              gap: "var(--space-1, 4px)",
               padding: "4px 10px",
               borderRadius: 6,
               background: "#fff5f5",
@@ -172,7 +195,14 @@ export default function ReportToolbar({
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 6, marginLeft: 'var(--space-2, 8px)', flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 6,
+          marginLeft: "var(--space-2, 8px)",
+          flexWrap: "wrap",
+        }}
+      >
         {[
           {
             label: "全部",
@@ -182,43 +212,57 @@ export default function ReportToolbar({
           },
           {
             label: "待分配",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "待分配").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "待分配",
+            ).length,
             color: "#6b7280",
             key: "待分配",
           },
           {
             label: "已分配",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "已分配").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "已分配",
+            ).length,
             color: "#0369a1",
             key: "已分配",
           },
           {
             label: "书写中",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "书写中").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "书写中",
+            ).length,
             color: "var(--color-primary-800)",
             key: "书写中",
           },
           {
             label: "初审中",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "初审中").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "初审中",
+            ).length,
             color: "#7c2d12",
             key: "初审中",
           },
           {
             label: "终审中",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "终审中").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "终审中",
+            ).length,
             color: "#a16207",
             key: "终审中",
           },
           {
             label: "已签发",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "已签发").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "已签发",
+            ).length,
             color: "#047857",
             key: "已签发",
           },
           {
             label: "已发布",
-            count: filteredReports.filter((r) => normalizeReportStatus(r.status) === "已发布").length,
+            count: filteredReports.filter(
+              (r) => normalizeReportStatus(r.status) === "已发布",
+            ).length,
             color: SUCCESS,
             key: "已发布",
           },
@@ -246,7 +290,7 @@ export default function ReportToolbar({
         style={{
           marginLeft: "auto",
           display: "flex",
-          gap: 'var(--space-2, 8px)',
+          gap: "var(--space-2, 8px)",
           alignItems: "center",
         }}
       >
@@ -257,11 +301,38 @@ export default function ReportToolbar({
             </span>
             <button
               onClick={() => {
+                // [v3.0.6.18-1] 原实现 forEach 里反复 setDetailReport + window.print(),
+                // 只会把同一页详情打印多次。改为一次性生成包含全部选中报告的打印窗口。
                 const toPrint = allReports.filter((r) => selectedIds.has(r.id));
-                toPrint.forEach((r) => {
-                  setDetailReport(r);
-                  setTimeout(() => window.print(), 100);
-                });
+                if (toPrint.length === 0) return;
+                const esc = (v: unknown) =>
+                  String(v ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;");
+                const sections = toPrint
+                  .map(
+                    (r) => `<section>
+  <h2>${esc(r.examItemName)} · ${esc(r.patientName)} ${esc(r.gender)}/${esc(r.age)}</h2>
+  <div class="meta">检查号 ${esc(r.accessionNumber)} · ${esc(r.examDate)} · ${esc(r.modality)} ${esc(r.bodyPart)}</div>
+  <h3>检查所见</h3><p>${esc(r.examFindings)}</p>
+  <h3>诊断意见</h3><p>${esc(r.impression || r.diagnosis)}</p>
+  ${r.recommendations ? `<h3>建议</h3><p>${esc(r.recommendations)}</p>` : ""}
+  <div class="meta">报告医师 ${esc(r.reportDoctorName ?? "--")} · 审核医师 ${esc(r.auditorName ?? "--")} · ${esc(r.publishedTime ?? r.signedTime ?? "")}</div>
+</section>`,
+                  )
+                  .join("");
+                const w = window.open("", "_blank");
+                if (!w) return;
+                w.document
+                  .write(`<!doctype html><html><head><meta charset="utf-8"><title>报告批量打印</title>
+<style>body{font-family:"Microsoft YaHei",sans-serif;color:#111;margin:24px;font-size:13px}
+section{page-break-after:always;line-height:1.6}h2{font-size:16px;margin:0 0 4px}
+h3{font-size:13px;margin:12px 0 4px}.meta{color:#555;font-size:12px}</style></head>
+<body>${sections}</body></html>`);
+                w.document.close();
+                w.focus();
+                setTimeout(() => w.print(), 300);
               }}
               style={{
                 padding: "5px 12px",
@@ -274,7 +345,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <Printer size={12} /> 批量打印
@@ -298,12 +369,13 @@ export default function ReportToolbar({
                       message: `已导出 ${selectedIds.size} 份报告 PDF`,
                     });
                     setTimeout(
-                      () => setExportModal({
-                        show: false,
-                        title: "批量导出",
-                        complete: true,
-                        message: `已导出 ${selectedIds.size} 份报告 PDF`,
-                      }),
+                      () =>
+                        setExportModal({
+                          show: false,
+                          title: "批量导出",
+                          complete: true,
+                          message: `已导出 ${selectedIds.size} 份报告 PDF`,
+                        }),
                       2000,
                     );
                   }, 1500);
@@ -320,7 +392,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <Download size={12} /> 批量导出
@@ -345,7 +417,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <ShieldCheck size={12} /> 批量审核
@@ -370,7 +442,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <PenLine size={12} /> 批量签署
@@ -395,7 +467,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <CheckCircle size={12} /> 批量发布
@@ -420,7 +492,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <Send size={12} /> 批量提交审核
@@ -446,7 +518,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
               data-testid="bulk-archive-btn"
             >
@@ -472,7 +544,7 @@ export default function ReportToolbar({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               <XCircle size={12} /> 批量删除
