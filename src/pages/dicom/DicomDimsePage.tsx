@@ -512,18 +512,14 @@ export const DicomDimsePage: React.FC = () => {
   const loadTransfers = useCallback(async () => {
     setTransferLoading(true);
     const [listRes, statsRes] = await Promise.all([
-      dicomDimseApi
-        .listTransfers()
-        .catch(() => ({
-          success: false as const,
-          data: undefined as TransferRecord[] | undefined,
-        })),
-      dicomDimseApi
-        .getTransferStats()
-        .catch(() => ({
-          success: false as const,
-          data: undefined as TransferStats | undefined,
-        })),
+      dicomDimseApi.listTransfers().catch(() => ({
+        success: false as const,
+        data: undefined as TransferRecord[] | undefined,
+      })),
+      dicomDimseApi.getTransferStats().catch(() => ({
+        success: false as const,
+        data: undefined as TransferStats | undefined,
+      })),
     ]);
     if (listRes.success && Array.isArray(listRes.data))
       setTransfers(listRes.data);
@@ -759,9 +755,10 @@ export const DicomDimsePage: React.FC = () => {
     const res = await dicomDimseApi.cEcho({ calledAeTitle: device.aeTitle });
     const elapsed = Math.round(performance.now() - start);
     const now = new Date().toISOString();
-    if (res.success) {
-      // [G005 P1] 响应形状统一: 后端直接返回 C-ECHO 对象 (无 data 双包裹)
-      const payload = (res.data as { data?: unknown })?.data ?? res.data;
+    const payload = (res.data as { data?: unknown })?.data ?? res.data;
+    const statusCode = (payload as { statusCode?: number })?.statusCode;
+    const echoOk = res.success && statusCode === 0;
+    if (echoOk) {
       setDevices((prev) =>
         prev.map((d) =>
           d.aeTitle === device.aeTitle
@@ -788,6 +785,11 @@ export const DicomDimsePage: React.FC = () => {
               }
             : d,
         ),
+      );
+      message.error(
+        (payload as { message?: string })?.message ??
+          res.error?.message ??
+          t("dicomDimse.opFailed"),
       );
     }
   };
@@ -945,9 +947,11 @@ export const DicomDimsePage: React.FC = () => {
       destinationHost: values.destHost,
       destinationPort: values.destPort,
     });
-    if (res.success) {
-      // [G005 P1] 双形状兼容: 后端 numberOfCompletedSubOperations / MSW transferredCount
-      const payload = (res.data as { data?: unknown })?.data ?? res.data;
+    // [G005 P1] 双形状兼容: 后端 numberOfCompletedSubOperations / MSW transferredCount
+    const payload = (res.data as { data?: unknown })?.data ?? res.data;
+    const statusCode = (payload as { statusCode?: number })?.statusCode;
+    const moveOk = res.success && (statusCode === 0 || statusCode === 0xb000);
+    if (moveOk) {
       setMoveResults((prev) => [
         ...prev,
         {
@@ -960,7 +964,10 @@ export const DicomDimsePage: React.FC = () => {
           status: "SUCCESS",
         },
       ]);
-      message.success(t("dicomDimse.cmoveCompleted"));
+      message.success(
+        (payload as { message?: string })?.message ??
+          t("dicomDimse.cmoveCompleted"),
+      );
     } else {
       setMoveResults((prev) => [
         ...prev,
@@ -971,7 +978,11 @@ export const DicomDimsePage: React.FC = () => {
           status: "FAIL",
         },
       ]);
-      message.error(t("dicomDimse.cmoveFailed"));
+      message.error(
+        (payload as { message?: string })?.message ??
+          res.error?.message ??
+          t("dicomDimse.cmoveFailed"),
+      );
     }
     setMoveLoading(false);
   };

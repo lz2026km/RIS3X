@@ -85,7 +85,15 @@ export interface PrefetchStatus {
   total: number;
   cached: number;
   pending: number;
-  studies: Array<{ studyUid: string; status: PrefetchStudyStatus }>;
+  failed: number;
+  studies: Array<{
+    studyUid: string;
+    status: PrefetchStudyStatus;
+    source: "seed" | "queue";
+    error?: string;
+    instances?: number;
+    updatedAt?: string;
+  }>;
 }
 
 export const dicomWebApi = {
