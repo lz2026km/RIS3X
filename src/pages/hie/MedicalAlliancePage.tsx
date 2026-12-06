@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Plus,
   Wifi,
@@ -11,7 +11,15 @@ import {
   AlertTriangle,
   Clock,
 } from "lucide-react";
-import { Pagination, Typography } from "antd";
+import {
+  Pagination,
+  Typography,
+  Modal,
+  Form,
+  Input,
+  Select,
+  message,
+} from "antd";
 import { DataTable } from "../../components/common";
 import { regionalApi } from "../../services/api/regionalApi";
 import { usePagination } from "../../hooks/usePagination";
@@ -63,6 +71,21 @@ const MedicalAlliancePage: React.FC = () => {
   // [G005 Wave2B P2] 成员/转诊表受控分页 (usePagination, pageSize 10)
   const memberPager = usePagination(allianceMembers, 10);
   const referralPager = usePagination(allianceReferrals, 10);
+  // [G005 8C] 转诊真实 CRUD + 数据来源 (seed 显示演示数据徽标)
+  const [referralSource, setReferralSource] = useState<
+    "database" | "seed" | ""
+  >("");
+  const [referralModalOpen, setReferralModalOpen] = useState(false);
+  const [referralSaving, setReferralSaving] = useState(false);
+  const [referralForm, setReferralForm] = useState({
+    patientName: "",
+    patientId: "",
+    fromMemberId: "",
+    toMemberId: "",
+    modality: "CT",
+    examItem: "",
+    reason: "",
+  });
 
   // ============================================================
   // [G005 v3.0.6.11-99 Wave 10E-1] 医联体深化区块 (运行看板)
@@ -330,6 +353,50 @@ const MedicalAlliancePage: React.FC = () => {
     referralTrend[0] ?? { month: "-", count: 0, completed: 0 },
   );
 
+  // [G005 8C] 转诊列表: 真实接口 + source 标注 (seed = 演示数据)
+  const loadReferrals = useCallback(async () => {
+    try {
+      const res = await regionalApi.listAllianceReferrals();
+      if (!res.success || !Array.isArray(res.data)) {
+        message.error(res.error?.message ?? t("stage8c.alliance.loadFailed"));
+        return;
+      }
+      const rows = res.data;
+      const metaSource = (res as unknown as { meta?: { source?: string } }).meta
+        ?.source;
+      setReferralSource(
+        metaSource === "seed" || rows.some((r) => r.source === "seed")
+          ? "seed"
+          : "database",
+      );
+      // 后端 DTO (examItem/reason/applyTime) → 页面展示模型 (diagnosis/createdAt)
+      const STATUS_MAP: Record<string, AllianceReferral["status"]> = {
+        待接收: "pending",
+        已接收: "accepted",
+        已完成: "completed",
+        已取消: "cancelled",
+      };
+      setAllianceReferrals(
+        rows.map((r) => ({
+          id: r.id,
+          patientName: r.patientName,
+          patientId: r.patientId,
+          fromMemberId: r.fromMemberId,
+          fromMemberName: r.fromMemberName,
+          toMemberId: r.toMemberId,
+          toMemberName: r.toMemberName,
+          diagnosis: r.examItem || r.reason || "",
+          priority: "normal",
+          status: STATUS_MAP[r.status] ?? "pending",
+          createdAt: r.applyTime,
+          completedAt: r.acceptTime,
+        })),
+      );
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("stage8c.alliance.loadFailed"));
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -355,81 +422,90 @@ const MedicalAlliancePage: React.FC = () => {
       } catch {
         /* keep empty */
       }
-      try {
-        // [v3.0.6.16-6] 裸 fetch 改统一 client (此前绕过拦截器/演示回退/契约门禁)
-        const res = await regionalApi.listAllianceReferrals();
-        if (!cancelled && res.success && Array.isArray(res.data)) {
-          // 后端 DTO (examItem/reason/applyTime) → 页面展示模型 (diagnosis/createdAt)
-          const STATUS_MAP: Record<string, AllianceReferral["status"]> = {
-            待接收: "pending",
-            已接收: "accepted",
-            已完成: "completed",
-            已取消: "cancelled",
-          };
-          setAllianceReferrals(
-            res.data.map((r) => ({
-              id: r.id,
-              patientName: r.patientName,
-              patientId: r.patientId,
-              fromMemberId: r.fromMemberId,
-              fromMemberName: r.fromMemberName,
-              toMemberId: r.toMemberId,
-              toMemberName: r.toMemberName,
-              diagnosis: r.examItem || r.reason || "",
-              priority: "normal",
-              status: STATUS_MAP[r.status] ?? "pending",
-              createdAt: r.applyTime,
-              completedAt: r.acceptTime,
-            })),
-          );
-        }
-      } catch {
-        /* keep empty */
-      }
+      if (!cancelled) await loadReferrals();
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadReferrals]);
 
   const handleCreateReferral = () => {
-    const newRef: AllianceReferral = {
-      id: generateId(),
-      patientName: "新患者",
-      patientId: "P-NEW",
+    setReferralForm({
+      patientName: "",
+      patientId: "",
       fromMemberId: "",
-      fromMemberName: "",
       toMemberId: "",
-      toMemberName: "",
-      diagnosis: "转诊诊断",
-      priority: "normal",
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-    setAllianceReferrals((prev) => [...prev, newRef]);
+      modality: "CT",
+      examItem: "",
+      reason: "",
+    });
+    setReferralModalOpen(true);
   };
 
-  const handleAcceptReferral = (id: string) => {
-    setAllianceReferrals((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, status: "accepted" as const } : r,
-      ),
-    );
+  // [G005 8C] 新建转诊: POST /regional/alliance-referrals
+  const submitCreateReferral = async () => {
+    if (!referralForm.patientName.trim() || !referralForm.patientId.trim()) {
+      message.warning(t("stage8c.alliance.patientRequired"));
+      return;
+    }
+    setReferralSaving(true);
+    try {
+      const from = allianceMembers.find(
+        (m) => m.id === referralForm.fromMemberId,
+      );
+      const to = allianceMembers.find((m) => m.id === referralForm.toMemberId);
+      const res = await regionalApi.createAllianceReferral({
+        patientName: referralForm.patientName.trim(),
+        patientId: referralForm.patientId.trim(),
+        fromMemberId: referralForm.fromMemberId || undefined,
+        fromMemberName: from?.name,
+        toMemberId: referralForm.toMemberId || undefined,
+        toMemberName: to?.name,
+        modality: referralForm.modality,
+        examItem: referralForm.examItem.trim() || undefined,
+        reason: referralForm.reason.trim() || undefined,
+      });
+      if (!res.success) {
+        message.error(res.error?.message ?? t("stage8c.alliance.createFailed"));
+        return;
+      }
+      message.success(t("stage8c.alliance.createSuccess"));
+      setReferralModalOpen(false);
+      await loadReferrals();
+    } catch (e) {
+      message.error(
+        (e as Error)?.message ?? t("stage8c.alliance.createFailed"),
+      );
+    } finally {
+      setReferralSaving(false);
+    }
   };
 
-  const handleCompleteReferral = (id: string) => {
-    setAllianceReferrals((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: "completed" as const,
-              completedAt: new Date().toISOString(),
-            }
-          : r,
-      ),
-    );
+  // [G005 8C] 接收/完成/取消: PATCH /regional/alliance-referrals/:id
+  const runReferralAction = async (
+    id: string,
+    action: "accept" | "complete" | "cancel",
+  ) => {
+    try {
+      const res = await regionalApi.updateAllianceReferral(id, { action });
+      if (!res.success) {
+        message.error(res.error?.message ?? t("stage8c.alliance.actionFailed"));
+        return;
+      }
+      message.success(t(`stage8c.alliance.${action}Success`));
+      await loadReferrals();
+    } catch (e) {
+      message.error(
+        (e as Error)?.message ?? t("stage8c.alliance.actionFailed"),
+      );
+    }
   };
+
+  const handleAcceptReferral = (id: string) =>
+    void runReferralAction(id, "accept");
+
+  const handleCompleteReferral = (id: string) =>
+    void runReferralAction(id, "complete");
 
   return (
     <div style={{ padding: "24px", maxWidth: 1200, margin: "0 auto" }}>
@@ -626,11 +702,34 @@ const MedicalAlliancePage: React.FC = () => {
               marginBottom: "var(--space-4, 16px)",
             }}
           >
-            <Title level={5} style={{ margin: 0 }}>
-              {t("medicalAlliance.referralsTitle", {
-                count: allianceReferrals.length,
-              })}
-            </Title>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2, 8px)",
+              }}
+            >
+              <Title level={5} style={{ margin: 0 }}>
+                {t("medicalAlliance.referralsTitle", {
+                  count: allianceReferrals.length,
+                })}
+              </Title>
+              {referralSource === "seed" && (
+                <span
+                  data-testid="alliance-referrals-source"
+                  style={{
+                    padding: "2px 10px",
+                    borderRadius: 999,
+                    fontSize: 11,
+                    background: "var(--color-warning-bg)",
+                    color: "var(--color-warning-600)",
+                    border: "1px solid var(--color-warning-border, #fde68a)",
+                  }}
+                >
+                  {t("stage8c.alliance.demoBadge")}
+                </span>
+              )}
+            </div>
             <button
               onClick={handleCreateReferral}
               style={{
@@ -2167,6 +2266,115 @@ const MedicalAlliancePage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* [G005 8C] 新建转诊 Modal (真实 POST) */}
+      <Modal
+        title={t("stage8c.alliance.createTitle")}
+        open={referralModalOpen}
+        onOk={() => void submitCreateReferral()}
+        confirmLoading={referralSaving}
+        onCancel={() => setReferralModalOpen(false)}
+        okText={t("medicalAlliance.newReferral")}
+        cancelText={t("stage8c.alliance.cancel")}
+        width={520}
+      >
+        <Form layout="vertical" size="small">
+          <div style={{ display: "flex", gap: "var(--space-3, 12px)" }}>
+            <Form.Item label={t("medicalAlliance.patient")} style={{ flex: 1 }}>
+              <Input
+                value={referralForm.patientName}
+                onChange={(e) =>
+                  setReferralForm((f) => ({
+                    ...f,
+                    patientName: e.target.value,
+                  }))
+                }
+                placeholder={t("stage8c.alliance.patientNamePlaceholder")}
+              />
+            </Form.Item>
+            <Form.Item
+              label={t("stage8c.alliance.patientId")}
+              style={{ flex: 1 }}
+            >
+              <Input
+                value={referralForm.patientId}
+                onChange={(e) =>
+                  setReferralForm((f) => ({ ...f, patientId: e.target.value }))
+                }
+                placeholder="P000001"
+              />
+            </Form.Item>
+          </div>
+          <div style={{ display: "flex", gap: "var(--space-3, 12px)" }}>
+            <Form.Item label={t("medicalAlliance.fromOrg")} style={{ flex: 1 }}>
+              <Select
+                value={referralForm.fromMemberId || undefined}
+                onChange={(v) =>
+                  setReferralForm((f) => ({ ...f, fromMemberId: v ?? "" }))
+                }
+                placeholder={t("stage8c.alliance.selectMember")}
+                options={allianceMembers.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item label={t("medicalAlliance.toOrg")} style={{ flex: 1 }}>
+              <Select
+                value={referralForm.toMemberId || undefined}
+                onChange={(v) =>
+                  setReferralForm((f) => ({ ...f, toMemberId: v ?? "" }))
+                }
+                placeholder={t("stage8c.alliance.selectMember")}
+                options={allianceMembers.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                }))}
+              />
+            </Form.Item>
+          </div>
+          <div style={{ display: "flex", gap: "var(--space-3, 12px)" }}>
+            <Form.Item
+              label={t("stage8c.alliance.modality")}
+              style={{ flex: 1 }}
+            >
+              <Select
+                value={referralForm.modality}
+                onChange={(v) =>
+                  setReferralForm((f) => ({ ...f, modality: v }))
+                }
+                options={["CT", "MR", "DR", "US", "DSA", "MG", "PET-CT"].map(
+                  (m) => ({
+                    value: m,
+                    label: m,
+                  }),
+                )}
+              />
+            </Form.Item>
+            <Form.Item
+              label={t("stage8c.alliance.examItem")}
+              style={{ flex: 2 }}
+            >
+              <Input
+                value={referralForm.examItem}
+                onChange={(e) =>
+                  setReferralForm((f) => ({ ...f, examItem: e.target.value }))
+                }
+                placeholder={t("stage8c.alliance.examItemPlaceholder")}
+              />
+            </Form.Item>
+          </div>
+          <Form.Item label={t("medicalAlliance.diagnosis")}>
+            <Input.TextArea
+              rows={2}
+              value={referralForm.reason}
+              onChange={(e) =>
+                setReferralForm((f) => ({ ...f, reason: e.target.value }))
+              }
+              placeholder={t("stage8c.alliance.reasonPlaceholder")}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 };

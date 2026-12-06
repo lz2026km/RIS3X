@@ -86,6 +86,12 @@ export const exportApprovalApi = {
     }
     return api.get<ExportApprovalDto[]>(`/export-approval?${q.toString()}`);
   },
+
+  // [G005 8C] 已批准导出的真实产物下载 (GET /export-approval/:id/download?format=csv|ndjson)
+  download: (id: string, format: "csv" | "ndjson" = "csv") =>
+    api.getBlob(
+      `/export-approval/${encodeURIComponent(id)}/download?format=${format}`,
+    ),
 };
 
 // v3.0.6.11-21 P0: 移除冗余 `/api/v1` 前缀(由 client.ts API_BASE 在 mock 模式提供)

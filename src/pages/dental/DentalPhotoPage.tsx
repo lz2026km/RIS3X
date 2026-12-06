@@ -144,6 +144,8 @@ export const DentalPhotoPage: React.FC = () => {
   const [uploadLabel, setUploadLabel] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [shareLink, setShareLink] = useState<string>("");
+  const [shareExpires, setShareExpires] = useState<string>("");
+  const [sharing, setSharing] = useState(false);
   const [_shareOpen, setShareOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
 
@@ -206,13 +208,33 @@ export const DentalPhotoPage: React.FC = () => {
     reader.readAsDataURL(uploadFile);
   };
 
-  // 生成分享链接
-  const handleGenerateShare = () => {
-    const linkId = `CASE-${Date.now().toString(36).toUpperCase()}`;
-    const url = `https://share.dentalcloud.com/case/${linkId}`;
-    setShareLink(url);
-    setShareOpen(true);
-    message.success(t("dentalPhoto.shareGenerated"));
+  // [G005 8C] 生成分享链接: POST /dental/photos/:id/share, 展示后端返回的内部 URL
+  const handleGenerateShare = async () => {
+    const photo = preview ?? photos[0];
+    if (!photo) {
+      message.warning(t("dentalPhoto.noPhotosHint"));
+      return;
+    }
+    setSharing(true);
+    try {
+      const res = await dentalApi.sharePhoto(photo.id, {
+        expiresInHours: 24 * 7,
+      });
+      const data = res.data as
+        { url?: string; expiresAt?: string } | null | undefined;
+      if (!res.success || !data?.url) {
+        message.error(res.error?.message ?? t("stage8c.dental.shareFailed"));
+        return;
+      }
+      setShareLink(new URL(data.url, window.location.origin).toString());
+      setShareExpires(data.expiresAt ?? "");
+      setShareOpen(true);
+      message.success(t("dentalPhoto.shareGenerated"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("stage8c.dental.shareFailed"));
+    } finally {
+      setSharing(false);
+    }
   };
 
   const intraoral = photos.filter((p) => p.category === "intraoral").length;
@@ -245,7 +267,11 @@ export const DentalPhotoPage: React.FC = () => {
         >
           {t("dentalPhoto.uploadPhoto")}
         </Button>
-        <Button icon={<Share2 size={14} />} onClick={handleGenerateShare}>
+        <Button
+          icon={<Share2 size={14} />}
+          loading={sharing}
+          onClick={() => void handleGenerateShare()}
+        >
           {t("dentalPhoto.generateShareLink")}
         </Button>
       </Space>
@@ -436,9 +462,12 @@ export const DentalPhotoPage: React.FC = () => {
                           {shareLink}
                         </code>
                         <Space>
-                          <Tag color="green">{t("dentalPhoto.valid7Days")}</Tag>
-                          <Tag color="orange">
-                            {t("dentalPhoto.passwordTag", { password: "8888" })}
+                          <Tag color="green">
+                            {shareExpires
+                              ? t("stage8c.dental.shareExpires", {
+                                  time: shareExpires,
+                                })
+                              : t("dentalPhoto.valid7Days")}
                           </Tag>
                           <Button
                             size="small"

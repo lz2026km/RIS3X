@@ -1104,20 +1104,33 @@ export default function TemplateManagementPage() {
       (v) => v.status === "published",
     );
 
-    const handleSubmitReview = () => {
+    // [G005 8C] 提交审核: POST /templates/:id/submit-review, 失败保留本地状态并提示后端原因
+    const handleSubmitReview = async () => {
       if (!draftVersion) return;
-      setVersions((prev) =>
-        prev.map((v) =>
-          v.id === draftVersion.id
-            ? {
-                ...v,
-                status: "review" as const,
-                changeLog: "已提交审核：等待审核人确认",
-              }
-            : v,
-        ),
-      );
-      showToast(`已提交审核版本 ${draftVersion.version}，等待审核人确认`);
+      try {
+        const res = await templatesApi.submitReview(selectedTemplateId);
+        if (!res.success) {
+          showToast(res.error?.message ?? t9("templateMgmt.submitFailed"));
+          return;
+        }
+        setVersions((prev) =>
+          prev.map((v) =>
+            v.id === draftVersion.id
+              ? {
+                  ...v,
+                  status: "review" as const,
+                  changeLog: "已提交审核：等待审核人确认",
+                }
+              : v,
+          ),
+        );
+        showToast(`已提交审核版本 ${draftVersion.version}，等待审核人确认`);
+        loadApiTemplates();
+      } catch (e) {
+        showToast(
+          (e as Error)?.message ?? t9("templateMgmt.submitFailedNetwork"),
+        );
+      }
     };
 
     // [Wave2A] 版本回滚: 模板后端无版本端点 → 快照回滚 (templatesApi.update 恢复模板内容 + 本地版本状态)
@@ -1211,7 +1224,7 @@ export default function TemplateManagementPage() {
           />
           {draftVersion && (
             <button
-              onClick={handleSubmitReview}
+              onClick={() => void handleSubmitReview()}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -1762,6 +1775,7 @@ export default function TemplateManagementPage() {
   const [shareEntries, setShareEntries] = useState<ShareEntry[]>(mockShares);
   const [shareTemplateFilter, setShareTemplateFilter] = useState("全部");
   const [showShareModal, setShowShareModal] = useState(false);
+  const [shareSaving, setShareSaving] = useState(false);
   const [shareForm, setShareForm] = useState({
     templateId: "tpl-001",
     sharedWith: "",
@@ -1779,30 +1793,47 @@ export default function TemplateManagementPage() {
         ? entries
         : entries.filter((e) => e.templateId === selectedTemplateId);
 
-    const handleCreateShare = () => {
+    // [G005 8C] 分享: POST /templates/:id/share, 403/404/409 显示后端原因
+    const handleCreateShare = async () => {
       if (!shareForm.templateId || !shareForm.sharedWith.trim()) return;
       const tpl = templates.find((t) => t.id === shareForm.templateId);
-      setEntries((prev) => [
-        ...prev,
-        {
-          templateId: shareForm.templateId,
-          sharedWith: shareForm.sharedWith.trim(),
-          permission: shareForm.permission,
-          sharedBy: "当前用户",
-          sharedAt: new Date().toISOString().slice(0, 10),
-          department: shareForm.department,
-        },
-      ]);
-      showToast(
-        `已将「${tpl?.name ?? shareForm.templateId}」分享给 ${shareForm.sharedWith.trim()}`,
-      );
-      setShowShareModal(false);
-      setShareForm({
-        templateId: "tpl-001",
-        sharedWith: "",
-        permission: "view",
-        department: "放射科",
-      });
+      setShareSaving(true);
+      try {
+        const res = await templatesApi.share(shareForm.templateId, {
+          targetUserId: shareForm.sharedWith.trim(),
+          targetDept: shareForm.department || undefined,
+          note: `permission=${shareForm.permission}`,
+        });
+        if (!res.success) {
+          showToast(res.error?.message ?? t9("stage8c.template.shareFailed"));
+          return;
+        }
+        setEntries((prev) => [
+          ...prev,
+          {
+            templateId: shareForm.templateId,
+            sharedWith: shareForm.sharedWith.trim(),
+            permission: shareForm.permission,
+            sharedBy: "当前用户",
+            sharedAt: new Date().toISOString().slice(0, 10),
+            department: shareForm.department,
+          },
+        ]);
+        showToast(
+          `已将「${tpl?.name ?? shareForm.templateId}」分享给 ${shareForm.sharedWith.trim()}`,
+        );
+        setShowShareModal(false);
+        setShareForm({
+          templateId: "tpl-001",
+          sharedWith: "",
+          permission: "view",
+          department: "放射科",
+        });
+      } catch (e) {
+        showToast((e as Error)?.message ?? t9("stage8c.template.shareFailed"));
+      } finally {
+        setShareSaving(false);
+      }
     };
 
     return (
@@ -2244,8 +2275,8 @@ export default function TemplateManagementPage() {
                     {t9("templateMgmt.cancel")}
                   </button>
                   <button
-                    onClick={handleCreateShare}
-                    disabled={!shareForm.sharedWith.trim()}
+                    onClick={() => void handleCreateShare()}
+                    disabled={!shareForm.sharedWith.trim() || shareSaving}
                     style={{
                       padding: "8px 20px",
                       border: "none",
@@ -2261,7 +2292,9 @@ export default function TemplateManagementPage() {
                         : "not-allowed",
                     }}
                   >
-                    {t9("templateMgmt.confirmShare")}
+                    {shareSaving
+                      ? t9("stage8c.template.sharing")
+                      : t9("templateMgmt.confirmShare")}
                   </button>
                 </div>
               </div>

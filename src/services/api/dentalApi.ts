@@ -432,6 +432,21 @@ export const dentalApi = {
     api.post<any>(`${DENTAL_API}/tele/sessions`, data),
   endTeleSession: (id: string) =>
     api.delete<any>(`${DENTAL_API}/tele/sessions/${id}`),
+  // [G005 8C] 加入会诊 (记录参与者 + in_progress)
+  joinTeleSession: (id: string, data?: { name?: string; role?: string }) =>
+    api.post<any>(
+      `${DENTAL_API}/tele/sessions/${encodeURIComponent(id)}/join`,
+      data ?? {},
+    ),
+
+  // [G005 8C] 照片分享 (内部 token/URL) + 分享内容读取
+  sharePhoto: (id: string, data?: { expiresInHours?: number }) =>
+    api.post<any>(
+      `${DENTAL_API}/photos/${encodeURIComponent(id)}/share`,
+      data ?? {},
+    ),
+  getSharedPhoto: (token: string) =>
+    api.get<any>(`${DENTAL_API}/photos/shared/${encodeURIComponent(token)}`),
 
   // [G005 W1-A] 牙椅排班 / 患者 / 医生 (DentalSchedulePage 在用, 对齐 dentalHandlers)
   getScheduleChairs: () => api.get<any[]>(`${DENTAL_API}/schedule/chairs`),

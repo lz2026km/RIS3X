@@ -53,6 +53,8 @@ import {
   Tooltip,
 } from "antd";
 import { asrApi } from "../../services/api/asrApi";
+import { reportApi } from "../../services/api/reportApi";
+import type { ReportDto } from "../../services/api/reportApi";
 import {
   voiceWorkstationApi,
   LexiconEntry,
@@ -152,6 +154,16 @@ export default function VoiceWorkstationPage() {
   const [editingText, setEditingText] = useState("");
   const [reportId, setReportId] = useState("");
   const [inserted, setInserted] = useState(false);
+  // [G005 8C] 真实插入: 目标报告下拉 + append/replace + 后端结果
+  const [reports, setReports] = useState<ReportDto[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [inserting, setInserting] = useState(false);
+  const [insertMode, setInsertMode] = useState<"append" | "replace">("append");
+  const [insertResult, setInsertResult] = useState<{
+    reportId: string;
+    mode: string;
+    insertedAt: string;
+  } | null>(null);
   const [engineLabel, setEngineLabel] = useState<string | null>(null);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -230,14 +242,28 @@ export default function VoiceWorkstationPage() {
     setStatsLoading(false);
   }, []);
 
+  // [G005 8C] 目标报告下拉数据 (真实报告列表)
+  const loadReports = useCallback(async () => {
+    setReportsLoading(true);
+    try {
+      const res = await reportApi.list({ page: 1, pageSize: 50 });
+      if (res.success && res.data) setReports(res.data.items ?? []);
+    } catch {
+      /* 报告列表不可用: 保留手动输入 */
+    } finally {
+      setReportsLoading(false);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     await Promise.all([
       loadLexicon(),
       loadSessions(),
       loadFeedbacks(),
       loadStats(),
+      loadReports(),
     ]);
-  }, [loadLexicon, loadSessions, loadFeedbacks, loadStats]);
+  }, [loadLexicon, loadSessions, loadFeedbacks, loadStats, loadReports]);
 
   useEffect(() => {
     void refreshAll();
@@ -509,15 +535,60 @@ export default function VoiceWorkstationPage() {
   };
 
   // ── 插入报告 ────────────────────────────────────────────────────────────
+  // [G005 8C] 真实写入: POST /voice/transcriptions/:id/insert (失败显示后端错误)
+  const insertTranscript = async (
+    targetReportId: string,
+    mode: "append" | "replace",
+  ): Promise<boolean> => {
+    if (!transcript) return false;
+    setInserting(true);
+    try {
+      const res = await voiceWorkstationApi.insertTranscription(transcript.id, {
+        reportId: targetReportId,
+        mode,
+      });
+      setInserted(true);
+      setInsertResult({
+        reportId: res.reportId,
+        mode: res.mode,
+        insertedAt: res.insertedAt,
+      });
+      message.success(
+        t("stage8c.voice.insertSuccess", {
+          reportId: res.reportId,
+          mode: res.mode,
+        }),
+      );
+      return true;
+    } catch (e) {
+      message.error((e as Error).message ?? t("stage8c.voice.insertFailed"));
+      return false;
+    } finally {
+      setInserting(false);
+    }
+  };
+
   const handleInsertReport = () => {
     if (!transcript) return;
     if (!reportId.trim()) {
       setReportModalOpen(true);
       return;
     }
-    setInserted(true);
-    message.success(`转写结果已插入报告 ${reportId.trim()}`);
+    void insertTranscript(reportId.trim(), insertMode);
   };
+
+  // 报告下拉选项 (当前上下文 reportId 不在列表时也保留)
+  const reportOptions = useMemo(() => {
+    const opts = reports.map((r) => ({
+      value: r.id,
+      label:
+        `${r.patientName ?? r.patientId ?? r.id} · ${r.modality ?? ""} ${r.bodyPart ?? ""} · ${r.id}`.trim(),
+    }));
+    if (reportId && !opts.some((o) => o.value === reportId)) {
+      opts.unshift({ value: reportId, label: reportId });
+    }
+    return opts;
+  }, [reports, reportId]);
 
   // ── 派生数据 ────────────────────────────────────────────────────────────
   const filteredLexicon = useMemo(() => {
@@ -719,12 +790,18 @@ export default function VoiceWorkstationPage() {
           <Tag icon={<FileText size={11} />} color="blue" style={{ margin: 0 }}>
             {t("voiceWs.insertReport")}
           </Tag>
-          <Input
-            value={reportId}
-            onChange={(e) => setReportId(e.target.value)}
+          <Select
+            value={reportId || undefined}
+            onChange={(v) => setReportId(v ?? "")}
             placeholder={t("voiceWs.reportIdPlaceholder")}
             size="small"
-            style={{ width: 240 }}
+            showSearch
+            allowClear
+            loading={reportsLoading}
+            optionFilterProp="label"
+            popupMatchSelectWidth={false}
+            options={reportOptions}
+            style={{ width: 280 }}
           />
           {inserted && (
             <Tag color="success" style={{ margin: 0 }}>
@@ -985,16 +1062,15 @@ export default function VoiceWorkstationPage() {
               type="primary"
               icon={<Send size={14} />}
               onClick={handleInsertReport}
-              disabled={inserted}
+              loading={inserting}
             >
               {inserted
-                ? t("voiceWs.insertedReport")
+                ? t("stage8c.voice.insertAgain")
                 : t("voiceWs.insertReport")}
             </Button>
             <Button
               icon={<BadgeCheck size={14} />}
               onClick={() => setReportModalOpen(true)}
-              disabled={inserted}
             >
               {t("voiceWs.insertAndFinish")}
             </Button>
@@ -2016,12 +2092,11 @@ export default function VoiceWorkstationPage() {
             message.warning(t("voiceWs.reportIdRequired"));
             return;
           }
-          setInserted(true);
-          setReportModalOpen(false);
-          message.success(
-            `${t("voiceWs.transcriptInserted")} ${reportId.trim()}`,
-          );
+          void insertTranscript(reportId.trim(), insertMode).then((ok) => {
+            if (ok) setReportModalOpen(false);
+          });
         }}
+        confirmLoading={inserting}
         onCancel={() => setReportModalOpen(false)}
         okText={t("voiceWs.confirmInsert")}
         cancelText={t("voiceWs.cancel")}
@@ -2055,12 +2130,48 @@ export default function VoiceWorkstationPage() {
           >
             {transcript?.correctedText || "—"}
           </div>
-          <Input
-            value={reportId}
-            onChange={(e) => setReportId(e.target.value)}
+          <Select
+            value={reportId || undefined}
+            onChange={(v) => setReportId(v ?? "")}
             placeholder={t("voiceWs.reportIdPlaceholderShort")}
             size="small"
+            showSearch
+            allowClear
+            loading={reportsLoading}
+            optionFilterProp="label"
+            popupMatchSelectWidth={false}
+            options={reportOptions}
           />
+          <div>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-secondary, #475569)",
+                marginBottom: "var(--space-1, 4px)",
+              }}
+            >
+              {t("stage8c.voice.mode")}
+            </div>
+            <Select
+              value={insertMode}
+              onChange={(v) => setInsertMode(v)}
+              size="small"
+              style={{ width: "100%" }}
+              options={[
+                { value: "append", label: t("stage8c.voice.modeAppend") },
+                { value: "replace", label: t("stage8c.voice.modeReplace") },
+              ]}
+            />
+          </div>
+          {insertResult && (
+            <Alert
+              type="success"
+              showIcon
+              style={{ padding: "4px 10px", fontSize: 11 }}
+              message={`${t("stage8c.voice.insertSuccess", { reportId: insertResult.reportId, mode: insertResult.mode })}`}
+              description={insertResult.insertedAt}
+            />
+          )}
           {reportId.trim() && (
             <Alert
               type="info"

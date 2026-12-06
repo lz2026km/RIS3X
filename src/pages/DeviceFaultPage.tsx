@@ -1,5 +1,5 @@
 // @deprecated [v3.0.6.11-103 Wave 10] 重复页面精简合并: 本页已嵌入 DevicePage "设备故障" Tab (src/pages/DevicePage.tsx), 文件保留, 旧路由 /device-fault 已 redirect → /devices。功能未删除, 请勿单独继续扩展本页。
-import { Card, Typography, message } from "antd";
+import { Card, Typography, message, Button } from "antd";
 // G005 放射科RIS系统 - 设备故障登记页面（故障报修→维修→验收闭环管理）
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -69,6 +69,7 @@ const C = {
 
 const STATUS_COLORS: Record<string, string> = {
   待处理: severityColor("warning"),
+  已受理: severityColor("info"),
   维修中: severityColor("info"),
   待验收: severityColor("info"),
   已完成: severityColor("success"),
@@ -96,6 +97,8 @@ interface FaultRecord {
   description: string;
   priority: string;
   status: string;
+  // [G005 8C] 后端原始状态 (REPORTED/ACCEPTED/ASSIGNED/RESOLVED), 驱动动作显隐
+  rawStatus?: string;
   assignEngineer: string | null;
   repairStartTime?: string;
   repairCompleteTime?: string;
@@ -304,11 +307,14 @@ const mapApiFaultToRecord = (f: DeviceFault): FaultRecord => {
           ? "中"
           : "低";
   const statusMap: Record<string, string> = {
+    REPORTED: "待处理",
     OPEN: "待处理",
     PENDING: "待处理",
+    ACCEPTED: "已受理",
+    ASSIGNED: "维修中",
     IN_PROGRESS: "维修中",
     REPAIRING: "维修中",
-    RESOLVED: "待验收",
+    RESOLVED: "已完成",
     CLOSED: "已完成",
     COMPLETED: "已完成",
     CANCELLED: "已取消",
@@ -326,7 +332,8 @@ const mapApiFaultToRecord = (f: DeviceFault): FaultRecord => {
     description: f.description || "-",
     priority,
     status,
-    assignEngineer: null,
+    rawStatus: f.status,
+    assignEngineer: f.assignee || null,
     faultSymptoms: f.description || "",
   };
 };
@@ -757,14 +764,67 @@ export default function DeviceFaultPage() {
     }
   };
 
-  // 验收操作
-  const handleAccept = (_id: string) => {
-    message.warning(t("deviceFault.statusUpdateUnsupported"));
+  // [G005 8C] 故障状态机真实操作: PATCH /device-mgmt/faults/:id
+  const [faultUpdatingId, setFaultUpdatingId] = useState<string | null>(null);
+
+  const applyFaultAction = async (
+    record: FaultRecord,
+    patch: {
+      status?: "ACCEPTED" | "ASSIGNED" | "RESOLVED";
+      assignee?: string;
+      note?: string;
+    },
+  ) => {
+    setFaultUpdatingId(record.id);
+    try {
+      const res = await deviceMgmtApi.updateDeviceFault(record.id, patch);
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("stage8c.deviceFault.updateFailed"),
+        );
+        return;
+      }
+      message.success(t("stage8c.deviceFault.updateSuccess"));
+      await loadFaults();
+    } catch (e) {
+      message.error(
+        (e as Error)?.message ?? t("stage8c.deviceFault.updateFailed"),
+      );
+    } finally {
+      setFaultUpdatingId(null);
+    }
   };
 
-  // 分配工程师
-  const handleAssign = (_id: string, _engineer: string) => {
-    message.warning(t("deviceFault.statusUpdateUnsupported"));
+  // 验收 (受理故障上报) REPORTED -> ACCEPTED
+  const handleAccept = (id: string) => {
+    const record = faultRecords.find((r) => r.id === id);
+    if (record) void applyFaultAction(record, { status: "ACCEPTED" });
+  };
+
+  // 分配工程师 ACCEPTED -> ASSIGNED
+  const handleAssign = (id: string, engineer: string) => {
+    const record = faultRecords.find((r) => r.id === id);
+    if (record)
+      void applyFaultAction(record, { status: "ASSIGNED", assignee: engineer });
+  };
+
+  // 完成维修 ASSIGNED -> RESOLVED
+  const handleResolve = (id: string) => {
+    const record = faultRecords.find((r) => r.id === id);
+    if (record) void applyFaultAction(record, { status: "RESOLVED" });
+  };
+
+  const nextFaultAction = (
+    record: FaultRecord,
+  ): "accept" | "assign" | "resolve" | null => {
+    if (record.rawStatus === "REPORTED") return "accept";
+    if (record.rawStatus === "ACCEPTED") return "assign";
+    if (record.rawStatus === "ASSIGNED") return "resolve";
+    if (record.rawStatus === "RESOLVED") return null;
+    if (record.status === "待处理") return "accept";
+    if (record.status === "维修中") return "resolve";
+    if (record.status === "待验收") return "resolve";
+    return null;
   };
 
   // 打开详情
@@ -1118,23 +1178,42 @@ export default function DeviceFaultPage() {
                       >
                         {t("deviceFault.detail")}
                       </button>
-                      {record.status === "待验收" && (
-                        <button
-                          disabled
-                          title={t("deviceFault.statusUpdateUnsupported")}
+                      {nextFaultAction(record) === "accept" && (
+                        <Button
+                          size="small"
+                          type="primary"
+                          loading={faultUpdatingId === record.id}
                           onClick={() => handleAccept(record.id)}
                           style={{
-                            padding: "4px 10px",
-                            borderRadius: 6,
-                            border: "none",
                             background: C.success,
-                            fontSize: 12,
-                            color: "#fff",
-                            cursor: "not-allowed",
+                            borderColor: C.success,
                           }}
                         >
                           {t("deviceFault.accept")}
-                        </button>
+                        </Button>
+                      )}
+                      {nextFaultAction(record) === "assign" && (
+                        <AppSelectField
+                          value={null}
+                          onChange={(v) =>
+                            handleAssign(record.id, String(v ?? ""))
+                          }
+                          placeholder={t("stage8c.deviceFault.assign")}
+                          style={{ width: 150 }}
+                          options={ENGINEERS.map((eng) => ({
+                            value: eng.name,
+                            label: eng.name,
+                          }))}
+                        />
+                      )}
+                      {nextFaultAction(record) === "resolve" && (
+                        <Button
+                          size="small"
+                          loading={faultUpdatingId === record.id}
+                          onClick={() => handleResolve(record.id)}
+                        >
+                          {t("stage8c.deviceFault.resolve")}
+                        </Button>
                       )}
                     </div>
                   ),
@@ -1265,15 +1344,16 @@ export default function DeviceFaultPage() {
                         color={C.primary}
                       />
                     </div>
-                    {/* 工程师选择 */}
-                    {record.status === "待处理" && (
+                    {/* 工程师选择: 仅在 ACCEPTED (待指派) 状态显示 */}
+                    {nextFaultAction(record) === "assign" && (
                       <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
                         <AppSelectField
-                          disabled
                           onChange={(v) =>
                             handleAssign(record.id, String(v ?? ""))
                           }
-                          placeholder={t("deviceFault.statusUpdateUnsupported")}
+                          placeholder={t(
+                            "stage8c.deviceFault.assignPlaceholder",
+                          )}
                           style={{
                             flex: 1,
                             padding: "6px 8px",
@@ -1289,6 +1369,31 @@ export default function DeviceFaultPage() {
                           }))}
                         />
                       </div>
+                    )}
+                    {nextFaultAction(record) === "accept" && (
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={faultUpdatingId === record.id}
+                        onClick={() => handleAccept(record.id)}
+                        style={{
+                          marginTop: 10,
+                          background: C.success,
+                          borderColor: C.success,
+                        }}
+                      >
+                        {t("deviceFault.accept")}
+                      </Button>
+                    )}
+                    {nextFaultAction(record) === "resolve" && (
+                      <Button
+                        size="small"
+                        loading={faultUpdatingId === record.id}
+                        onClick={() => handleResolve(record.id)}
+                        style={{ marginTop: 10 }}
+                      >
+                        {t("stage8c.deviceFault.resolve")}
+                      </Button>
                     )}
                     {record.assignEngineer && (
                       <div
@@ -1439,7 +1544,7 @@ export default function DeviceFaultPage() {
                 {t("deviceFault.pendingAcceptTitle")}
               </h4>
               {faultRecords
-                .filter((r) => r.status === "待验收")
+                .filter((r) => nextFaultAction(r) !== null)
                 .map((record) => (
                   <div
                     key={record.id}
@@ -1456,6 +1561,7 @@ export default function DeviceFaultPage() {
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
+                        gap: "var(--space-2, 8px)",
                       }}
                     >
                       <div>
@@ -1478,29 +1584,49 @@ export default function DeviceFaultPage() {
                           {record.description.substring(0, 30)}...
                         </div>
                       </div>
-                      <button
-                        disabled
-                        title={t("deviceFault.statusUpdateUnsupported")}
-                        onClick={() => handleAccept(record.id)}
-                        style={{
-                          padding: "6px 12px",
-                          borderRadius: 6,
-                          border: "none",
-                          background: C.success,
-                          color: "#fff",
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: "not-allowed",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {t("deviceFault.accept")}
-                      </button>
+                      {nextFaultAction(record) === "accept" && (
+                        <Button
+                          size="small"
+                          type="primary"
+                          loading={faultUpdatingId === record.id}
+                          onClick={() => handleAccept(record.id)}
+                          style={{
+                            background: C.success,
+                            borderColor: C.success,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {t("deviceFault.accept")}
+                        </Button>
+                      )}
+                      {nextFaultAction(record) === "assign" && (
+                        <AppSelectField
+                          onChange={(v) =>
+                            handleAssign(record.id, String(v ?? ""))
+                          }
+                          placeholder={t("stage8c.deviceFault.assign")}
+                          style={{ width: 140 }}
+                          options={ENGINEERS.map((eng) => ({
+                            value: eng.name,
+                            label: eng.name,
+                          }))}
+                        />
+                      )}
+                      {nextFaultAction(record) === "resolve" && (
+                        <Button
+                          size="small"
+                          loading={faultUpdatingId === record.id}
+                          onClick={() => handleResolve(record.id)}
+                          style={{ whiteSpace: "nowrap" }}
+                        >
+                          {t("stage8c.deviceFault.resolve")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))}
-              {faultRecords.filter((r) => r.status === "待验收").length ===
-                0 && (
+              {faultRecords.filter((r) => nextFaultAction(r) !== null)
+                .length === 0 && (
                 <div
                   style={{
                     fontSize: 12,
@@ -2579,8 +2705,8 @@ export default function DeviceFaultPage() {
                 </div>
               </div>
             </div>
-            {/* 操作按钮 */}
-            {selectedRecord.status === "待验收" && (
+            {/* 操作按钮: 按后端状态机显示合法动作 */}
+            {nextFaultAction(selectedRecord) !== null && (
               <div
                 style={{
                   display: "flex",
@@ -2589,26 +2715,44 @@ export default function DeviceFaultPage() {
                   justifyContent: "flex-end",
                 }}
               >
-                <button
-                  disabled
-                  title={t("deviceFault.statusUpdateUnsupported")}
-                  onClick={() => {
-                    handleAccept(selectedRecord.id);
-                    setShowDetailModal(false);
-                  }}
-                  style={{
-                    padding: "10px 24px",
-                    borderRadius: 8,
-                    border: "none",
-                    background: C.success,
-                    color: "#fff",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "not-allowed",
-                  }}
-                >
-                  {t("deviceFault.confirmAccept")}
-                </button>
+                {nextFaultAction(selectedRecord) === "accept" && (
+                  <Button
+                    type="primary"
+                    loading={faultUpdatingId === selectedRecord.id}
+                    onClick={() => {
+                      handleAccept(selectedRecord.id);
+                      setShowDetailModal(false);
+                    }}
+                    style={{ background: C.success, borderColor: C.success }}
+                  >
+                    {t("deviceFault.confirmAccept")}
+                  </Button>
+                )}
+                {nextFaultAction(selectedRecord) === "assign" && (
+                  <AppSelectField
+                    onChange={(v) => {
+                      handleAssign(selectedRecord.id, String(v ?? ""));
+                      setShowDetailModal(false);
+                    }}
+                    placeholder={t("stage8c.deviceFault.assignPlaceholder")}
+                    style={{ width: 180 }}
+                    options={ENGINEERS.map((eng) => ({
+                      value: eng.name,
+                      label: eng.name,
+                    }))}
+                  />
+                )}
+                {nextFaultAction(selectedRecord) === "resolve" && (
+                  <Button
+                    loading={faultUpdatingId === selectedRecord.id}
+                    onClick={() => {
+                      handleResolve(selectedRecord.id);
+                      setShowDetailModal(false);
+                    }}
+                  >
+                    {t("stage8c.deviceFault.resolve")}
+                  </Button>
+                )}
               </div>
             )}
           </div>

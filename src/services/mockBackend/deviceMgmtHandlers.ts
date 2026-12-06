@@ -360,6 +360,31 @@ export const deviceMgmtHandlers = [
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
+  // [G005 8C] 故障验收/指派/解决状态机
+  http.patch(`${API}/faults/:id`, async ({ params, request }) => {
+    await delay(delayMs());
+    const id = params.id as string;
+    const body = (await request.json().catch(() => ({}))) as any;
+    let existing: any = null;
+    try {
+      existing =
+        list<any>("faults" as any).find((f: any) => f.id === id) ?? null;
+    } catch {}
+    const base = existing ?? {
+      id,
+      deviceId: "DEV-CT-01",
+      description: "故障记录",
+      severity: "MEDIUM",
+      reportedBy: "系统",
+      createdAt: new Date().toISOString(),
+      status: "REPORTED",
+    };
+    const updated = { ...base, ...body, id };
+    try {
+      update("faults" as any, id, updated);
+    } catch {}
+    return HttpResponse.json({ success: true, data: updated });
+  }),
   http.get(`${API}/materials`, async ({ request }) => {
     await delay(delayMs());
     const url = new URL(request.url);

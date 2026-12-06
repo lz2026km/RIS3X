@@ -2258,6 +2258,95 @@ const dentalManagementModule = [
     teleSessions.splice(idx, 1);
     return new HttpResponse(null, { status: 204 });
   }),
+  // [G005 8C] 加入远程会诊 (记录参与者 + in_progress)
+  http.post(
+    `${DENTAL_API}/tele/sessions/:id/join`,
+    async ({ params, request }) => {
+      await delay(80);
+      const session: any = teleSessions.find((s: any) => s.id === params.id);
+      if (!session)
+        return HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: `会诊 ${params.id} 不存在` },
+          },
+          { status: 404 },
+        );
+      const body = (await request.json().catch(() => ({}))) as any;
+      session.status = "in_progress";
+      session.participants = [
+        ...(session.participants ?? []),
+        {
+          userId: "A001",
+          name: body.name ?? "当前医生",
+          role: body.role ?? "participant",
+          joinedAt: new Date().toISOString(),
+        },
+      ];
+      return HttpResponse.json({ success: true, data: session });
+    },
+  ),
+  http.post(
+    `${DENTAL_API}/tele-sessions/:id/join`,
+    async ({ params, request }) => {
+      await delay(80);
+      const session: any = teleSessions.find((s: any) => s.id === params.id);
+      if (!session)
+        return HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: `会诊 ${params.id} 不存在` },
+          },
+          { status: 404 },
+        );
+      const body = (await request.json().catch(() => ({}))) as any;
+      session.status = "in_progress";
+      session.participants = [
+        ...(session.participants ?? []),
+        {
+          userId: "A001",
+          name: body.name ?? "当前医生",
+          role: body.role ?? "participant",
+          joinedAt: new Date().toISOString(),
+        },
+      ];
+      return HttpResponse.json({ success: true, data: session });
+    },
+  ),
+  // [G005 8C] 照片分享 (内部 token/URL) + 分享内容读取
+  http.post(`${DENTAL_API}/photos/:id/share`, async ({ params }) => {
+    await delay(60);
+    const token = `dent${Date.now().toString(36)}`;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        photoId: params.id,
+        patientId: "P100001",
+        token,
+        url: `/api/v1/dental/photos/shared/${token}`,
+        sharedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+        sharedBy: "A001",
+      },
+    });
+  }),
+  http.get(`${DENTAL_API}/photos/shared/:token`, async ({ params }) => {
+    await delay(40);
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: "PH-001",
+        patientId: "P100001",
+        category: "intraoral",
+        label: "分享照片",
+        url: "",
+        takenAt: new Date().toISOString(),
+        sharedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+        token: params.token,
+      },
+    });
+  }),
 
   // [W3-2] 跨科室转诊 (DentalRadFusionPages): 内存数据源 + 真实 CRUD
   http.get(`${DENTAL_API}/referrals`, async () => {

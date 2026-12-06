@@ -151,6 +151,16 @@ export interface DeviceFault {
   reportedBy: string;
   status: string;
   createdAt: string;
+  assignee?: string;
+  note?: string;
+  history?: Array<Record<string, unknown>>;
+}
+
+// [G005 8C] PATCH /device-mgmt/faults/:id 状态机: REPORTED -> ACCEPTED -> ASSIGNED -> RESOLVED
+export interface UpdateDeviceFaultDto {
+  status?: "ACCEPTED" | "ASSIGNED" | "RESOLVED";
+  assignee?: string;
+  note?: string;
 }
 
 export interface ReportDeviceFaultDto {
@@ -381,6 +391,16 @@ export const deviceMgmtApi = {
 
   reportDeviceFault: async (dto: ReportDeviceFaultDto) => {
     const res = await api.post<DeviceFault>("/device-mgmt/faults", dto);
+    await invalidateApiCacheByPrefix("/device-mgmt/faults");
+    return res;
+  },
+
+  // [G005 8C] 故障验收/指派/解决 (后端状态机校验)
+  updateDeviceFault: async (id: string, dto: UpdateDeviceFaultDto) => {
+    const res = await api.patch<DeviceFault>(
+      `/device-mgmt/faults/${encodeURIComponent(id)}`,
+      dto,
+    );
     await invalidateApiCacheByPrefix("/device-mgmt/faults");
     return res;
   },

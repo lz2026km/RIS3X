@@ -9,6 +9,8 @@ import type { Dayjs } from "dayjs";
 import { t } from "../../i18n/appI18n";
 import { DataTable } from "../../components/common";
 import { FilterBar } from "../../components/common/FilterBar";
+import { followupApi } from "../../services/api/followupApi";
+import { dentalApi } from "../../services/api/dentalApi";
 
 export interface DentalHeaderProps {
   title: string;
@@ -72,14 +74,41 @@ export const TreatmentActions: React.FC<{ record: DentalTreatment }> = ({
 }) => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [followedUp, setFollowedUp] = useState(false);
+  const [followUpLoading, setFollowUpLoading] = useState(false);
 
-  const handleFollowUp = () => {
-    setFollowedUp(true);
-    message.success(
-      t("dentalShared.followUpScheduled", {
-        name: record.patientName || record.patientId || record.id,
-      }),
-    );
+  // [G005 8C] 随访: POST /followups 创建 7 天后随访计划, 成功后才置为已安排
+  const handleFollowUp = async () => {
+    if (!record.patientId) {
+      message.warning(t("stage8c.dental.followUpNeedPatient"));
+      return;
+    }
+    setFollowUpLoading(true);
+    try {
+      const res = await followupApi.create({
+        patientId: record.patientId,
+        patientName: record.patientName || record.patientId,
+        planDate: dayjs().add(7, "day").format("YYYY-MM-DD"),
+        intervalDays: 7,
+        note: `牙科治疗随访: ${record.diagnosis ?? ""} ${record.plan ?? ""}`.trim(),
+        reminderEnabled: true,
+      });
+      if (!res.success) {
+        message.error(res.error?.message ?? t("stage8c.dental.followUpFailed"));
+        return;
+      }
+      setFollowedUp(true);
+      message.success(
+        t("dentalShared.followUpScheduled", {
+          name: record.patientName || record.patientId || record.id,
+        }),
+      );
+    } catch (e) {
+      message.error(
+        (e as Error)?.message ?? t("stage8c.dental.followUpFailed"),
+      );
+    } finally {
+      setFollowUpLoading(false);
+    }
   };
 
   return (
@@ -91,7 +120,8 @@ export const TreatmentActions: React.FC<{ record: DentalTreatment }> = ({
         size="small"
         type="link"
         disabled={followedUp}
-        onClick={handleFollowUp}
+        loading={followUpLoading}
+        onClick={() => void handleFollowUp()}
       >
         {followedUp ? t("dentalShared.followedUp") : t("dentalShared.followUp")}
       </Button>
@@ -187,6 +217,7 @@ export const DentalTreatmentTable: React.FC<{
 }) => {
   const [keyword, setKeyword] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<
     [Dayjs | null, Dayjs | null] | null
   >(null);
@@ -273,6 +304,34 @@ export const DentalTreatmentTable: React.FC<{
     },
   );
   if (showActions) {
+    // [G005 8C] 处置开始/完成: 走 dentalApi 并检查成败, 失败不得提示成功
+    const runTreatmentAction = async (
+      id: string,
+      action: "start" | "complete",
+    ) => {
+      setBusyId(id);
+      try {
+        const res =
+          action === "start"
+            ? await dentalApi.startTreatment(id)
+            : await dentalApi.completeTreatment(id);
+        if (!res.success) {
+          message.error(res.error?.message ?? t("stage8c.dental.actionFailed"));
+          return;
+        }
+        message.success(
+          action === "start"
+            ? t("dentalShared.started")
+            : t("dentalShared.completed"),
+        );
+      } catch (e) {
+        message.error(
+          (e as Error)?.message ?? t("stage8c.dental.actionFailed"),
+        );
+      } finally {
+        setBusyId(null);
+      }
+    };
     baseColumns.push({
       title: t("dentalShared.actions"),
       width: 180,
@@ -280,31 +339,15 @@ export const DentalTreatmentTable: React.FC<{
         <Space>
           <Button
             size="small"
-            onClick={async () => {
-              try {
-                await fetch(`/api/v1/dental/treatments/${rec.id}/start`, {
-                  method: "POST",
-                });
-                message.success(t("dentalShared.started"));
-              } catch (e) {
-                console.warn("[F03] Error:", (e as Error)?.message);
-              }
-            }}
+            loading={busyId === rec.id}
+            onClick={() => void runTreatmentAction(rec.id, "start")}
           >
             {t("dentalShared.start")}
           </Button>
           <Button
             size="small"
-            onClick={async () => {
-              try {
-                await fetch(`/api/v1/dental/treatments/${rec.id}/complete`, {
-                  method: "POST",
-                });
-                message.success(t("dentalShared.completed"));
-              } catch (e) {
-                console.warn("[F03] Error:", (e as Error)?.message);
-              }
-            }}
+            loading={busyId === rec.id}
+            onClick={() => void runTreatmentAction(rec.id, "complete")}
           >
             {t("dentalShared.complete")}
           </Button>

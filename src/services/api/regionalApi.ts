@@ -334,6 +334,37 @@ export interface CampusDto {
   isMain: boolean;
 }
 
+// [G005 8C] 医联体转诊 (RegionalReferral 表; 空表时后端回退 seed 并标注 source)
+export interface AllianceReferralDto {
+  id: string;
+  patientName: string;
+  patientId: string;
+  fromMemberId: string;
+  fromMemberName: string;
+  toMemberId: string;
+  toMemberName: string;
+  modality: string;
+  examItem: string;
+  reason: string;
+  status: string;
+  applyTime: string;
+  acceptTime?: string;
+  note?: string;
+  source?: "database" | "seed";
+}
+
+export interface CreateAllianceReferralDto {
+  patientName: string;
+  patientId: string;
+  fromMemberId?: string;
+  fromMemberName?: string;
+  toMemberId?: string;
+  toMemberName?: string;
+  modality?: string;
+  examItem?: string;
+  reason?: string;
+}
+
 export interface FederationConfigDto {
   federationId: string;
   name: string;
@@ -539,23 +570,28 @@ export const regionalApi = {
 
   // [v3.0.6.16-6] 医联体转诊 / 报告共享记录 / 站点 SLA (页面此前用裸 fetch 绕过 client)
   listAllianceReferrals: () =>
-    api.get<
-      Array<{
-        id: string;
-        patientName: string;
-        patientId: string;
-        fromMemberId: string;
-        fromMemberName: string;
-        toMemberId: string;
-        toMemberName: string;
-        modality: string;
-        examItem: string;
-        reason: string;
-        status: string;
-        applyTime: string;
-        acceptTime?: string;
-      }>
-    >("/regional/alliance-referrals"),
+    api.get<AllianceReferralDto[]>("/regional/alliance-referrals"),
+
+  // [G005 8C] 医联体转诊真实 CRUD (创建 / 接收 / 完成 / 取消)
+  createAllianceReferral: async (data: CreateAllianceReferralDto) => {
+    const res = await api.post<AllianceReferralDto>(
+      "/regional/alliance-referrals",
+      data,
+    );
+    await invalidateApiCacheByPrefix("/regional/alliance-referrals");
+    return res;
+  },
+  updateAllianceReferral: async (
+    id: string,
+    body: { action: "accept" | "complete" | "cancel"; note?: string },
+  ) => {
+    const res = await api.patch<AllianceReferralDto>(
+      `/regional/alliance-referrals/${encodeURIComponent(id)}`,
+      body,
+    );
+    await invalidateApiCacheByPrefix("/regional/alliance-referrals");
+    return res;
+  },
   listShareRecords: () =>
     api.get<
       Array<{

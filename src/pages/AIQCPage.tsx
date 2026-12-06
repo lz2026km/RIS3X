@@ -7,10 +7,20 @@ import { useState, useEffect } from "react";
 import dayjs from "dayjs";
 import type { ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Typography, Tooltip, DatePicker } from "antd";
+import {
+  Typography,
+  Tooltip,
+  DatePicker,
+  Button,
+  Modal,
+  Input,
+  Radio,
+  message,
+} from "antd";
 import { aiPlatformApi } from "../services/api/aiPlatformApi";
 import { DataTable } from "../components/common";
 import { qcImageAiApi } from "../services/api/qcImageAiApi";
+import { qcextApi } from "../services/api/qcextApi";
 import type {
   QcAiAssessResult,
   QcAiAssessRecord,
@@ -97,6 +107,7 @@ const TECHNICIANS = [
 // 模拟AI质控数据
 interface AIQCRecord {
   id: string;
+  instanceId?: string;
   deviceType: string;
   bodyPart: string;
   patientName: string;
@@ -182,6 +193,7 @@ const normalizeQcRow = (item: {
     id:
       item?.id ??
       `AIQC-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    instanceId: d.instanceId ?? d.imageId ?? undefined,
     deviceType: d.deviceType ?? d.device ?? d.modality ?? "AI 平台",
     bodyPart: d.bodyPart ?? d.bodyPartName ?? "—",
     patientName: d.patientName ?? d.patient ?? "—",
@@ -249,6 +261,12 @@ export default function AIQCPage() {
   const [showDetail, setShowDetail] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmConclusion, setConfirmConclusion] = useState<"PASS" | "REJECT">(
+    "PASS",
+  );
+  const [confirmNote, setConfirmNote] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const PAGE_SIZE = 15;
 
   // [v3.0.6.11-75] 真实数据: GET /ai-platform/qc (后端 auditLog resource=ai-qc) + 本地生成兜底
@@ -665,10 +683,44 @@ export default function AIQCPage() {
     return () => clearInterval(timer);
   }, [autoRefresh]);
 
-  // [v3.0.6.11-98 Wave3B P1] 确认质控: 后端暂无确认端点 (qcImageAiApi 无 confirm/review 方法,
-  //   backend/src/modules/qc/image-ai.controller 仅 score / assess / assessments / stats)。
-  //   原实现为「本地改状态 + 成功 toast」的虚假成功, 已移除; 详情弹窗确认按钮改为
-  //   Tooltip + disabled, 待后端提供确认接口后再接入真实调用。
+  // [G005 8C] 确认质控: POST /qc-ext/image/:id/confirm (通过/退回 + 备注), 成功后刷新列表
+  const submitQcConfirm = async () => {
+    if (!selectedRecord) return;
+    setConfirming(true);
+    try {
+      const res = await qcextApi.confirmQcImage(
+        selectedRecord.instanceId ?? selectedRecord.id,
+        {
+          conclusion: confirmConclusion,
+          note: confirmNote.trim() || undefined,
+        },
+      );
+      if (!res.success) {
+        message.error(res.error?.message ?? t("stage8c.aiQc.confirmFailed"));
+        return;
+      }
+      message.success(t("stage8c.aiQc.confirmSuccess"));
+      setSelectedRecord((prev) =>
+        prev
+          ? {
+              ...prev,
+              confirmed: true,
+              confirmedTime: new Date()
+                .toISOString()
+                .replace("T", " ")
+                .slice(0, 16),
+            }
+          : prev,
+      );
+      setConfirmOpen(false);
+      setConfirmNote("");
+      await loadApiQc(true);
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("stage8c.aiQc.confirmFailed"));
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   // 筛选数据
   const filteredData = mergedData.filter((item) => {
@@ -2507,34 +2559,86 @@ export default function AIQCPage() {
               >
                 {t("aiQcPage.close")}
               </button>
-              {/* 无后端确认端点 → 禁用 + Tooltip 说明 (无对应 i18n key, 沿用本文件既有的中文提示文案) */}
-              <Tooltip title="确认质控需要后端确认接口支持，当前暂未提供，按钮已停用">
+              {/* [G005 8C] 确认质控接入真实端点, 无对应 i18n key 的提示改由 stage8c 命名空间提供 */}
+              <Tooltip title={t("stage8c.aiQc.confirmHint")}>
                 <span style={{ flex: 1, display: "block" }}>
-                  <button
-                    disabled
+                  <Button
+                    type="primary"
+                    loading={confirming}
+                    onClick={() => setConfirmOpen(true)}
                     style={{
                       width: "100%",
                       padding: "10px 16px",
+                      height: "auto",
                       borderRadius: 8,
                       border: "none",
                       background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
                       color: WHITE,
                       fontSize: 12,
                       fontWeight: 600,
-                      cursor: "not-allowed",
-                      opacity: 0.55,
                     }}
                   >
                     {selectedRecord.confirmed
                       ? t("aiQcPage.updateConfirm")
                       : t("aiQcPage.confirmQc")}
-                  </button>
+                  </Button>
                 </span>
               </Tooltip>
             </div>
           </div>
         </div>
       )}
+
+      <Modal
+        title={t("aiQcPage.confirmQc")}
+        open={confirmOpen}
+        onOk={() => void submitQcConfirm()}
+        confirmLoading={confirming}
+        onCancel={() => setConfirmOpen(false)}
+        okText={t("stage8c.aiQc.submit")}
+        cancelText={t("stage8c.aiQc.cancel")}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-3, 12px)",
+            paddingTop: "var(--space-2, 8px)",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 12, color: GRAY, marginBottom: 6 }}>
+              {t("stage8c.aiQc.conclusion")}
+            </div>
+            <Radio.Group
+              value={confirmConclusion}
+              onChange={(e) => setConfirmConclusion(e.target.value)}
+            >
+              <Radio.Button value="PASS">{t("stage8c.aiQc.pass")}</Radio.Button>
+              <Radio.Button value="REJECT">
+                {t("stage8c.aiQc.reject")}
+              </Radio.Button>
+            </Radio.Group>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: GRAY, marginBottom: 6 }}>
+              {t("stage8c.aiQc.note")}
+            </div>
+            <Input.TextArea
+              rows={3}
+              value={confirmNote}
+              onChange={(e) => setConfirmNote(e.target.value)}
+              maxLength={200}
+              showCount
+              placeholder={t("stage8c.aiQc.notePlaceholder")}
+            />
+          </div>
+          <div style={{ fontSize: 12, color: GRAY }}>
+            {t("stage8c.aiQc.target")}:{" "}
+            {selectedRecord?.instanceId ?? selectedRecord?.id ?? "—"}
+          </div>
+        </div>
+      </Modal>
 
       <style>{`
         @keyframes spin {
