@@ -21,6 +21,8 @@ import { TIMELINESS_DATA } from "../data/knowledgeStatsMock";
 import { notificationsApi } from "../services/api";
 // [W2-A] biApi 真实及时率: getReportTimeliness + getTrend + getCriticalSla; 失败回退 TIMELINESS_DATA
 import { biApi } from "../services/api/biApi";
+import { workflowApi, type SLAPolicyDto } from "../services/api/workflowApi";
+import { listItems } from "../services/api/client";
 import { statsApi } from "../services/api/statsApi";
 import { t } from "../i18n/appI18n";
 // [v3.0.6.11-105 Wave 2C] 国标指标联动: RQI-RRC-02 急诊报告 2h 完成率
@@ -51,6 +53,46 @@ export default function ReportTimelinessPage() {
   // [v3.0.6.16-6] 超时工单筛选: 关键词 + 医生
   const [keyword, setKeyword] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  // [v3.0.6.18-6b] SLA 目标来自后端策略 (/workflow/sla-policies), 不再按时间桶硬编码
+  const [slaPolicies, setSlaPolicies] = useState<SLAPolicyDto[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    workflowApi
+      .listSlaPolicies()
+      .then((res) => {
+        if (cancelled) return;
+        setSlaPolicies(res.success ? listItems<SLAPolicyDto>(res) : []);
+      })
+      .catch(() => {
+        if (!cancelled) setSlaPolicies([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const priorityTarget = (priority: string): number | null => {
+    const aliases: Record<string, string[]> = {
+      急诊: ["急诊", "紧急", "危重", "STAT", "EMERGENCY", "URGENT", "CRITICAL"],
+      加急: ["加急", "优先", "PRIORITY", "EXPEDITED"],
+      普通: ["普通", "常规", "NORMAL", "ROUTINE", "STANDARD"],
+    };
+    const names = (aliases[priority] ?? [priority]).map((v) =>
+      v.trim().toUpperCase(),
+    );
+    const policy = slaPolicies.find(
+      (p) =>
+        p.active !== false &&
+        names.includes(
+          String(p.priority ?? "")
+            .trim()
+            .toUpperCase(),
+        ),
+    );
+    const minutes = Number(policy?.targetMinutes);
+    return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
+  };
 
   const filteredOverdue = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -137,33 +179,32 @@ export default function ReportTimelinessPage() {
   const overdueCount = live?.timing
     ? bucketCount(">4h") || 0
     : data.overdue.length;
-  const priorityData = live?.timing
-    ? [
-        {
-          priority: "急诊",
-          onTime: bucketCount("<30min"),
-          target: 5,
-          rate: bucketPercent("<30min"),
-        },
-        {
-          priority: "加急",
-          onTime: bucketCount("30min-1h") + bucketCount("1h-2h"),
-          target: 30,
-          rate:
-            Math.round(
-              (bucketPercent("30min-1h") + bucketPercent("1h-2h")) * 10,
-            ) / 10,
-        },
-        {
-          priority: "普通",
-          onTime: bucketCount("2h-4h") + bucketCount(">4h"),
-          target: 1440,
-          rate:
-            Math.round((bucketPercent("2h-4h") + bucketPercent(">4h")) * 10) /
-            10,
-        },
-      ]
-    : data.onTimeByPriority;
+  const priorityData = (
+    live?.timing
+      ? [
+          {
+            priority: "急诊",
+            onTime: bucketCount("<30min"),
+            rate: bucketPercent("<30min"),
+          },
+          {
+            priority: "加急",
+            onTime: bucketCount("30min-1h") + bucketCount("1h-2h"),
+            rate:
+              Math.round(
+                (bucketPercent("30min-1h") + bucketPercent("1h-2h")) * 10,
+              ) / 10,
+          },
+          {
+            priority: "普通",
+            onTime: bucketCount("2h-4h") + bucketCount(">4h"),
+            rate:
+              Math.round((bucketPercent("2h-4h") + bucketPercent(">4h")) * 10) /
+              10,
+          },
+        ]
+      : data.onTimeByPriority
+  ).map((p) => ({ ...p, target: priorityTarget(p.priority) }));
   const trendData = live?.trend?.length
     ? live.trend.map((p: any) => ({
         date: String(p.date || "").slice(5),
@@ -507,10 +548,12 @@ export default function ReportTimelinessPage() {
                   <span
                     style={{ fontSize: 12, color: "var(--text-secondary)" }}
                   >
-                    {t("timeliness.priorityTarget", {
-                      target: p.target,
-                      onTime: p.onTime,
-                    })}
+                    {p.target === null
+                      ? `${t("stage6bUi.timeliness.noTarget")} · ${p.onTime}`
+                      : t("timeliness.priorityTarget", {
+                          target: p.target,
+                          onTime: p.onTime,
+                        })}
                   </span>
                 </div>
                 <div

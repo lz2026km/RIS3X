@@ -89,11 +89,11 @@ function reportToReviewTask(r: ReportDto): ReviewTask | null {
     reportId: r.reportId || r.id,
     examId: r.examId || undefined,
     patientName: r.patientName || t("w9c.reportReview.unknownPatient"),
-    modality: r.modality || "CT",
-    bodyPart: r.bodyPart || t("w9c.reportReview.defaultBodyPart"),
+    modality: r.modality || "--",
+    bodyPart: r.bodyPart || "--",
     reportDoctorId: r.doctorId || "",
-    reportDoctorName: r.doctorId || t("w9c.reportReview.defaultDoctorName"),
-    reportDoctorTitle: t("w9c.reportReview.defaultDoctorTitle"),
+    reportDoctorName: r.doctorId || "--",
+    reportDoctorTitle: "--",
     stage,
     status,
     submittedAt,
@@ -259,9 +259,9 @@ export default function ReportReviewPage() {
 
   // [v3.0.6.11-70] P0 真实化: 当前用户来自 useAuth (代替硬编码 'D005 刘文博')
   const currentUser = {
-    id: user?.id ?? "D005",
-    name: user?.name ?? "刘文博",
-    title: user?.title ?? "副主任医师",
+    id: user?.id ?? "--",
+    name: user?.name ?? "--",
+    title: user?.title ?? "--",
   };
 
   const loadTasks = useCallback(async () => {
@@ -530,7 +530,7 @@ export default function ReportReviewPage() {
     {
       title: t("reportReviewPage.stageInitial"),
       key: "stage",
-      width: 150,
+      width: 110,
       render: (_: unknown, task) => {
         const stageConf = STAGE_CONFIG[task.stage];
         const statusConf = STATUS_CONFIG[task.status];
@@ -595,7 +595,7 @@ export default function ReportReviewPage() {
       dataIndex: "patientName",
       key: "patientName",
       render: (_: unknown, task) => (
-        <div style={{ minWidth: 160 }}>
+        <div style={{ minWidth: 120 }}>
           <div
             style={{
               fontSize: 12,
@@ -634,7 +634,7 @@ export default function ReportReviewPage() {
     {
       title: t("reportReviewPage.reportLabel"),
       key: "doctor",
-      width: 130,
+      width: 100,
       render: (_: unknown, task) => (
         <span>
           {task.reportDoctorTitle} {task.reportDoctorName}
@@ -642,37 +642,11 @@ export default function ReportReviewPage() {
       ),
     },
     {
-      title: t("reportReviewPage.quality"),
-      dataIndex: "qualityScore",
-      key: "qualityScore",
-      width: 90,
-      align: "center",
-    },
-    {
       title: t("reportReviewPage.infoSubmitTime"),
       dataIndex: "submittedAt",
       key: "submittedAt",
-      width: 100,
+      width: 90,
       render: (v: string) => timeAgo(v),
-    },
-    {
-      title: t("reportReviewPage.infoDeadline"),
-      key: "deadline",
-      width: 100,
-      render: (_: unknown, task) => {
-        const deadline = deadlineInfo(
-          task.deadline,
-          task.isOverdue,
-          task.hoursToDeadline,
-        );
-        return (
-          <span
-            style={{ fontSize: 12, color: deadline.color, fontWeight: 600 }}
-          >
-            {deadline.label}
-          </span>
-        );
-      },
     },
   ];
 
@@ -951,7 +925,8 @@ export default function ReportReviewPage() {
         {/* 左：任务列表 */}
         <div
           style={{
-            width: 460,
+            width: "clamp(300px, 32vw, 460px)",
+            minWidth: 0,
             background: "var(--bg-card)",
             borderRight: "1px solid var(--border-color)",
             overflowY: "auto",
@@ -984,7 +959,7 @@ export default function ReportReviewPage() {
             columns={taskColumns}
             dataSource={filteredTasks}
             rowKey="id"
-            showPagination={false}
+            pageSize={20}
             emptyText={t("reportReviewPage.noMatchingTask")}
             columnConfigKey="report-review-table"
             contextMenuTestId="review-context-menu"
@@ -1008,7 +983,7 @@ export default function ReportReviewPage() {
                       : undefined,
               },
             })}
-            scroll={{ x: "max-content" }}
+            cellWrap="wrap"
           />
         </div>
 
@@ -1041,6 +1016,7 @@ export default function ReportReviewPage() {
         <div
           style={{
             flex: 1,
+            minWidth: 0,
             overflowY: "auto",
             padding: "var(--space-4, 16px)",
           }}
@@ -1179,15 +1155,10 @@ const ReviewTaskDetail: React.FC<{
     };
   }, [task.examId, task.requestedLaterality]);
 
-  // [v3.0.6.11-70] 报告正文: 优先展示真实所见/诊断
-  const findingsText =
-    (task as any).findingsText ||
-    `${task.modality}平扫+增强示${task.bodyPart}区正常结构存在。${task.criticalFinding ? " 病灶内见异常信号/密度影。" : ""}`;
-  const impressionText =
-    (task as any).impressionText ||
-    (task.criticalFinding
-      ? t("reportReviewPage.impressionMalignant")
-      : t("reportReviewPage.impressionBenign"));
+  const findingsText = String((task as any).findingsText ?? "").trim();
+  const impressionText = String((task as any).impressionText ?? "").trim();
+  const reportContentMissing =
+    findingsText.length === 0 || impressionText.length === 0;
 
   // [v3.0.6.11-98 Wave3B P1] 全屏预览: 报告内容全屏 Modal (详情组件内状态)
   const [previewFull, setPreviewFull] = useState(false);
@@ -1298,8 +1269,31 @@ const ReviewTaskDetail: React.FC<{
     }
   }, [task, criticalHits]);
 
+  const contentWarning = reportContentMissing ? (
+    <div
+      role="alert"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--space-2, 8px)",
+        padding: "var(--space-3, 12px)",
+        marginBottom: "var(--space-3, 12px)",
+        background: "var(--color-error-bg)",
+        border: "1px solid var(--color-error-600)",
+        borderRadius: 8,
+        color: "var(--color-error-600)",
+        fontSize: 12,
+        fontWeight: 700,
+      }}
+    >
+      <AlertTriangle size={14} />
+      {t("stage6bUi.reportReview.contentMissing")}
+    </div>
+  ) : null;
+
   return (
     <div>
+      {contentWarning}
       {/* [v3.0.6.11-103 Wave 12] 报告流程状态条: 7 态状态机 + 下一步一键流转 (审核/签发场景) */}
       <div style={{ marginBottom: "var(--space-3, 12px)" }}>
         <ReportFlowBar
@@ -1945,7 +1939,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {findingsText}
+              {findingsText || "--"}
             </div>
           </div>
           <div style={{ marginBottom: "var(--space-2, 8px)" }}>
@@ -1960,7 +1954,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {impressionText}
+              {impressionText || "--"}
             </div>
           </div>
           <div>
@@ -1997,6 +1991,7 @@ const ReviewTaskDetail: React.FC<{
         <div
           style={{ fontSize: 12, lineHeight: 2, color: "var(--text-primary)" }}
         >
+          {contentWarning}
           <div
             style={{
               marginBottom: "var(--space-4, 16px)",
@@ -2051,7 +2046,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {findingsText}
+              {findingsText || "--"}
             </div>
           </div>
           <div style={{ marginBottom: "var(--space-3, 12px)" }}>
@@ -2066,7 +2061,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {impressionText}
+              {impressionText || "--"}
             </div>
           </div>
           <div>

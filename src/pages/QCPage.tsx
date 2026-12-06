@@ -93,6 +93,10 @@ import { exportRowsToCsv } from "../utils/exportRowsToCsv";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { qcextApi } from "../services/api/qcextApi";
 import { qcAnalyticsApi } from "../services/api/qcAnalyticsApi";
+import {
+  qualityScoringCenterApi,
+  type AgreementResult,
+} from "../services/api/qualityScoringCenterApi";
 import { severityColor, severityTone } from "../theme/statusTokens";
 // [v3.0.6.11-103 Wave 10] 重复页合并: QualityControlPage(评分/危急值/缺陷/月报) + RadiologyQCDashboardPage(放射质控总览) 嵌入为 QCPage 新 Tab
 import QualityControlPage from "./QualityControlPage";
@@ -1171,6 +1175,25 @@ const PIE_COLORS = [
 
 // 区域排名颜色映射
 
+function TabPane({
+  tabKey,
+  activeTab,
+  mountedTabs,
+  children,
+}: {
+  tabKey: string;
+  activeTab: string;
+  mountedTabs: Set<string>;
+  children: React.ReactNode;
+}) {
+  if (tabKey !== activeTab && !mountedTabs.has(tabKey)) return null;
+  return (
+    <div style={{ display: tabKey === activeTab ? undefined : "none" }}>
+      {children}
+    </div>
+  );
+}
+
 export default function QCPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1178,12 +1201,22 @@ export default function QCPage() {
   const [activeTab, setActiveTab] = useState(
     searchParams.get("tab") ?? "report",
   );
+  // [v3.0.6.18-6b] 访问过的 Tab 保持挂载 (隐藏而非卸载), 切换后筛选/分页/子页状态不丢失
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(
+    () => new Set([activeTab]),
+  );
+  useEffect(() => {
+    setMountedTabs((prev) =>
+      prev.has(activeTab) ? prev : new Set(prev).add(activeTab),
+    );
+  }, [activeTab]);
   useEffect(() => {
     const tab = searchParams.get("tab");
     if (tab) setActiveTab(tab);
   }, [searchParams]);
   const selectTab = (key: string) => {
     setActiveTab(key);
+    setMountedTabs((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
     const next = new URLSearchParams(searchParams);
     next.set("tab", key);
     setSearchParams(next, { replace: true });
@@ -1468,31 +1501,48 @@ export default function QCPage() {
     showToast(`已随机分配 ${n} 个新案例给盲审评审人`, "success");
   };
 
-  // [W3-C] 评分: 待评分 → 提交随机评分; 已评分 → 查看评分详情 Modal
+  // [v3.0.6.18-6b] 评分: 已评分 → 查看详情; 待评分 → 指向真实双盲流程 (无落库接口, 不再生成随机分)
   const handlePeerReviewScore = (a: (typeof peerReviewAssignments)[0]) => {
-    if (a.status === "待评分") {
-      const scores = {
-        accuracy: 75 + Math.floor(Math.random() * 25),
-        completeness: 75 + Math.floor(Math.random() * 25),
-        timeliness: 75 + Math.floor(Math.random() * 25),
-      };
-      setPeerReviewAssignments((prev) =>
-        prev.map((x) =>
-          x.id === a.id ? { ...x, ...scores, status: t("qcPage.scored") } : x,
-        ),
-      );
-      showToast(`评分已提交 (${a.id})`, "success");
+    if (a.status === t("qcPage.pendingScore")) {
+      showToast(t("stage6bUi.qc.peerReviewNoApi"), "info");
     } else {
       setPeerReviewDetail(a);
     }
   };
+  const [agreement, setAgreement] = useState<AgreementResult | null>(null);
+  const [agreementError, setAgreementError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    qualityScoringCenterApi
+      .getAgreement()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && res.data) {
+          setAgreement(res.data);
+          setAgreementError(null);
+        } else {
+          setAgreement(null);
+          setAgreementError(res.error?.message ?? t("qcPage.apiUnavailable"));
+        }
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setAgreement(null);
+        setAgreementError(
+          e instanceof Error ? e.message : t("qcPage.apiUnavailable"),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const kappaData = {
-    kappaValue: 0.72,
-    agreement: "substantial",
-    reviewer1: "王秀峰",
-    reviewer2: "李明辉",
-    totalCases: 50,
-    agreedCases: 42,
+    kappaValue: agreement?.kappa ?? null,
+    agreementRate: agreement?.agreementRate ?? null,
+    totalCases: agreement?.evaluatedItems ?? null,
+    agreedCases: agreement
+      ? Math.round(agreement.observedAgreement * agreement.evaluatedItems)
+      : null,
   };
 
   // Rule-Based Report Checker 状态
@@ -1880,14 +1930,6 @@ export default function QCPage() {
     setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
   };
 
-  // 进度Modal状态
-  const [progressModal, setProgressModal] = useState<{
-    show: boolean;
-    title: string;
-    message: string;
-    complete: boolean;
-  }>({ show: false, title: "", message: "", complete: false });
-
   // 详情Modal状态
   const [detailModal, setDetailModal] = useState<{
     show: boolean;
@@ -1944,21 +1986,33 @@ export default function QCPage() {
     showToast(t("qcPage.rulesSaved"), "success");
   };
 
-  const handleExportPDF = (type: string) => {
-    setProgressModal({
-      show: true,
-      title: t("qcPage.reportGeneration"),
-      message: `正在生成${type}报表，请稍候...`,
-      complete: false,
-    });
-    setTimeout(() => {
-      setProgressModal((p) => ({
-        ...p,
-        complete: true,
-        message: `${type}报表已生成`,
-      }));
-      setTimeout(() => setProgressModal((p) => ({ ...p, show: false })), 2000);
-    }, 1000);
+  const handleExportQcReport = (type: string) => {
+    const summary =
+      regionalReportType === "monthly"
+        ? reportSummaryData.monthly
+        : regionalReportType === "quarterly"
+          ? reportSummaryData.quarterly
+          : reportSummaryData.yearly;
+    const rows: Array<{ 指标: string; 数值: string | number }> = [
+      { 指标: "报告类型", 数值: type },
+      { 指标: "统计周期", 数值: summary.period },
+      { 指标: "报告总数", 数值: summary.totalReports },
+      { 指标: "平均分", 数值: summary.avgScore },
+      { 指标: "优良数", 数值: summary.excellentCount },
+      { 指标: "合格率(%)", 数值: summary.passRate },
+      { 指标: "超时数", 数值: summary.timeoutCount },
+      { 指标: "危急值上报", 数值: summary.criticalValueReported },
+      { 指标: "危急值及时", 数值: summary.criticalValueOnTime },
+    ];
+    if (regionalReportType === "monthly") {
+      reportSummaryData.monthly.issues.forEach((issue) =>
+        rows.push({
+          指标: `问题-${issue.type}`,
+          数值: `${issue.count} (${issue.percentage}%)`,
+        }),
+      );
+    }
+    exportRowsToCsv(rows, `质控${type}`);
   };
 
   const trendData =
@@ -2321,6 +2375,8 @@ export default function QCPage() {
           padding: "6px",
           marginBottom: "var(--space-4, 16px)",
           display: "flex",
+          flexWrap: "nowrap",
+          overflowX: "auto",
           gap: "var(--space-1, 4px)",
           border: "1px solid var(--border-color)",
           boxShadow: "var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.06))",
@@ -2333,7 +2389,8 @@ export default function QCPage() {
               key={tab.key}
               onClick={() => selectTab(tab.key)}
               style={{
-                flex: 1,
+                flexShrink: 0,
+                whiteSpace: "nowrap",
                 padding: "10px 16px",
                 borderRadius: 8,
                 border: "none",
@@ -2357,7 +2414,7 @@ export default function QCPage() {
       </div>
 
       {/* Tab Content */}
-      {activeTab === "report" && (
+      <TabPane tabKey="report" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           style={{
             display: "flex",
@@ -3568,9 +3625,9 @@ export default function QCPage() {
             />
           </div>
         </div>
-      )}
+      </TabPane>
 
-      {activeTab === "image" && (
+      <TabPane tabKey="image" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           style={{
             display: "flex",
@@ -3912,9 +3969,9 @@ export default function QCPage() {
             </div>
           </div>
         </div>
-      )}
+      </TabPane>
 
-      {activeTab === "timeout" && (
+      <TabPane tabKey="timeout" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           style={{
             display: "flex",
@@ -4398,9 +4455,13 @@ export default function QCPage() {
             </div>
           </div>
         </div>
-      )}
+      </TabPane>
 
-      {activeTab === "inspection" && (
+      <TabPane
+        tabKey="inspection"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -5312,9 +5373,13 @@ export default function QCPage() {
             </div>
           </div>
         </div>
-      )}
+      </TabPane>
 
-      {activeTab === "dashboard" && (
+      <TabPane
+        tabKey="dashboard"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -5832,10 +5897,14 @@ export default function QCPage() {
             </div>
           </div>
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== 区域影像质控 Tab ==================== */}
-      {activeTab === "regional" && (
+      <TabPane
+        tabKey="regional"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -7395,7 +7464,7 @@ export default function QCPage() {
                 >
                   <button
                     onClick={() =>
-                      handleExportPDF(
+                      handleExportQcReport(
                         regionalReportType === "monthly"
                           ? t("qcPage.monthlyQcReport")
                           : regionalReportType === "quarterly"
@@ -7418,7 +7487,7 @@ export default function QCPage() {
                     }}
                   >
                     <Download size={14} />
-                    {t("qc.exportPdf")}
+                    {t("stage6bUi.qc.exportCsv")}
                   </button>
                 </div>
               </div>
@@ -8327,10 +8396,14 @@ export default function QCPage() {
             </div>
           )}
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== Peer Review Tab ==================== */}
-      {activeTab === "peerReview" && (
+      <TabPane
+        tabKey="peerReview"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -8690,6 +8763,15 @@ export default function QCPage() {
               >
                 {t("qc.kappa")}
               </h3>
+              {agreementError && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: "var(--space-3, 12px)" }}
+                  message={t("stage6bUi.qc.agreementUnavailable")}
+                  description={agreementError}
+                />
+              )}
               <div
                 style={{
                   display: "grid",
@@ -8710,14 +8792,16 @@ export default function QCPage() {
                       fontSize: 48,
                       fontWeight: 800,
                       color:
-                        kappaData.kappaValue >= 0.75
+                        (kappaData.kappaValue ?? 0) >= 0.75
                           ? SUCCESS
-                          : kappaData.kappaValue >= 0.6
+                          : (kappaData.kappaValue ?? 0) >= 0.6
                             ? WARNING
                             : DANGER,
                     }}
                   >
-                    {kappaData.kappaValue.toFixed(2)}
+                    {kappaData.kappaValue === null
+                      ? "--"
+                      : kappaData.kappaValue.toFixed(2)}
                   </div>
                   <div
                     style={{
@@ -8738,22 +8822,22 @@ export default function QCPage() {
                       display: "inline-block",
                       marginTop: "var(--space-2, 8px)",
                       background:
-                        kappaData.kappaValue >= 0.75
+                        (kappaData.kappaValue ?? 0) >= 0.75
                           ? "var(--color-success-bg)"
-                          : kappaData.kappaValue >= 0.6
+                          : (kappaData.kappaValue ?? 0) >= 0.6
                             ? "var(--color-warning-bg)"
                             : "var(--color-error-bg)",
                       color:
-                        kappaData.kappaValue >= 0.75
+                        (kappaData.kappaValue ?? 0) >= 0.75
                           ? SUCCESS
-                          : kappaData.kappaValue >= 0.6
+                          : (kappaData.kappaValue ?? 0) >= 0.6
                             ? WARNING
                             : DANGER,
                     }}
                   >
-                    {kappaData.agreement === "substantial"
+                    {(kappaData.kappaValue ?? 0) >= 0.75
                       ? t("qcPage.highlyConsistent")
-                      : kappaData.agreement === "moderate"
+                      : (kappaData.kappaValue ?? 0) >= 0.6
                         ? t("qcPage.moderatelyConsistent")
                         : t("qcPage.needsImprovement2")}
                   </div>
@@ -8768,28 +8852,27 @@ export default function QCPage() {
                   >
                     {[
                       {
-                        label: t("qcPage.reviewer1"),
-                        value: kappaData.reviewer1,
-                        color: ACCENT,
-                      },
-                      {
-                        label: t("qcPage.reviewer2"),
-                        value: kappaData.reviewer2,
-                        color: SUCCESS,
-                      },
-                      {
                         label: t("qcPage.totalCases"),
-                        value: `${kappaData.totalCases}例`,
+                        value:
+                          kappaData.totalCases === null
+                            ? "--"
+                            : `${kappaData.totalCases}例`,
                         color: PRIMARY,
                       },
                       {
                         label: t("qcPage.consistentCases"),
-                        value: `${kappaData.agreedCases}例`,
+                        value:
+                          kappaData.agreedCases === null
+                            ? "--"
+                            : `${kappaData.agreedCases}例`,
                         color: SUCCESS,
                       },
                       {
                         label: t("qcPage.agreementRate"),
-                        value: `${((kappaData.agreedCases / kappaData.totalCases) * 100).toFixed(1)}%`,
+                        value:
+                          kappaData.agreementRate === null
+                            ? "--"
+                            : `${kappaData.agreementRate.toFixed(1)}%`,
                         color: WARNING,
                       },
                     ].map((item) => (
@@ -8823,10 +8906,14 @@ export default function QCPage() {
             </div>
           )}
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== Rule-Based Report Checker Tab ==================== */}
-      {activeTab === "ruleChecker" && (
+      <TabPane
+        tabKey="ruleChecker"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -9260,10 +9347,10 @@ export default function QCPage() {
             </div>
           )}
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== Rad-Path Correlation Tab ==================== */}
-      {activeTab === "radPath" && (
+      <TabPane tabKey="radPath" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           style={{
             display: "flex",
@@ -9744,10 +9831,10 @@ export default function QCPage() {
             </div>
           )}
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== ACR Compliance Dashboard Tab ==================== */}
-      {activeTab === "acr" && (
+      <TabPane tabKey="acr" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           style={{
             display: "flex",
@@ -10246,10 +10333,14 @@ export default function QCPage() {
             </>
           )}
         </div>
-      )}
+      </TabPane>
 
       {/* ==================== Quality Trend Analysis Tab ==================== */}
-      {activeTab === "trendAnalysis" && (
+      <TabPane
+        tabKey="trendAnalysis"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -10694,9 +10785,13 @@ export default function QCPage() {
             </div>
           )}
         </div>
-      )}
+      </TabPane>
 
-      {activeTab === "settings" && (
+      <TabPane
+        tabKey="settings"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           style={{
             display: "flex",
@@ -11349,10 +11444,10 @@ export default function QCPage() {
             )}
           </div>
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-103 Wave 10] 重复页合并: 嵌入 QualityControlPage (评分/危急值/缺陷/月报/实时仪表盘) */}
-      {activeTab === "v3" && (
+      <TabPane tabKey="v3" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           data-testid="qc-embedded-quality-control"
           style={{
@@ -11364,10 +11459,14 @@ export default function QCPage() {
         >
           <QualityControlPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-103 Wave 10] 重复页合并: 嵌入 RadiologyQCDashboardPage (放射科质控总看板) */}
-      {activeTab === "radDashboard" && (
+      <TabPane
+        tabKey="radDashboard"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           data-testid="qc-embedded-rad-dashboard"
           style={{
@@ -11379,10 +11478,10 @@ export default function QCPage() {
         >
           <RadiologyQCDashboardPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-104 Wave 5A] 质控收敛: 嵌入 AIQCPage (AI 智能质控, 旧路由 /ai-qc redirect → /qc?tab=ai) */}
-      {activeTab === "ai" && (
+      <TabPane tabKey="ai" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           data-testid="qc-embedded-ai-qc"
           style={{
@@ -11394,10 +11493,14 @@ export default function QCPage() {
         >
           <AIQCPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-104 Wave 5A] 质控收敛: 嵌入 DepartmentQualityPage (科室质量, 旧路由 /quality/department redirect → /qc?tab=deptQuality) */}
-      {activeTab === "deptQuality" && (
+      <TabPane
+        tabKey="deptQuality"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           data-testid="qc-embedded-dept-quality"
           style={{
@@ -11409,10 +11512,10 @@ export default function QCPage() {
         >
           <DepartmentQualityPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-105 Wave 2C] 国标指标(2024): 嵌入 W2B RqiIndicatorPage; 深链 /qc?tab=rqi2024 */}
-      {activeTab === "rqi2024" && (
+      <TabPane tabKey="rqi2024" activeTab={activeTab} mountedTabs={mountedTabs}>
         <div
           data-testid="qc-embedded-rqi-2024"
           style={{
@@ -11424,10 +11527,14 @@ export default function QCPage() {
         >
           <RqiIndicatorPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [G005 W9-QC] 统一质控评分台: 嵌入 QualityScoringCenterPage; 深链 /qc?tab=scoringCenter */}
-      {activeTab === "scoringCenter" && (
+      <TabPane
+        tabKey="scoringCenter"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           data-testid="qc-embedded-scoring-center"
           style={{
@@ -11439,10 +11546,14 @@ export default function QCPage() {
         >
           <QualityScoringCenterPage />
         </div>
-      )}
+      </TabPane>
 
       {/* [v3.0.6.11-106 Wave 6B] 报告质控 V2: 多维智能评分 + 缺陷识别 + 双人复核任务流; 深链 /qc?tab=reportQcV2 */}
-      {activeTab === "reportQcV2" && (
+      <TabPane
+        tabKey="reportQcV2"
+        activeTab={activeTab}
+        mountedTabs={mountedTabs}
+      >
         <div
           data-testid="qc-embedded-report-qc-v2"
           style={{
@@ -11454,7 +11565,7 @@ export default function QCPage() {
         >
           <ReportQcV2Panel />
         </div>
-      )}
+      </TabPane>
 
       {/* 评分弹窗 */}
       {showRatingModal && selectedReport && (
@@ -11661,86 +11772,6 @@ export default function QCPage() {
             <Bell size={16} />
           )}
           {toast.message}
-        </div>
-      )}
-
-      {/* 进度Modal */}
-      {progressModal.show && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: "rgba(0,0,0,0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-          }}
-        >
-          <div
-            style={{
-              background: "var(--bg-card)",
-              borderRadius: 16,
-              padding: "var(--space-8, 32px)",
-              width: 380,
-              boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
-              textAlign: "center",
-            }}
-          >
-            {!progressModal.complete ? (
-              <>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    border: "4px solid var(--border-color)",
-                    borderTopColor: ACCENT,
-                    borderRadius: "50%",
-                    animation: "spin 0.8s linear infinite",
-                    margin: "0 auto 16px",
-                  }}
-                />
-                <div
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: PRIMARY,
-                    marginBottom: "var(--space-2, 8px)",
-                  }}
-                >
-                  {progressModal.title}
-                </div>
-                <AppText size="sm" color="secondary" as="div">
-                  {progressModal.message}
-                </AppText>
-              </>
-            ) : (
-              <>
-                <CheckCircle
-                  size={48}
-                  color={SUCCESS}
-                  style={{ margin: "0 auto 16px" }}
-                />
-                <div
-                  style={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: SUCCESS,
-                    marginBottom: "var(--space-2, 8px)",
-                  }}
-                >
-                  {progressModal.title}
-                  {t("qcPage.complete")}
-                </div>
-                <AppText size="sm" color="secondary" as="div">
-                  {progressModal.message}
-                </AppText>
-              </>
-            )}
-          </div>
         </div>
       )}
 

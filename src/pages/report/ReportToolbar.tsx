@@ -313,11 +313,11 @@ export default function ReportToolbar({
                 const sections = toPrint
                   .map(
                     (r) => `<section>
-  <h2>${esc(r.examItemName)} · ${esc(r.patientName)} ${esc(r.gender)}/${esc(r.age)}</h2>
+  <div class="rt-title">${esc(r.examItemName)} · ${esc(r.patientName)} ${esc(r.gender)}/${esc(r.age)}</div>
   <div class="meta">检查号 ${esc(r.accessionNumber)} · ${esc(r.examDate)} · ${esc(r.modality)} ${esc(r.bodyPart)}</div>
-  <h3>检查所见</h3><p>${esc(r.examFindings)}</p>
-  <h3>诊断意见</h3><p>${esc(r.impression || r.diagnosis)}</p>
-  ${r.recommendations ? `<h3>建议</h3><p>${esc(r.recommendations)}</p>` : ""}
+  <div class="rt-sub">检查所见</div><p>${esc(r.examFindings)}</p>
+  <div class="rt-sub">诊断意见</div><p>${esc(r.impression || r.diagnosis)}</p>
+  ${r.recommendations ? `<div class="rt-sub">建议</div><p>${esc(r.recommendations)}</p>` : ""}
   <div class="meta">报告医师 ${esc(r.reportDoctorName ?? "--")} · 审核医师 ${esc(r.auditorName ?? "--")} · ${esc(r.publishedTime ?? r.signedTime ?? "")}</div>
 </section>`,
                   )
@@ -327,8 +327,8 @@ export default function ReportToolbar({
                 w.document
                   .write(`<!doctype html><html><head><meta charset="utf-8"><title>报告批量打印</title>
 <style>body{font-family:"Microsoft YaHei",sans-serif;color:#111;margin:24px;font-size:13px}
-section{page-break-after:always;line-height:1.6}h2{font-size:16px;margin:0 0 4px}
-h3{font-size:13px;margin:12px 0 4px}.meta{color:#555;font-size:12px}</style></head>
+section{page-break-after:always;line-height:1.6}.rt-title{font-size:16px;font-weight:600;margin:0 0 4px}
+.rt-sub{font-size:13px;font-weight:600;margin:12px 0 4px}.meta{color:#555;font-size:12px}</style></head>
 <body>${sections}</body></html>`);
                 w.document.close();
                 w.focus();

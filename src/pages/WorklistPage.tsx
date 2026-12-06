@@ -5694,8 +5694,61 @@ export default function WorklistPage() {
                 {t("worklistPage.printPreview.content")}
               </div>
               <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                {t("worklistPage.printPreview.reportList")}:{" "}
-                {printPreviewModalData.examIds.join(", ")}
+                {t("worklistPage.printPreview.reportList")}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--space-2, 8px)",
+                  marginTop: "var(--space-2, 8px)",
+                }}
+              >
+                {printPreviewModalData.examIds.map((id) => {
+                  const exam = exams.find((e) => e.id === id);
+                  return (
+                    <div
+                      key={id}
+                      style={{
+                        padding: "var(--space-2, 8px)",
+                        background: "var(--bg-card)",
+                        borderRadius: 6,
+                        border: "1px solid var(--border-color)",
+                        fontSize: 12,
+                      }}
+                    >
+                      {exam ? (
+                        <>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            {exam.patientName} · {exam.examItemName} (
+                            {exam.modality} {exam.bodyPart})
+                          </div>
+                          <div
+                            style={{
+                              color: "var(--text-secondary)",
+                              marginTop: 2,
+                            }}
+                          >
+                            {exam.accessionNumber} ·{" "}
+                            {exam.deviceName || exam.roomName || "--"} ·{" "}
+                            {exam.examDate}{" "}
+                            {exam.examTime || exam.scheduledTime || ""} ·{" "}
+                            {exam.status}
+                          </div>
+                        </>
+                      ) : (
+                        <span style={{ color: "var(--color-warning-600)" }}>
+                          {id} · {t("stage6bUi.worklist.examNotFound")}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div
@@ -5994,6 +6047,97 @@ export default function WorklistPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {printPreviewModalData?.open && (
+        <>
+          <style>{`
+            @media print {
+              body * { visibility: hidden; }
+              .worklist-print-area, .worklist-print-area * { visibility: visible; }
+              .worklist-print-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                color: black;
+              }
+            }
+          `}</style>
+          <div
+            className="worklist-print-area"
+            style={{ display: "none" }}
+            aria-hidden
+          >
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                marginBottom: "var(--space-2, 8px)",
+              }}
+            >
+              {t("worklistPage.printPreview.title")}
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                marginBottom: "var(--space-3, 12px)",
+              }}
+            >
+              {t("worklistPage.printPreview.count", {
+                count: printPreviewModalData.examIds.length,
+              })}
+            </div>
+            {printPreviewModalData.examIds.map((id, index) => {
+              const exam = exams.find((e) => e.id === id);
+              return (
+                <div
+                  key={id}
+                  style={{
+                    borderBottom: "1px solid black",
+                    padding: "8px 0",
+                    pageBreakInside: "avoid",
+                  }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>
+                    {index + 1}.{" "}
+                    {exam
+                      ? `${exam.patientName} · ${exam.examItemName}`
+                      : `${id} · ${t("stage6bUi.worklist.examNotFound")}`}
+                  </div>
+                  {exam && (
+                    <div style={{ fontSize: 12, lineHeight: 1.8 }}>
+                      <div>
+                        {t("worklistPage.col.patientName")}: {exam.patientName}{" "}
+                        · {exam.gender} · {exam.age}
+                        {t("patientTable.ageSuffix")} · {exam.patientId}
+                      </div>
+                      <div>
+                        {t("worklistPage.col.examItemName")}:{" "}
+                        {exam.examItemName} · {exam.modality} {exam.bodyPart} ·{" "}
+                        {exam.accessionNumber}
+                      </div>
+                      <div>
+                        {t("worklistPage.col.device")}:{" "}
+                        {exam.deviceName || exam.roomName || "--"}
+                      </div>
+                      <div>
+                        {t("stage6bUi.worklist.examTime")}: {exam.examDate}{" "}
+                        {exam.examTime || exam.scheduledTime || ""} ·{" "}
+                        {t("worklistPage.col.priority")}: {exam.priority}
+                      </div>
+                      <div>
+                        {t("worklistPage.col.status")}: {exam.status}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </PageTemplate>
   );

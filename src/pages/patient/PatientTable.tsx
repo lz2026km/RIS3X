@@ -22,8 +22,10 @@ import {
 } from "lucide-react";
 import { Input, Popconfirm } from "antd";
 import type { TableColumnsType, TablePaginationConfig } from "antd";
+import { useNavigate } from "react-router-dom";
 // [v3.0.6.11-103 Wave 6] 表格统一: 自定义 table → DataTable (斑马纹/行高/列头/分页统一)
 import { DataTable } from "../../components/common/DataTable";
+import { exportRowsToCsv } from "../../utils/exportRowsToCsv";
 // [W14-UX] 右键上下文菜单项类型
 import type { ContextMenuItem } from "../../components/common/ContextMenu";
 import type { Patient } from "../../types";
@@ -72,6 +74,7 @@ export function PatientTable({
   onSelectPatient,
   onToast,
 }: PatientTableProps) {
+  const navigate = useNavigate();
   // [v3.0.6.11-103 Wave 6] 全选/行选已由 DataTable rowSelection 接管 (antd 复选框)
   const handleBulkExport = () => {
     const selected =
@@ -116,12 +119,61 @@ export function PatientTable({
     });
   };
 
+  const escapeHtml = (value: unknown): string =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (ch) =>
+        (
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          }) as Record<string, string>
+        )[ch] ?? ch,
+    );
+
+  const printPatientLabels = (items: Patient[]) => {
+    const win = window.open("", "_blank", "width=480,height=360");
+    if (!win) {
+      onToast({
+        show: true,
+        type: "error",
+        message: t("stage6bUi.patient.printBlocked"),
+      });
+      return;
+    }
+    const labels = items
+      .map(
+        (p) => `
+      <section class="label">
+        <div class="name">${escapeHtml(p.name)}</div>
+        <p>${escapeHtml(p.id)} · ${escapeHtml(p.gender)} · ${escapeHtml(p.age)}${t("patientTable.ageSuffix")}</p>
+        <p>${escapeHtml(p.patientType)} · ${escapeHtml(p.registrationDate)}</p>
+        ${p.idCard ? `<p>${escapeHtml(p.idCard)}</p>` : ""}
+        ${p.phone ? `<p>${escapeHtml(p.phone)}</p>` : ""}
+      </section>`,
+      )
+      .join("");
+    win.document
+      .write(`<!doctype html><html><head><meta charset="utf-8"><title>${t("stage6bUi.patient.labelTitle")}</title><style>
+      body{font-family:system-ui,sans-serif;margin:16px;color:black}
+      .label{border:1px solid black;border-radius:8px;padding:12px 16px;margin-bottom:12px;page-break-inside:avoid}
+      .name{font-size:18px;font-weight:700;margin-bottom:6px}
+      p{margin:2px 0;font-size:12px}
+      @media print{body{margin:0}}
+    </style></head><body>${labels}</body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+  };
+
   const handleBulkPrint = () => {
-    onToast({
-      show: true,
-      type: "info",
-      message: `已发送 ${selectedPatientIds.size} 个标签到打印队列`,
-    });
+    const selected =
+      selectedPatients ?? patients.filter((p) => selectedPatientIds.has(p.id));
+    if (selected.length === 0) return;
+    printPatientLabels(selected);
     onSelectionChange(new Set());
   };
 
@@ -143,21 +195,26 @@ export function PatientTable({
       label: t("w14Ux.contextMenu.export"),
       dividerBefore: true,
       onSelect: () =>
-        onToast({
-          show: true,
-          type: "success",
-          message: `已导出患者 ${p.name} 档案`,
-        }),
+        exportRowsToCsv(
+          [
+            {
+              患者ID: p.id,
+              姓名: p.name,
+              性别: p.gender,
+              年龄: p.age,
+              身份证: p.idCard,
+              电话: p.phone,
+              患者类型: p.patientType,
+              建档日期: p.registrationDate,
+            },
+          ],
+          `患者档案_${p.name}`,
+        ),
     },
     {
       key: "print",
       label: t("w14Ux.contextMenu.print"),
-      onSelect: () =>
-        onToast({
-          show: true,
-          type: "info",
-          message: `已将 ${p.name} 标签发送到打印队列`,
-        }),
+      onSelect: () => printPatientLabels([p]),
     },
     ...(onDeletePatient
       ? [
@@ -415,6 +472,7 @@ export function PatientTable({
           <button
             onClick={(e) => {
               e.stopPropagation();
+              navigate(`/worklist?patientId=${encodeURIComponent(p.id)}`);
             }}
             aria-label={`新增检查 ${p.name}`}
             style={{
@@ -437,6 +495,7 @@ export function PatientTable({
           <button
             onClick={(e) => {
               e.stopPropagation();
+              navigate(`/patients/${encodeURIComponent(p.id)}/360`);
             }}
             aria-label={`查看报告 ${p.name}`}
             style={{
