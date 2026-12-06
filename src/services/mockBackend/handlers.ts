@@ -1889,6 +1889,28 @@ export const appointmentHandlers = [
       }));
     return HttpResponse.json({ success: true, data: rules });
   }),
+  // [v3.0.6.19-4b] 预约规则 PATCH/DELETE: 与 appointmentApi.updateRule/deleteRule 对齐 (演示兜底)
+  http.patch(
+    `${API_BASE}/appointments/rules/:id`,
+    async ({ params, request }) => {
+      await delay(80);
+      const body = (await request.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      return HttpResponse.json({
+        success: true,
+        data: { id: params.id, ...body },
+      });
+    },
+  ),
+  http.delete(`${API_BASE}/appointments/rules/:id`, async ({ params }) => {
+    await delay(80);
+    return HttpResponse.json({
+      success: true,
+      data: { id: params.id, deleted: true },
+    });
+  }),
 
   // 等候名单: 待确认 (pending) 预约
   http.get(`${API_BASE}/appointments/waitlist`, async () => {
