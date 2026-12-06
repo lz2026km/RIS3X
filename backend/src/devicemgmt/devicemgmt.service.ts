@@ -551,11 +551,70 @@ export class DeviceMgmtService {
     return this.toLifecycleDto(updated);
   }
 
+  private auditDetail(row: { detail?: unknown }): Record<string, unknown> {
+    const detail = row?.detail;
+    if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+      return detail as Record<string, unknown>;
+    }
+    return {};
+  }
+
+  /** [G005 8A] 故障视图: 原始上报记录 + 追加的状态变更记录 (最新状态覆盖展示, 保留 history) */
+  private mergeFaultState(
+    fault: Record<string, any>,
+    changes: Array<Record<string, any>>,
+  ) {
+    const ordered = [...changes].sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
+    let status = "REPORTED";
+    let assignee = "";
+    let note = "";
+    for (const change of ordered) {
+      const detail = this.auditDetail(change);
+      if (typeof detail.status === "string" && detail.status)
+        status = detail.status;
+      if (typeof detail.assignee === "string" && detail.assignee)
+        assignee = detail.assignee;
+      if (typeof detail.note === "string" && detail.note) note = detail.note;
+    }
+    return {
+      ...fault,
+      status,
+      assignee,
+      note,
+      history: ordered.map((change) => ({
+        id: change.id,
+        action: change.action,
+        userId: change.userId ?? null,
+        createdAt: change.createdAt,
+        ...this.auditDetail(change),
+      })),
+    };
+  }
+
   async listDeviceFaults() {
-    const items = await this.prisma.auditLog.findMany({
-      where: { resource: "device-fault", tenantId: getCurrentTenantId() },
+    const tenantId = getCurrentTenantId();
+    const logs = await this.prisma.auditLog.findMany({
+      where: { resource: "device-fault", tenantId },
       orderBy: { createdAt: "desc" },
     });
+    const changesByFault = new Map<string, Array<Record<string, any>>>();
+    for (const log of logs) {
+      if (!log.resourceId) continue;
+      const list = changesByFault.get(log.resourceId) ?? [];
+      list.push(log as unknown as Record<string, any>);
+      changesByFault.set(log.resourceId, list);
+    }
+    const items = logs
+      .filter((log) => !log.resourceId)
+      .map((fault) =>
+        this.mergeFaultState(
+          fault as unknown as Record<string, any>,
+          changesByFault.get(fault.id) ?? [],
+        ),
+      );
     return { items, total: items.length };
   }
 
@@ -568,6 +627,76 @@ export class DeviceMgmtService {
         tenantId: getCurrentTenantId(),
       },
     });
+  }
+
+  /**
+   * [G005 8A] PATCH /device-mgmt/faults/:id
+   * 故障记录沿用 AuditLog (resource=device-fault), 状态变更以追加记录持久化:
+   * REPORTED -> ACCEPTED -> ASSIGNED -> RESOLVED (ACCEPTED 也可直接 RESOLVED)。
+   * 选择 AuditLog 而非新表: 故障上报本来就在 AuditLog, 追加记录保留完整时间线且无需迁移。
+   */
+  async updateDeviceFault(
+    id: string,
+    body: {
+      status?: "ACCEPTED" | "ASSIGNED" | "RESOLVED";
+      assignee?: string;
+      note?: string;
+    },
+    actorId: string,
+  ) {
+    const tenantId = getCurrentTenantId();
+    const fault = await this.prisma.auditLog.findFirst({
+      where: {
+        id,
+        resource: "device-fault",
+        resourceId: null,
+        tenantId,
+      },
+    });
+    if (!fault) throw new NotFoundException(`Device fault ${id} not found`);
+    const changes = await this.prisma.auditLog.findMany({
+      where: { resource: "device-fault", resourceId: id, tenantId },
+      orderBy: { createdAt: "asc" },
+    });
+    const current = this.mergeFaultState(
+      fault as unknown as Record<string, any>,
+      changes as unknown as Array<Record<string, any>>,
+    );
+    const transitions: Record<string, string[]> = {
+      REPORTED: ["ACCEPTED"],
+      ACCEPTED: ["ASSIGNED", "RESOLVED"],
+      ASSIGNED: ["RESOLVED"],
+      RESOLVED: [],
+    };
+    if (body.status && body.status !== current.status) {
+      const allowed = transitions[current.status] ?? [];
+      if (!allowed.includes(body.status)) {
+        throw new ConflictException(
+          `非法故障状态流转: ${current.status} -> ${body.status}`,
+        );
+      }
+    }
+    const nextStatus = body.status ?? current.status;
+    const change = await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        userId: actorId,
+        action: "STATUS_CHANGE",
+        resource: "device-fault",
+        resourceId: id,
+        detail: {
+          faultId: id,
+          previousStatus: current.status,
+          status: nextStatus,
+          assignee: body.assignee?.trim() || current.assignee,
+          note: body.note?.trim() || "",
+        },
+      },
+    });
+    return this.mergeFaultState(fault as unknown as Record<string, any>, [
+      ...(changes as unknown as Array<Record<string, any>>),
+      change as unknown as Record<string, any>,
+    ]);
   }
 
   async listMaterials() {

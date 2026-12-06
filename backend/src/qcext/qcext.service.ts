@@ -53,6 +53,42 @@ export class QcExtService {
     return { data: [data] };
   }
 
+  // [G005 8A] 影像质控确认: 租户内更新 DicomInstance 质控状态, 写审计并记录 JWT 操作人
+  async confirmQcImage(
+    id: string,
+    body: { conclusion: "PASS" | "REJECT"; note?: string },
+    actorId: string,
+  ) {
+    const tenantId = getCurrentTenantId();
+    const existing = await this.prisma.dicomInstance.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException(`DicomInstance ${id} not found`);
+    const data = await this.prisma.dicomInstance.update({
+      where: { id, tenantId },
+      data: {
+        qcStatus: body.conclusion === "PASS" ? "PASSED" : "REJECTED",
+        qcNote: body.note?.trim() || null,
+        qcConfirmedBy: actorId,
+        qcConfirmedAt: new Date(),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        userId: actorId,
+        action: "QC_CONFIRM",
+        resource: "qc-image",
+        resourceId: id,
+        detail: {
+          conclusion: body.conclusion,
+          note: body.note?.trim() || "",
+        },
+      },
+    });
+    return { data: [data] };
+  }
+
   async listRadiologistAnnual(
     pagination: { skip?: number; take?: number } = {},
   ) {

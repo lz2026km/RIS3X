@@ -3,6 +3,7 @@
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Param,
   Body,
@@ -17,6 +18,8 @@ import { currentUserId } from "../common/auth/current-user";
 import type { Request } from "express";
 import {
   UpdateScheduleSchema,
+  CreateAllianceReferralSchema,
+  UpdateAllianceReferralSchema,
   CreateAccessApplicationSchema,
   CreateConsultationRequestSchema,
   CreateAccessRecordSchema,
@@ -167,6 +170,36 @@ export class RegionalController {
   @Get("alliance-referrals")
   listAllianceReferrals() {
     return this.svc.listAllianceReferrals();
+  }
+
+  // [G005 8A] 医联体转诊真实 CRUD (accept/complete/cancel)
+  @Post("alliance-referrals")
+  createAllianceReferral(
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(CreateAllianceReferralSchema))
+    body: {
+      patientName: string;
+      patientId: string;
+      fromMemberId?: string;
+      fromMemberName?: string;
+      toMemberId?: string;
+      toMemberName?: string;
+      modality?: string;
+      examItem?: string;
+      reason?: string;
+    },
+  ) {
+    return this.svc.createAllianceReferral(body, currentUserId(req));
+  }
+
+  @Patch("alliance-referrals/:id")
+  updateAllianceReferral(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(UpdateAllianceReferralSchema))
+    body: { action: "accept" | "complete" | "cancel"; note?: string },
+  ) {
+    return this.svc.updateAllianceReferral(id, body, currentUserId(req));
   }
 
   @Get("share-records")

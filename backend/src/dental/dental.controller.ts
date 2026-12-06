@@ -8,10 +8,13 @@
   Param,
   Body,
   Query,
+  Req,
   HttpCode,
 } from "@nestjs/common";
 import { Roles } from "../common/decorators/roles.decorator";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import type { Request } from "express";
+import { currentUserId } from "../common/auth/current-user";
 import { DentalService } from "./dental.service";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import {
@@ -501,6 +504,43 @@ export class DentalController {
   @Delete("tele/sessions/:id")
   endTeleSession(@Param("id") id: string) {
     return this.svc.endTeleSession(id);
+  }
+
+  // [G005 8A] 远程会诊加入: 记录参与者并置为 in_progress
+  @Post("tele/sessions/:id/join")
+  joinTeleSession(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(LooseBodySchema))
+    body: { name?: string; role?: string },
+  ) {
+    return this.svc.joinTeleSession(id, currentUserId(req), body);
+  }
+
+  @Post("tele-sessions/:id/join")
+  joinTeleSessionAlias(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(LooseBodySchema))
+    body: { name?: string; role?: string },
+  ) {
+    return this.svc.joinTeleSession(id, currentUserId(req), body);
+  }
+
+  // [G005 8A] 照片分享: 生成内部 token/URL 并持久化有效期
+  @Post("photos/:id/share")
+  sharePhoto(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(LooseBodySchema))
+    body: { expiresInHours?: number },
+  ) {
+    return this.svc.sharePhoto(id, currentUserId(req), body);
+  }
+
+  @Get("photos/shared/:token")
+  getSharedPhoto(@Param("token") token: string) {
+    return this.svc.getSharedPhoto(token);
   }
 
   // ── [G005 W1-A] 在用孤儿补齐: CAD/CAM ──

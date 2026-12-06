@@ -1,5 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { getCurrentTenantId } from "../common/interceptors/tenant-context.interceptor";
 
 // ── [G005-P1] 在用孤儿补齐: 医联体影像/报告页 DTO 种子数据 ──
 // 说明: AccessApplication / ConsultationRequest / AccessRecord / Institution /
@@ -1495,11 +1500,139 @@ export class RegionalService {
 
   // ── [v3.0.6.16-6] 医联体转诊 / 报告共享记录 / 站点 SLA (前端裸 fetch 收口) ──
 
+  // [G005 8A] 医联体转诊真实 CRUD: 优先返回 RegionalReferral 表记录, 空表时回退 seed (标注 source)
+  private toAllianceReferralDto(row: Record<string, any>) {
+    const iso = (value: unknown) =>
+      value instanceof Date
+        ? value.toISOString()
+        : value
+          ? String(value)
+          : undefined;
+    return {
+      id: row.id,
+      patientName: row.patientName ?? "",
+      patientId: row.patientId ?? "",
+      fromMemberId: row.fromMemberId ?? "",
+      fromMemberName: row.fromMemberName ?? "",
+      toMemberId: row.toMemberId ?? "",
+      toMemberName: row.toMemberName ?? "",
+      modality: row.modality ?? "",
+      examItem: row.examItem ?? "",
+      reason: row.reason ?? "",
+      status: row.status ?? "待接收",
+      applyTime: iso(row.applyTime) ?? "",
+      acceptTime: iso(row.acceptTime),
+      note: row.note ?? undefined,
+      source: "database" as const,
+    };
+  }
+
   async listAllianceReferrals() {
+    let rows: Array<Record<string, any>> = [];
+    try {
+      rows = (await this.prisma.regionalReferral.findMany({
+        where: { tenantId: getCurrentTenantId() },
+        orderBy: { applyTime: "desc" },
+      })) as unknown as Array<Record<string, any>>;
+    } catch {
+      rows = [];
+    }
+    const data =
+      rows.length > 0
+        ? rows.map((row) => this.toAllianceReferralDto(row))
+        : SEED_ALLIANCE_REFERRALS.map((item) => ({
+            ...item,
+            source: "seed" as const,
+          }));
     return {
       success: true,
-      data: SEED_ALLIANCE_REFERRALS,
-      meta: { total: SEED_ALLIANCE_REFERRALS.length },
+      data,
+      meta: {
+        total: data.length,
+        source: rows.length > 0 ? "database" : "seed",
+      },
+    };
+  }
+
+  async createAllianceReferral(
+    body: {
+      patientName: string;
+      patientId: string;
+      fromMemberId?: string;
+      fromMemberName?: string;
+      toMemberId?: string;
+      toMemberName?: string;
+      modality?: string;
+      examItem?: string;
+      reason?: string;
+    },
+    actorId: string,
+  ) {
+    const row = await this.prisma.regionalReferral.create({
+      data: {
+        tenantId: getCurrentTenantId(),
+        patientName: body.patientName,
+        patientId: body.patientId,
+        fromMemberId: body.fromMemberId ?? "",
+        fromMemberName: body.fromMemberName ?? "",
+        toMemberId: body.toMemberId ?? "",
+        toMemberName: body.toMemberName ?? "",
+        modality: body.modality ?? "",
+        examItem: body.examItem ?? "",
+        reason: body.reason ?? "",
+        status: "待接收",
+        createdById: actorId,
+      },
+    });
+    return {
+      success: true,
+      data: this.toAllianceReferralDto(row as unknown as Record<string, any>),
+    };
+  }
+
+  async updateAllianceReferral(
+    id: string,
+    body: { action: "accept" | "complete" | "cancel"; note?: string },
+    actorId: string,
+  ) {
+    const tenantId = getCurrentTenantId();
+    const existing = await this.prisma.regionalReferral.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) throw new NotFoundException(`转诊 ${id} 不存在`);
+    const transitions: Record<string, string[]> = {
+      accept: ["待接收"],
+      complete: ["已接收"],
+      cancel: ["待接收", "已接收"],
+    };
+    if (!(transitions[body.action] ?? []).includes(existing.status)) {
+      throw new BadRequestException(
+        `非法转诊状态流转: ${existing.status} -> ${body.action}`,
+      );
+    }
+    const now = new Date();
+    const patch: Record<string, unknown> = {
+      updatedById: actorId,
+      status:
+        body.action === "accept"
+          ? "已接收"
+          : body.action === "complete"
+            ? "已完成"
+            : "已取消",
+    };
+    if (body.action === "accept") patch.acceptTime = now;
+    if (body.action === "complete") patch.completeTime = now;
+    if (body.action === "cancel") patch.cancelTime = now;
+    if (body.note !== undefined) patch.note = body.note;
+    const updated = await this.prisma.regionalReferral.update({
+      where: { id, tenantId },
+      data: patch,
+    });
+    return {
+      success: true,
+      data: this.toAllianceReferralDto(
+        updated as unknown as Record<string, any>,
+      ),
     };
   }
 

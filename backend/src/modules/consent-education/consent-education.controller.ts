@@ -53,6 +53,12 @@ const VerifyQuerySchema = z.object({
   type: z.string().max(80).optional(),
 });
 
+// [G005 8A] 宣教/知情同意材料发送 (真实网关, 无网关返回 FAILED)
+const SendEducationSchema = z.object({
+  patientId: z.string().min(1).max(64).optional(),
+  channel: z.enum(["SMS", "WECHAT", "APP", "EMAIL", "SYSTEM"]).optional(),
+});
+
 const CreateMaterialSchema = z.object({
   title: z.string().optional(),
   lang: z.string().optional(),
@@ -131,6 +137,21 @@ export class ConsentEducationController {
     @Body(new ZodValidationPipe(SignSchema)) body: z.infer<typeof SignSchema>,
   ) {
     return this.service.signConsent(id, body, currentUserId(req));
+  }
+
+  // [G005 8A] 发送宣教/知情同意材料 (前端显示真实 SENT/FAILED 状态)
+  @Post(":id/send")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "发送宣教/知情同意材料 (真实网关; 无网关返回 FAILED)",
+  })
+  sendEducation(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(SendEducationSchema))
+    body: z.infer<typeof SendEducationSchema>,
+  ) {
+    return this.service.sendEducation(id, body, currentUserId(req));
   }
 
   // ===== Education Materials =====

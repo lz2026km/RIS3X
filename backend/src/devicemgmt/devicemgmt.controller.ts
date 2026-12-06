@@ -5,21 +5,26 @@ import {
   HttpStatus,
   Post,
   Put,
+  Patch,
   Delete,
   Param,
   Body,
   Query,
+  Req,
 } from "@nestjs/common";
 import { Roles } from "../common/decorators/roles.decorator";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import type { Request } from "express";
 import { DeviceMgmtService } from "./devicemgmt.service";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
+import { currentUserId } from "../common/auth/current-user";
 import {
   AddMaterialSchema,
   CreateMaintenancePlanSchema,
   RecordDoseSchema,
   ReportAdverseReactionSchema,
   ReportDeviceFaultSchema,
+  UpdateDeviceFaultSchema,
   SendInjectionCommandSchema,
   UpdateContrastInventorySchema,
   UpdateDeviceSchema,
@@ -130,6 +135,21 @@ export class DeviceMgmtController {
     body: Record<string, unknown>,
   ) {
     return this.svc.reportDeviceFault(body);
+  }
+
+  // [G005 8A] 故障验收/指派/解决: 状态机校验 + 追加审计记录
+  @Patch("faults/:id")
+  updateDeviceFault(
+    @Param("id") id: string,
+    @Req() req: Request,
+    @Body(new ZodValidationPipe(UpdateDeviceFaultSchema))
+    body: {
+      status?: "ACCEPTED" | "ASSIGNED" | "RESOLVED";
+      assignee?: string;
+      note?: string;
+    },
+  ) {
+    return this.svc.updateDeviceFault(id, body, currentUserId(req));
   }
 
   @Get("materials")

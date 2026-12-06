@@ -786,6 +786,11 @@ model DicomInstance {
   transferSyntax    String?  @map("transfer_syntax")
   reportId          String?  @map("report_id")
   report            Report?  @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  // [G005 8A] 影像质控确认 (QC 工作台「确认质控」): 状态/结论/备注/操作人/时间
+  qcStatus          String?  @map("qc_status")
+  qcNote            String?  @map("qc_note")
+  qcConfirmedBy     String?  @map("qc_confirmed_by")
+  qcConfirmedAt     DateTime? @map("qc_confirmed_at")
   createdAt         DateTime @default(now()) @map("created_at")
 
   @@index([studyInstanceUid])
@@ -793,6 +798,7 @@ model DicomInstance {
   @@index([tenantId])
   @@index([modality])
   @@index([tenantId, modality])
+  @@index([tenantId, qcStatus])
   @@map("dicom_instances")
 }
 
@@ -892,6 +898,52 @@ model ExportApproval {
   @@index([status, createdAt])
   @@index([tenantId])
   @@map("export_approvals")
+}
+
+// [G005 8A] 医联体转诊真实持久化 (原 GET /regional/alliance-referrals 仅返回 seed)
+model RegionalReferral {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  patientName    String    @default("") @map("patient_name")
+  patientId      String    @default("") @map("patient_id")
+  fromMemberId   String    @default("") @map("from_member_id")
+  fromMemberName String    @default("") @map("from_member_name")
+  toMemberId     String    @default("") @map("to_member_id")
+  toMemberName   String    @default("") @map("to_member_name")
+  modality       String    @default("")
+  examItem       String    @default("") @map("exam_item")
+  reason         String    @default("")
+  status         String    @default("待接收")
+  note           String?
+  applyTime      DateTime  @default(now()) @map("apply_time")
+  acceptTime     DateTime? @map("accept_time")
+  completeTime   DateTime? @map("complete_time")
+  cancelTime     DateTime? @map("cancel_time")
+  createdById    String?   @map("created_by_id")
+  updatedById    String?   @map("updated_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([tenantId, status])
+  @@index([tenantId, applyTime])
+  @@map("regional_referrals")
+}
+
+// [G005 8A] 模板分享记录 (原 POST /templates/:id/share 无端点/无持久化)
+model TemplateShare {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  templateId   String   @map("template_id")
+  sharedById   String   @map("shared_by_id")
+  targetUserId String?  @map("target_user_id")
+  targetDept   String?  @map("target_dept")
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, templateId])
+  @@index([targetUserId])
+  @@index([targetDept])
+  @@map("template_shares")
 }
 
 model BackupRecord {
@@ -2139,6 +2191,10 @@ model DentalPhoto {
   url        String   @default("")
   takenAt    DateTime @default(now()) @map("taken_at")
   createdById String? @map("created_by_id")
+  // [G005 8A] 照片分享: 内部 token + 有效期 (原分享按钮无后端)
+  shareToken String?  @unique @map("share_token")
+  sharedAt   DateTime? @map("shared_at")
+  shareExpiresAt DateTime? @map("share_expires_at")
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@index([patientId])

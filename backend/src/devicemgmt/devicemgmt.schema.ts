@@ -31,6 +31,17 @@ export const ReportDeviceFaultSchema = z.object({
   reportedBy: z.string().min(1),
 });
 
+// [G005 8A] 设备故障验收/指派/解决 (故障记录存 AuditLog, 状态变更以追加记录持久化)
+export const UpdateDeviceFaultSchema = z
+  .object({
+    status: z.enum(["ACCEPTED", "ASSIGNED", "RESOLVED"]).optional(),
+    assignee: z.string().max(64).optional(),
+    note: z.string().max(500).optional(),
+  })
+  .refine((v) => Boolean(v.status || v.assignee || v.note), {
+    message: "status/assignee/note 至少提供一项",
+  });
+
 export const AddMaterialSchema = z.object({
   name: z.string().min(1),
   category: z.string().min(1),

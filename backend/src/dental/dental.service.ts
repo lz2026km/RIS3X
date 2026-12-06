@@ -1,5 +1,7 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { FollowUpService } from "../modules/followup/followup.service";
 import { getCurrentTenantId } from "../common/interceptors/tenant-context.interceptor";
 import {
   CreateDentalStudySchema,
@@ -37,7 +39,11 @@ type UpdateInventoryItemDto = z.infer<typeof UpdateInventoryItemSchema>;
 
 @Injectable()
 export class DentalService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // [G005 8A] 随访复用真实 FollowUpService, 不再本地假状态
+    @Optional() private readonly followups?: FollowUpService,
+  ) {}
 
   // [v3.0.6.11-104] 单调递增序号, 避免同一毫秒创建的记录 ID 冲突
   private dentSeq = 0;
@@ -806,6 +812,29 @@ export class DentalService {
   }
 
   async getPatientOverviewRecalls(patientId: string) {
+    if (this.followups) {
+      try {
+        const res = await this.followups.list({ patientId, pageSize: 50 });
+        if (res.items.length > 0) {
+          return {
+            success: true,
+            data: res.items.map((item) => ({
+              id: item.id,
+              patientId: item.patientId,
+              patientName: item.patientName,
+              planDate: item.planDate,
+              nextDate: item.nextDate,
+              status: item.status,
+              intervalDays: item.intervalDays,
+              note: item.note,
+              source: "followup",
+            })),
+          };
+        }
+      } catch {
+        // 随访库不可用时回退演示 seed
+      }
+    }
     if (!this.isEmrDemoPatient(patientId)) return { success: true, data: [] };
     return { success: true, data: SEED_EMR_RECALLS };
   }
@@ -1024,6 +1053,99 @@ export class DentalService {
     if (idx < 0) return { success: false, error: { code: "NOT_FOUND" } };
     DENTAL_TELE_SESSIONS.splice(idx, 1);
     return { success: true, data: { id, deleted: true } };
+  }
+
+  // [G005 8A] 加入远程会诊: 记录参与者 + 状态 in_progress
+  joinTeleSession(
+    id: string,
+    userId: string,
+    body: { name?: string; role?: string } = {},
+  ) {
+    const session: any = DENTAL_TELE_SESSIONS.find((s: any) => s.id === id);
+    if (!session) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: `Tele session ${id} not found` },
+      };
+    }
+    const participants: any[] = Array.isArray(session.participants)
+      ? session.participants
+      : [];
+    const existing = participants.find((p) => p.userId === userId);
+    const participant = {
+      userId,
+      name: body.name?.trim() || existing?.name || userId,
+      role: body.role?.trim() || existing?.role || "participant",
+      joinedAt: new Date().toISOString(),
+    };
+    if (existing) Object.assign(existing, participant);
+    else participants.push(participant);
+    session.participants = participants;
+    session.status = "in_progress";
+    session.startedAt = session.startedAt ?? new Date().toISOString();
+    return { success: true, data: session };
+  }
+
+  // [G005 8A] 照片分享: 生成内部 token/URL (不虚构外部域名), 持久化到 DentalPhoto
+  async sharePhoto(
+    id: string,
+    actorId: string,
+    body: { expiresInHours?: number } = {},
+  ) {
+    const tenantId = getCurrentTenantId();
+    const photo = await this.prisma.dentalPhoto.findFirst({
+      where: { id, tenantId },
+    });
+    if (!photo) throw new NotFoundException(`DentalPhoto ${id} not found`);
+    const hours =
+      Number.isFinite(body.expiresInHours) && Number(body.expiresInHours) > 0
+        ? Math.min(Number(body.expiresInHours), 24 * 30)
+        : 24;
+    const token = randomBytes(24).toString("hex");
+    const sharedAt = new Date();
+    const expiresAt = new Date(sharedAt.getTime() + hours * 3600_000);
+    const updated = await this.prisma.dentalPhoto.update({
+      where: { id, tenantId },
+      data: { shareToken: token, sharedAt, shareExpiresAt: expiresAt },
+    });
+    return {
+      success: true,
+      data: {
+        photoId: updated.id,
+        patientId: updated.patientId,
+        token,
+        url: `/api/v1/dental/photos/shared/${token}`,
+        sharedAt: sharedAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        sharedBy: actorId,
+      },
+    };
+  }
+
+  async getSharedPhoto(token: string) {
+    const tenantId = getCurrentTenantId();
+    const photo = await this.prisma.dentalPhoto.findFirst({
+      where: { shareToken: token, tenantId },
+    });
+    if (
+      !photo ||
+      (photo.shareExpiresAt && photo.shareExpiresAt.getTime() < Date.now())
+    ) {
+      throw new NotFoundException(`分享链接 ${token} 不存在或已过期`);
+    }
+    return {
+      success: true,
+      data: {
+        id: photo.id,
+        patientId: photo.patientId,
+        category: photo.category,
+        label: photo.label,
+        url: photo.url,
+        takenAt: photo.takenAt,
+        sharedAt: photo.sharedAt,
+        expiresAt: photo.shareExpiresAt,
+      },
+    };
   }
 
   // ── [G005 W1-A] CAD/CAM (DentalCadPage 在用) ──

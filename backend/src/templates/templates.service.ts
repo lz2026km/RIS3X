@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -332,12 +333,10 @@ export class TemplatesService {
       status: "draft",
       tenantId: getCurrentTenantId(),
     };
-    return this.prisma.reportTemplate
-      .create({ data })
-      .then((t) => ({
-        ...t,
-        templateType: (t as any).templateType ?? "SECTION",
-      }));
+    return this.prisma.reportTemplate.create({ data }).then((t) => ({
+      ...t,
+      templateType: (t as any).templateType ?? "SECTION",
+    }));
   }
 
   async update(
@@ -532,6 +531,75 @@ export class TemplatesService {
         version: { increment: 1 },
       },
     });
+  }
+
+  // [G005 8A] 提交审核 (draft/rejected -> pending) + 审计; 已批准模板拒绝重复提交
+  async submitReview(id: string, actorId: string) {
+    const existing = await this.get(id);
+    if (existing.status === "approved")
+      throw new BadRequestException("已批准模板无需再次提交审核");
+    if (existing.status !== "pending") {
+      await this.prisma.reportTemplate.update({
+        where: { id, tenantId: getCurrentTenantId() },
+        data: {
+          status: "pending",
+          approvedBy: null,
+          approvedAt: null,
+          rejectReason: null,
+          version: { increment: 1 },
+        },
+      });
+    }
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId: getCurrentTenantId(),
+        userId: actorId,
+        action: "SUBMIT_REVIEW",
+        resource: "template",
+        resourceId: id,
+        detail: { previousStatus: existing.status, status: "pending" },
+      },
+    });
+    return this.get(id);
+  }
+
+  // [G005 8A] 模板分享: 创建者或管理员/主任可分享, 分享记录落库
+  async share(
+    id: string,
+    body: { targetUserId?: string; targetDept?: string; note?: string },
+    actor: { userId: string; role?: string },
+  ) {
+    const existing = await this.get(id);
+    const privileged = actor.role === "ADMIN" || actor.role === "DIRECTOR";
+    if (!privileged && existing.createdById !== actor.userId) {
+      throw new ForbiddenException("无权分享该模板");
+    }
+    const targetUserId = body.targetUserId?.trim() || null;
+    const targetDept = body.targetDept?.trim() || null;
+    if (!targetUserId && !targetDept) {
+      throw new BadRequestException("targetUserId 或 targetDept 至少提供一个");
+    }
+    const share = await this.prisma.templateShare.create({
+      data: {
+        tenantId: getCurrentTenantId(),
+        templateId: id,
+        sharedById: actor.userId,
+        targetUserId,
+        targetDept,
+        note: body.note?.trim() || null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId: getCurrentTenantId(),
+        userId: actor.userId,
+        action: "SHARE",
+        resource: "template",
+        resourceId: id,
+        detail: { shareId: share.id, targetUserId, targetDept },
+      },
+    });
+    return share;
   }
 
   // ══════════════════════════════════════════════════════════════════════

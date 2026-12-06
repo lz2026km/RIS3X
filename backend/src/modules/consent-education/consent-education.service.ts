@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import { PrismaService } from "../../prisma/prisma.service";
+import { getCurrentTenantId } from "../../common/interceptors/tenant-context.interceptor";
 
 // ============================================================
 // [G005 Wave1A] Consent Education — 知情同意/宣教模块 (进程内存 + 确定性 seed)
@@ -333,8 +340,27 @@ export function getConsentGateForExam(
   return { required, signed: v.signed, status: v.status, recordId: v.recordId };
 }
 
+export type ConsentSendChannel = "SMS" | "WECHAT" | "APP" | "EMAIL" | "SYSTEM";
+
+export interface ConsentSendResult {
+  consentId: string;
+  patientId: string;
+  patientName: string;
+  channel: ConsentSendChannel;
+  recipient: string | null;
+  status: "SENT" | "FAILED";
+  reason: string | null;
+  operator: string;
+  sentAt: string | null;
+  logId?: string;
+}
+
 @Injectable()
 export class ConsentEducationService {
+  private readonly sendLogs: ConsentSendResult[] = [];
+
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
+
   // ===== Records (consents 别名同存储) =====
   listConsents(filter: ConsentListFilter = {}): ConsentRecord[] {
     let records = listAllConsentRecords();
@@ -417,6 +443,131 @@ export class ConsentEducationService {
   // GET /verify?examId=&type= — 增强检查/注射前同意校验
   verifyConsent(examId: string, type?: string): ConsentVerification {
     return verifyConsentForExam(examId, type);
+  }
+
+  // ===== [G005 8A] 宣教/知情同意材料发送 =====
+
+  private gatewayEnvKey(channel: ConsentSendChannel): string {
+    if (channel === "WECHAT") return "WECHAT_GATEWAY_URL";
+    if (channel === "EMAIL") return "EMAIL_GATEWAY_URL";
+    if (channel === "APP") return "APP_GATEWAY_URL";
+    if (channel === "SYSTEM") return "SYSTEM_GATEWAY_URL";
+    return "SMS_GATEWAY_URL";
+  }
+
+  /**
+   * POST /consent-education/:id/send
+   * 通过真实网关发送宣教/知情同意材料; 未配置网关或缺少收件人时返回 FAILED + 原因,
+   * 不谎称成功。发送结果 (含操作人) 持久化到 AuditLog, 并保留进程内日志。
+   */
+  async sendEducation(
+    id: string,
+    body: { patientId?: string; channel?: ConsentSendChannel },
+    actorId: string,
+  ): Promise<ConsentSendResult> {
+    const record = this.getConsent(id);
+    const patientId = body.patientId?.trim() || record.patientId || "";
+    if (!patientId) throw new BadRequestException("patientId 必填");
+    const channel: ConsentSendChannel = body.channel ?? "SMS";
+    const tenantId = getCurrentTenantId();
+    let patientName = record.patient;
+    let recipient = "";
+
+    if (this.prisma) {
+      try {
+        const patient = await this.prisma.patient.findFirst({
+          where: { id: patientId, tenantId },
+        });
+        if (patient) {
+          patientName = patient.name ?? patientName;
+          if (channel === "SMS") recipient = patient.phone?.trim() ?? "";
+        }
+      } catch {
+        // 患者查询不可用时仍按无效收件人处理, 不伪造成功
+      }
+    }
+
+    const gatewayUrl = process.env[this.gatewayEnvKey(channel)]?.trim() ?? "";
+    let status: "SENT" | "FAILED" = "FAILED";
+    let reason: string | null = null;
+    if (!gatewayUrl) {
+      reason = "NO_GATEWAY_CONFIGURED";
+    } else if (!recipient) {
+      reason = "NO_RECIPIENT";
+    } else {
+      try {
+        const message = `【${patientName}】知情同意/宣教: ${record.procedure} (${record.type})`;
+        const response = await fetch(gatewayUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: recipient,
+            channel,
+            patientId,
+            patientName,
+            consentId: id,
+            type: record.type,
+            procedure: record.procedure,
+            content: message,
+          }),
+        });
+        if (response.ok) {
+          status = "SENT";
+        } else {
+          reason = `GATEWAY_HTTP_${response.status}`;
+        }
+      } catch (err) {
+        reason = `GATEWAY_ERROR: ${(err as Error).message}`;
+      }
+    }
+
+    const result: ConsentSendResult = {
+      consentId: id,
+      patientId,
+      patientName,
+      channel,
+      recipient: recipient || null,
+      status,
+      reason,
+      operator: actorId,
+      sentAt: status === "SENT" ? new Date().toISOString() : null,
+    };
+
+    if (this.prisma) {
+      try {
+        const log = await this.prisma.auditLog.create({
+          data: {
+            tenantId,
+            userId: actorId,
+            action: "SEND",
+            resource: "consent-education-send",
+            resourceId: id,
+            success: status === "SENT",
+            detail: {
+              consentId: result.consentId,
+              patientId: result.patientId,
+              patientName: result.patientName,
+              channel: result.channel,
+              recipient: result.recipient,
+              status: result.status,
+              reason: result.reason,
+              operator: result.operator,
+              sentAt: result.sentAt,
+            },
+          },
+        });
+        result.logId = log.id;
+      } catch {
+        // 审计写入失败不回滚发送结果, 进程内日志仍保留
+      }
+    }
+    this.sendLogs.unshift(result);
+    if (this.sendLogs.length > 200) this.sendLogs.pop();
+    return result;
+  }
+
+  listSendLogs(): ConsentSendResult[] {
+    return [...this.sendLogs];
   }
 
   // ===== Education Materials (materials 别名同存储) =====
