@@ -647,7 +647,7 @@ export const ConsentEducationPage: React.FC = () => {
                 render: (p: string, r: ConsentRecord) => (
                   <Space direction="vertical" size={0}>
                     <b>{p}</b>
-                    <span style={{ fontSize: 11, color: "#999" }}>
+                    <span style={{ fontSize: 12, color: "#999" }}>
                       {r.patientId ?? "—"}
                     </span>
                   </Space>
@@ -789,7 +789,7 @@ export const ConsentEducationPage: React.FC = () => {
                 render: (p: string, r: ConsentRecord) => (
                   <Space direction="vertical" size={0}>
                     <b>{p}</b>
-                    <span style={{ fontSize: 11, color: "#999" }}>
+                    <span style={{ fontSize: 12, color: "#999" }}>
                       {r.patientId ?? "—"}
                     </span>
                   </Space>
