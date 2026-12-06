@@ -495,6 +495,10 @@ export function ExamDetailView({
   const [doseDlp, setDoseDlp] = useState<string>("");
   const [doseCtdivol, setDoseCtdivol] = useState<string>("");
   const [doseSaving, setDoseSaving] = useState(false);
+  // [v3.0.6.20-5C] 检查流程独立时间戳 (签到/开始/暂停/恢复/完成) 回显
+  const [workflowTimes, setWorkflowTimes] = useState<Array<[string, string]>>(
+    [],
+  );
   const [completeModal, setCompleteModal] = useState<{
     quality: "ok" | "retake" | null;
     dlp: string;
@@ -520,12 +524,31 @@ export function ExamDetailView({
         setRetakeStatus(
           typeof raw.retakeStatus === "string" ? raw.retakeStatus : null,
         );
+        const fmtTime = (v: unknown): string | null => {
+          if (typeof v !== "string" || !v) return null;
+          const d = new Date(v);
+          return Number.isNaN(d.getTime())
+            ? null
+            : d.toLocaleString("zh-CN", { hour12: false });
+        };
+        const times: Array<[string, string]> = [];
+        const pushTime = (label: string, v: unknown) => {
+          const text = fmtTime(v);
+          if (text) times.push([label, text]);
+        };
+        pushTime("签到时间", raw.arrivedAt);
+        pushTime("开始时间", raw.startedAt);
+        pushTime("暂停时间", raw.pausedAt);
+        pushTime("恢复时间", raw.resumedAt);
+        pushTime("完成时间", raw.completedAt);
+        setWorkflowTimes(times);
       })
       .catch(() => {
         if (!cancelled) {
           setDoseDlp("");
           setDoseCtdivol("");
           setRetakeStatus(null);
+          setWorkflowTimes([]);
         }
       });
     return () => {
@@ -1458,6 +1481,7 @@ export function ExamDetailView({
                     t("examDetail.examIndications"),
                     exam.examIndications || "-",
                   ],
+                  ...workflowTimes,
                 ].map(([label, value], idx, arr) => (
                   <div
                     key={label}

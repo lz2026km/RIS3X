@@ -18,7 +18,7 @@ const makePrisma = (overrides: Record<string, unknown> = {}) => {
       create: jest.fn().mockRejectedValue(new Error("no db")),
     },
     user: { findUnique: jest.fn().mockRejectedValue(new Error("no db")) },
-    device: { findUnique: jest.fn().mockRejectedValue(new Error("no db")) },
+    device: { findFirst: jest.fn().mockRejectedValue(new Error("no db")) },
     worklistOp: { findMany: jest.fn().mockRejectedValue(new Error("no db")) },
     ...overrides,
   };
@@ -283,8 +283,21 @@ describe("WorklistService", () => {
         retakeStatus: "approved",
       });
       await s3.update("E1", { state: "IN_PROGRESS" });
+      // [v3.0.6.20-5C] QC_REJECT → PENDING_REPORT 需已批准重拍或明确例外原因
       const { service: s4 } = makeService("QC_REJECT");
-      await s4.update("E1", { state: "PENDING_REPORT" });
+      await expect(
+        s4.update("E1", { state: "PENDING_REPORT" }),
+      ).rejects.toThrow("RETAKE_APPROVAL_REQUIRED");
+      const { service: s5, update: u5 } = makeService("QC_REJECT");
+      await s5.update("E1", {
+        state: "PENDING_REPORT",
+        qcNote: "临床确认无需重拍",
+      });
+      expect(u5).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ state: "PENDING_REPORT" }),
+        }),
+      );
     });
 
     it("非法流转: CANCELLED / PENDING_REPORT 终态不可再流转", async () => {
@@ -331,7 +344,7 @@ describe("WorklistService", () => {
           findUnique: jest.fn().mockResolvedValue(exam),
           update,
         },
-        device: { findUnique: jest.fn().mockResolvedValue({ id: "D1" }) },
+        device: { findFirst: jest.fn().mockResolvedValue({ id: "D1" }) },
       });
       const service = new WorklistService(prisma);
       const res = await service.assign("E1", { deviceId: "D1" });
@@ -347,7 +360,7 @@ describe("WorklistService", () => {
           findFirst: jest.fn().mockResolvedValue(exam),
           findUnique: jest.fn().mockResolvedValue(exam),
         },
-        device: { findUnique: jest.fn().mockResolvedValue(null) },
+        device: { findFirst: jest.fn().mockResolvedValue(null) },
       });
       const service = new WorklistService(prisma);
       await expect(
@@ -355,7 +368,7 @@ describe("WorklistService", () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it("updates existing report radiologistId when doctor assigned", async () => {
+    it("updates existing report radiologistId and advances PENDING_ASSIGNMENT → ASSIGNED", async () => {
       const reportUpdate = jest
         .fn()
         .mockResolvedValue({ id: "R1", radiologistId: "U1" });
@@ -366,24 +379,26 @@ describe("WorklistService", () => {
           update: jest.fn().mockResolvedValue(exam),
         },
         user: {
-          findUnique: jest.fn().mockResolvedValue({ id: "U1", role: "DOCTOR" }),
+          findFirst: jest.fn().mockResolvedValue({ id: "U1", role: "DOCTOR" }),
         },
         report: {
-          findFirst: jest.fn().mockResolvedValue({ id: "R1" }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: "R1", state: "PENDING_ASSIGNMENT" }),
           update: reportUpdate,
         },
       });
       const service = new WorklistService(prisma);
-      await service.assign("E1", { doctorId: "U1" });
+      await service.assign("E1", { doctorId: "U1" }, "actor-1");
       expect(reportUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "R1" },
-          data: { radiologistId: "U1" },
+          where: { id: "R1", tenantId: "default" },
+          data: { radiologistId: "U1", state: "ASSIGNED" },
         }),
       );
     });
 
-    it("creates a PENDING_ASSIGNMENT report when exam has none", async () => {
+    it("creates an ASSIGNED report when exam has none", async () => {
       const reportCreate = jest.fn().mockResolvedValue({ id: "R2" });
       const prisma = makePrisma({
         exam: {
@@ -391,7 +406,7 @@ describe("WorklistService", () => {
           findUnique: jest.fn().mockResolvedValue(exam),
           update: jest.fn().mockResolvedValue(exam),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ id: "U1" }) },
+        user: { findFirst: jest.fn().mockResolvedValue({ id: "U1" }) },
         report: {
           findFirst: jest.fn().mockResolvedValue(null),
           create: reportCreate,
@@ -405,7 +420,7 @@ describe("WorklistService", () => {
             examId: "E1",
             patientId: "P1",
             radiologistId: "U1",
-            state: "PENDING_ASSIGNMENT",
+            state: "ASSIGNED",
           }),
         }),
       );
@@ -443,6 +458,10 @@ describe("WorklistService", () => {
         PAUSED: 0,
         COMPLETED: 0,
         CANCELLED: 0,
+        IMAGE_READY: 0,
+        QC_REJECT: 0,
+        QC_PASS: 0,
+        PENDING_REPORT: 0,
       });
       expect(groupBy).toHaveBeenCalledWith(
         expect.objectContaining({ by: ["state"] }),
@@ -512,7 +531,7 @@ describe("WorklistService", () => {
       );
     });
 
-    it("uses seed fallback for avgDurationMin/byTechnician when no durations/ops exist", async () => {
+    it("returns zero/empty (no fabricated seed) for avgDurationMin/byTechnician when no durations/ops exist", async () => {
       const prisma = makePrisma({
         exam: {
           groupBy: jest.fn().mockResolvedValue([]),
@@ -524,8 +543,9 @@ describe("WorklistService", () => {
       const service = new WorklistService(prisma);
       const res = await service.getStats();
       expect(res.completedToday).toBe(0);
-      expect(res.avgDurationMin).toBeGreaterThan(0);
-      expect(res.byTechnician.length).toBeGreaterThan(0);
+      expect(res.avgDurationMin).toBe(0);
+      expect(res.byTechnician).toEqual([]);
+      expect(res.source).toBe("empty");
     });
   });
 
@@ -534,7 +554,7 @@ describe("WorklistService", () => {
       const updateMany = jest.fn().mockResolvedValue({ count: 2 });
       const prisma = makePrisma({
         exam: { updateMany },
-        device: { findUnique: jest.fn().mockResolvedValue({ id: "D1" }) },
+        device: { findFirst: jest.fn().mockResolvedValue({ id: "D1" }) },
       });
       const service = new WorklistService(prisma);
       const res = await service.batchAssign(["E1", "E2"], { deviceId: "D1" });
@@ -556,7 +576,7 @@ describe("WorklistService", () => {
             { id: "E2", patientId: "P2", tenantId: "default" },
           ]),
         },
-        user: { findUnique: jest.fn().mockResolvedValue({ id: "U1" }) },
+        user: { findFirst: jest.fn().mockResolvedValue({ id: "U1" }) },
         report: {
           findFirst: jest.fn().mockResolvedValue(null),
           create: reportCreate,
@@ -594,7 +614,7 @@ describe("WorklistService", () => {
         expect.objectContaining({
           data: expect.objectContaining({
             state: "ARRIVED",
-            startedAt: expect.any(Date),
+            arrivedAt: expect.any(Date),
           }),
         }),
       );
@@ -671,12 +691,16 @@ describe("WorklistService", () => {
         .mockResolvedValue({ ...exam, state: "PENDING_REPORT" });
       const prisma = makePrisma({
         exam: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ ...exam, state: "QC_REJECT" }),
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({ ...exam, state: "QC_REJECT" }),
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "QC_REJECT",
+            retakeStatus: "approved",
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "QC_REJECT",
+            retakeStatus: "approved",
+          }),
           update,
         },
       });
@@ -745,7 +769,7 @@ describe("WorklistService", () => {
           where: { id: "E1", tenantId: "default" },
           data: expect.objectContaining({
             state: "ARRIVED",
-            startedAt: expect.any(Date),
+            arrivedAt: expect.any(Date),
           }),
         }),
       );
@@ -1105,10 +1129,10 @@ describe("WorklistService", () => {
       );
     });
 
-    it("resume transitions PAUSED → IN_PROGRESS", async () => {
+    it("resume transitions PAUSED → IN_PROGRESS with resumedAt", async () => {
       const update = jest
         .fn()
-        .mockResolvedValue({ ...exam, state: "IN_PROGRESS", pausedAt: null });
+        .mockResolvedValue({ ...exam, state: "IN_PROGRESS" });
       const prisma = makePrisma({
         exam: {
           findFirst: jest.fn().mockResolvedValue({ ...exam, state: "PAUSED" }),
@@ -1123,10 +1147,11 @@ describe("WorklistService", () => {
         expect.objectContaining({
           data: expect.objectContaining({
             state: "IN_PROGRESS",
-            pausedAt: null,
+            resumedAt: expect.any(Date),
           }),
         }),
       );
+      expect(update.mock.calls[0][0].data).not.toHaveProperty("pausedAt");
     });
 
     it("resume rejects non-PAUSED exam", async () => {
@@ -1688,20 +1713,16 @@ describe("WorklistService", () => {
       const update = jest.fn();
       const prisma = makePrisma({
         exam: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              ...exam,
-              state: "ARRIVED",
-              timeoutVerified: false,
-            }),
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({
-              ...exam,
-              state: "ARRIVED",
-              timeoutVerified: false,
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: false,
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: false,
+          }),
           update,
         },
       });
@@ -1718,20 +1739,16 @@ describe("WorklistService", () => {
         .mockResolvedValue({ ...exam, state: "IN_PROGRESS" });
       const prisma = makePrisma({
         exam: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              ...exam,
-              state: "ARRIVED",
-              timeoutVerified: true,
-            }),
-          findUnique: jest
-            .fn()
-            .mockResolvedValue({
-              ...exam,
-              state: "ARRIVED",
-              timeoutVerified: true,
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: true,
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: true,
+          }),
           update,
         },
       });
@@ -1742,6 +1759,168 @@ describe("WorklistService", () => {
           data: expect.objectContaining({ state: "IN_PROGRESS" }),
         }),
       );
+    });
+  });
+
+  // [v3.0.6.20-5C] 单条操作审计 / 取消原因 / 重拍职责分离
+  describe("operation audit & medical persistence", () => {
+    it("start writes START worklistOp with JWT actor and startedAt", async () => {
+      const update = jest
+        .fn()
+        .mockResolvedValue({ ...exam, state: "IN_PROGRESS" });
+      const create = jest.fn().mockResolvedValue({ id: "op-start" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: true,
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "ARRIVED",
+            timeoutVerified: true,
+          }),
+          update,
+        },
+        worklistOp: { create },
+      });
+      const service = new WorklistService(prisma);
+      await service.start("E1", "tech-1");
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "IN_PROGRESS",
+            startedAt: expect.any(Date),
+          }),
+        }),
+      );
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            op: "START",
+            actorId: "tech-1",
+            examId: "E1",
+          }),
+        }),
+      );
+    });
+
+    it("complete writes COMPLETE worklistOp with JWT actor", async () => {
+      const update = jest
+        .fn()
+        .mockResolvedValue({ ...exam, state: "COMPLETED" });
+      const create = jest.fn().mockResolvedValue({ id: "op-complete" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IN_PROGRESS" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IN_PROGRESS" }),
+          update,
+        },
+        report: {
+          findFirst: jest.fn().mockResolvedValue({ id: "R1" }),
+          create: jest.fn(),
+        },
+        worklistOp: { create },
+      });
+      const service = new WorklistService(prisma);
+      await service.complete("E1", "tech-2");
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            op: "COMPLETE",
+            actorId: "tech-2",
+          }),
+        }),
+      );
+    });
+
+    it("cancel persists reason/operator and writes CANCEL audit", async () => {
+      const update = jest
+        .fn()
+        .mockResolvedValue({ ...exam, state: "CANCELLED" });
+      const create = jest.fn().mockResolvedValue({ id: "op-cancel" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({ ...exam, state: "ARRIVED" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED" }),
+          update,
+        },
+        worklistOp: { create },
+      });
+      const service = new WorklistService(prisma);
+      await service.cancel("E1", "患者要求取消", "u-1");
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "CANCELLED",
+            cancelReason: "患者要求取消",
+            cancelledBy: "u-1",
+            cancelledAt: expect.any(Date),
+          }),
+        }),
+      );
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            op: "CANCEL",
+            actorId: "u-1",
+            payload: expect.objectContaining({ reason: "患者要求取消" }),
+          }),
+        }),
+      );
+    });
+
+    it("assignTechnicians records JWT actor, never the assigned technician", async () => {
+      const create = jest.fn().mockResolvedValue({ id: "op-assign" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({ ...exam }),
+          findUnique: jest.fn().mockResolvedValue({ ...exam }),
+          update: jest.fn().mockResolvedValue({ ...exam }),
+        },
+        user: { findFirst: jest.fn().mockResolvedValue({ id: "t1" }) },
+        worklistOp: { create },
+      });
+      const service = new WorklistService(prisma);
+      await service.assignTechnicians("E1", { primaryId: "t1" }, "actor-9");
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            op: "ASSIGN",
+            actorId: "actor-9",
+          }),
+        }),
+      );
+    });
+
+    it("approveRetake rejects when approver equals requester", async () => {
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "QC_REJECT",
+            retakeStatus: "pending",
+            retakeRequestedBy: "u-1",
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            state: "QC_REJECT",
+            retakeStatus: "pending",
+            retakeRequestedBy: "u-1",
+          }),
+        },
+      });
+      const service = new WorklistService(prisma);
+      await expect(
+        service.approveRetake("E1", { approved: true }, "u-1"),
+      ).rejects.toThrow("RETAKE_SOD_VIOLATION");
     });
   });
 });

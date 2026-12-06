@@ -11,8 +11,13 @@ export interface WorklistItemDto {
   priority?: string;
   scheduledAt?: string;
   createdAt?: string;
+  arrivedAt?: string | null;
   startedAt?: string | null;
+  pausedAt?: string | null;
+  resumedAt?: string | null;
   completedAt?: string | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
   deviceId?: string | null;
   gender?: string;
   age?: number | null;
@@ -58,6 +63,9 @@ export interface WorklistItemDto {
   retakeReason?: string | null;
   retakeRequestNote?: string | null;
   retakeReviewNote?: string | null;
+  // [v3.0.6.20-5C] 剂量记录持久化
+  doseDlp?: number | null;
+  doseCtdivol?: number | null;
 }
 export interface WorklistQueryParams {
   page?: number;
@@ -72,6 +80,8 @@ export interface WorklistQueryParams {
 export interface WorklistStatsDto {
   total: number;
   byStatus: Record<string, number>;
+  // [v3.0.6.20-5C] live=真实数据 / empty=无数据空态 / seed=演示种子
+  source?: "live" | "empty" | "seed";
   // [v3.0.6.11-95 Wave1B] 检查耗时统计扩展: 当日完成数 / 平均时长 / 技师维度
   completedToday?: number;
   avgDurationMin?: number;
@@ -164,6 +174,7 @@ export interface TechnicianKpiDto {
 export interface TechnicianDashboardDto {
   from?: string;
   to?: string;
+  source?: "live" | "empty" | "seed";
   technicians: TechnicianKpiDto[];
   totals: {
     completedCount: number;
@@ -216,6 +227,7 @@ export interface WorklistTechnicianStatDto {
   avgDurationMin: number;
 }
 export interface WorklistTechnicianStatsDto {
+  source?: "live" | "empty" | "seed";
   summary: {
     totalCompleted: number;
     totalRetake: number;

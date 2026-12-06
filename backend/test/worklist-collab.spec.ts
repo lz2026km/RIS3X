@@ -20,23 +20,19 @@ describe("WorklistService multi-technician collaboration (Wave 1A)", () => {
   beforeEach(() => {
     mockPrisma = {
       exam: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            ...baseExam,
-            patient: baseExam.patient,
-            device: null,
-            reports: [],
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          ...baseExam,
+          patient: baseExam.patient,
+          device: null,
+          reports: [],
+        }),
         findUnique: jest.fn().mockResolvedValue({ ...baseExam }),
-        update: jest
-          .fn()
-          .mockImplementation(async ({ data }: any) => ({
-            ...baseExam,
-            ...data,
-            patient: baseExam.patient,
-            device: null,
-          })),
+        update: jest.fn().mockImplementation(async ({ data }: any) => ({
+          ...baseExam,
+          ...data,
+          patient: baseExam.patient,
+          device: null,
+        })),
         groupBy: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn(),
@@ -46,17 +42,15 @@ describe("WorklistService multi-technician collaboration (Wave 1A)", () => {
         create: jest.fn().mockResolvedValue({ id: "op1" }),
       },
       user: {
-        findUnique: jest
-          .fn()
-          .mockImplementation(async ({ where }: any) =>
-            ["t1", "t2", "t3"].includes(where.id)
-              ? {
-                  id: where.id,
-                  fullName: where.id === "t1" ? "王技师" : "李技师",
-                }
-              : null,
-          ),
-        findFirst: jest.fn().mockResolvedValue({ id: "admin1" }),
+        findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+          if (where?.role === "ADMIN") return { id: "admin1" };
+          return ["t1", "t2", "t3"].includes(where?.id)
+            ? {
+                id: where.id,
+                fullName: where.id === "t1" ? "王技师" : "李技师",
+              }
+            : null;
+        }),
         findMany: jest.fn().mockResolvedValue([]),
       },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },

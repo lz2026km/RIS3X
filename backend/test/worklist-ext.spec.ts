@@ -354,16 +354,14 @@ describe("WorklistService Wave10D (overview/by-modality/timeline/notes/technicia
       expect(tech.avgDurationMin).toBe(30);
     });
 
-    it("falls back to seed when no ops", async () => {
+    it("returns empty state when no ops", async () => {
       mockPrisma.worklistOp.findMany.mockResolvedValue([]);
       mockPrisma.exam.findMany.mockResolvedValue([]);
       const r = await svc.getTechnicianStats();
-      expect(r.technicians).toHaveLength(3);
-      expect(r.technicians[0]).toMatchObject({
-        name: "王技师",
-        completedCount: 9,
-      });
-      expect(r.summary.totalCompleted).toBe(19);
+      expect(r.technicians).toEqual([]);
+      expect(r.source).toBe("empty");
+      expect(r.summary.totalCompleted).toBe(0);
+      expect(r.summary.avgDurationMin).toBe(0);
     });
   });
 });

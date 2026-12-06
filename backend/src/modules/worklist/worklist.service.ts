@@ -52,15 +52,6 @@ export const EXAM_TRANSITIONS: Record<WorklistState, WorklistState[]> = {
   QC_PASS: ["PENDING_REPORT", "IMAGE_READY", "QC_REJECT"],
   PENDING_REPORT: ["IMAGE_READY", "QC_REJECT"],
 };
-// 允许质控流转的源态 (检查已完成后的影像阶段; IN_PROGRESS 允许技师工作站直接评定)
-const QC_ALLOWED_FROM = [
-  "COMPLETED",
-  "IN_PROGRESS",
-  "IMAGE_READY",
-  "QC_REJECT",
-  "QC_PASS",
-  "PENDING_REPORT",
-];
 // 重拍登记 (QC_REJECT → IN_PROGRESS) 允许的源态
 const RETAKE_ALLOWED_FROM = ["QC_REJECT"];
 
@@ -253,6 +244,11 @@ export class WorklistService {
           "retakeCount",
           "priority",
           "pausedAt",
+          "arrivedAt",
+          "resumedAt",
+          "cancelReason",
+          "cancelledAt",
+          "cancelledBy",
           "retakeReason",
           "retakeReasons",
           "primaryTechnicianId",
@@ -341,16 +337,16 @@ export class WorklistService {
   }
 
   private async assertDoctor(doctorId: string) {
-    const doctor = await this.prisma.user.findUnique({
-      where: { id: doctorId },
+    const doctor = await this.prisma.user.findFirst({
+      where: { id: doctorId, tenantId: currentTenantId() },
     });
     if (!doctor) throw new BadRequestException(`Doctor ${doctorId} not found`);
     return doctor;
   }
 
   private async assertDevice(deviceId: string) {
-    const device = await this.prisma.device.findUnique({
-      where: { id: deviceId },
+    const device = await this.prisma.device.findFirst({
+      where: { id: deviceId, tenantId: currentTenantId() },
     });
     if (!device) throw new BadRequestException(`Device ${deviceId} not found`);
     return device;
@@ -359,26 +355,57 @@ export class WorklistService {
   private async assignDoctorToExam(
     exam: { id: string; patientId: string; tenantId: string },
     doctorId: string,
+    actorId?: string,
   ) {
     const report = await this.prisma.report.findFirst({
       where: { examId: exam.id, tenantId: currentTenantId() },
       orderBy: { createdAt: "asc" },
     });
     if (report) {
+      // [v3.0.6.20-5C] 分配医生后推进报告状态: 待分配 → 已分配 (不得回退已书写/已审核态)
+      const nextState =
+        report.state === "PENDING_ASSIGNMENT" ? "ASSIGNED" : report.state;
       await this.prisma.report.update({
-        where: { id: report.id },
-        data: { radiologistId: doctorId },
+        where: { id: report.id, tenantId: currentTenantId() },
+        data: {
+          radiologistId: doctorId,
+          ...(nextState !== report.state ? { state: nextState } : {}),
+        },
       });
+      await this.recordOp(
+        exam.id,
+        "ASSIGN",
+        {
+          action: "ASSIGN_DOCTOR",
+          doctorId,
+          reportId: report.id,
+          fromState: report.state,
+          toState: nextState,
+        },
+        actorId,
+      );
     } else {
-      await this.prisma.report.create({
+      const created = await this.prisma.report.create({
         data: {
           patientId: exam.patientId,
           examId: exam.id,
           radiologistId: doctorId,
-          state: "PENDING_ASSIGNMENT",
+          state: "ASSIGNED",
           tenantId: exam.tenantId,
         },
       });
+      await this.recordOp(
+        exam.id,
+        "ASSIGN",
+        {
+          action: "ASSIGN_DOCTOR",
+          doctorId,
+          reportId: created.id,
+          fromState: null,
+          toState: "ASSIGNED",
+        },
+        actorId,
+      );
     }
   }
 
@@ -402,6 +429,22 @@ export class WorklistService {
       },
     });
     return true;
+  }
+
+  /** [v3.0.6.20-5C] 质控通过时同步报告可分配: 报告表不可用不阻断检查流转 */
+  private async ensurePendingAssignmentReportSafe(exam: {
+    id: string;
+    patientId: string;
+    tenantId: string;
+  }): Promise<boolean> {
+    try {
+      return await this.ensurePendingAssignmentReport(exam);
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] ensure report for QC pass failed: ${(err as Error)?.message}`,
+      );
+      return false;
+    }
   }
 
   async list(params: WorklistListParams) {
@@ -483,7 +526,10 @@ export class WorklistService {
     if (primaryId || backupId) {
       try {
         const users = await this.prisma.user.findMany({
-          where: { id: { in: [primaryId, backupId].filter(Boolean) } },
+          where: {
+            id: { in: [primaryId, backupId].filter(Boolean) },
+            tenantId: currentTenantId(),
+          },
           select: { id: true, fullName: true },
         });
         const byId = new Map(users.map((u) => [u.id, u]));
@@ -546,10 +592,31 @@ export class WorklistService {
           exam as unknown as Record<string, unknown>,
           id,
         );
+      // [v3.0.6.20-5C] QC_REJECT → PENDING_REPORT 必须已批准重拍或给出明确例外原因
+      if (exam.state === "QC_REJECT" && dto.state === "PENDING_REPORT")
+        this.assertRetakeOrException(
+          exam as unknown as Record<string, unknown>,
+          id,
+          dto.qcNote ?? dto.techNote,
+        );
+      const now = new Date();
+      if (dto.state === "ARRIVED" && !(exam as any).arrivedAt)
+        data.arrivedAt = now;
+      if (dto.state === "IN_PROGRESS") {
+        if (exam.state === "PAUSED") data.resumedAt = now;
+        else if (TIMEOUT_GATE_FROM.includes(exam.state)) data.startedAt = now;
+      }
+      if (dto.state === "PAUSED") data.pausedAt = now;
+      if (dto.state === "COMPLETED") data.completedAt = now;
+      if (dto.state === "CANCELLED") data.cancelledAt = now;
       if (dto.state === "QC_REJECT") {
         data.retakeStatus = null;
         data.retakeApprover = null;
         data.retakeApprovedAt = null;
+        data.retakeRequestedBy = null;
+        data.retakeRequestedAt = null;
+        data.retakeRequestNote = null;
+        data.retakeReviewNote = null;
       }
       data.state = dto.state;
     }
@@ -572,6 +639,10 @@ export class WorklistService {
       patient: true,
       device: true,
     });
+    if (dto.state === "PENDING_REPORT" || dto.state === "QC_PASS") {
+      const created = await this.ensurePendingAssignmentReportSafe(exam);
+      if (created) this.notifyReportCreated(id);
+    }
     if (dto.state !== undefined)
       this.notifyWorklistChanged(`state=${dto.state}`, id);
     return result;
@@ -615,17 +686,12 @@ export class WorklistService {
           },
         }),
       ]);
-    const byStatus: Record<string, number> = {
-      SCHEDULED: 0,
-      ARRIVED: 0,
-      IN_PROGRESS: 0,
-      PAUSED: 0,
-      COMPLETED: 0,
-      CANCELLED: 0,
-    };
+    const byStatus: Record<string, number> = Object.fromEntries(
+      WORKLIST_STATES.map((s) => [s, 0]),
+    );
     for (const g of grouped) byStatus[g.state] = g._count._all;
 
-    // 平均检查时长: 有 completedAt/startedAt 记录则计算, 否则 seed 派生
+    // 平均检查时长: 仅用真实 startedAt → completedAt, 无数据返回 0 (不伪造)
     const durationsMin = completedDurations
       .map((e) => (e.completedAt!.getTime() - e.startedAt!.getTime()) / 60000)
       .filter((m) => Number.isFinite(m) && m >= 0);
@@ -634,7 +700,7 @@ export class WorklistService {
         ? Math.round(
             durationsMin.reduce((a, b) => a + b, 0) / durationsMin.length,
           )
-        : 28;
+        : 0;
 
     // 技师维度: 从 worklist_ops 派生 (START/COMPLETE 归属操作人), 无记录则 seed
     const durationByExamId = new Map(completedDurations.map((e) => [e.id, e]));
@@ -660,7 +726,7 @@ export class WorklistService {
       }
       techMap.set(key, entry);
     }
-    let byTechnician = [...techMap.values()].map((t) => ({
+    const byTechnician = [...techMap.values()].map((t) => ({
       id: t.id,
       name: t.name,
       completedCount: t.completedCount,
@@ -669,34 +735,19 @@ export class WorklistService {
           ? Math.round(
               t.durations.reduce((a, b) => a + b, 0) / t.durations.length,
             )
-          : avgDurationMin,
+          : 0,
     }));
-    if (byTechnician.length === 0) {
-      byTechnician = [
-        {
-          id: "tech-seed-1",
-          name: "王技师",
-          completedCount: 9,
-          avgDurationMin,
-        },
-        {
-          id: "tech-seed-2",
-          name: "李技师",
-          completedCount: 6,
-          avgDurationMin: Math.max(10, avgDurationMin - 5),
-        },
-        {
-          id: "tech-seed-3",
-          name: "张技师",
-          completedCount: 4,
-          avgDurationMin: avgDurationMin + 4,
-        },
-      ];
-    }
-    return { total, byStatus, completedToday, avgDurationMin, byTechnician };
+    return {
+      total,
+      byStatus,
+      completedToday,
+      avgDurationMin,
+      byTechnician,
+      source: byTechnician.length > 0 ? "live" : "empty",
+    };
   }
 
-  async assign(id: string, dto: AssignDto) {
+  async assign(id: string, dto: AssignDto, actorId?: string) {
     if (!dto.doctorId && !dto.deviceId)
       throw new BadRequestException("doctorId or deviceId is required");
     const exam = await this.getExam(id);
@@ -707,7 +758,7 @@ export class WorklistService {
     }
     if (dto.doctorId) {
       await this.assertDoctor(dto.doctorId);
-      await this.assignDoctorToExam(exam, dto.doctorId);
+      await this.assignDoctorToExam(exam, dto.doctorId, actorId);
     }
     const result = this.prisma.exam.update({
       where: { id, tenantId: currentTenantId() },
@@ -718,7 +769,7 @@ export class WorklistService {
     return result;
   }
 
-  async batchAssign(ids: string[], dto: AssignDto) {
+  async batchAssign(ids: string[], dto: AssignDto, actorId?: string) {
     if (!dto.doctorId && !dto.deviceId)
       throw new BadRequestException("doctorId or deviceId is required");
     const where = { id: { in: ids }, tenantId: currentTenantId() };
@@ -736,7 +787,7 @@ export class WorklistService {
         select: { id: true, patientId: true, tenantId: true },
       });
       await Promise.all(
-        exams.map((e) => this.assignDoctorToExam(e, dto.doctorId!)),
+        exams.map((e) => this.assignDoctorToExam(e, dto.doctorId!, actorId)),
       );
     }
     this.gateway.emitWorklistRefresh();
@@ -747,42 +798,54 @@ export class WorklistService {
     const exam = await this.getExam(id);
     if (exam.state !== "SCHEDULED")
       throw new BadRequestException(`Exam ${id} is not in SCHEDULED state`);
-    const result = this.prisma.exam.update({
-      where: { id, tenantId: currentTenantId() },
-      data: { state: "ARRIVED", startedAt: new Date() },
-      include: { patient: true },
-    });
+    const result = await this.updateExam(
+      id,
+      { state: "ARRIVED", arrivedAt: new Date() },
+      { patient: true },
+    );
     this.notifyWorklistChanged("checkin", id);
     return result;
   }
 
-  async start(id: string) {
+  async start(id: string, actorId?: string) {
     const exam = await this.getExam(id);
     if (exam.state !== "ARRIVED")
       throw new BadRequestException(`Exam ${id} is not in ARRIVED state`);
     // [v3.0.6.11-104 Wave 3A P0] 检查前核对门禁: 未完成 Time-Out 不得开始检查 (临床安全闭环)
     this.assertTimeoutVerified(exam as unknown as Record<string, unknown>, id);
-    const result = this.prisma.exam.update({
-      where: { id, tenantId: currentTenantId() },
-      data: { state: "IN_PROGRESS" },
-      include: { patient: true },
-    });
+    const result = await this.updateExam(
+      id,
+      { state: "IN_PROGRESS", startedAt: new Date() },
+      { patient: true },
+    );
+    await this.recordOp(
+      id,
+      "START",
+      { action: "START", from: "ARRIVED", to: "IN_PROGRESS" },
+      actorId,
+    );
     this.notifyWorklistChanged("start", id);
     return result;
   }
 
   // [v3.0.6.11-96 Wave 2B (A)] 完成 → 待报告闭环: 检查完成后若无报告实体自动创建 PENDING_ASSIGNMENT 报告
-  async complete(id: string) {
+  async complete(id: string, actorId?: string) {
     const exam = await this.getExam(id);
     if (exam.state !== "IN_PROGRESS")
       throw new BadRequestException(`Exam ${id} is not in IN_PROGRESS state`);
-    const result = await this.prisma.exam.update({
-      where: { id, tenantId: currentTenantId() },
-      data: { state: "COMPLETED", completedAt: new Date() },
-      include: { patient: true },
-    });
+    const result = await this.updateExam(
+      id,
+      { state: "COMPLETED", completedAt: new Date() },
+      { patient: true },
+    );
     const created = await this.ensurePendingAssignmentReport(exam);
     if (created) this.notifyReportCreated(id);
+    await this.recordOp(
+      id,
+      "COMPLETE",
+      { action: "COMPLETE", from: "IN_PROGRESS", to: "COMPLETED" },
+      actorId,
+    );
     this.notifyWorklistChanged("complete", id);
     return result;
   }
@@ -1080,8 +1143,10 @@ export class WorklistService {
    * 提交核对结果: 必填项必须同时满足「服务端临床判定 passed」与「人工勾选 true」,
    * 任一不满足返回 400 TIMEOUT_BLOCKED (blockedKeys + 每项原因); 全部通过才置 timeoutVerified=true。
    */
-  async verifyTimeout(id: string, dto: TimeoutVerifyDto) {
-    if (!dto?.verifiedBy || String(dto.verifiedBy).trim() === "") {
+  async verifyTimeout(id: string, dto: TimeoutVerifyDto, actorId?: string) {
+    // [v3.0.6.20-5C] 核对人以 JWT 身份为准, 客户端 verifiedBy 仅作旧调用方兼容
+    const verifiedBy = actorId?.trim() || dto?.verifiedBy?.trim() || "";
+    if (!verifiedBy) {
       throw new BadRequestException("verifiedBy 核对人不能为空");
     }
     const ctx = await this.loadTimeoutContext(id);
@@ -1113,7 +1178,7 @@ export class WorklistService {
 
     const now = new Date();
     const checklistRecord: Record<string, unknown> = {
-      verifiedBy: dto.verifiedBy,
+      verifiedBy,
       verifiedAt: now.toISOString(),
       note: dto.note ?? null,
       responses: { ...responses },
@@ -1130,7 +1195,7 @@ export class WorklistService {
     };
     const data = {
       timeoutVerified: true,
-      timeoutVerifiedBy: dto.verifiedBy,
+      timeoutVerifiedBy: verifiedBy,
       timeoutVerifiedAt: now,
       timeoutChecklist: checklistRecord,
     };
@@ -1144,7 +1209,7 @@ export class WorklistService {
       ok: true,
       examId: id,
       timeoutVerified: true,
-      timeoutVerifiedBy: dto.verifiedBy,
+      timeoutVerifiedBy: verifiedBy,
       timeoutVerifiedAt: now.toISOString(),
       checklist: checklistRecord,
     };
@@ -1172,6 +1237,7 @@ export class WorklistService {
 
   /**
    * [v3.0.6.11-95 Wave 1A P1] 继续检查: PAUSED → IN_PROGRESS
+   * [v3.0.6.20-5C] 恢复写 resumedAt, 保留 pausedAt 供时间线展示暂停区间
    */
   async resume(id: string) {
     const exam = await this.getExam(id);
@@ -1179,14 +1245,14 @@ export class WorklistService {
       throw new BadRequestException(`Exam ${id} is not in PAUSED state`);
     const result = await this.updateExam(
       id,
-      { state: "IN_PROGRESS", pausedAt: null },
+      { state: "IN_PROGRESS", resumedAt: new Date() },
       { patient: true },
     );
     this.notifyWorklistChanged("resume", id);
     return result;
   }
 
-  async cancel(id: string, reason?: string) {
+  async cancel(id: string, reason?: string, actorId?: string) {
     const exam = await this.getExam(id);
     if (
       !["SCHEDULED", "ARRIVED", "IN_PROGRESS", "PAUSED"].includes(exam.state)
@@ -1195,11 +1261,22 @@ export class WorklistService {
         `Exam ${id} cannot be cancelled in ${exam.state} state`,
       );
     }
-    const result = this.prisma.exam.update({
-      where: { id, tenantId: currentTenantId() },
-      data: { state: "CANCELLED" },
-      include: { patient: true },
-    });
+    const result = await this.updateExam(
+      id,
+      {
+        state: "CANCELLED",
+        cancelReason: reason ?? null,
+        cancelledAt: new Date(),
+        cancelledBy: actorId ?? null,
+      },
+      { patient: true },
+    );
+    await this.recordOp(
+      id,
+      "CANCEL",
+      { action: "CANCEL", from: exam.state, reason: reason ?? null },
+      actorId,
+    );
     this.notifyWorklistChanged("cancel", id);
     return result;
   }
@@ -1254,6 +1331,23 @@ export class WorklistService {
   }
 
   /**
+   * [v3.0.6.20-5C] QC_REJECT → PENDING_REPORT 门禁: 必须有已批准重拍或明确例外原因。
+   */
+  private assertRetakeOrException(
+    exam: Record<string, unknown>,
+    id: string,
+    reason?: string,
+  ): void {
+    const status = (exam as any).retakeStatus as string | undefined;
+    const exception = String(reason ?? "").trim();
+    if (status !== "approved" && !exception) {
+      throw new BadRequestException(
+        `RETAKE_APPROVAL_REQUIRED: Exam ${id} 质控退回后转入待报告需已批准重拍或明确例外原因 (retakeStatus=${status ?? "none"})`,
+      );
+    }
+  }
+
+  /**
    * [v3.0.6.11-95 Wave1B] 批量状态流转 (checkin/start/complete):
    * 逐条校验源态 (checkin: SCHEDULED, start: ARRIVED, complete: IN_PROGRESS),
    * 单条失败不阻断其余; 返回 { succeeded: [{id, state}], failed: [{id, message}] }
@@ -1262,6 +1356,7 @@ export class WorklistService {
   async batchTransition(
     ids: string[],
     action: "checkin" | "start" | "complete",
+    actorId?: string,
   ) {
     const all = await this.loadBatchExams(ids);
     const stateById = new Map(all.map((e) => [e.id, e.state]));
@@ -1299,7 +1394,8 @@ export class WorklistService {
         }
       }
       const data: any = { state: to };
-      if (action === "checkin") data.startedAt = now;
+      if (action === "checkin") data.arrivedAt = now;
+      if (action === "start") data.startedAt = now;
       if (action === "complete") data.completedAt = now;
       await this.prisma.exam.update({ where: { id, tenantId }, data });
       // [v3.0.6.11-96 Wave 2B (A)] 批量完成 → 待报告闭环: 自动创建 PENDING_ASSIGNMENT 报告 (与单条 complete 一致)
@@ -1315,17 +1411,27 @@ export class WorklistService {
       }
       // 批量流转同样落 WorklistOp 审计 (START/COMPLETE 与技师 KPI 统计口径一致)
       if (action === "start")
-        await this.recordOp(id, "START", {
-          action: "BATCH_START",
-          from: state,
-          to,
-        });
+        await this.recordOp(
+          id,
+          "START",
+          {
+            action: "BATCH_START",
+            from: state,
+            to,
+          },
+          actorId,
+        );
       if (action === "complete")
-        await this.recordOp(id, "COMPLETE", {
-          action: "BATCH_COMPLETE",
-          from: state,
-          to,
-        });
+        await this.recordOp(
+          id,
+          "COMPLETE",
+          {
+            action: "BATCH_COMPLETE",
+            from: state,
+            to,
+          },
+          actorId,
+        );
       succeeded.push({ id, state: to });
     }
     if (succeeded.length > 0) {
@@ -1434,19 +1540,28 @@ export class WorklistService {
       this.notifyWorklistChanged(`retake=${retakeCount}:${appendNote}`, id);
       return result;
     }
-    if (!QC_ALLOWED_FROM.includes(exam.state)) {
-      throw new BadRequestException(
-        `Exam ${id} 当前状态 ${exam.state} 不允许质控流转 (仅 ${QC_ALLOWED_FROM.join("/")})`,
-      );
-    }
     const target: WorklistState =
       state === "QC_PASS" ? "PENDING_REPORT" : state;
+    // [v3.0.6.20-5C] 与 EXAM_TRANSITIONS 共用同一合法流转表, 不再使用更宽松的 QC_ALLOWED_FROM
+    this.assertExamTransition(exam.state, target, id);
+    // [v3.0.6.20-5C] QC_REJECT → PENDING_REPORT 必须有已批准重拍或明确例外原因
+    if (exam.state === "QC_REJECT" && target === "PENDING_REPORT") {
+      this.assertRetakeOrException(
+        exam as unknown as Record<string, unknown>,
+        id,
+        opts?.qcNote ?? note,
+      );
+    }
     const data: any = { state: target };
     // [v3.0.6.11-104 Wave 3D] 再次退回质控 → 重置重拍审批状态 (需重新申请/审批)
     if (target === "QC_REJECT") {
       data.retakeStatus = null;
       data.retakeApprover = null;
       data.retakeApprovedAt = null;
+      data.retakeRequestedBy = null;
+      data.retakeRequestedAt = null;
+      data.retakeRequestNote = null;
+      data.retakeReviewNote = null;
     }
     if (opts?.rating !== undefined) data.qualityRating = opts.rating;
     if (opts?.techNote !== undefined) data.techNotes = opts.techNote;
@@ -1456,6 +1571,11 @@ export class WorklistService {
       patient: true,
       device: true,
     });
+    // [v3.0.6.20-5C] 质控通过 → 待报告: 同步确保报告实体可分配
+    if (target === "PENDING_REPORT") {
+      const created = await this.ensurePendingAssignmentReportSafe(exam);
+      if (created) this.notifyReportCreated(id);
+    }
     this.notifyWorklistChanged(`qc=${state}${qcNote ? `:${qcNote}` : ""}`, id);
     return result;
   }
@@ -1485,7 +1605,7 @@ export class WorklistService {
     const data: Record<string, unknown> = {
       retakeStatus: "pending",
       retakeRequestedBy: actorId?.trim() || "unknown",
-      retakeRequestedAt: new Date().toISOString(),
+      retakeRequestedAt: new Date(),
       retakeRequestNote: dto.note ?? null,
       retakeApprover: null,
       retakeApprovedAt: null,
@@ -1524,10 +1644,24 @@ export class WorklistService {
         `RETAKE_NOT_PENDING: Exam ${id} 当前无待审批的重拍申请 (retakeStatus=${status ?? "none"})`,
       );
     }
+    // [v3.0.6.20-5C] 职责分离: 审批人不得为申请人
+    const approver = actorId?.trim();
+    const requester = String((exam as any).retakeRequestedBy ?? "").trim();
+    if (
+      approver &&
+      requester &&
+      approver !== "unknown" &&
+      requester !== "unknown" &&
+      approver === requester
+    ) {
+      throw new BadRequestException(
+        `RETAKE_SOD_VIOLATION: Exam ${id} 重拍审批人不得与申请人为同一人 (${approver})`,
+      );
+    }
     const data: Record<string, unknown> = {
       retakeStatus: dto.approved ? "approved" : "rejected",
-      retakeApprover: actorId?.trim() || "unknown",
-      retakeApprovedAt: new Date().toISOString(),
+      retakeApprover: approver || "unknown",
+      retakeApprovedAt: new Date(),
       retakeReviewNote: dto.opinion ?? null,
     };
     const result = await this.updateExam(id, data, {
@@ -1600,7 +1734,9 @@ export class WorklistService {
           select: { startedAt: true, completedAt: true },
         }),
       ]);
-      const byStatus: Record<string, number> = {};
+      const byStatus: Record<string, number> = Object.fromEntries(
+        WORKLIST_STATES.map((s) => [s, 0]),
+      );
       for (const g of byStateRows) byStatus[g.state] = g._count._all;
       const byModality = byModalityRows
         .map((g) => ({ modality: g.modality, count: g._count._all }))
@@ -1650,6 +1786,7 @@ export class WorklistService {
           : 0;
       return {
         date: this.dateKey(start),
+        source: "live",
         total,
         todayTotal,
         completedToday,
@@ -1676,6 +1813,7 @@ export class WorklistService {
   private seedOverview() {
     return {
       date: this.dateKey(new Date()),
+      source: "seed",
       total: 86,
       todayTotal: 31,
       completedToday: 12,
@@ -1688,6 +1826,10 @@ export class WorklistService {
         PAUSED: 2,
         COMPLETED: 46,
         CANCELLED: 3,
+        IMAGE_READY: 4,
+        QC_REJECT: 2,
+        QC_PASS: 2,
+        PENDING_REPORT: 2,
       },
       byModality: [
         { modality: "CT", count: 20 },
@@ -1825,9 +1967,10 @@ export class WorklistService {
             },
           ],
           total: 4,
+          source: "seed",
         };
       }
-      return { items, total: items.length };
+      return { items, total: items.length, source: "live" };
     } catch (err) {
       this.logger.warn(
         `[Worklist] getByModality failed, fallback seed: ${(err as Error)?.message}`,
@@ -1863,6 +2006,7 @@ export class WorklistService {
           },
         ],
         total: 3,
+        source: "seed",
       };
     }
   }
@@ -1903,7 +2047,9 @@ export class WorklistService {
     push("scheduled", "预约排程", exam.scheduledAt, {
       note: `模态 ${exam.modality} / ${exam.bodyPart}`,
     });
-    push("checkin", "签到", exam.startedAt, { note: "SCHEDULED → ARRIVED" });
+    push("checkin", "签到", exam.arrivedAt ?? exam.startedAt, {
+      note: "SCHEDULED → ARRIVED",
+    });
     if (
       [
         "IN_PROGRESS",
@@ -1921,7 +2067,7 @@ export class WorklistService {
     }
     push("pause", "暂停检查", exam.pausedAt);
     if (
-      exam.pausedAt &&
+      (exam.resumedAt || exam.pausedAt) &&
       [
         "IN_PROGRESS",
         "COMPLETED",
@@ -1930,8 +2076,8 @@ export class WorklistService {
         "PENDING_REPORT",
       ].includes(exam.state)
     ) {
-      push("resume", "恢复检查", exam.pausedAt, {
-        note: "PAUSED → IN_PROGRESS",
+      push("resume", "恢复检查", exam.resumedAt ?? exam.pausedAt, {
+        note: exam.resumedAt ? "PAUSED → IN_PROGRESS" : "状态推导",
       });
     }
     push("complete", "完成检查", exam.completedAt);
@@ -1940,8 +2086,14 @@ export class WorklistService {
       push(
         "retake",
         "重拍登记",
-        exam.completedAt ?? exam.pausedAt ?? exam.startedAt,
-        { note: `共重拍 ${retakeCount} 次` },
+        (exam as any).retakeApprovedAt ??
+          (exam as any).retakeRequestedAt ??
+          exam.completedAt ??
+          exam.pausedAt ??
+          exam.startedAt,
+        {
+          note: `共重拍 ${retakeCount} 次${(exam as any).retakeStatus ? ` / 审批: ${(exam as any).retakeStatus}` : ""}`,
+        },
       );
     }
     const rating = (exam as any).qualityRating;
@@ -2198,7 +2350,19 @@ export class WorklistService {
               : 0,
         }))
         .sort((a, b) => b.completedCount - a.completedCount);
-      if (technicians.length === 0) return this.seedTechnicianStats();
+      if (technicians.length === 0) {
+        return {
+          source: "empty",
+          summary: {
+            totalCompleted: 0,
+            totalRetake: 0,
+            avgDurationMin: 0,
+            retakeRate: 0,
+            technicianCount: 0,
+          },
+          technicians: [],
+        };
+      }
       const totalCompleted = technicians.reduce(
         (a, t) => a + t.completedCount,
         0,
@@ -2208,6 +2372,7 @@ export class WorklistService {
         .map((e) => (e.completedAt!.getTime() - e.startedAt!.getTime()) / 60000)
         .filter((m) => Number.isFinite(m) && m >= 0);
       return {
+        source: "live",
         summary: {
           totalCompleted,
           totalRetake,
@@ -2228,45 +2393,20 @@ export class WorklistService {
       };
     } catch (err) {
       this.logger.warn(
-        `[Worklist] getTechnicianStats failed, fallback seed: ${(err as Error)?.message}`,
+        `[Worklist] getTechnicianStats failed, return empty: ${(err as Error)?.message}`,
       );
-      return this.seedTechnicianStats();
+      return {
+        source: "empty",
+        summary: {
+          totalCompleted: 0,
+          totalRetake: 0,
+          avgDurationMin: 0,
+          retakeRate: 0,
+          technicianCount: 0,
+        },
+        technicians: [],
+      };
     }
-  }
-
-  private seedTechnicianStats() {
-    return {
-      summary: {
-        totalCompleted: 19,
-        totalRetake: 3,
-        avgDurationMin: 26,
-        retakeRate: 15.8,
-        technicianCount: 3,
-      },
-      technicians: [
-        {
-          id: "tech-seed-1",
-          name: "王技师",
-          completedCount: 9,
-          retakeCount: 1,
-          avgDurationMin: 24,
-        },
-        {
-          id: "tech-seed-2",
-          name: "李技师",
-          completedCount: 6,
-          retakeCount: 0,
-          avgDurationMin: 21,
-        },
-        {
-          id: "tech-seed-3",
-          name: "张技师",
-          completedCount: 4,
-          retakeCount: 2,
-          avgDurationMin: 30,
-        },
-      ],
-    };
   }
 
   // ============ [v3.0.6.11-100 Wave 1B] 检查间实时状态看板 / 重拍率统计 ============
@@ -2362,13 +2502,21 @@ export class WorklistService {
           .filter((e) => e.state === "ARRIVED")
           .sort(
             (a, b) =>
-              new Date(a.startedAt ?? a.createdAt).getTime() -
-              new Date(b.startedAt ?? b.createdAt).getTime(),
+              new Date(
+                (a as any).arrivedAt ?? a.startedAt ?? a.createdAt,
+              ).getTime() -
+              new Date(
+                (b as any).arrivedAt ?? b.startedAt ?? b.createdAt,
+              ).getTime(),
           );
         const firstArrived = arrived[0];
         const overdue =
           firstArrived &&
-          new Date(firstArrived.startedAt ?? firstArrived.createdAt).getTime() <
+          new Date(
+            (firstArrived as any).arrivedAt ??
+              firstArrived.startedAt ??
+              firstArrived.createdAt,
+          ).getTime() <
             now - 30 * 60000;
         let status: "in_use" | "paused" | "overdue" | "waiting" | "idle";
         if (inProgress.length > 0) status = "in_use";
@@ -2412,7 +2560,7 @@ export class WorklistService {
         return (order[a.status] ?? 9) - (order[b.status] ?? 9);
       });
       if (rooms.length === 0) return this.seedRoomStatus();
-      return { rooms, updatedAt: new Date().toISOString() };
+      return { rooms, updatedAt: new Date().toISOString(), source: "live" };
     } catch (err) {
       this.logger.warn(
         `[Worklist] getRoomStatus failed, fallback seed: ${(err as Error)?.message}`,
@@ -2483,6 +2631,7 @@ export class WorklistService {
         },
       ],
       updatedAt: now.toISOString(),
+      source: "seed",
     };
   }
 
@@ -2681,6 +2830,7 @@ export class WorklistService {
         from: from.toISOString(),
         to: to.toISOString(),
         dimension,
+        source: "live",
         summary,
         trend,
         breakdown,
@@ -2834,6 +2984,7 @@ export class WorklistService {
       from: from.toISOString(),
       to: to.toISOString(),
       dimension,
+      source: "seed",
       summary: {
         totalCompleted,
         totalRetakes,
@@ -2853,29 +3004,29 @@ export class WorklistService {
   // ============ [v3.0.6.11-100 Wave 1A] 技师 KPI 看板 + 多技师协作 (主备技师/交接班) ============
 
   /**
-   * 写 worklistOp 审计记录 (assign-technicians / handover)。
-   * actorId 优先操作者, 缺失时回退 ADMIN 用户; 表不可用不阻断主流程。
+   * 写 worklistOp 审计记录 (start/complete/cancel/assign/handover)。
+   * 操作人必须来自 JWT (actorId); 缺失时才回退 ADMIN, 绝不使用被分配人作为操作者。
    */
   private async recordOp(
     examId: string,
-    op: "ASSIGN" | "REASSIGN" | "START" | "COMPLETE",
+    op: "ASSIGN" | "REASSIGN" | "START" | "COMPLETE" | "CANCEL",
     payload: Record<string, unknown>,
-    fallbackActorId?: string | null,
+    actorId?: string | null,
   ) {
     try {
-      let actorId = fallbackActorId || undefined;
-      if (!actorId) {
+      let actor = actorId?.trim() || undefined;
+      if (!actor) {
         const admin = await this.prisma.user.findFirst({
-          where: { role: "ADMIN" },
+          where: { role: "ADMIN", tenantId: currentTenantId() },
           select: { id: true },
         });
-        actorId = admin?.id;
+        actor = admin?.id;
       }
-      if (!actorId) return;
+      if (!actor) return;
       await this.prisma.worklistOp.create({
         data: {
           tenantId: currentTenantId(),
-          actorId,
+          actorId: actor,
           op,
           examId,
           payload: payload as never,
@@ -2889,7 +3040,9 @@ export class WorklistService {
   }
 
   private async assertUser(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId: currentTenantId() },
+    });
     if (!user) throw new BadRequestException(`User ${userId} not found`);
     return user;
   }
@@ -2901,6 +3054,7 @@ export class WorklistService {
   async assignTechnicians(
     id: string,
     dto: { primaryId?: string; backupId?: string },
+    actorId?: string,
   ) {
     if (!dto.primaryId && !dto.backupId)
       throw new BadRequestException("primaryId or backupId is required");
@@ -2922,7 +3076,7 @@ export class WorklistService {
         primaryId: dto.primaryId ?? null,
         backupId: dto.backupId ?? null,
       },
-      dto.primaryId ?? dto.backupId,
+      actorId,
     );
     this.notifyWorklistChanged("assign-technicians", id);
     return {
@@ -2938,6 +3092,7 @@ export class WorklistService {
   async handover(
     id: string,
     dto: { fromId: string; toId: string; note?: string },
+    actorId?: string,
   ) {
     const exam = await this.getExam(id);
     await this.assertUser(dto.fromId);
@@ -2956,7 +3111,7 @@ export class WorklistService {
         toId: dto.toId,
         note: dto.note ?? null,
       },
-      dto.fromId,
+      actorId,
     );
     this.notifyWorklistChanged(`handover=${dto.fromId}->${dto.toId}`, id);
     return {
@@ -3020,6 +3175,7 @@ export class WorklistService {
             startedAt: true,
             completedAt: true,
             scheduledAt: true,
+            arrivedAt: true,
             retakeCount: true,
             deviceId: true,
           },
@@ -3079,9 +3235,10 @@ export class WorklistService {
             60000;
           if (Number.isFinite(m) && m >= 0) entry.durations.push(m);
         }
-        if (examRow.scheduledAt && examRow.startedAt) {
+        if (examRow.scheduledAt && (examRow.arrivedAt || examRow.startedAt)) {
           const wait =
-            (examRow.startedAt.getTime() - examRow.scheduledAt.getTime()) /
+            ((examRow.arrivedAt ?? examRow.startedAt)!.getTime() -
+              examRow.scheduledAt.getTime()) /
             60000;
           if (Number.isFinite(wait)) {
             entry.waits.push(Math.max(0, wait));
@@ -3133,7 +3290,25 @@ export class WorklistService {
           (t) => t.completedCount === 0 && t.name === "未知技师",
         )
       ) {
-        return this.seedTechnicianDashboard(from, to);
+        // [v3.0.6.20-5C] 无技师 KPI 数据返回空态, 不再伪造 seed 数字
+        return {
+          from: from ? this.dateKey(from) : undefined,
+          to: to ? this.dateKey(new Date(to)) : undefined,
+          source: "empty",
+          technicians: [],
+          totals: {
+            completedCount: 0,
+            avgDurationMin: 0,
+            retakeRate: 0,
+            avgWaitTime: 0,
+            deviceUtilization: 0,
+            onTimeRate: 0,
+          },
+          trend: this.trendDates(from, to).map((date) => ({
+            date,
+            completed: trendMap.get(date) ?? 0,
+          })),
+        };
       }
       const totalCompleted = technicians.reduce(
         (a, t) => a + t.completedCount,
@@ -3152,6 +3327,7 @@ export class WorklistService {
       return {
         from: from ? this.dateKey(from) : undefined,
         to: to ? this.dateKey(new Date(to)) : undefined,
+        source: "live",
         technicians,
         totals: {
           completedCount: totalCompleted,
@@ -3171,9 +3347,26 @@ export class WorklistService {
       };
     } catch (err) {
       this.logger.warn(
-        `[Worklist] getTechnicianDashboard failed, fallback seed: ${(err as Error)?.message}`,
+        `[Worklist] getTechnicianDashboard failed, return empty: ${(err as Error)?.message}`,
       );
-      return this.seedTechnicianDashboard(from, to);
+      return {
+        from: from ? this.dateKey(from) : undefined,
+        to: to ? this.dateKey(new Date(to)) : undefined,
+        source: "empty",
+        technicians: [],
+        totals: {
+          completedCount: 0,
+          avgDurationMin: 0,
+          retakeRate: 0,
+          avgWaitTime: 0,
+          deviceUtilization: 0,
+          onTimeRate: 0,
+        },
+        trend: this.trendDates(from, to).map((date) => ({
+          date,
+          completed: 0,
+        })),
+      };
     }
   }
 
@@ -3190,59 +3383,5 @@ export class WorklistService {
       if (out.length >= 31) break;
     }
     return out;
-  }
-
-  private seedTechnicianDashboard(from?: Date, to?: Date) {
-    const days = this.trendDates(from, to);
-    const seed = (
-      id: string,
-      name: string,
-      completedCount: number,
-      avgDurationMin: number,
-      retakeCount: number,
-      avgWaitTime: number,
-      deviceUtilization: number,
-      onTimeRate: number,
-    ) => ({
-      id,
-      name,
-      completedCount,
-      avgDurationMin,
-      retakeCount,
-      retakeRate:
-        completedCount > 0
-          ? Number(((retakeCount / completedCount) * 100).toFixed(1))
-          : 0,
-      avgWaitTime,
-      deviceUtilization,
-      onTimeRate,
-    });
-    const technicians = [
-      seed("tech-seed-1", "王技师", 12, 24, 1, 12, 92, 87.5),
-      seed("tech-seed-2", "李技师", 8, 21, 0, 15, 88, 75),
-      seed("tech-seed-3", "张技师", 6, 30, 2, 20, 80, 66.7),
-    ];
-    const totalCompleted = technicians.reduce(
-      (a, t) => a + t.completedCount,
-      0,
-    );
-    const totalRetake = technicians.reduce((a, t) => a + t.retakeCount, 0);
-    return {
-      from: from ? this.dateKey(from) : undefined,
-      to: to ? this.dateKey(to) : undefined,
-      technicians,
-      totals: {
-        completedCount: totalCompleted,
-        avgDurationMin: 24,
-        retakeRate: Number(((totalRetake / totalCompleted) * 100).toFixed(1)),
-        avgWaitTime: 15,
-        deviceUtilization: 88,
-        onTimeRate: 79,
-      },
-      trend: days.map((date, idx) => ({
-        date,
-        completed: 3 + ((idx * 5) % 9),
-      })),
-    };
   }
 }

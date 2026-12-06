@@ -37,8 +37,14 @@ describe("WorklistService", () => {
     expect(r.state).toBe("ARRIVED");
     expect(mockPrisma.exam.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ state: "ARRIVED" }),
+        data: expect.objectContaining({
+          state: "ARRIVED",
+          arrivedAt: expect.any(Date),
+        }),
       }),
+    );
+    expect(mockPrisma.exam.update.mock.calls[0][0].data).not.toHaveProperty(
+      "startedAt",
     );
   });
 
@@ -55,6 +61,14 @@ describe("WorklistService", () => {
     });
     const r = await svc.start("e1");
     expect(r.state).toBe("IN_PROGRESS");
+    expect(mockPrisma.exam.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          state: "IN_PROGRESS",
+          startedAt: expect.any(Date),
+        }),
+      }),
+    );
   });
 
   it("start rejects non-ARRIVED exam", async () => {
@@ -73,6 +87,14 @@ describe("WorklistService", () => {
     mockPrisma.exam.update.mockResolvedValue({ id: "e1", state: "COMPLETED" });
     const r = await svc.complete("e1");
     expect(r.state).toBe("COMPLETED");
+    expect(mockPrisma.exam.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          state: "COMPLETED",
+          completedAt: expect.any(Date),
+        }),
+      }),
+    );
   });
 
   it("cancel works from SCHEDULED/ARRIVED/IN_PROGRESS and rejects otherwise", async () => {
@@ -82,9 +104,19 @@ describe("WorklistService", () => {
         id: "e1",
         state: "CANCELLED",
       });
-      await expect(svc.cancel("e1", "患者取消")).resolves.toMatchObject({
+      await expect(svc.cancel("e1", "患者取消", "u-1")).resolves.toMatchObject({
         state: "CANCELLED",
       });
+      expect(mockPrisma.exam.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "CANCELLED",
+            cancelReason: "患者取消",
+            cancelledBy: "u-1",
+            cancelledAt: expect.any(Date),
+          }),
+        }),
+      );
     }
     mockPrisma.exam.findFirst.mockResolvedValue(exam("COMPLETED"));
     await expect(svc.cancel("e1")).rejects.toThrow(BadRequestException);

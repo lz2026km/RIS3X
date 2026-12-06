@@ -283,11 +283,16 @@ export class WorklistController {
       doctorId?: string;
       deviceId?: string;
     },
+    @Req() req: Request,
   ) {
-    return this.service.batchAssign(body.ids, {
-      doctorId: body.doctorId,
-      deviceId: body.deviceId,
-    });
+    return this.service.batchAssign(
+      body.ids,
+      {
+        doctorId: body.doctorId,
+        deviceId: body.deviceId,
+      },
+      currentUserId(req),
+    );
   }
 
   // [v3.0.6.11-95 Wave1B] 批量签到: 仅 SCHEDULED → ARRIVED
@@ -297,8 +302,13 @@ export class WorklistController {
     body: {
       ids: string[];
     },
+    @Req() req: Request,
   ) {
-    return this.service.batchTransition(body.ids, "checkin");
+    return this.service.batchTransition(
+      body.ids,
+      "checkin",
+      currentUserId(req),
+    );
   }
 
   // [v3.0.6.11-95 Wave1B] 批量开始: 仅 ARRIVED → IN_PROGRESS
@@ -308,8 +318,9 @@ export class WorklistController {
     body: {
       ids: string[];
     },
+    @Req() req: Request,
   ) {
-    return this.service.batchTransition(body.ids, "start");
+    return this.service.batchTransition(body.ids, "start", currentUserId(req));
   }
 
   // [v3.0.6.11-95 Wave1B] 批量完成: 仅 IN_PROGRESS → COMPLETED
@@ -319,16 +330,22 @@ export class WorklistController {
     body: {
       ids: string[];
     },
+    @Req() req: Request,
   ) {
-    return this.service.batchTransition(body.ids, "complete");
+    return this.service.batchTransition(
+      body.ids,
+      "complete",
+      currentUserId(req),
+    );
   }
 
   @Post(":id/assign")
   assign(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(AssignBodySchema)) body: AssignDto,
+    @Req() req: Request,
   ) {
-    return this.service.assign(id, body);
+    return this.service.assign(id, body, currentUserId(req));
   }
 
   // [v3.0.6.11-100 Wave 1A] 多技师协作: 主备技师分配
@@ -337,8 +354,9 @@ export class WorklistController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(AssignTechniciansBodySchema))
     body: { primaryId?: string; backupId?: string },
+    @Req() req: Request,
   ) {
-    return this.service.assignTechnicians(id, body);
+    return this.service.assignTechnicians(id, body, currentUserId(req));
   }
 
   // [v3.0.6.11-100 Wave 1A] 多技师协作: 交接班
@@ -347,8 +365,9 @@ export class WorklistController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(HandoverBodySchema))
     body: { fromId: string; toId: string; note?: string },
+    @Req() req: Request,
   ) {
-    return this.service.handover(id, body);
+    return this.service.handover(id, body, currentUserId(req));
   }
 
   @Post(":id/checkin")
@@ -367,22 +386,27 @@ export class WorklistController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(TimeoutVerifyBodySchema))
     body: z.infer<typeof TimeoutVerifyBodySchema>,
+    @Req() req: Request,
   ) {
-    return this.service.verifyTimeout(id, {
-      verifiedBy: body.verifiedBy,
-      note: body.note,
-      checklist: body.checklist,
-    });
+    return this.service.verifyTimeout(
+      id,
+      {
+        verifiedBy: body.verifiedBy,
+        note: body.note,
+        checklist: body.checklist,
+      },
+      currentUserId(req),
+    );
   }
 
   @Post(":id/start")
-  start(@Param("id") id: string) {
-    return this.service.start(id);
+  start(@Param("id") id: string, @Req() req: Request) {
+    return this.service.start(id, currentUserId(req));
   }
 
   @Post(":id/complete")
-  complete(@Param("id") id: string) {
-    return this.service.complete(id);
+  complete(@Param("id") id: string, @Req() req: Request) {
+    return this.service.complete(id, currentUserId(req));
   }
 
   // [v3.0.6.11-95 Wave 1A P1] 暂停/继续: IN_PROGRESS → PAUSED → IN_PROGRESS
@@ -403,8 +427,9 @@ export class WorklistController {
   cancel(
     @Param("id") id: string,
     @Body(new ZodValidationPipe(CancelBodySchema)) body: { reason?: string },
+    @Req() req: Request,
   ) {
-    return this.service.cancel(id, body.reason);
+    return this.service.cancel(id, body.reason, currentUserId(req));
   }
 
   // [v3.0.6.11-99 Wave 10D] 技师备注保存 (techNote 落库, 新列未迁移时回退内存)
