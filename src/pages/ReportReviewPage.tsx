@@ -50,6 +50,16 @@ import type { ContextMenuItem } from "../components/common/ContextMenu";
 import BatchActionBar from "../components/batch/BatchActionBar";
 import { CheckCircle2, Siren, CalendarClock } from "lucide-react";
 import ReportFlowBar from "../components/report/ReportFlowBar";
+import CosignApproveForm from "@components/report/v3/R3.REVIEW/CosignApproveForm";
+import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
+
+// [v3.0.6.19-4b] CO_SIGN_REVIEW 任务: 必须走双签端点, 禁止一键流转到 REVIEWED
+function isCosignTask(task: ReviewTask): boolean {
+  const raw = String(
+    (task as unknown as { statusRaw?: string }).statusRaw ?? "",
+  );
+  return /CO_SIGN|CoSign|双签/i.test(raw);
+}
 // [v3.0.6.11-70] P0 真实化: 后端 ReportDto → 审核任务 (状态过滤/阶段映射)
 function reportToReviewTask(r: ReportDto): ReviewTask | null {
   const key = `${r.status ?? ""}`;
@@ -349,6 +359,11 @@ export default function ReportReviewPage() {
   const handleAuditSubmit = useCallback(
     async (decision: "approve" | "reject") => {
       if (!selectedTask) return;
+      // [v3.0.6.19-4b] 双签任务不能走普通审核流转 (会跳过 coSignerId/coSignedAt)
+      if (isCosignTask(selectedTask)) {
+        message.warning(t("reportIntegrity.cosign.waiting"));
+        return;
+      }
       if (decision === "reject" && !auditSuggestion.trim()) {
         message.warning(t("reportReviewPage.msgRejectReasonRequired"));
         return;
@@ -374,7 +389,8 @@ export default function ReportReviewPage() {
         await loadTasks();
       } else {
         message.error(
-          res.error?.message ?? t("reportReviewPage.msgAuditFailed"),
+          describeReportError(res.error?.message) ||
+            t("reportReviewPage.msgAuditFailed"),
         );
       }
       setSubmitting(false);
@@ -385,6 +401,11 @@ export default function ReportReviewPage() {
   // [W14-UX] 单条快捷通过 (右键菜单 / 批量复用)
   const approveTaskById = useCallback(
     async (task: ReviewTask) => {
+      // [v3.0.6.19-4b] 双签任务必须由双签表单提交, 快捷通过不得跳过
+      if (isCosignTask(task)) {
+        message.warning(t("reportIntegrity.cosign.waiting"));
+        return false;
+      }
       const res = await reportApi.review(task.reportId);
       if (res.success) {
         message.success(
@@ -395,7 +416,10 @@ export default function ReportReviewPage() {
         await loadTasks();
         return true;
       }
-      message.error(res.error?.message ?? t("reportReviewPage.msgAuditFailed"));
+      message.error(
+        describeReportError(res.error?.message) ||
+          t("reportReviewPage.msgAuditFailed"),
+      );
       return false;
     },
     [loadTasks],
@@ -2263,227 +2287,240 @@ const ReviewTaskDetail: React.FC<{
             {t("reportReviewPage.actions")}
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "var(--space-3, 12px)",
-              marginBottom: "var(--space-3, 12px)",
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--text-secondary)",
-                  fontWeight: 600,
-                  marginBottom: "var(--space-1, 4px)",
-                }}
-              >
-                {t("reportReviewPage.auditScoreLabel")}
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={auditScore}
-                onChange={(e) => setAuditScore(Number(e.target.value))}
-                style={{ width: "100%" }}
-              />
-              <div
-                style={{
-                  textAlign: "center",
-                  fontSize: 16,
-                  fontWeight: 700,
-                  color:
-                    auditScore >= 90
-                      ? "#10b981"
-                      : auditScore >= 75
-                        ? "var(--color-warning-500)"
-                        : "var(--color-error-600)",
-                }}
-              >
-                {auditScore} {t("reportReviewPage.scoreUnit")}
-              </div>
-            </div>
-            <div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--text-secondary)",
-                  fontWeight: 600,
-                  marginBottom: "var(--space-1, 4px)",
-                }}
-              >
-                {t("reportReviewPage.quickScore")}
-              </div>
-              <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
-                {[60, 75, 85, 90, 95].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setAuditScore(s)}
-                    style={{
-                      flex: 1,
-                      padding: "6px 4px",
-                      background:
-                        auditScore === s
-                          ? "var(--color-info-bg)"
-                          : "var(--bg-card)",
-                      border: `1px solid ${auditScore === s ? "var(--color-primary-500)" : "#cbd5e1"}`,
-                      borderRadius: 4,
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color:
-                        auditScore === s
-                          ? "var(--color-primary-800)"
-                          : "#475569",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: "var(--space-3, 12px)" }}>
-            <div
-              style={{
-                fontSize: 12,
-                color: "var(--text-secondary)",
-                fontWeight: 600,
-                marginBottom: "var(--space-1, 4px)",
-              }}
-            >
-              {t("reportReviewPage.auditOpinion")}
-            </div>
-            <textarea
-              value={auditSuggestion}
-              onChange={(e) => setAuditSuggestion(e.target.value)}
-              rows={3}
-              placeholder={t("reportReviewPage.auditOpinionPlaceholder")}
-              style={{
-                width: "100%",
-                padding: "var(--space-2, 8px)",
-                border: "1px solid var(--border-color)",
-                borderRadius: 4,
-                fontSize: 12,
-                resize: "vertical",
-                fontFamily: "inherit",
-              }}
+          {isCosignTask(task) ? (
+            <CosignApproveForm
+              reportId={task.reportId}
+              onDone={() => onReloadTasks?.()}
             />
-            {/* [v3.0.6.11-103 Wave 12] 快捷退回原因: 一键填充 */}
-            <div style={{ marginTop: 6 }}>
+          ) : (
+            <>
               <div
                 style={{
-                  fontSize: 11,
-                  color: "var(--text-secondary)",
-                  marginBottom: "var(--space-1, 4px)",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "var(--space-3, 12px)",
+                  marginBottom: "var(--space-3, 12px)",
                 }}
               >
-                {t("w12.review.quickReasons")}
-              </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {QUICK_REJECT_REASONS.map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => setAuditSuggestion(r)}
+                <div>
+                  <div
                     style={{
-                      padding: "4px 8px",
-                      borderRadius: 12,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      background:
-                        auditSuggestion === r
-                          ? "var(--color-error-bg)"
-                          : "var(--bg-card)",
-                      border: `1px solid ${auditSuggestion === r ? "#fca5a5" : "var(--border-color)"}`,
-                      color:
-                        auditSuggestion === r
-                          ? "#b91c1c"
-                          : "var(--text-secondary)",
+                      fontSize: 12,
+                      color: "var(--text-secondary)",
+                      fontWeight: 600,
+                      marginBottom: "var(--space-1, 4px)",
                     }}
                   >
-                    {r}
-                  </button>
-                ))}
+                    {t("reportReviewPage.auditScoreLabel")}
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={auditScore}
+                    onChange={(e) => setAuditScore(Number(e.target.value))}
+                    style={{ width: "100%" }}
+                  />
+                  <div
+                    style={{
+                      textAlign: "center",
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color:
+                        auditScore >= 90
+                          ? "#10b981"
+                          : auditScore >= 75
+                            ? "var(--color-warning-500)"
+                            : "var(--color-error-600)",
+                    }}
+                  >
+                    {auditScore} {t("reportReviewPage.scoreUnit")}
+                  </div>
+                </div>
+                <div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-secondary)",
+                      fontWeight: 600,
+                      marginBottom: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {t("reportReviewPage.quickScore")}
+                  </div>
+                  <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
+                    {[60, 75, 85, 90, 95].map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => setAuditScore(s)}
+                        style={{
+                          flex: 1,
+                          padding: "6px 4px",
+                          background:
+                            auditScore === s
+                              ? "var(--color-info-bg)"
+                              : "var(--bg-card)",
+                          border: `1px solid ${auditScore === s ? "var(--color-primary-500)" : "#cbd5e1"}`,
+                          borderRadius: 4,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color:
+                            auditScore === s
+                              ? "var(--color-primary-800)"
+                              : "#475569",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          {/* 决策按钮 */}
-          <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
-            <button
-              onClick={() => setAuditDecision("approve")}
-              style={{
-                flex: 1,
-                padding: 10,
-                border: "none",
-                borderRadius: 6,
-                background: auditDecision === "approve" ? "#10b981" : "#d1fae5",
-                color: auditDecision === "approve" ? "#fff" : "#047857",
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                borderBottom:
-                  auditDecision === "approve" ? "none" : "2px solid #10b981",
-              }}
-            >
-              <ThumbsUp size={14} /> {t("reportReviewPage.pass")}（
-              {stageConf.label}）
-            </button>
-            <button
-              onClick={() => setAuditDecision("reject")}
-              style={{
-                flex: 1,
-                padding: 10,
-                border: "none",
-                borderRadius: 6,
-                background:
-                  auditDecision === "reject"
-                    ? "var(--color-error-600)"
-                    : "var(--color-error-bg)",
-                color: auditDecision === "reject" ? "#fff" : "#b91c1c",
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                borderBottom:
-                  auditDecision === "reject"
-                    ? "none"
-                    : "2px solid var(--color-error-600)",
-              }}
-            >
-              <ThumbsDown size={14} /> {t("reportReviewPage.rejectBtn")}
-            </button>
-          </div>
+              <div style={{ marginBottom: "var(--space-3, 12px)" }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    fontWeight: 600,
+                    marginBottom: "var(--space-1, 4px)",
+                  }}
+                >
+                  {t("reportReviewPage.auditOpinion")}
+                </div>
+                <textarea
+                  value={auditSuggestion}
+                  onChange={(e) => setAuditSuggestion(e.target.value)}
+                  rows={3}
+                  placeholder={t("reportReviewPage.auditOpinionPlaceholder")}
+                  style={{
+                    width: "100%",
+                    padding: "var(--space-2, 8px)",
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 4,
+                    fontSize: 12,
+                    resize: "vertical",
+                    fontFamily: "inherit",
+                  }}
+                />
+                {/* [v3.0.6.11-103 Wave 12] 快捷退回原因: 一键填充 */}
+                <div style={{ marginTop: 6 }}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-secondary)",
+                      marginBottom: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {t("w12.review.quickReasons")}
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {QUICK_REJECT_REASONS.map((r) => (
+                      <button
+                        key={r}
+                        onClick={() => setAuditSuggestion(r)}
+                        style={{
+                          padding: "4px 8px",
+                          borderRadius: 12,
+                          fontSize: 11,
+                          cursor: "pointer",
+                          background:
+                            auditSuggestion === r
+                              ? "var(--color-error-bg)"
+                              : "var(--bg-card)",
+                          border: `1px solid ${auditSuggestion === r ? "#fca5a5" : "var(--border-color)"}`,
+                          color:
+                            auditSuggestion === r
+                              ? "#b91c1c"
+                              : "var(--text-secondary)",
+                        }}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
-          <ActionButton
-            action="submit"
-            icon={<Send size={14} />}
-            loading={submitting}
-            disabled={
-              !auditDecision || (auditDecision === "reject" && !auditSuggestion)
-            }
-            block
-            style={{ marginTop: "var(--space-2, 8px)" }}
-            onClick={() => onAuditSubmit(auditDecision ?? "approve")}
-          >
-            {submitting
-              ? t("reportReviewPage.submitting")
-              : t("w9c.reportReview.submitLabel", {
-                  stage: stageConf.label,
-                  name: currentUser.name,
-                })}
-          </ActionButton>
+              {/* 决策按钮 */}
+              <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
+                <button
+                  onClick={() => setAuditDecision("approve")}
+                  style={{
+                    flex: 1,
+                    padding: 10,
+                    border: "none",
+                    borderRadius: 6,
+                    background:
+                      auditDecision === "approve" ? "#10b981" : "#d1fae5",
+                    color: auditDecision === "approve" ? "#fff" : "#047857",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    borderBottom:
+                      auditDecision === "approve"
+                        ? "none"
+                        : "2px solid #10b981",
+                  }}
+                >
+                  <ThumbsUp size={14} /> {t("reportReviewPage.pass")}（
+                  {stageConf.label}）
+                </button>
+                <button
+                  onClick={() => setAuditDecision("reject")}
+                  style={{
+                    flex: 1,
+                    padding: 10,
+                    border: "none",
+                    borderRadius: 6,
+                    background:
+                      auditDecision === "reject"
+                        ? "var(--color-error-600)"
+                        : "var(--color-error-bg)",
+                    color: auditDecision === "reject" ? "#fff" : "#b91c1c",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    borderBottom:
+                      auditDecision === "reject"
+                        ? "none"
+                        : "2px solid var(--color-error-600)",
+                  }}
+                >
+                  <ThumbsDown size={14} /> {t("reportReviewPage.rejectBtn")}
+                </button>
+              </div>
+
+              <ActionButton
+                action="submit"
+                icon={<Send size={14} />}
+                loading={submitting}
+                disabled={
+                  !auditDecision ||
+                  (auditDecision === "reject" && !auditSuggestion)
+                }
+                block
+                style={{ marginTop: "var(--space-2, 8px)" }}
+                onClick={() => onAuditSubmit(auditDecision ?? "approve")}
+              >
+                {submitting
+                  ? t("reportReviewPage.submitting")
+                  : t("w9c.reportReview.submitLabel", {
+                      stage: stageConf.label,
+                      name: currentUser.name,
+                    })}
+              </ActionButton>
+            </>
+          )}
         </div>
       )}
     </div>

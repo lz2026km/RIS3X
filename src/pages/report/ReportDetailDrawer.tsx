@@ -48,9 +48,11 @@ import { UidCopyField } from "../../components/common/UidCopyField";
 // [v3.0.6.11-99 Wave7B] 离线报告包: 检测本地离线副本
 import { offlineStorage } from "../../services/pwa/offlineStorage";
 import { useNavigate } from "react-router-dom";
-import { message } from "antd";
+import { message, Tag } from "antd";
 import { t } from "../../i18n/appI18n";
 import { AppSelectField } from "../../components/common/AppSelectField";
+import { describeReportError } from "../../components/report/v3/R3.REVIEW/reportErrorText";
+import type { ReportSignatureDto } from "../../services/api/reportApi";
 
 const PRIMARY = "var(--color-primary-800)";
 const WHITE = "var(--bg-card, #ffffff)";
@@ -197,6 +199,14 @@ export default function ReportDetailDrawer({
   const [criticalLoading, setCriticalLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // [v3.0.6.19-4b] migration 37 签名完整性: 已签/已作废/待重签 + 签名人/时间 + 双签状态
+  const [signatureInfo, setSignatureInfo] = useState<{
+    signature: ReportSignatureDto | null;
+    coSignerId?: string;
+    coSignedAt?: string;
+    state?: string;
+    error?: string;
+  } | null>(null);
   // [G005 Wave 8] 报告冷归档策略 (轻量展示)
   const [archivePolicy, setArchivePolicy] = useState<{
     enabled?: boolean;
@@ -228,6 +238,48 @@ export default function ReportDetailDrawer({
       setTimelineLoading(false);
     }
   }, [report?.id]);
+
+  // [v3.0.6.19-4b] 签名状态: GET /reports/:id/signature + GET /reports/:id (coSignerId)
+  useEffect(() => {
+    if (!report?.id) {
+      setSignatureInfo(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const [sigRes, reportRes] = await Promise.allSettled([
+        reportApi.getSignature(report.id),
+        reportApi.getById(report.id),
+      ]);
+      if (cancelled) return;
+      const reportData =
+        reportRes.status === "fulfilled" && reportRes.value.success
+          ? reportRes.value.data
+          : null;
+      if (sigRes.status === "fulfilled" && sigRes.value.success) {
+        setSignatureInfo({
+          signature: sigRes.value.data?.signature ?? null,
+          coSignerId: reportData?.coSignerId ?? undefined,
+          coSignedAt: reportData?.coSignedAt ?? undefined,
+          state: reportData?.state,
+        });
+      } else {
+        setSignatureInfo({
+          signature: null,
+          coSignerId: reportData?.coSignerId ?? undefined,
+          coSignedAt: reportData?.coSignedAt ?? undefined,
+          state: reportData?.state,
+          error:
+            sigRes.status === "fulfilled"
+              ? describeReportError(sigRes.value.error?.message)
+              : t("reportIntegrity.sig.loadFailed"),
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [report?.id, reloadTick]);
 
   useEffect(() => {
     if (!report) return;
@@ -1254,6 +1306,94 @@ export default function ReportDetailDrawer({
                     </div>
                   </div>
                 </div>
+                {signatureInfo &&
+                  (() => {
+                    const sig = signatureInfo.signature;
+                    const state = String(signatureInfo.state ?? "");
+                    const pendingResign =
+                      [
+                        "AMENDING",
+                        "AMENDED",
+                        "SUPPLEMENTING",
+                        "SUPPLEMENTED",
+                      ].includes(state) ||
+                      (sig != null && sig.status !== "valid");
+                    const label = pendingResign
+                      ? t("reportIntegrity.sig.pendingResign")
+                      : !sig
+                        ? t("reportIntegrity.sig.unsigned")
+                        : sig.status === "valid"
+                          ? t("reportIntegrity.sig.signed")
+                          : sig.status === "superseded"
+                            ? t("reportIntegrity.sig.superseded")
+                            : sig.status === "revoked"
+                              ? t("reportIntegrity.sig.revoked")
+                              : sig.status;
+                    const color = pendingResign
+                      ? "orange"
+                      : !sig
+                        ? "default"
+                        : sig.status === "valid"
+                          ? "green"
+                          : "red";
+                    return (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: "var(--space-2, 8px)",
+                          marginTop: "var(--space-2, 8px)",
+                          fontSize: 12,
+                          color: "var(--text-secondary)",
+                        }}
+                        data-testid="report-detail-signature-status"
+                      >
+                        <span>{t("reportIntegrity.sig.title")}:</span>
+                        <Tag color={color} style={{ margin: 0 }}>
+                          {label}
+                        </Tag>
+                        {sig && (
+                          <span>
+                            {t("reportIntegrity.sig.signer")}: {sig.signedById}{" "}
+                            · {t("reportIntegrity.sig.signedAt")}:{" "}
+                            {formatDateFull(sig.signedAt)}
+                          </span>
+                        )}
+                        <Tag
+                          color={
+                            signatureInfo.coSignerId
+                              ? "green"
+                              : state === "CO_SIGN_REVIEW"
+                                ? "orange"
+                                : "default"
+                          }
+                          style={{ margin: 0 }}
+                        >
+                          {t("reportIntegrity.sig.cosign")}:{" "}
+                          {signatureInfo.coSignerId
+                            ? t("reportIntegrity.sig.cosignDone")
+                            : state === "CO_SIGN_REVIEW"
+                              ? t("reportIntegrity.sig.cosignPending")
+                              : t("reportIntegrity.sig.cosignNone")}
+                        </Tag>
+                        {signatureInfo.coSignerId && (
+                          <span>
+                            {t("reportIntegrity.sig.cosigner")}:{" "}
+                            {signatureInfo.coSignerId}
+                            {signatureInfo.coSignedAt
+                              ? ` · ${t("reportIntegrity.sig.cosignedAt")}: ${formatDateFull(signatureInfo.coSignedAt)}`
+                              : ""}
+                          </span>
+                        )}
+                        {signatureInfo.error && (
+                          <span style={{ color: DANGER }}>
+                            {signatureInfo.error}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 {report.auditSuggestion && (
                   <div
                     style={{

@@ -40,7 +40,6 @@ import DeliveryReceiptComponent from "@components/report/v3/R3.DIST/DeliveryRece
 import PatientReportPortal from "@components/report/v3/R3.DIST/PatientReportPortal";
 import {
   DELIVERY_RECORDS,
-  DELIVERY_KPI,
   type DeliveryRecord,
   type DeliveryChannel,
 } from "../data/deliveryExportSignatureMock";
@@ -49,7 +48,7 @@ import type {
   ReportRecallAckDto,
   ReportRecallLedgerDto,
 } from "../services/api/reportApi";
-import { distApi } from "../services/api/distApi";
+import { distApi, type DistTaskDto } from "../services/api/distApi";
 import type { ReportDto } from "../types/dto";
 import { LoadingBanner } from "../components/feedback";
 import { DataTable } from "../components/common/DataTable";
@@ -61,64 +60,75 @@ import { AppSelectField } from "../components/common/AppSelectField";
 
 const { Title } = Typography;
 
-// [G005 W2-B] reportApi 无 delivery 端点 → 由 reportApi.list 派生推送记录 + 页面标注
-const DELIVERY_CHANNELS: DeliveryChannel[] = [
-  "wechat",
-  "sms",
-  "email",
-  "inApp",
-  "dicom",
-  "paper",
-  "cloud",
-  "film",
-];
-
-const DELIVERY_STATUS_BY_REPORT_STATE: Record<
-  string,
-  DeliveryRecord["status"]
-> = {
-  SIGNED: "delivered",
-  PUBLISHED: "delivered",
-  REVIEWED: "delivered",
-  INITIAL_REVIEW: "pending",
-  FINAL_REVIEW: "pending",
-  CO_SIGN_REVIEW: "pending",
-  WRITING: "pending",
-  ASSIGNED: "pending",
-  SUBMITTED: "pending",
-  SIGNING: "pending",
-  AMENDING: "pending",
-  AMENDED: "delivered",
-  SUPPLEMENTING: "pending",
-  SUPPLEMENTED: "delivered",
-  REJECTED: "failed",
-  WITHDRAWN: "failed",
-  REDISTRIBUTING: "pending",
+// [G005 W2-B] 推送记录以真实 /dist/tasks 为准; 渠道仅在任务缺省时按模板推断
+const DELIVERY_CHANNEL_ALIAS: Record<string, DeliveryChannel> = {
+  wechat: "wechat",
+  weixin: "wechat",
+  sms: "sms",
+  email: "email",
+  mail: "email",
+  inapp: "inApp",
+  in_app: "inApp",
+  app: "inApp",
+  system: "inApp",
+  dicom: "dicom",
+  paper: "paper",
+  print: "paper",
+  cloud: "cloud",
+  film: "film",
 };
 
-function deriveChannel(id: string): DeliveryChannel {
-  let sum = 0;
-  for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i);
-  return DELIVERY_CHANNELS[sum % DELIVERY_CHANNELS.length] ?? "email";
+function normalizeDeliveryChannel(raw?: string | null): DeliveryChannel {
+  const key = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  return DELIVERY_CHANNEL_ALIAS[key] ?? "inApp";
+}
+
+function distStatusToDelivery(
+  status?: string | null,
+): DeliveryRecord["status"] {
+  const key = String(status ?? "").toLowerCase();
+  if (key === "sent" || key === "delivered") return "delivered";
+  if (key === "read") return "read";
+  if (key === "failed") return "failed";
+  return "pending";
 }
 
 // [v3.0.6.16-4b] 推送行携带后端患者 ID, 供 V3 子面板使用真实参数
 type DeliveryRowRecord = DeliveryRecord & { patientId?: string };
 
-function reportToDeliveryRecord(r: ReportDto): DeliveryRowRecord {
+function distTaskToDeliveryRecord(
+  task: DistTaskDto,
+  nameByReport: Map<string, string>,
+): DeliveryRowRecord {
+  const sentAt = task.sentAt ?? task.createdAt ?? "";
   return {
-    id: `dl-${r.id}`,
-    reportId: r.id,
-    patientId: r.patientId,
-    patientName: r.patientName || t("reportDelivery.patient"),
-    channel: deriveChannel(r.id),
-    deliveredAt: r.signedAt ?? r.updatedTime ?? "",
-    status: DELIVERY_STATUS_BY_REPORT_STATE[r.status] ?? "pending",
-    retryCount: 0,
+    id: task.id,
+    reportId: task.reportId,
+    patientName:
+      nameByReport.get(task.reportId) ||
+      task.recipient ||
+      task.target ||
+      t("reportDelivery.patient"),
+    channel: normalizeDeliveryChannel(task.channel),
+    deliveredAt: sentAt ? String(sentAt).replace("T", " ").slice(0, 19) : "",
+    status: distStatusToDelivery(task.status),
+    failureReason: task.error ?? undefined,
+    retryCount: task.retryCount ?? 0,
     downloadCount: 0,
-    notifyDoctor: r.doctorId ?? "--",
+    notifyDoctor: "--",
     template: "standard",
   };
+}
+
+function distTasksOf(payload: unknown): DistTaskDto[] {
+  if (Array.isArray(payload)) return payload as DistTaskDto[];
+  if (payload && typeof payload === "object") {
+    const data = (payload as { data?: unknown }).data;
+    if (Array.isArray(data)) return data as DistTaskDto[];
+  }
+  return [];
 }
 
 // ============================================================
@@ -243,42 +253,53 @@ export default function ReportDeliveryPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams(); // [W2-3] 支持 /report-delivery?reportId= 直达
   const fromReportId = searchParams.get("reportId") ?? "";
-  const [records, setRecords] = useState<DeliveryRowRecord[]>(
-    DELIVERY_RECORDS as DeliveryRowRecord[],
-  );
-  // [G005 W2-B] 写死数据源整改: reportApi 无 delivery 端点 → reportApi.list 派生 + 标注
-  const [recordsSource, setRecordsSource] = useState<"api" | "static">(
-    "static",
-  );
+  const [records, setRecords] = useState<DeliveryRowRecord[]>([]);
+  // [v3.0.6.19-4b] 数据源: api=后端 /dist/tasks; seed=接口失败时的演示回退 (页面显式标注)
+  const [recordsSource, setRecordsSource] = useState<"api" | "seed">("api");
   const [recordsLoading, setRecordsLoading] = useState(true);
+  const [recordsTick, setRecordsTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      setRecordsLoading(true);
       try {
-        const res = await reportApi.list({
-          page: 1,
-          pageSize: 100,
-          take: "100",
-          skip: "0",
-        });
-        if (!cancelled && res.success && res.data) {
-          // [W4] api.getList 已归一化为 { items, total }
-          const list: ReportDto[] = res.data.items ?? [];
-          if (list.length > 0) {
-            setRecords(list.map(reportToDeliveryRecord));
-            setRecordsSource("api");
+        const [tasksRes, reportsRes] = await Promise.all([
+          distApi.listTasks(),
+          reportApi.list({ page: 1, pageSize: 200, take: "200", skip: "0" }),
+        ]);
+        if (cancelled) return;
+        const nameByReport = new Map<string, string>();
+        if (reportsRes.success && reportsRes.data) {
+          const list: ReportDto[] = reportsRes.data.items ?? [];
+          for (const r of list) {
+            nameByReport.set(r.id, r.patientName);
+            if (r.reportId) nameByReport.set(r.reportId, r.patientName);
           }
         }
+        const tasks = tasksRes.success ? distTasksOf(tasksRes.data) : [];
+        if (!tasksRes.success) {
+          setRecords(DELIVERY_RECORDS as DeliveryRowRecord[]);
+          setRecordsSource("seed");
+        } else {
+          setRecords(
+            tasks.map((task) => distTaskToDeliveryRecord(task, nameByReport)),
+          );
+          setRecordsSource("api");
+        }
       } catch {
-        /* 保持静态演示数据 */
+        if (!cancelled) {
+          setRecords(DELIVERY_RECORDS as DeliveryRowRecord[]);
+          setRecordsSource("seed");
+        }
+      } finally {
+        if (!cancelled) setRecordsLoading(false);
       }
-      if (!cancelled) setRecordsLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [recordsTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -418,40 +439,29 @@ export default function ReportDeliveryPage() {
     }
   };
 
-  // [Wave6A] 重发: 重新触发推送 (调 /api/v1/dist/tasks 入队; 失败则本地状态流转)
+  // [Wave6A] 重发: 后端 /dist/tasks 重试或重新入队; 失败如实提示, 不本地假装成功
   const handleResend = async (r: DeliveryRecord) => {
     setResendingId(r.id);
     try {
-      try {
-        await distApi.createTask({
-          reportId: r.reportId,
-          channel: r.channel,
-          target: r.patientName,
-        });
-      } catch {
-        /* 后端不可用 → 本地流转 */
+      const res =
+        recordsSource === "api"
+          ? await distApi.retryTask(r.id)
+          : await distApi.createTask({
+              reportId: r.reportId,
+              channel: r.channel,
+              target: r.patientName,
+            });
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("reportIntegrity.delivery.resendFailed"),
+        );
+        return;
       }
-      setRecalls((prev) => {
-        const next = { ...prev };
-        delete next[r.id];
-        return next;
-      });
-      setRecords((prev) =>
-        prev.map((rec) =>
-          rec.id === r.id
-            ? {
-                ...rec,
-                status: "delivered",
-                deliveredAt: new Date().toLocaleString("zh-CN", {
-                  hour12: false,
-                }),
-                retryCount: 0,
-              }
-            : rec,
-        ),
-      );
-      message.success(
-        `已重发 ${r.patientName}（${CHANNEL_CONFIG[r.channel]?.label ?? r.channel}）· 状态本地记录`,
+      message.success(t("reportIntegrity.delivery.resendSuccess"));
+      setRecordsTick((n) => n + 1);
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ?? t("reportIntegrity.delivery.resendFailed"),
       );
     } finally {
       setResendingId(null);
@@ -465,6 +475,24 @@ export default function ReportDeliveryPage() {
       total[r.channel] = (total[r.channel] || 0) + 1;
     }
     return total;
+  }, [records]);
+
+  // [v3.0.6.19-4b] KPI 由真实分发记录聚合 (不再使用 DELIVERY_KPI 常量)
+  const deliveryKpi = useMemo(() => {
+    const total = records.length;
+    const delivered = records.filter(
+      (r) => r.status === "delivered" || r.status === "read",
+    ).length;
+    const read = records.filter((r) => r.status === "read").length;
+    const downloaded = records.filter((r) => r.downloadCount > 0).length;
+    const pct = (n: number) =>
+      total > 0 ? Math.round((n / total) * 1000) / 10 : 0;
+    return {
+      total,
+      successRate: pct(delivered),
+      readRate: pct(read),
+      downloadRate: pct(downloaded),
+    };
   }, [records]);
 
   const recallLedgerRows = useMemo(() => {
@@ -570,20 +598,31 @@ export default function ReportDeliveryPage() {
     }
     setSending(true);
     setSendProgress(0);
-    for (const id of Array.from(selectedRecords)) {
+    const ids = Array.from(selectedRecords);
+    let ok = 0;
+    let fail = 0;
+    for (let i = 0; i < ids.length; i += 1) {
+      const rec = records.find((r) => r.id === ids[i]);
       try {
-        await distApi.createTask({
-          reportId: id,
-          channel: filterChannel === "all" ? "wechat" : filterChannel,
+        if (!rec) throw new Error("record not found");
+        const res = await distApi.createTask({
+          reportId: rec.reportId,
+          channel:
+            filterChannel === "all" ? rec.channel : (filterChannel as string),
         });
+        if (res.success) ok += 1;
+        else fail += 1;
       } catch {
-        /* [v3.0.6.11-88 Round10] 网络失败不中断批量推送 */
+        fail += 1;
       }
+      setSendProgress(Math.round(((i + 1) / ids.length) * 100));
     }
-    setSendProgress(100);
     setSending(false);
-    message.success(`批量推送完成！成功 ${selectedRecords.size} 条`);
+    const summary = t("reportIntegrity.delivery.batchResult", { ok, fail });
+    if (ok > 0) message.success(summary);
+    else message.error(t("reportIntegrity.delivery.batchFailed"));
     setSelectedRecords(new Set());
+    setRecordsTick((n) => n + 1);
   };
 
   const deliveryColumns: ColumnsType<DeliveryRecord> = [
@@ -923,7 +962,7 @@ export default function ReportDeliveryPage() {
               >
                 {recordsLoading
                   ? t("reportDelivery.loading")
-                  : `${t("reportDelivery.apiDerived")} · ${records.length} ${t("reportDelivery.items")}`}
+                  : `${t("reportIntegrity.delivery.sourceApi")} · ${records.length} ${t("reportDelivery.items")}`}
               </span>
             ) : (
               <span
@@ -937,7 +976,9 @@ export default function ReportDeliveryPage() {
                   border: "1px solid #fde68a",
                 }}
               >
-                {t("reportDelivery.staticData")}
+                {recordsLoading
+                  ? t("reportDelivery.loading")
+                  : t("reportIntegrity.delivery.sourceSeed")}
               </span>
             )}
           </Title>
@@ -1213,6 +1254,15 @@ export default function ReportDeliveryPage() {
                 >
                   R6
                 </span>
+                <Tag
+                  color={recordsSource === "api" ? "green" : "orange"}
+                  style={{ margin: 0, fontWeight: 500 }}
+                  data-testid="delivery-source-badge"
+                >
+                  {recordsSource === "api"
+                    ? t("reportIntegrity.delivery.sourceApi")
+                    : t("reportIntegrity.delivery.sourceSeed")}
+                </Tag>
               </Title>
               <p
                 style={{
@@ -1254,25 +1304,25 @@ export default function ReportDeliveryPage() {
             <KpiCard
               icon={Send}
               label={t("reportDelivery.kpiMonth")}
-              value={DELIVERY_KPI.totalThisMonth}
+              value={deliveryKpi.total}
               color="#07c160"
             />
             <KpiCard
               icon={CheckCircle2}
               label={t("reportDelivery.kpiSuccessRate")}
-              value={`${DELIVERY_KPI.successRate}%`}
+              value={`${deliveryKpi.successRate}%`}
               color="#10b981"
             />
             <KpiCard
               icon={Eye}
               label={t("reportDelivery.kpiReadRate")}
-              value={`${DELIVERY_KPI.readRate}%`}
+              value={`${deliveryKpi.readRate}%`}
               color="var(--color-primary-500)"
             />
             <KpiCard
               icon={Cloud}
               label={t("reportDelivery.kpiDownloadRate")}
-              value={`${DELIVERY_KPI.downloadRate}%`}
+              value={`${deliveryKpi.downloadRate}%`}
               color="#7c3aed"
             />
           </div>
@@ -1429,7 +1479,11 @@ export default function ReportDeliveryPage() {
             columns={deliveryColumns}
             dataSource={filteredRecords}
             rowKey="id"
-            emptyText={t("reportDelivery.noMatch")}
+            emptyText={
+              records.length === 0
+                ? t("reportIntegrity.delivery.empty")
+                : t("reportDelivery.noMatch")
+            }
             rowSelection={{
               selectedRowKeys: Array.from(selectedRecords),
               onChange: (keys) => setSelectedRecords(new Set(keys.map(String))),

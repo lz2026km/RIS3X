@@ -3,7 +3,7 @@
  * 展示报告状态机 7 态: 待写 → 书写中 → 已提交 → 双签中 → 已审核 → 已发布 → 已归档
  * 当前状态高亮 + 下一步操作按钮 (一键流转, 走 reportApi transition)
  */
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, Steps, Space, Tag, Button, Tooltip, message } from "antd";
 import {
   ArrowRight,
@@ -17,11 +17,17 @@ import {
   RotateCcw,
   CheckCircle2,
 } from "lucide-react";
-import { reportApi } from "@services/api/reportApi";
+import {
+  reportApi,
+  type ReportIntegrityDto,
+  type ReportSignatureDto,
+} from "@services/api/reportApi";
 import { api } from "@services/api/client";
 import { getCurrentUser } from "@utils/auth";
 import { toEnState } from "@components/report/statusMeta";
 import { t } from "@i18n/appI18n";
+import CosignApproveModal from "@components/report/v3/R3.REVIEW/CosignApproveModal";
+import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
 
 export interface ReportFlowBarProps {
   /** 当前报告状态 (原始值: 后端英文 / MSW 中文 / 机器态均可) */
@@ -91,9 +97,22 @@ export function reportFlowIndex(status?: string | null): number {
   }
 }
 
+export interface FlowActionResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface NextAction {
   labelKey: string;
-  run: (id: string) => Promise<boolean>;
+  kind?: "cosign";
+  run: (id: string) => Promise<FlowActionResult>;
+}
+
+function toFlowResult(r: {
+  success: boolean;
+  error?: { message: string };
+}): FlowActionResult {
+  return { ok: r.success, error: r.error?.message };
 }
 
 /** 根据当前状态推导下一步动作 (一键流转) */
@@ -106,20 +125,18 @@ export function nextFlowAction(status?: string | null): NextAction | null {
       return {
         labelKey: "w12.reportFlow.actStartWriting",
         run: (id) =>
-          reportApi
-            .startWriting(id, "报告流程条: 开始书写")
-            .then((r) => r.success),
+          reportApi.startWriting(id, "报告流程条: 开始书写").then(toFlowResult),
       };
     case "WRITING":
       return {
         labelKey: "w12.reportFlow.actSubmit",
-        run: (id) => reportApi.submitForReview(id).then((r) => r.success),
+        run: (id) => reportApi.submitForReview(id).then(toFlowResult),
       };
     case "REJECTED":
       return {
         labelKey: "w12.reportFlow.actRework",
         run: (id) =>
-          reportApi.rework(id, "报告流程条: 退回重写").then((r) => r.success),
+          reportApi.rework(id, "报告流程条: 退回重写").then(toFlowResult),
       };
     case "SUBMITTED":
       return {
@@ -129,78 +146,75 @@ export function nextFlowAction(status?: string | null): NextAction | null {
             to: "INITIAL_REVIEW",
             actorId: getCurrentUser()?.id ?? "unknown",
           });
-          return res.success;
+          return toFlowResult(res);
         },
       };
     case "INITIAL_REVIEW":
       return {
         labelKey: "w12.reportFlow.actInitialReview",
-        run: (id) => reportApi.review(id).then((r) => r.success),
+        run: (id) => reportApi.review(id).then(toFlowResult),
       };
     case "FINAL_REVIEW":
       return {
         labelKey: "w12.reportFlow.actFinalReview",
-        run: (id) => reportApi.review(id).then((r) => r.success),
+        run: (id) => reportApi.review(id).then(toFlowResult),
       };
     case "CO_SIGN_REVIEW":
+      // [v3.0.6.19-4b] 不再一键 CO_SIGN_REVIEW → REVIEWED: 必须选择双签医师并调用 /cosign 端点
       return {
         labelKey: "w12.reportFlow.actCosign",
-        run: (id) => reportApi.completeCosignReview(id).then((r) => r.success),
+        kind: "cosign",
+        run: async () => ({ ok: false }),
       };
     case "REVIEWED":
     case "SIGNING":
       return {
         labelKey: "w12.reportFlow.actSign",
-        run: (id) => reportApi.sign(id).then((r) => r.success),
+        run: (id) => reportApi.sign(id).then(toFlowResult),
       };
     case "SIGNED":
       return {
         labelKey: "w12.reportFlow.actPublish",
-        run: (id) => reportApi.publish(id).then((r) => r.success),
+        run: (id) => reportApi.publish(id).then(toFlowResult),
       };
     // [v3.0.6.16-9] 出口态补全: 此前修订/补充/升级/整改**只有在进入侧**, 无出口 ->
     // 已发布报告一旦「修订/补充」就永远停在修订中/补充中, 患者拿不到更正后报告。
     case "AMENDING":
       return {
         labelKey: "w12.reportFlow.actFinishAmend",
-        run: (id) =>
-          reportApi.transitionTo(id, "AMENDED").then((r) => r.success),
+        run: (id) => reportApi.transitionTo(id, "AMENDED").then(toFlowResult),
       };
     case "AMENDED":
       return {
         labelKey: "w12.reportFlow.actSign",
-        run: (id) =>
-          reportApi.transitionTo(id, "SIGNED").then((r) => r.success),
+        run: (id) => reportApi.transitionTo(id, "SIGNED").then(toFlowResult),
       };
     case "SUPPLEMENTING":
       return {
         labelKey: "w12.reportFlow.actFinishSupplement",
         run: (id) =>
-          reportApi.transitionTo(id, "SUPPLEMENTED").then((r) => r.success),
+          reportApi.transitionTo(id, "SUPPLEMENTED").then(toFlowResult),
       };
     case "SUPPLEMENTED":
       return {
         labelKey: "w12.reportFlow.actPublish",
-        run: (id) =>
-          reportApi.transitionTo(id, "PUBLISHED").then((r) => r.success),
+        run: (id) => reportApi.transitionTo(id, "PUBLISHED").then(toFlowResult),
       };
     case "ESCALATED":
     case "RECTIFYING":
       return {
         labelKey: "w12.reportFlow.actReReview",
-        run: (id) =>
-          reportApi.transitionTo(id, "REVIEWED").then((r) => r.success),
+        run: (id) => reportApi.transitionTo(id, "REVIEWED").then(toFlowResult),
       };
     case "REDISTRIBUTING":
       return {
         labelKey: "w12.reportFlow.actReassign",
-        run: (id) =>
-          reportApi.transitionTo(id, "ASSIGNED").then((r) => r.success),
+        run: (id) => reportApi.transitionTo(id, "ASSIGNED").then(toFlowResult),
       };
     case "PUBLISHED":
       return {
         labelKey: "w12.reportFlow.actArchive",
-        run: (id) => reportApi.archiveReport(id).then((r) => r.success),
+        run: (id) => reportApi.archiveReport(id).then(toFlowResult),
       };
     default:
       return null;
@@ -214,28 +228,74 @@ const ReportFlowBar: React.FC<ReportFlowBarProps> = ({
   compact,
 }) => {
   const [busy, setBusy] = useState(false);
+  const [cosignOpen, setCosignOpen] = useState(false);
+  const [sigTick, setSigTick] = useState(0);
+  const [signature, setSignature] = useState<ReportSignatureDto | null>(null);
+  const [integrity, setIntegrity] = useState<ReportIntegrityDto | null>(null);
+  const [sigError, setSigError] = useState<string | null>(null);
   const current = reportFlowIndex(status);
   const action = nextFlowAction(status);
   const statusEn = toEnState(status);
 
+  useEffect(() => {
+    if (!reportId) return;
+    let cancelled = false;
+    void (async () => {
+      const [sigRes, reportRes] = await Promise.allSettled([
+        reportApi.getSignature(reportId),
+        reportApi.getById(reportId),
+      ]);
+      if (cancelled) return;
+      if (sigRes.status === "fulfilled" && sigRes.value.success) {
+        setSignature(sigRes.value.data?.signature ?? null);
+        setSigError(null);
+      } else {
+        setSignature(null);
+        setSigError(
+          sigRes.status === "fulfilled"
+            ? describeReportError(sigRes.value.error?.message)
+            : t("reportIntegrity.sig.loadFailed"),
+        );
+      }
+      setIntegrity(
+        reportRes.status === "fulfilled" && reportRes.value.success
+          ? (reportRes.value.data ?? null)
+          : null,
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reportId, sigTick]);
+
   const handleNext = useCallback(async () => {
     if (!action || !reportId || busy) return;
+    if (action.kind === "cosign") {
+      setCosignOpen(true);
+      return;
+    }
     setBusy(true);
     try {
-      const ok = await action.run(reportId);
+      const result = await action.run(reportId);
       const nextIdx = Math.min(current + 1, REPORT_FLOW_STEPS.length - 1);
       const nextStep = REPORT_FLOW_STEPS[nextIdx] ?? REPORT_FLOW_STEPS[0];
       const toLabel = nextStep ? t(nextStep.labelKey) : statusEn;
-      if (ok) {
+      if (result.ok) {
         message.success(
           t("w12.reportFlow.success", { from: statusEn, to: toLabel }),
         );
+        setSigTick((n) => n + 1);
         onTransited?.(statusEn);
       } else {
-        message.error(t("w12.reportFlow.fail"));
+        message.error(
+          describeReportError(result.error) || t("w12.reportFlow.fail"),
+        );
       }
-    } catch {
-      message.error(t("w12.reportFlow.fail"));
+    } catch (err) {
+      message.error(
+        describeReportError((err as Error)?.message) ||
+          t("w12.reportFlow.fail"),
+      );
     } finally {
       setBusy(false);
     }
@@ -267,6 +327,35 @@ const ReportFlowBar: React.FC<ReportFlowBarProps> = ({
       }),
     [current],
   );
+
+  const reportState = String(integrity?.state ?? statusEn ?? "");
+  const resignStates = ["AMENDING", "AMENDED", "SUPPLEMENTING", "SUPPLEMENTED"];
+  const pendingResign =
+    resignStates.includes(reportState) ||
+    (signature != null && signature.status !== "valid");
+  const sigLabel = pendingResign
+    ? t("reportIntegrity.sig.pendingResign")
+    : !signature
+      ? t("reportIntegrity.sig.unsigned")
+      : signature.status === "valid"
+        ? t("reportIntegrity.sig.signed")
+        : signature.status === "superseded"
+          ? t("reportIntegrity.sig.superseded")
+          : signature.status === "revoked"
+            ? t("reportIntegrity.sig.revoked")
+            : signature.status;
+  const sigColor = pendingResign
+    ? "orange"
+    : !signature
+      ? "default"
+      : signature.status === "valid"
+        ? "green"
+        : "red";
+  const cosignPending = reportState === "CO_SIGN_REVIEW";
+  const coSignerId = integrity?.coSignerId ?? "";
+  const coSignedAt = integrity?.coSignedAt ?? "";
+  const formatTime = (value?: string | null) =>
+    value ? String(value).replace("T", " ").slice(0, 19) : "--";
 
   return (
     <Card
@@ -332,6 +421,64 @@ const ReportFlowBar: React.FC<ReportFlowBarProps> = ({
         current={current}
         items={items}
         className="report-flow-steps"
+      />
+      {reportId && (
+        <div
+          data-testid="report-signature-status"
+          style={{
+            marginTop: 6,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 11,
+            color: "var(--text-secondary)",
+          }}
+        >
+          <ShieldCheck size={12} />
+          <span>{t("reportIntegrity.sig.title")}:</span>
+          <Tag color={sigColor} style={{ margin: 0 }}>
+            {sigLabel}
+          </Tag>
+          {signature && (
+            <span>
+              {t("reportIntegrity.sig.signer")}: {signature.signedById} ·{" "}
+              {t("reportIntegrity.sig.signedAt")}:{" "}
+              {formatTime(signature.signedAt)}
+            </span>
+          )}
+          <Tag
+            color={coSignerId ? "green" : cosignPending ? "orange" : "default"}
+            style={{ margin: 0 }}
+          >
+            {t("reportIntegrity.sig.cosign")}:{" "}
+            {coSignerId
+              ? t("reportIntegrity.sig.cosignDone")
+              : cosignPending
+                ? t("reportIntegrity.sig.cosignPending")
+                : t("reportIntegrity.sig.cosignNone")}
+          </Tag>
+          {coSignerId && (
+            <span>
+              {t("reportIntegrity.sig.cosigner")}: {coSignerId}
+              {coSignedAt
+                ? ` · ${t("reportIntegrity.sig.cosignedAt")}: ${formatTime(coSignedAt)}`
+                : ""}
+            </span>
+          )}
+          {sigError && (
+            <span style={{ color: "var(--color-error-600)" }}>{sigError}</span>
+          )}
+        </div>
+      )}
+      <CosignApproveModal
+        open={cosignOpen}
+        reportId={reportId ?? null}
+        onCancel={() => setCosignOpen(false)}
+        onDone={(approved) => {
+          setSigTick((n) => n + 1);
+          onTransited?.(approved ? "REVIEWED" : "REJECTED");
+        }}
       />
     </Card>
   );

@@ -83,6 +83,7 @@ import { ShortcutHelpModal } from "@components/common/ShortcutHelpModal";
 import { displayStatus, toEnState } from "@components/report/statusMeta";
 // [v3.0.6.11-103 Wave 12] 报告流程状态条 (7 态状态机 + 下一步一键流转)
 import ReportFlowBar from "@components/report/ReportFlowBar";
+import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
 import { t } from "@i18n/appI18n";
 import {
   Layout,
@@ -1781,6 +1782,11 @@ export default function ReportWritePage() {
   const [saving, setSaving] = useState(false);
   const [autoSaveTip, setAutoSaveTip] = useState(t("w9a.reportWrite.savedTip"));
   const [conflicts, setConflicts] = useState<any[]>([]);
+  // [v3.0.6.19-4b] 后端必填字段校验错误 (字段列表), 提交/签发前展示
+  const [fieldErrors, setFieldErrors] = useState<
+    Array<{ field: string; label: string; message: string }>
+  >([]);
+  const [fieldErrorOpen, setFieldErrorOpen] = useState(false);
   const [diffTarget, setDiffTarget] = useState<{
     oldText: string;
     label: string;
@@ -2720,9 +2726,47 @@ export default function ReportWritePage() {
     return () => clearInterval(timer);
   }, [reportId, context.document.plainText, context.document.html, doSave]);
 
+  // [v3.0.6.19-4b] 提交/签发前调用后端字段规范校验, 错误以字段列表展示 (不只 toast)
+  const runFieldValidation = useCallback(async (): Promise<boolean> => {
+    if (!reportId) return true;
+    const fields = (context.fields ?? {}) as Record<string, unknown>;
+    const values: Record<string, unknown> = {
+      ...fields,
+      findings: fields.findings ?? context.document.plainText ?? "",
+      conclusion: fields.conclusion ?? context.document.plainText ?? "",
+      impression: fields.impression ?? "",
+    };
+    const res = await reportApi.validateFields(reportId, values);
+    if (!res.success) {
+      message.error(
+        describeReportError(res.error?.message) ||
+          t("reportIntegrity.fields.validateFailed"),
+      );
+      return false;
+    }
+    const errors = res.data?.errors ?? [];
+    if (errors.length > 0) {
+      setFieldErrors(
+        errors.map((e) => ({
+          field: e.field,
+          label: e.label,
+          message: e.message,
+        })),
+      );
+      setFieldErrorOpen(true);
+      return false;
+    }
+    setFieldErrors([]);
+    return true;
+  }, [reportId, context.fields, context.document.plainText]);
+
   const handleSubmit = useCallback(async () => {
     setSubmitting(true);
     try {
+      if (!(await runFieldValidation())) {
+        setFieldErrorOpen(false);
+        return;
+      }
       const r = await import("@services/writing/writingService").then((m) =>
         m.submitReport(reportId ?? "", {
           finalScore: preScore.score,
@@ -2739,12 +2783,14 @@ export default function ReportWritePage() {
       } else {
         message.error(t("reportWrite.submitFailedState"));
       }
-    } catch {
-      message.error(t("reportWrite.submitFailedNetwork"));
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ?? t("reportWrite.submitFailedNetwork"),
+      );
     } finally {
       setSubmitting(false);
     }
-  }, [reportId, preScore, context, navigate]);
+  }, [reportId, preScore, context, navigate, runFieldValidation]);
 
   // [v3.0.6.11-95 Wave2A P0] 状态机统一走映射层: 兼容后端英文 (REJECTED/WRITING/INITIAL_REVIEW) + MSW 中文 (已驳回/书写中/初审中)
   const statusRaw = String(context.status ?? "").trim();
@@ -2764,18 +2810,24 @@ export default function ReportWritePage() {
   const handleSign = useCallback(async () => {
     if (!reportId) return;
     try {
+      if (!(await runFieldValidation())) return;
       const res = await reportApi.sign(reportId);
       if (res.success) {
         message.success(t("reportWrite.signed"));
         setContext((c: any) => ({ ...c, status: "SIGNED" }));
         setLockConflict(false);
       } else {
-        message.error(res.error?.message ?? t("reportWrite.signFailed"));
+        message.error(
+          describeReportError(res.error?.message) ||
+            t("reportWrite.signFailed"),
+        );
       }
-    } catch {
-      message.error(t("reportWrite.signFailedNetwork"));
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ?? t("reportWrite.signFailedNetwork"),
+      );
     }
-  }, [reportId]);
+  }, [reportId, runFieldValidation]);
 
   const handlePublish = useCallback(async () => {
     if (!reportId) return;
@@ -2786,10 +2838,15 @@ export default function ReportWritePage() {
         setContext((c: any) => ({ ...c, status: "PUBLISHED" }));
         setLockConflict(false);
       } else {
-        message.error(res.error?.message ?? t("reportWrite.publishFailed"));
+        message.error(
+          describeReportError(res.error?.message) ||
+            t("reportWrite.publishFailed"),
+        );
       }
-    } catch {
-      message.error(t("reportWrite.publishFailedNetwork"));
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ?? t("reportWrite.publishFailedNetwork"),
+      );
     }
   }, [reportId]);
 
@@ -4878,6 +4935,28 @@ export default function ReportWritePage() {
               </div>
             </div>
           </div>
+          {fieldErrors.length > 0 && (
+            <Alert
+              type="error"
+              showIcon
+              className="mb-2"
+              title={
+                <div>
+                  <div className="font-semibold">
+                    {t("reportIntegrity.fields.title")}
+                  </div>
+                  <div className="text-xs mt-1">
+                    {t("reportIntegrity.fields.fixHint")}
+                  </div>
+                  {fieldErrors.map((e) => (
+                    <div key={e.field} className="text-xs mt-1">
+                      • {e.label || e.field}: {e.message}
+                    </div>
+                  ))}
+                </div>
+              }
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <ActionButton action="cancel" onClick={() => setShowSubmit(false)}>
               {t("reportWrite.cancel")}
@@ -4891,6 +4970,35 @@ export default function ReportWritePage() {
               {t("reportWrite.confirmSubmit")}
             </ActionButton>
           </div>
+        </div>
+      </Modal>
+      {/* [v3.0.6.19-4b] 签发/提交前必填字段错误 (后端 validate-fields 字段列表) */}
+      <Modal
+        title={t("reportIntegrity.fields.title")}
+        open={fieldErrorOpen}
+        onCancel={() => setFieldErrorOpen(false)}
+        footer={
+          <ActionButton
+            action="cancel"
+            onClick={() => setFieldErrorOpen(false)}
+          >
+            {t("reportWrite.cancel")}
+          </ActionButton>
+        }
+        destroyOnHidden
+      >
+        <div className="text-xs mb-2">
+          {t("reportIntegrity.fields.fixHint")}
+        </div>
+        <div className="space-y-1">
+          {fieldErrors.map((e) => (
+            <Alert
+              key={e.field}
+              type="error"
+              showIcon
+              title={`${e.label || e.field}: ${e.message}`}
+            />
+          ))}
         </div>
       </Modal>
       {/* [v3.0.6.11-61] 环境式 AI 报告草稿: 输入弹窗 + 确认面板 */}

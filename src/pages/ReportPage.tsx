@@ -52,6 +52,7 @@ import {
 import ReportDiffModal, { type ReportDiffData } from "./report/ReportDiffModal"; // [W2-3] 多版本并排对比
 import ReportAuditTrailDrawer from "./report/ReportAuditTrailDrawer"; // [W2-C] 审计轨迹 Drawer
 import ReportCriticalModal from "./report/ReportCriticalModal"; // [W2-3] 危急值一键转入
+import { describeReportError } from "../components/report/v3/R3.REVIEW/reportErrorText";
 // [v3.0.6.11-103 Wave 2A] 报告统计报表 (overview/by-doctor/daily-trend)
 import ReportStatsModal from "./report/ReportStatsModal";
 import {
@@ -684,37 +685,32 @@ export default function ReportPage() {
     }
   };
 
-  // [W2-3] 补发: transition → PUBLISHED 重新发布
+  // [W2-3] 补发: 后端 transition → PUBLISHED; 已发布报告后端拒绝 (无 PUBLISHED→PUBLISHED 自环)
+  // [v3.0.6.19-4b] 不再本地伪造 publishedTime/publishedBy; 成功后从后端刷新
   const handleRepublish = async (r: RadiologyReport) => {
+    if (toEnState(r.status) === "PUBLISHED") {
+      showToast(t("reportIntegrity.publish.alreadyPublished"), "error");
+      return;
+    }
     try {
       const res = await reportApi.publish(r.id);
       if (res.success) {
-        setAllReports((prev) =>
-          prev.map((x) =>
-            x.id === r.id
-              ? {
-                  ...x,
-                  status: "已发布",
-                  publishedTime: new Date().toISOString(),
-                  publishedBy: user?.name ?? t("w9c.reportPage.currentUser"),
-                }
-              : x,
-          ),
-        );
-        showToast(
-          t("w9c.reportPage.republishSuccess", { id: r.reportId }),
-          "success",
-        );
+        showToast(t("reportIntegrity.publish.success"), "success");
+        setReloadTick((n) => n + 1);
       } else {
+        const msg = res.error?.message ?? "";
         showToast(
-          t("w9c.reportPage.republishFailed", {
-            msg: res.error?.message ?? t("w9c.reportPage.unknownError"),
-          }),
+          /PUBLISHED|INVALID_TRANSITION/i.test(msg)
+            ? t("reportIntegrity.publish.alreadyPublished")
+            : t("reportIntegrity.publish.failed") + `: ${msg}`,
           "error",
         );
       }
-    } catch {
-      showToast(t("reportPage.republishNetError"), "error");
+    } catch (err) {
+      showToast(
+        (err as Error)?.message ?? t("reportPage.republishNetError"),
+        "error",
+      );
     }
   };
 
@@ -768,22 +764,13 @@ export default function ReportPage() {
         reportId: r.id,
       });
       if (res.success) {
-        setAllReports((prev) =>
-          prev.map((x) =>
-            x.id === r.id
-              ? {
-                  ...x,
-                  criticalFinding: true,
-                  criticalFindingDetails: description,
-                }
-              : x,
-          ),
-        );
+        // [v3.0.6.19-4b] isCritical 由后端从危急值关联派生; 前端只刷新, 不本地伪造
         setCriticalModal({ report: null, submitting: false });
         showToast(
           t("w9c.reportPage.criticalTransferred", { id: r.reportId }),
           "success",
         );
+        setReloadTick((n) => n + 1);
         navigate("/critical-value");
       } else {
         setCriticalModal((m) => ({ ...m, submitting: false }));
@@ -1110,9 +1097,19 @@ export default function ReportPage() {
             suggestion,
             0,
           );
+        const storeError = useReportStore.getState().error;
+        if (storeError) {
+          message.error(describeReportError(storeError));
+          return;
+        }
         setMfaReportId(reportId);
       } else {
         await useReportStore.getState().reject(reportId, suggestion || "");
+        const storeError = useReportStore.getState().error;
+        if (storeError) {
+          message.error(describeReportError(storeError));
+          return;
+        }
         setReviewReport(null);
         setReviewResultModal({
           show: true,
@@ -1120,6 +1117,7 @@ export default function ReportPage() {
           result: "已退回",
           suggestion: suggestion || "(无)",
         });
+        setReloadTick((n) => n + 1);
       }
     } catch {
       message.error(t("reportPage.reviewSubmitNetError"));
@@ -1132,6 +1130,11 @@ export default function ReportPage() {
     if (!reportId) return;
     try {
       await useReportStore.getState().sign(reportId);
+      const storeError = useReportStore.getState().error;
+      if (storeError) {
+        message.error(describeReportError(storeError));
+        return;
+      }
       setReviewReport(null);
       setReviewResultModal({
         show: true,
@@ -1139,9 +1142,10 @@ export default function ReportPage() {
         result: "已审核",
         suggestion: "(MFA已验证)",
       });
-    } catch {
+      setReloadTick((n) => n + 1);
+    } catch (err) {
       setReviewReport(null);
-      message.error(t("reportPage.mfaSignNetError"));
+      message.error((err as Error)?.message ?? t("reportPage.mfaSignNetError"));
     }
   };
 
@@ -1705,27 +1709,16 @@ export default function ReportPage() {
             let failed = 0;
             for (const id of selectedIds) {
               try {
-                await useReportStore.getState().publish(id, 85);
-                done++;
+                const res = await reportApi.publish(id, 85);
+                if (res.success) done++;
+                else failed++;
               } catch {
                 failed++;
               }
             }
-            setAllReports((prev) =>
-              prev.map((r) =>
-                selectedIds.has(r.id) &&
-                ["SUBMITTED", "INITIAL_REVIEW"].includes(toEnState(r.status))
-                  ? {
-                      ...r,
-                      status: "已发布",
-                      publishedTime: new Date().toISOString(),
-                      publishedBy: t("w9c.reportPage.currentUser"),
-                    }
-                  : r,
-              ),
-            );
             setSelectedIds(new Set());
             setBulkActionModal((b) => ({ ...b, show: false, loading: false }));
+            setReloadTick((n) => n + 1);
             showToast(
               t("w9c.reportPage.bulkPublishComplete", {
                 done,
@@ -1819,6 +1812,7 @@ export default function ReportPage() {
             return;
           } else if (action === "review") {
             // [v3.0.6.11-96 Wave3B P1] 批量审核: 单次 POST /reports/batch-transition → REVIEWED (逐条校验, 失败计数保留)
+            // [v3.0.6.19-4b] 排除 CO_SIGN_REVIEW: 双签必须走 /cosign 端点写入 coSignerId/coSignedAt
             const ids = Array.from(selectedIds).filter((id) => {
               const r = allReports.find((x) => x.id === id);
               return (
@@ -1827,7 +1821,6 @@ export default function ReportPage() {
                   "SUBMITTED",
                   "INITIAL_REVIEW",
                   "FINAL_REVIEW",
-                  "CO_SIGN_REVIEW",
                   "RECTIFYING",
                   "ESCALATED",
                 ].includes(toEnState(r.status))

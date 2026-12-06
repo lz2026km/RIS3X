@@ -172,15 +172,29 @@ export default function ReportRevisionsPage() {
     ),
   );
   const [reportMeta, setReportMeta] = useState<
-    Record<string, { patientName: string; modality: string; bodyPart: string }>
+    Record<
+      string,
+      {
+        patientName: string;
+        patientId?: string;
+        modality: string;
+        bodyPart: string;
+      }
+    >
   >(() => {
     const m: Record<
       string,
-      { patientName: string; modality: string; bodyPart: string }
+      {
+        patientName: string;
+        patientId?: string;
+        modality: string;
+        bodyPart: string;
+      }
     > = {};
     for (const r of extendedReportMock) {
       m[r.id] = {
         patientName: r.patientName,
+        patientId: r.patientId,
         modality: r.modality,
         bodyPart: r.bodyPart,
       };
@@ -218,12 +232,18 @@ export default function ReportRevisionsPage() {
       }
       const meta: Record<
         string,
-        { patientName: string; modality: string; bodyPart: string }
+        {
+          patientName: string;
+          patientId?: string;
+          modality: string;
+          bodyPart: string;
+        }
       > = {};
       for (const r of reports) {
         const rr = (r ?? {}) as Record<string, any>;
         meta[String(rr.id)] = {
           patientName: String(rr.patientName ?? rr.reportId ?? rr.id),
+          patientId: rr.patientId ? String(rr.patientId) : undefined,
           modality: String(rr.modality ?? ""),
           bodyPart: String(rr.bodyPart ?? ""),
         };
@@ -274,6 +294,8 @@ export default function ReportRevisionsPage() {
           const isNewest = i === effectiveEvents.length - 1;
           const fallback = isNewest ? newV : isLastTwo ? oldV : {};
           const snapshot = contents.find((c) => c.versionNumber === i + 1);
+          // [v3.0.6.19-4b] 版本号取后端真实 versionNumber, 不再用数组下标拼 v1.i
+          const versionNumber = snapshot?.versionNumber ?? i + 1;
           const content = snapshot
             ? {
                 findings: snapshot.findings,
@@ -285,8 +307,8 @@ export default function ReportRevisionsPage() {
           return {
             id: snapshot?.id ?? `rev-${id}-${i}`,
             reportId: id,
-            versionNumber: i + 1,
-            versionLabel: `v1.${i}`,
+            versionNumber,
+            versionLabel: `v${versionNumber}`,
             authorId: String(snapshot?.actorId ?? ev.actor ?? "unknown"),
             authorName: String(
               snapshot?.actorId ?? ev.actor ?? t("reportRev.unknownUser"),
@@ -413,13 +435,19 @@ export default function ReportRevisionsPage() {
     [revContents, selectedReportId],
   );
 
-  // [v3.0.6.11-98 Wave3B P1] 通知患者: notificationsApi.create 真实发送 (失败回退提示)
+  // [v3.0.6.11-98 Wave3B P1] 通知患者: notificationsApi.create 真实发送
+  // [v3.0.6.19-4b] 目标改用真实 patientId (不再合成 `patient-${reportId}`); 失败不本地标记成功
   const handleNotifyPatient = async () => {
     if (!rightRev || !report) return;
+    const patientId = reportMeta[selectedReportId]?.patientId;
+    if (!patientId) {
+      message.error(t("reportIntegrity.revision.noPatient"));
+      return;
+    }
     setNotifyLoading(true);
     try {
       const res = await notificationsApi.create({
-        userId: `patient-${selectedReportId}`,
+        userId: patientId,
         type: "REPORT",
         severity: "INFO",
         title: t("w9c.reportRev.notifyTitle"),
@@ -431,25 +459,22 @@ export default function ReportRevisionsPage() {
         }),
         targetId: selectedReportId,
       });
-      setAllRevisions((prev) =>
-        prev.map((r) =>
-          r.id === rightRev.id ? { ...r, patientNotified: true } : r,
-        ),
-      );
       if (res.success) {
-        message.success(
-          t("w9c.reportRev.notifySentTo", { name: report.patientName }),
+        setAllRevisions((prev) =>
+          prev.map((r) =>
+            r.id === rightRev.id ? { ...r, patientNotified: true } : r,
+          ),
         );
+        message.success(t("reportIntegrity.revision.notifySuccess"));
       } else {
-        message.warning(t("reportRev.notifyUnavailable"));
+        message.error(
+          res.error?.message ?? t("reportIntegrity.revision.notifyFailed"),
+        );
       }
-    } catch {
-      setAllRevisions((prev) =>
-        prev.map((r) =>
-          r.id === rightRev.id ? { ...r, patientNotified: true } : r,
-        ),
+    } catch (err) {
+      message.error(
+        (err as Error)?.message ?? t("reportIntegrity.revision.notifyFailed"),
       );
-      message.warning(t("reportRev.notifyUnavailable"));
     } finally {
       setNotifyLoading(false);
     }
@@ -534,7 +559,7 @@ export default function ReportRevisionsPage() {
         id: `rev-add-${Date.now()}`,
         reportId: selectedReportId,
         versionNumber: (latest?.versionNumber ?? 0) + 1,
-        versionLabel: `v1.${(latest?.versionNumber ?? 0) + 1}`,
+        versionLabel: `v${(latest?.versionNumber ?? 0) + 1}`,
         authorId: user?.id ?? "unknown",
         authorName: (user as any)?.name ?? t("reportRev.currentUser"),
         authorTitle: "—",

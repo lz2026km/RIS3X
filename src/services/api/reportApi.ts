@@ -1,9 +1,22 @@
 import { api, invalidateApiCache, invalidateApiCacheByPrefix } from "./client";
-import type { ReportQueryParams } from "./types";
+import type { ApiResponse, ReportQueryParams } from "./types";
 import type { ReportDto } from "../../types/dto";
 import { getCurrentUser } from "../../utils/auth";
 
 export type { ReportDto };
+
+// [v3.0.6.19-4b] migration 37 完整性字段: 后端 DTO 未暴露的可选字段一律容错读取
+export interface ReportIntegrityFields {
+  coSignedAt?: string | null;
+  coSignerName?: string | null;
+  signedById?: string | null;
+  signedByName?: string | null;
+  publishedAt?: string | null;
+  isCritical?: boolean;
+  version?: number;
+}
+
+export type ReportIntegrityDto = ReportDto & ReportIntegrityFields;
 
 type ReportState =
   | "PENDING_ASSIGNMENT"
@@ -30,7 +43,7 @@ type ReportState =
 
 // [W1-C 去重] GET /reports/:id 单一实现 (getById 与内部流转校验共用)
 function fetchReportById(id: string) {
-  return api.get<ReportDto>(`/reports/${id}`);
+  return api.get<ReportIntegrityDto>(`/reports/${id}`);
 }
 
 async function transition(id: string, to: ReportState, reason?: string) {
@@ -304,8 +317,36 @@ export const reportApi = {
     }
   },
 
-  // [v3.0.6.11-92 Wave1B P0] 双签通过 → REVIEWED (分步链 CO_SIGN_REVIEW → REVIEWED)
-  completeCosignReview: (id: string) => transitionIfChanged(id, "REVIEWED"),
+  // [v3.0.6.11-92 Wave1B P0] 双签通过 → 真实 /cosign 端点 (写 coSignerId/coSignedAt) → 返回刷新后的报告
+  // [v3.0.6.19-4b] 不再用 transition 直接 CO_SIGN_REVIEW → REVIEWED 绕过第二签名。
+  completeCosignReview: async (id: string): Promise<ApiResponse<ReportDto>> => {
+    const self = getCurrentUser();
+    if (!self?.id) {
+      return {
+        success: false,
+        data: null as unknown as ReportDto,
+        error: {
+          code: "COSIGN_IDENTITY_MISMATCH",
+          message: "COSIGN_IDENTITY_MISMATCH",
+        },
+      };
+    }
+    const res = await api.post<unknown>(
+      `/cosign/pending/${encodeURIComponent(id)}/approve`,
+      {},
+    );
+    await invalidateApiCache(`/reports/${id}`);
+    await invalidateApiCacheByPrefix("/reports");
+    await invalidateApiCacheByPrefix("/cosign");
+    if (!res.success) {
+      return {
+        success: false,
+        data: null as unknown as ReportDto,
+        error: res.error,
+      };
+    }
+    return fetchReportById(id) as Promise<ApiResponse<ReportDto>>;
+  },
 
   // [v3.0.6.11-92 Wave1B P0] 报告特殊态入口: 补充/整改/跨院区重分配/升级
   supplement: (id: string, note?: string) =>
@@ -368,18 +409,9 @@ export const reportApi = {
     ),
 
   // [G005 contract] 发布携带 qualityScore (后端 transition 接收并落库 Report.qualityScore)
+  // [v3.0.6.19-4b] 后端已删除 PUBLISHED → PUBLISHED 自环: 不再本地短路"已发布=成功",
+  //   由后端返回 400/409, 调用方展示「已发布报告请走修订流程」。
   publish: async (id: string, qualityScore?: number) => {
-    // [W6] 已发布时跳过 (避免 PUBLISHED → PUBLISHED 无意义重复调用)
-    try {
-      const cur = await fetchReportById(id);
-      if (reportStateOf(cur.data) === "PUBLISHED") {
-        return { success: true, data: cur.data } as Awaited<
-          ReturnType<typeof transition>
-        >;
-      }
-    } catch {
-      // 读取失败照常发布
-    }
     const user = getCurrentUser();
     const body: Record<string, unknown> = {
       to: "PUBLISHED",
@@ -412,8 +444,49 @@ export const reportApi = {
   },
 
   // [v3.0.6.8-45] PR1: 双签 + 版本对比 + 审计轨迹
-  cosign: async (id: string, _cosignerId: string) => {
-    const res = await transitionIfChanged(id, "CO_SIGN_REVIEW");
+  // [v3.0.6.19-4b] 双签走真实后端 /cosign/pending/:id/approve (写 coSignerId/coSignedAt),
+  //   不再只做 CO_SIGN_REVIEW 状态流转。签名人由后端从 JWT 推导, 前端所选医师必须与登录身份一致。
+  cosign: async (
+    id: string,
+    cosignerId: string,
+    comment?: string,
+  ): Promise<ApiResponse<ReportDto>> => {
+    const self = getCurrentUser();
+    if (!self?.id || self.id !== cosignerId) {
+      return {
+        success: false,
+        data: null as unknown as ReportDto,
+        error: {
+          code: "COSIGN_IDENTITY_MISMATCH",
+          message: "COSIGN_IDENTITY_MISMATCH",
+        },
+      };
+    }
+    const res = await api.post<unknown>(
+      `/cosign/pending/${encodeURIComponent(id)}/approve`,
+      comment?.trim() ? { comment: comment.trim() } : {},
+    );
+    await invalidateApiCache(`/reports/${id}`);
+    await invalidateApiCacheByPrefix("/reports");
+    await invalidateApiCacheByPrefix("/cosign");
+    if (!res.success) {
+      return {
+        success: false,
+        data: null as unknown as ReportDto,
+        error: res.error,
+      };
+    }
+    return fetchReportById(id) as Promise<ApiResponse<ReportDto>>;
+  },
+
+  rejectCosign: async (id: string, reason: string) => {
+    const res = await api.post<unknown>(
+      `/cosign/pending/${encodeURIComponent(id)}/reject`,
+      { reason },
+    );
+    await invalidateApiCache(`/reports/${id}`);
+    await invalidateApiCacheByPrefix("/reports");
+    await invalidateApiCacheByPrefix("/cosign");
     return res;
   },
 
