@@ -923,7 +923,7 @@ export default function PatientPage() {
     const withAllergy = patients.filter(
       (p) => p.allergyHistory && p.allergyHistory !== "无",
     ).length;
-    const todayNew = 3;
+    const todayNew = patientOverview.todayNew;
 
     const ageGroups = [
       { label: "0-18", value: 0, color: "var(--color-primary-500)" },
@@ -1018,7 +1018,7 @@ export default function PatientPage() {
       returnRate,
       examFrequency,
     };
-  }, [patients]);
+  }, [patients, patientOverview.todayNew]);
 
   // 表单验证
   const validateForm = (): boolean => {

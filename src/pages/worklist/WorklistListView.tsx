@@ -542,6 +542,7 @@ export function ListView({
         dataIndex: "examItemName",
         key: "examItemName",
         width: 190,
+        className: "dt-wrap",
         searchable: true,
         sorter: (a, b) => a.examItemName.localeCompare(b.examItemName, "zh-CN"),
         render: (value, exam) => (
