@@ -202,7 +202,7 @@ export default function TimeoutVerifyModal({
       case "consent":
         return t(`w6Workflow.timeout.consent_${data.consent.status}`);
       case "protocol":
-        return data.exam.bodyPart ?? "--";
+        return data.exam.bodyPart ?? t("w6Workflow.timeout.notCollected");
       case "implant":
         return (
           data.patient.implantHistory ?? t("w6Workflow.timeout.implantNone")

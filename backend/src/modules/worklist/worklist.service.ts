@@ -124,7 +124,8 @@ export interface TimeoutChecklistResponse {
 }
 
 export interface TimeoutVerifyDto {
-  verifiedBy: string;
+  /** 兼容旧调用方; 服务端核对人一律取 JWT 身份, 忽略该字段 */
+  verifiedBy?: string;
   note?: string;
   checklist?: Partial<Record<TimeoutChecklistKey, boolean>>;
 }
@@ -1144,11 +1145,8 @@ export class WorklistService {
    * 任一不满足返回 400 TIMEOUT_BLOCKED (blockedKeys + 每项原因); 全部通过才置 timeoutVerified=true。
    */
   async verifyTimeout(id: string, dto: TimeoutVerifyDto, actorId?: string) {
-    // [v3.0.6.20-5C] 核对人以 JWT 身份为准, 客户端 verifiedBy 仅作旧调用方兼容
-    const verifiedBy = actorId?.trim() || dto?.verifiedBy?.trim() || "";
-    if (!verifiedBy) {
-      throw new BadRequestException("verifiedBy 核对人不能为空");
-    }
+    // [v3.0.6.20-5C] 核对人以 JWT 身份为准, 忽略客户端 verifiedBy; req 不可用时回退 unknown
+    const verifiedBy = actorId?.trim() || "unknown";
     const ctx = await this.loadTimeoutContext(id);
     if (ctx.fromDb && !ctx.exam)
       throw new NotFoundException(`Exam ${id} not found`);

@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { WorklistService, TIMEOUT_CHECKLIST_KEYS } from "./worklist.service";
+import { TimeoutVerifyBodySchema } from "./worklist.controller";
 
 const makePrisma = (overrides: Record<string, unknown> = {}) => {
   const prisma: Record<string, unknown> = {
@@ -1574,8 +1575,118 @@ describe("WorklistService", () => {
         },
       });
       const service = new WorklistService(prisma);
+      const res = await service.verifyTimeout(
+        "E1",
+        {
+          verifiedBy: "伪造核对人",
+          checklist: {
+            identity: true,
+            bodyPart: true,
+            allergy: true,
+            pregnancy: true,
+            isolation: true,
+          },
+        },
+        "tech-jwt-1",
+      );
+      expect(res.timeoutVerified).toBe(true);
+      expect(res.timeoutVerifiedBy).toBe("tech-jwt-1");
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            timeoutVerified: true,
+            timeoutVerifiedBy: "tech-jwt-1",
+          }),
+        }),
+      );
+      const started = await service.start("E1");
+      expect(started.state).toBe("IN_PROGRESS");
+    });
+
+    it("只发 {checklist}: verifiedBy 可选, 核对人取 JWT 身份", async () => {
+      const update = jest.fn().mockResolvedValue({ ...exam });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          update,
+        },
+      });
+      const service = new WorklistService(prisma);
+      const res = await service.verifyTimeout(
+        "E1",
+        {
+          checklist: {
+            identity: true,
+            bodyPart: true,
+            allergy: true,
+            pregnancy: true,
+            isolation: true,
+          },
+        },
+        "tech-jwt-2",
+      );
+      expect(res.timeoutVerifiedBy).toBe("tech-jwt-2");
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ timeoutVerifiedBy: "tech-jwt-2" }),
+        }),
+      );
+    });
+
+    it("客户端 verifiedBy 被忽略, 即使传空串也不影响 JWT 核对人", async () => {
+      const update = jest.fn().mockResolvedValue({ ...exam });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          update,
+        },
+      });
+      const service = new WorklistService(prisma);
+      const res = await service.verifyTimeout(
+        "E1",
+        {
+          verifiedBy: "",
+          checklist: {
+            identity: true,
+            bodyPart: true,
+            allergy: true,
+            pregnancy: true,
+            isolation: true,
+          },
+        },
+        "tech-jwt-3",
+      );
+      expect(res.timeoutVerifiedBy).toBe("tech-jwt-3");
+      expect(res.checklist).toEqual(
+        expect.objectContaining({ verifiedBy: "tech-jwt-3" }),
+      );
+    });
+
+    it("req 不可用 (无 actorId) 时核对人回退 unknown", async () => {
+      const update = jest.fn().mockResolvedValue({ ...exam });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "ARRIVED", patient }),
+          update,
+        },
+      });
+      const service = new WorklistService(prisma);
       const res = await service.verifyTimeout("E1", {
-        verifiedBy: "王技师",
         checklist: {
           identity: true,
           bodyPart: true,
@@ -1584,18 +1695,7 @@ describe("WorklistService", () => {
           isolation: true,
         },
       });
-      expect(res.timeoutVerified).toBe(true);
-      expect(res.timeoutVerifiedBy).toBe("王技师");
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            timeoutVerified: true,
-            timeoutVerifiedBy: "王技师",
-          }),
-        }),
-      );
-      const started = await service.start("E1");
-      expect(started.state).toBe("IN_PROGRESS");
+      expect(res.timeoutVerifiedBy).toBe("unknown");
     });
 
     it("增强检查同意书未签: 勾选 consent 仍被 TIMEOUT_BLOCKED", async () => {
@@ -1759,6 +1859,37 @@ describe("WorklistService", () => {
           data: expect.objectContaining({ state: "IN_PROGRESS" }),
         }),
       );
+    });
+
+    // [v3.0.6.20-5C] 真实后端必现 400 回归: verifiedBy 由 JWT 决定, body 可省略
+    describe("TimeoutVerifyBodySchema", () => {
+      const allTrue = Object.fromEntries(
+        TIMEOUT_CHECKLIST_KEYS.map((key) => [key, true]),
+      );
+
+      it("只发 {checklist} (含 9 项) 可通过校验", () => {
+        const parsed = TimeoutVerifyBodySchema.safeParse({
+          checklist: allTrue,
+        });
+        expect(parsed.success).toBe(true);
+      });
+
+      it("兼容旧调用方: verifiedBy 仍可传入", () => {
+        expect(
+          TimeoutVerifyBodySchema.safeParse({
+            verifiedBy: "王技师",
+            checklist: allTrue,
+          }).success,
+        ).toBe(true);
+      });
+
+      it("拒绝非 boolean 的 checklist 值", () => {
+        expect(
+          TimeoutVerifyBodySchema.safeParse({
+            checklist: { identity: "yes" },
+          }).success,
+        ).toBe(false);
+      });
     });
   });
 

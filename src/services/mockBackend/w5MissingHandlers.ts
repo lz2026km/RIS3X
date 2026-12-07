@@ -855,6 +855,23 @@ const worklistHandlers = [
           { status: 404 },
         );
       const checklist = (body.checklist ?? {}) as Record<string, unknown>;
+      if (
+        body.checklist !== undefined &&
+        (typeof body.checklist !== "object" ||
+          body.checklist === null ||
+          Array.isArray(body.checklist))
+      ) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "checklist must be an object",
+            },
+          },
+          { status: 400 },
+        );
+      }
       const built = buildTimeoutChecklist(rec, id);
       const blockedKeys = built.items
         .filter(
@@ -878,11 +895,27 @@ const worklistHandlers = [
       }
       const by = timeoutActorName();
       const at = nowIso();
+      const checklistRecord = {
+        verifiedBy: by,
+        verifiedAt: at,
+        note: typeof body.note === "string" ? body.note : null,
+        responses: { ...checklist },
+        snapshot: {
+          patientId: built.patient.id,
+          patientName: built.patient.name,
+          identitySecondary: built.patient.identitySecondary,
+          bodyPart: built.exam.bodyPart,
+          allergyHistory: built.patient.allergyHistory,
+          pregnancyStatus: built.patient.pregnancyStatus,
+          isolationFlag: built.patient.isolationFlag,
+          consentStatus: built.consent.status,
+        },
+      };
       patchExamRecord(id, {
         timeoutVerified: true,
         timeoutVerifiedBy: by,
         timeoutVerifiedAt: at,
-        timeoutChecklist: checklist,
+        timeoutChecklist: checklistRecord,
       });
       return HttpResponse.json({
         success: true,
@@ -891,7 +924,7 @@ const worklistHandlers = [
         timeoutVerified: true,
         timeoutVerifiedBy: by,
         timeoutVerifiedAt: at,
-        checklist,
+        checklist: checklistRecord,
       });
     },
   ),

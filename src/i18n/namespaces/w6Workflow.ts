@@ -30,6 +30,7 @@ export default {
     "w6Workflow.timeout.egfr": "肾功能 (eGFR)",
     "w6Workflow.timeout.implantNone": "无已知金属植入物",
     "w6Workflow.timeout.egfrMissing": "eGFR 缺失, 需人工核查",
+    "w6Workflow.timeout.notCollected": "未采集",
     "w6Workflow.timeout.noAllergy": "无已知过敏史",
     "w6Workflow.timeout.preg_unknown": "未知",
     "w6Workflow.timeout.preg_negative": "阴性",
@@ -117,6 +118,7 @@ export default {
     "w6Workflow.timeout.implantNone": "No known metal implant",
     "w6Workflow.timeout.egfrMissing":
       "eGFR missing; manual verification required",
+    "w6Workflow.timeout.notCollected": "Not collected",
     "w6Workflow.timeout.noAllergy": "No known allergy",
     "w6Workflow.timeout.preg_unknown": "Unknown",
     "w6Workflow.timeout.preg_negative": "Negative",

@@ -285,6 +285,9 @@ const TIMEOUT_ITEM_LABEL: Record<TimeoutChecklistKey, string> = {
   pregnancy: "techWorkbench.timeoutPregnancy",
   isolation: "techWorkbench.timeoutIsolation",
   consent: "techWorkbench.timeoutConsent",
+  protocol: "w6Workflow.timeout.protocol",
+  implant: "w6Workflow.timeout.implant",
+  egfr: "w6Workflow.timeout.egfr",
 };
 
 export default function TechWorkbenchPage() {
@@ -534,6 +537,16 @@ export default function TechWorkbenchPage() {
             : t("techWorkbench.timeoutIsolationNo");
         case "consent":
           return t(`techWorkbench.timeoutConsent_${state.consent.status}`);
+        case "protocol":
+          return state.exam.bodyPart ?? t("w6Workflow.timeout.notCollected");
+        case "implant":
+          return (
+            state.patient.implantHistory ?? t("w6Workflow.timeout.implantNone")
+          );
+        case "egfr":
+          return state.patient.egfr === null || state.patient.egfr === undefined
+            ? t("w6Workflow.timeout.notCollected")
+            : `eGFR ${state.patient.egfr} mL/min/1.73m²`;
         default:
           return "--";
       }

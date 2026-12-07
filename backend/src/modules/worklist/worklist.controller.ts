@@ -135,9 +135,10 @@ const HandoverBodySchema = z.object({
   note: z.string().max(500).optional(),
 });
 
-// [v3.0.6.11-104 Wave 3A] 检查前核对 (Time-Out): 核对人 + 各项 boolean (必填项由服务端按患者情况判定)
-const TimeoutVerifyBodySchema = z.object({
-  verifiedBy: z.string().min(1).max(64),
+// [v3.0.6.11-104 Wave 3A] 检查前核对 (Time-Out): 各项 boolean (必填项由服务端按患者情况判定)
+// [v3.0.6.20-5C] verifiedBy 仅兼容旧调用方, 核对人一律取 JWT 身份
+export const TimeoutVerifyBodySchema = z.object({
+  verifiedBy: z.string().max(64).optional(),
   note: z.string().max(500).optional(),
   checklist: z
     .object({
@@ -391,7 +392,6 @@ export class WorklistController {
     return this.service.verifyTimeout(
       id,
       {
-        verifiedBy: body.verifiedBy,
         note: body.note,
         checklist: body.checklist,
       },

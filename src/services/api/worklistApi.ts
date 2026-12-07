@@ -270,7 +270,15 @@ function patchWorklist(id: string, fields: Record<string, unknown>) {
 
 // [v3.0.6.11-104 Wave 3A] 检查前核对 (Time-Out) DTO
 export type TimeoutChecklistKey =
-  "identity" | "bodyPart" | "allergy" | "pregnancy" | "isolation" | "consent";
+  | "identity"
+  | "bodyPart"
+  | "allergy"
+  | "pregnancy"
+  | "isolation"
+  | "consent"
+  | "protocol"
+  | "implant"
+  | "egfr";
 export interface TimeoutCheckItemDto {
   key: TimeoutChecklistKey;
   required: boolean;
