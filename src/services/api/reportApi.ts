@@ -46,11 +46,18 @@ function fetchReportById(id: string) {
   return api.get<ReportIntegrityDto>(`/reports/${id}`);
 }
 
-async function transition(id: string, to: ReportState, reason?: string) {
+async function transition(
+  id: string,
+  to: ReportState,
+  reason?: string,
+  qualityScore?: number,
+) {
   const user = getCurrentUser();
   const actorId = user?.id ?? "unknown";
   const body: Record<string, unknown> = { to, actorId };
   if (reason) body.reason = reason;
+  // [阶段 4C] 审核意见/评分落库: 后端 transition schema 支持 reason + qualityScore
+  if (qualityScore !== undefined) body.qualityScore = qualityScore;
   const res = await api.post<ReportDto>(`/reports/${id}/transition`, body);
   await invalidateApiCache(`/reports/${id}`);
   await invalidateApiCacheByPrefix("/reports");
@@ -90,6 +97,7 @@ async function transitionIfChanged(
   id: string,
   to: ReportState,
   reason?: string,
+  qualityScore?: number,
 ) {
   try {
     const cur = await fetchReportById(id);
@@ -101,7 +109,7 @@ async function transitionIfChanged(
   } catch {
     // 读取失败时照常尝试流转, 由后端返回准确错误
   }
-  return transition(id, to, reason);
+  return transition(id, to, reason, qualityScore);
 }
 
 // [G005 P1] 列表双形状: MSW 裸数组 / 后端 { items, total }
@@ -297,23 +305,31 @@ export const reportApi = {
       needsCosign?: boolean;
     },
   ) => {
+    // [阶段 4C] 审核意见/评分随流转落库 (后端 transition 支持 reason + qualityScore)
+    const reason = data?.suggestion?.trim() || undefined;
+    const score = data?.score;
     if (data?.type === "initial")
-      return transitionIfChanged(id, "FINAL_REVIEW");
+      return transitionIfChanged(id, "FINAL_REVIEW", reason, score);
     if (data?.type === "final")
       return transitionIfChanged(
         id,
         data.needsCosign ? "CO_SIGN_REVIEW" : "REVIEWED",
+        reason,
+        score,
       );
     try {
       const cur = await fetchReportById(id);
       const state = cur.data?.state as ReportState | undefined;
-      if (state === "INITIAL_REVIEW") return transition(id, "FINAL_REVIEW");
-      if (state === "FINAL_REVIEW") return transition(id, "CO_SIGN_REVIEW");
-      if (state === "CO_SIGN_REVIEW") return transition(id, "REVIEWED");
+      if (state === "INITIAL_REVIEW")
+        return transition(id, "FINAL_REVIEW", reason, score);
+      if (state === "FINAL_REVIEW")
+        return transition(id, "CO_SIGN_REVIEW", reason, score);
+      if (state === "CO_SIGN_REVIEW")
+        return transition(id, "REVIEWED", reason, score);
       // [W6] 已在 REVIEWED (或未知态) 时跳过自环
-      return transitionIfChanged(id, "REVIEWED");
+      return transitionIfChanged(id, "REVIEWED", reason, score);
     } catch {
-      return transitionIfChanged(id, "REVIEWED");
+      return transitionIfChanged(id, "REVIEWED", reason, score);
     }
   },
 

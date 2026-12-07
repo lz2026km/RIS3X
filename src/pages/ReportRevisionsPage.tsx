@@ -480,41 +480,46 @@ export default function ReportRevisionsPage() {
     }
   };
 
-  // [v3.0.6.11-98 Wave3B P1] 撤回报告: reportApi.remove → 后端置 WITHDRAWN (DELETE /reports/:id, -88 状态链支持)
+  // [阶段 4C] 撤回改走召回流程: reportApi.recall (HL7 ORU(C) + 通知) + 原因; 召回后提供更正/再签发入口
+  const [recallOpen, setRecallOpen] = useState(false);
+  const [recallReason, setRecallReason] = useState("");
   const handleWithdrawReport = () => {
     if (!report) return;
-    Modal.confirm({
-      title: t("reportRev.withdrawTitle"),
-      content: t("w9c.reportRev.withdrawConfirm", {
-        reportId: selectedReportId,
-      }),
-      okText: t("reportRev.withdrawOk"),
-      okButtonProps: { danger: true },
-      cancelText: t("reportRev.cancel"),
-      onOk: async () => {
-        setWithdrawing(true);
-        try {
-          const res = await reportApi.remove(
-            selectedReportId,
-            t("w9c.reportRev.withdrawReason"),
-          );
-          if (res.success) {
-            message.success(
-              t("w9c.reportRev.withdrawSuccess", {
-                reportId: selectedReportId,
-              }),
-            );
-            await loadRevisions();
-          } else {
-            message.error(res.error?.message ?? t("reportRev.withdrawFail"));
-          }
-        } catch {
-          message.error(t("reportRev.withdrawFailRetry"));
-        } finally {
-          setWithdrawing(false);
-        }
-      },
-    });
+    setRecallReason("");
+    setRecallOpen(true);
+  };
+  const handleConfirmRecall = async () => {
+    if (!recallReason.trim()) {
+      message.warning(t("reportRev.recallReasonRequired"));
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      const res = await reportApi.recall(selectedReportId, recallReason.trim());
+      if (res.success) {
+        message.success(
+          t("w8Report.recall.success", { name: selectedReportId }),
+        );
+        setRecallOpen(false);
+        await loadRevisions();
+        Modal.confirm({
+          title: t("reportRev.recallDoneTitle"),
+          content: t("reportRev.recallDoneContent"),
+          okText: t("reportRev.goCorrect"),
+          cancelText: t("reportRev.later"),
+          onOk: () =>
+            navigate(
+              `/reports/v3-write?reportId=${encodeURIComponent(selectedReportId)}`,
+            ),
+        });
+      } else {
+        message.error(res.error?.message ?? t("w8Report.recall.failed"));
+      }
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("reportRev.withdrawFailRetry"));
+    } finally {
+      setWithdrawing(false);
+    }
   };
 
   // [G005 W8-Report] 数据签名验签
@@ -660,6 +665,43 @@ export default function ReportRevisionsPage() {
           </div>
         );
       },
+    },
+    {
+      title: t("w8Report.col.actions"),
+      key: "rowActions",
+      width: 150,
+      render: (_: unknown, row) => (
+        <div style={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+          <Button
+            size="small"
+            type="link"
+            icon={<Eye size={11} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              const revs = revisionsByReport[row.id] ?? [];
+              setSelectedReportId(row.id);
+              if (revs[0]) setLeftVersion(revs[0].versionNumber);
+              const last = revs[revs.length - 1];
+              if (last) setRightVersion(last.versionNumber);
+            }}
+          >
+            {t("reportRev.viewChain")}
+          </Button>
+          <Button
+            size="small"
+            type="link"
+            icon={<Edit2 size={11} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(
+                `/reports/v3-write?reportId=${encodeURIComponent(row.id)}`,
+              );
+            }}
+          >
+            {t("reportRev.correctResign")}
+          </Button>
+        </div>
+      ),
     },
   ];
 
@@ -853,7 +895,7 @@ export default function ReportRevisionsPage() {
                 {t("ui4Tables.bulk.exportSelected")}
               </Button>
             )}
-            showPagination={false}
+            pagination={{ pageSize: 8, showSizeChanger: false }}
             emptyText={t("reportRev.emptyRevisions")}
             onRow={(row) => ({
               onClick: () => {
@@ -1631,8 +1673,8 @@ export default function ReportRevisionsPage() {
                 >
                   <RotateCcw size={11} />{" "}
                   {withdrawing
-                    ? t("reportRev.withdrawing")
-                    : t("reportRev.withdrawReport")}
+                    ? t("reportRev.recalling")
+                    : t("reportRev.recallReport")}
                 </button>
               </div>
             </>
@@ -1848,6 +1890,34 @@ export default function ReportRevisionsPage() {
             )}
           </div>
         )}
+      </Modal>
+
+      {/* [阶段 4C] 报告召回: 原因必填 → reportApi.recall (HL7 ORU(C) + 通知), 不再用 DELETE 直接置 WITHDRAWN */}
+      <Modal
+        title={t("reportRev.recallTitle", { reportId: selectedReportId })}
+        open={recallOpen}
+        onCancel={() => setRecallOpen(false)}
+        onOk={() => void handleConfirmRecall()}
+        confirmLoading={withdrawing}
+        okText={t("reportRev.recallOk")}
+        okButtonProps={{ danger: true }}
+        cancelText={t("reportRev.cancel")}
+        width={480}
+      >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 10 }}
+          message={t("reportRev.recallIrreversible")}
+        />
+        <Input.TextArea
+          rows={3}
+          value={recallReason}
+          onChange={(e) => setRecallReason(e.target.value)}
+          placeholder={t("reportRev.recallReasonPlaceholder")}
+          maxLength={200}
+          showCount
+        />
       </Modal>
     </PageContainer>
   );

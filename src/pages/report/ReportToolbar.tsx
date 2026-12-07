@@ -16,6 +16,7 @@ import type { RadiologyReport } from "../../types";
 import { PRIMARY, GRAY, ACCENT, DANGER, SUCCESS, WHITE } from "./reportUtils";
 import { normalizeReportStatus } from "../../components/report/statusMeta";
 import { useNavigate } from "react-router-dom";
+import { t } from "../../i18n/appI18n";
 
 export interface ReportToolbarProps {
   viewMode: "list" | "kanban";
@@ -423,14 +424,8 @@ section{page-break-after:always;line-height:1.6}.rt-title{font-size:16px;font-we
               <ShieldCheck size={12} /> 批量审核
             </button>
             <button
-              onClick={() =>
-                setBulkActionModal({
-                  show: true,
-                  action: "sign",
-                  count: selectedIds.size,
-                  loading: false,
-                })
-              }
+              disabled
+              title={t("reportPage.batchSignDisabled")}
               style={{
                 padding: "5px 12px",
                 borderRadius: 6,
@@ -439,7 +434,8 @@ section{page-break-after:always;line-height:1.6}.rt-title{font-size:16px;font-we
                 color: "#0284c7",
                 fontSize: 12,
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor: "not-allowed",
+                opacity: 0.5,
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",

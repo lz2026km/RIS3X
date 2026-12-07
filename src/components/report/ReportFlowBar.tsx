@@ -25,6 +25,7 @@ import {
 import { api } from "@services/api/client";
 import { getCurrentUser } from "@utils/auth";
 import { toEnState } from "@components/report/statusMeta";
+import { REPORT_STATUS_MAP } from "@utils/statusMaps";
 import { t } from "@i18n/appI18n";
 import CosignApproveModal from "@components/report/v3/R3.REVIEW/CosignApproveModal";
 import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
@@ -105,6 +106,7 @@ export interface FlowActionResult {
 interface NextAction {
   labelKey: string;
   kind?: "cosign";
+  to?: string;
   run: (id: string) => Promise<FlowActionResult>;
 }
 
@@ -124,23 +126,27 @@ export function nextFlowAction(status?: string | null): NextAction | null {
     case "DRAFT":
       return {
         labelKey: "w12.reportFlow.actStartWriting",
+        to: "WRITING",
         run: (id) =>
           reportApi.startWriting(id, "报告流程条: 开始书写").then(toFlowResult),
       };
     case "WRITING":
       return {
         labelKey: "w12.reportFlow.actSubmit",
+        to: "SUBMITTED",
         run: (id) => reportApi.submitForReview(id).then(toFlowResult),
       };
     case "REJECTED":
       return {
         labelKey: "w12.reportFlow.actRework",
+        to: "WRITING",
         run: (id) =>
           reportApi.rework(id, "报告流程条: 退回重写").then(toFlowResult),
       };
     case "SUBMITTED":
       return {
         labelKey: "w12.reportFlow.actInitialReview",
+        to: "INITIAL_REVIEW",
         run: async (id) => {
           const res = await api.post(`/reports/${id}/transition`, {
             to: "INITIAL_REVIEW",
@@ -152,11 +158,13 @@ export function nextFlowAction(status?: string | null): NextAction | null {
     case "INITIAL_REVIEW":
       return {
         labelKey: "w12.reportFlow.actInitialReview",
+        to: "FINAL_REVIEW",
         run: (id) => reportApi.review(id).then(toFlowResult),
       };
     case "FINAL_REVIEW":
       return {
         labelKey: "w12.reportFlow.actFinalReview",
+        to: "REVIEWED",
         run: (id) => reportApi.review(id).then(toFlowResult),
       };
     case "CO_SIGN_REVIEW":
@@ -170,11 +178,13 @@ export function nextFlowAction(status?: string | null): NextAction | null {
     case "SIGNING":
       return {
         labelKey: "w12.reportFlow.actSign",
+        to: "SIGNED",
         run: (id) => reportApi.sign(id).then(toFlowResult),
       };
     case "SIGNED":
       return {
         labelKey: "w12.reportFlow.actPublish",
+        to: "PUBLISHED",
         run: (id) => reportApi.publish(id).then(toFlowResult),
       };
     // [v3.0.6.16-9] 出口态补全: 此前修订/补充/升级/整改**只有在进入侧**, 无出口 ->
@@ -182,38 +192,46 @@ export function nextFlowAction(status?: string | null): NextAction | null {
     case "AMENDING":
       return {
         labelKey: "w12.reportFlow.actFinishAmend",
+        to: "AMENDED",
         run: (id) => reportApi.transitionTo(id, "AMENDED").then(toFlowResult),
       };
     case "AMENDED":
       return {
         labelKey: "w12.reportFlow.actSign",
+        to: "SIGNED",
         run: (id) => reportApi.transitionTo(id, "SIGNED").then(toFlowResult),
       };
     case "SUPPLEMENTING":
       return {
         labelKey: "w12.reportFlow.actFinishSupplement",
+        to: "SUPPLEMENTED",
         run: (id) =>
           reportApi.transitionTo(id, "SUPPLEMENTED").then(toFlowResult),
       };
+    // [阶段 4C] 后端真值表 SUPPLEMENTED: [SIGNED, REJECTED, WITHDRAWN] → 补充后必须重新签署再发布
     case "SUPPLEMENTED":
       return {
-        labelKey: "w12.reportFlow.actPublish",
-        run: (id) => reportApi.transitionTo(id, "PUBLISHED").then(toFlowResult),
+        labelKey: "w12.reportFlow.actSign",
+        to: "SIGNED",
+        run: (id) => reportApi.transitionTo(id, "SIGNED").then(toFlowResult),
       };
     case "ESCALATED":
     case "RECTIFYING":
       return {
         labelKey: "w12.reportFlow.actReReview",
+        to: "REVIEWED",
         run: (id) => reportApi.transitionTo(id, "REVIEWED").then(toFlowResult),
       };
     case "REDISTRIBUTING":
       return {
         labelKey: "w12.reportFlow.actReassign",
+        to: "ASSIGNED",
         run: (id) => reportApi.transitionTo(id, "ASSIGNED").then(toFlowResult),
       };
     case "PUBLISHED":
       return {
         labelKey: "w12.reportFlow.actArchive",
+        to: "ARCHIVED",
         run: (id) => reportApi.archiveReport(id).then(toFlowResult),
       };
     default:
@@ -279,13 +297,18 @@ const ReportFlowBar: React.FC<ReportFlowBarProps> = ({
       const result = await action.run(reportId);
       const nextIdx = Math.min(current + 1, REPORT_FLOW_STEPS.length - 1);
       const nextStep = REPORT_FLOW_STEPS[nextIdx] ?? REPORT_FLOW_STEPS[0];
-      const toLabel = nextStep ? t(nextStep.labelKey) : statusEn;
+      const toLabel = action.to
+        ? (REPORT_STATUS_MAP[action.to as keyof typeof REPORT_STATUS_MAP] ??
+          action.to)
+        : nextStep
+          ? t(nextStep.labelKey)
+          : statusEn;
       if (result.ok) {
         message.success(
           t("w12.reportFlow.success", { from: statusEn, to: toLabel }),
         );
         setSigTick((n) => n + 1);
-        onTransited?.(statusEn);
+        onTransited?.(action.to ?? statusEn);
       } else {
         message.error(
           describeReportError(result.error) || t("w12.reportFlow.fail"),

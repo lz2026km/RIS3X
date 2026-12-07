@@ -12,10 +12,15 @@ import {
   sendMultiChannel,
   retryDeliveryTask,
   cancelDeliveryTask,
+  listChannels,
+  listDeliveryTasks,
+  getDeliveryQueue,
+  getDeliveryTask,
 } from "@services/distribution/distributionService";
 import type {
   DeliveryChannel,
   DeliveryChannelConfig,
+  DeliveryQueue,
   DeliveryTask,
   DeliveryStatus,
 } from "@/types/R3/R3.DIST";
@@ -39,8 +44,6 @@ import {
   Alert,
   List,
   Progress,
-  Input,
-  InputNumber,
 } from "antd";
 import { DataTable } from "../../../common";
 import {
@@ -131,7 +134,12 @@ export const MultiChannelSender: React.FC<Props> = ({
   const [showSendModal, setShowSendModal] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendProgress, setSendProgress] = useState(0);
+  const [sendStatuses, setSendStatuses] = useState<
+    Record<string, DeliveryStatus>
+  >({});
+  const [sendPollTimeout, setSendPollTimeout] = useState(false);
   const [tasks, setTasks] = useState<DeliveryTask[]>(DELIVERY_TASKS_MOCK);
+  const [queue, setQueue] = useState<DeliveryQueue>(DELIVERY_QUEUE_MOCK);
   const [filterChannel, setFilterChannel] = useState<DeliveryChannel | "all">(
     "all",
   );
@@ -144,18 +152,36 @@ export const MultiChannelSender: React.FC<Props> = ({
     "low" | "normal" | "high" | "urgent"
   >("normal");
 
-  const sendProgressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollCancelledRef = useRef(false);
   const hideModalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
-      if (sendProgressRef.current !== null)
-        clearInterval(sendProgressRef.current);
+      pollCancelledRef.current = true;
       if (hideModalTimerRef.current !== null)
         clearTimeout(hideModalTimerRef.current);
     },
     [],
   );
+
+  // [阶段 4C] 任务/队列/通道来自真实分发服务 (失败时服务层显式标记 demo 回退)
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [chRes, taskRes, queueRes] = await Promise.allSettled([
+        listChannels(),
+        listDeliveryTasks(reportId ? { reportId } : {}),
+        getDeliveryQueue(),
+      ]);
+      if (cancelled) return;
+      if (chRes.status === "fulfilled") setChannels(chRes.value);
+      if (taskRes.status === "fulfilled") setTasks(taskRes.value);
+      if (queueRes.status === "fulfilled") setQueue(queueRes.value);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [reportId]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
@@ -166,8 +192,6 @@ export const MultiChannelSender: React.FC<Props> = ({
       return true;
     });
   }, [tasks, filterChannel, filterStatus, reportId]);
-
-  const queue = DELIVERY_QUEUE_MOCK;
 
   const toggleChannel = (c: DeliveryChannel) => {
     setSelectedChannels((arr) =>
@@ -186,24 +210,10 @@ export const MultiChannelSender: React.FC<Props> = ({
     }
     setSending(true);
     setSendProgress(0);
+    setSendStatuses({});
+    setSendPollTimeout(false);
     setShowSendModal(true);
-
-    // 模拟进度
-    const stopProgress = () => {
-      if (sendProgressRef.current !== null) {
-        clearInterval(sendProgressRef.current);
-        sendProgressRef.current = null;
-      }
-    };
-    sendProgressRef.current = setInterval(() => {
-      setSendProgress((p) => {
-        if (p >= 100) {
-          stopProgress();
-          return 100;
-        }
-        return p + 12;
-      });
-    }, 200);
+    pollCancelledRef.current = false;
 
     try {
       const result = await sendMultiChannel({
@@ -214,7 +224,6 @@ export const MultiChannelSender: React.FC<Props> = ({
           .map((c) => recipients[c] ?? "")
           .filter(Boolean),
       });
-      stopProgress();
 
       if (result.sent === 0) {
         setShowSendModal(false);
@@ -226,7 +235,6 @@ export const MultiChannelSender: React.FC<Props> = ({
         return;
       }
 
-      setSendProgress(100);
       const newTasks: DeliveryTask[] = selectedChannels
         .map((c, i) => ({ channel: c, id: result.taskIds[i] }))
         .filter((x): x is { channel: DeliveryChannel; id: string } =>
@@ -243,13 +251,13 @@ export const MultiChannelSender: React.FC<Props> = ({
           subject: "报告通知",
           body: "报告已发布",
           attachments: [],
-          status: "sent",
+          status: "queued",
           priority,
           retryCount: 0,
           maxRetries: 3,
-          durationMs: 1500 + i * 200,
-          cost: 0.02,
-          traceId: `t-${Date.now()}`,
+          durationMs: 0,
+          cost: 0,
+          traceId: `t-${Date.now()}-${i}`,
           ackReceived: false,
           metadata: {},
         }));
@@ -264,14 +272,61 @@ export const MultiChannelSender: React.FC<Props> = ({
           }),
         );
       onSend?.(result.taskIds.filter(Boolean));
+
+      // [阶段 4C] 真实任务状态轮询 (GET /dist/tasks/:id), 进度 = 终态任务数/总任务数
+      const ids = result.taskIds.filter(Boolean);
+      const TERMINAL = new Set<DeliveryStatus>([
+        "sent",
+        "delivered",
+        "read",
+        "failed",
+        "cancelled",
+        "expired",
+      ]);
+      const deadline = Date.now() + 30000;
+      let done = 0;
+      while (
+        !pollCancelledRef.current &&
+        ids.length > 0 &&
+        Date.now() < deadline
+      ) {
+        const polled = await Promise.all(
+          ids.map(async (id) => {
+            try {
+              return await getDeliveryTask(id);
+            } catch {
+              return null;
+            }
+          }),
+        );
+        const map: Record<string, DeliveryStatus> = {};
+        polled.forEach((x, i) => {
+          const id = ids[i];
+          if (x && id) map[id] = x.status;
+        });
+        if (pollCancelledRef.current) break;
+        setSendStatuses(map);
+        const live = polled.filter((x): x is DeliveryTask => Boolean(x));
+        if (live.length > 0)
+          setTasks((prev) =>
+            prev.map((tk) => live.find((l) => l.id === tk.id) ?? tk),
+          );
+        done = Object.values(map).filter((s) => TERMINAL.has(s)).length;
+        setSendProgress(
+          ids.length > 0 ? Math.round((done / ids.length) * 100) : 100,
+        );
+        if (done >= ids.length) break;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      if (!pollCancelledRef.current && done < ids.length)
+        setSendPollTimeout(true);
       if (hideModalTimerRef.current !== null)
         clearTimeout(hideModalTimerRef.current);
       hideModalTimerRef.current = setTimeout(
         () => setShowSendModal(false),
-        1000,
+        1500,
       );
     } catch (e) {
-      stopProgress();
       message.error(
         t("reportDist.msg.sendFailed", { message: (e as Error).message }),
       );
@@ -333,54 +388,6 @@ export const MultiChannelSender: React.FC<Props> = ({
 
   // [v3.0.6.11-98 Wave3B P1] 队列行详情 Modal: 任务详情字段展示
   const [detailTask, setDetailTask] = useState<DeliveryTask | null>(null);
-
-  // [G005] 通道编辑 Modal: 本地保存 displayName/host/port/限流/重试
-  const [editChannel, setEditChannel] = useState<DeliveryChannelConfig | null>(
-    null,
-  );
-  const [editChannelForm] = Form.useForm<{
-    displayName: string;
-    host?: string;
-    port?: number;
-    rateLimitPerMin: number;
-    maxRetries: number;
-  }>();
-
-  const openEditChannel = useCallback(
-    (c: DeliveryChannelConfig) => {
-      setEditChannel(c);
-      editChannelForm.setFieldsValue({
-        displayName: c.displayName,
-        host: c.host,
-        port: c.port,
-        rateLimitPerMin: c.rateLimitPerMin,
-        maxRetries: c.retryPolicy.maxRetries,
-      });
-    },
-    [editChannelForm],
-  );
-
-  const handleSaveChannel = useCallback(async () => {
-    if (!editChannel) return;
-    const v = await editChannelForm.validateFields().catch(() => null);
-    if (!v) return;
-    setChannels((arr) =>
-      arr.map((x) =>
-        x.channel === editChannel.channel
-          ? {
-              ...x,
-              displayName: v.displayName,
-              host: v.host,
-              port: v.port,
-              rateLimitPerMin: v.rateLimitPerMin,
-              retryPolicy: { ...x.retryPolicy, maxRetries: v.maxRetries },
-            }
-          : x,
-      ),
-    );
-    message.success(t("w1Buttons.channel.saved", { name: v.displayName }));
-    setEditChannel(null);
-  }, [editChannel, editChannelForm]);
 
   const columns = [
     {
@@ -771,20 +778,37 @@ export const MultiChannelSender: React.FC<Props> = ({
         onCancel={() => !sending && setShowSendModal(false)}
         footer={null}
       >
-        {sending || sendProgress === 100 ? (
+        {sending || sendProgress === 100 || sendPollTimeout ? (
           <div className="py-6 space-y-3 text-center">
             <Loader2
               className={`w-12 h-12 mx-auto ${sending ? "animate-spin" : ""} text-blue-500`}
             />
             <Progress
               percent={sendProgress}
-              status={sendProgress === 100 ? "success" : "active"}
+              status={
+                sendPollTimeout && sendProgress < 100
+                  ? "exception"
+                  : sendProgress === 100
+                    ? "success"
+                    : "active"
+              }
             />
             <div className="text-sm text-slate-600">
-              {sendProgress === 100
-                ? t("reportDist.sendComplete")
-                : t("reportDist.sendingDownstream")}
+              {sendPollTimeout && sendProgress < 100
+                ? t("reportDist.pollTimeout")
+                : sendProgress === 100
+                  ? t("reportDist.sendComplete")
+                  : t("reportDist.pollingStatus")}
             </div>
+            {Object.keys(sendStatuses).length > 0 && (
+              <div className="flex flex-wrap justify-center gap-1">
+                {Object.entries(sendStatuses).map(([id, st]) => (
+                  <Tag key={id} color={STATUS_COLORS[st]}>
+                    {id.slice(0, 8)} · {STATUS_LABELS[st]}
+                  </Tag>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -884,6 +908,12 @@ export const MultiChannelSender: React.FC<Props> = ({
         footer={null}
         width={720}
       >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 10 }}
+          title={t("reportDist.channelConfigReadOnly")}
+        />
         <List
           dataSource={channels}
           renderItem={(c) => {
@@ -895,19 +925,13 @@ export const MultiChannelSender: React.FC<Props> = ({
                     key="enabled"
                     size="small"
                     checked={c.enabled}
-                    onChange={(v) =>
-                      setChannels((arr) =>
-                        arr.map((x) =>
-                          x.channel === c.channel ? { ...x, enabled: v } : x,
-                        ),
-                      )
-                    }
+                    disabled
                   />,
                   <Button
                     key="edit"
                     size="small"
                     icon={<Settings className="w-3 h-3" />}
-                    onClick={() => openEditChannel(c)}
+                    disabled
                   >
                     {t("reportDist.edit")}
                   </Button>,
@@ -964,72 +988,6 @@ export const MultiChannelSender: React.FC<Props> = ({
             );
           }}
         />
-      </Modal>
-      {/* [G005] 通道编辑 Modal */}
-      <Modal
-        title={
-          <Space>
-            <Settings className="w-4 h-4" />
-            <span>
-              {t("w1Buttons.channel.title")}
-              {editChannel ? ` · ${editChannel.displayName}` : ""}
-            </span>
-          </Space>
-        }
-        open={editChannel !== null}
-        onCancel={() => setEditChannel(null)}
-        footer={null}
-        width={560}
-      >
-        <Form form={editChannelForm} layout="vertical" size="small">
-          <Form.Item
-            name="displayName"
-            label={t("w1Buttons.channel.name")}
-            rules={[
-              { required: true, message: t("w1Buttons.channel.nameRequired") },
-            ]}
-          >
-            <Input />
-          </Form.Item>
-          <Row gutter={8}>
-            <Col span={14}>
-              <Form.Item name="host" label={t("w1Buttons.channel.host")}>
-                <Input placeholder="mock / https://..." />
-              </Form.Item>
-            </Col>
-            <Col span={10}>
-              <Form.Item name="port" label={t("w1Buttons.channel.port")}>
-                <InputNumber min={0} max={65535} style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={8}>
-            <Col span={12}>
-              <Form.Item
-                name="rateLimitPerMin"
-                label={t("w1Buttons.channel.rateLimit")}
-              >
-                <InputNumber min={1} max={100000} style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="maxRetries"
-                label={t("w1Buttons.channel.maxRetries")}
-              >
-                <InputNumber min={0} max={10} style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setEditChannel(null)}>
-              {t("w1Buttons.channel.cancel")}
-            </Button>
-            <Button type="primary" onClick={() => void handleSaveChannel()}>
-              {t("w1Buttons.channel.save")}
-            </Button>
-          </div>
-        </Form>
       </Modal>
       {/* [v3.0.6.11-98 Wave3B P1] 任务详情 Modal */}
       <Modal

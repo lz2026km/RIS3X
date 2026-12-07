@@ -2,6 +2,8 @@
 // 报告全流程操? submit ?review ?sign ?publish + cosign + diff + auditTrail
 // 对标: Nuance PowerScribe 360 / 3M CodeAssist / 国内一?RIS
 import { reportApi } from "@/services/api/reportApi";
+import { userApi, type UserDto } from "@/services/api/userApi";
+import { useAuth } from "@/hooks/useAuth";
 import { ErrorBanner } from "@/components/feedback";
 import { REPORT_STATUS_MAP } from "@/utils/statusMaps";
 import { StatCard, StatCardGrid, PageContainer } from "../../components/common";
@@ -39,8 +41,8 @@ import {
   Activity,
 } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { Inbox } from 'lucide-react'
-import { t } from '../../i18n/appI18n'
+import { Inbox } from "lucide-react";
+import { t } from "../../i18n/appI18n";
 
 const { TextArea } = Input;
 
@@ -72,12 +74,16 @@ const STATE_COLORS: Record<string, string> = {
 };
 
 export const ReportWorkflowPage: React.FC = () => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("workflow");
   // 报告列表
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState({ status: "", keyword: "" });
+  // 双签医生选择器数据源 (真实用户)
+  const [doctors, setDoctors] = useState<UserDto[]>([]);
+  const [doctorsLoading, setDoctorsLoading] = useState(false);
 
   // 当前选中报告
   const [selectedReport, setSelectedReport] = useState<any>(null);
@@ -87,7 +93,27 @@ export const ReportWorkflowPage: React.FC = () => {
   } | null>(null);
   const [actionReason, setActionReason] = useState("");
   const [actionQuality, setActionQuality] = useState(85);
-  const [cosignerId, setCosignerId] = useState("D001");
+  const [cosignerId, setCosignerId] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setDoctorsLoading(true);
+    userApi
+      .list(0, 200)
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        setDoctors(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch(() => {
+        /* 用户列表不可用时下拉为空 */
+      })
+      .finally(() => {
+        if (!cancelled) setDoctorsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 详情数据
   const [diffData, setDiffData] = useState<any>(null);
@@ -101,9 +127,9 @@ export const ReportWorkflowPage: React.FC = () => {
       const r = await reportApi.list({ pageSize: 50 });
       // [W4] api.getList 已归一化为 { items, total }
       if (r.success) setReports(r.data?.items ?? []);
-      else setLoadError(t('w9.states.error'));
+      else setLoadError(t("w9.states.error"));
     } catch (e: any) {
-      setLoadError(t('w9.states.error'));
+      setLoadError(t("w9.states.error"));
       message.error(e.message);
     } finally {
       setLoading(false);
@@ -133,6 +159,10 @@ export const ReportWorkflowPage: React.FC = () => {
   const handleAction = async () => {
     if (!actionModal) return;
     const { type, report } = actionModal;
+    if (type === "cosign" && !cosignerId) {
+      message.warning(t("reportWf.cosignerRequired"));
+      return;
+    }
     setLoading(true);
     try {
       let r;
@@ -154,7 +184,11 @@ export const ReportWorkflowPage: React.FC = () => {
         if (selectedReport?.id === report.id)
           await handleSelect({ ...report, status: r.data?.status });
       } else {
-        message.error(`${type} 失败`);
+        message.error(
+          r?.error?.code === "COSIGN_IDENTITY_MISMATCH"
+            ? t("reportWf.cosignerIdentityMismatch")
+            : (r?.error?.message ?? `${type} 失败`),
+        );
       }
     } catch (e: any) {
       message.error(e.message);
@@ -181,17 +215,29 @@ export const ReportWorkflowPage: React.FC = () => {
 
   return (
     <PageContainer padding={24}>
-      <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+      <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
         <GitBranch size={20} color="var(--color-primary-600)" />
-        <span style={{ fontSize: 18, fontWeight: 600 }}>{t('reportWf.title')}</span>
+        <span style={{ fontSize: 18, fontWeight: 600 }}>
+          {t("reportWf.title")}
+        </span>
         <Tag color="cyan">PR1 (v3.0.6.8-45)</Tag>
-        <Tag color="purple">{t('reportWf.benchmark')}</Tag>
-        <Tag color="green">{t('reportWf.endpointsTag')}</Tag>
+        <Tag color="purple">{t("reportWf.benchmark")}</Tag>
+        <Tag color="green">{t("reportWf.endpointsTag")}</Tag>
       </Space>
 
-      {loadError && <ErrorBanner message={loadError} onRetry={() => void loadReports()} retryLabel={t('w9.states.retry')} />}
+      {loadError && (
+        <ErrorBanner
+          message={loadError}
+          onRetry={() => void loadReports()}
+          retryLabel={t("w9.states.retry")}
+        />
+      )}
 
-      <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
+      <StatCardGrid
+        minWidth={200}
+        gap={16}
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
         {Object.entries(stateStats).map(([s, n]) => (
           <StatCard
             key={s}
@@ -214,7 +260,7 @@ export const ReportWorkflowPage: React.FC = () => {
         <Tabs.TabPane
           tab={
             <span>
-              <GitBranch size={14} /> {t('reportWf.workflowOps')}
+              <GitBranch size={14} /> {t("reportWf.workflowOps")}
             </span>
           }
           key="workflow"
@@ -222,13 +268,13 @@ export const ReportWorkflowPage: React.FC = () => {
           <Row gutter={16}>
             <Col span={10}>
               <Card
-                title={t('reportWf.reportList')}
+                title={t("reportWf.reportList")}
                 size="small"
                 extra={
                   <Space>
                     <Select
                       size="small"
-                      placeholder={t('reportWf.statusPlaceholder')}
+                      placeholder={t("reportWf.statusPlaceholder")}
                       value={filter.status || undefined}
                       onChange={(v) => setFilter({ ...filter, status: v })}
                       allowClear
@@ -240,7 +286,7 @@ export const ReportWorkflowPage: React.FC = () => {
                     />
                     <Input.Search
                       size="small"
-                      placeholder={t('reportWf.searchPatientId')}
+                      placeholder={t("reportWf.searchPatientId")}
                       value={filter.keyword}
                       onChange={(e) =>
                         setFilter({ ...filter, keyword: e.target.value })
@@ -251,7 +297,7 @@ export const ReportWorkflowPage: React.FC = () => {
                       icon={<RefreshCw size={12} />}
                       onClick={loadReports}
                     >
-                      {t('reportWf.refresh')}
+                      {t("reportWf.refresh")}
                     </Button>
                   </Space>
                 }
@@ -283,7 +329,10 @@ export const ReportWorkflowPage: React.FC = () => {
                         }
                         description={
                           <span style={{ fontSize: 11, color: "#999" }}>
-                            {r.id} | {r.diagnosis || r.impression || t('reportWf.noDiagnosis')}
+                            {r.id} |{" "}
+                            {r.diagnosis ||
+                              r.impression ||
+                              t("reportWf.noDiagnosis")}
                           </span>
                         }
                       />
@@ -300,7 +349,7 @@ export const ReportWorkflowPage: React.FC = () => {
                     title={
                       <Space>
                         <FileText size={16} color="var(--color-primary-600)" />
-                        {t('reportWf.reportDetail')}
+                        {t("reportWf.reportDetail")}
                         <Tag color={STATE_COLORS[selectedReport.status]}>
                           {STATE_LABELS[selectedReport.status] ||
                             selectedReport.status}
@@ -323,7 +372,7 @@ export const ReportWorkflowPage: React.FC = () => {
                               })
                             }
                           >
-                            {t('reportWf.submitReview')}
+                            {t("reportWf.submitReview")}
                           </Button>
                         )}
                         {(selectedReport.status === "INITIAL_REVIEW" ||
@@ -340,7 +389,7 @@ export const ReportWorkflowPage: React.FC = () => {
                                 })
                               }
                             >
-                              {t('reportWf.approveReview')}
+                              {t("reportWf.approveReview")}
                             </Button>
                             {selectedReport.status === "FINAL_REVIEW" && (
                               <Button
@@ -353,7 +402,7 @@ export const ReportWorkflowPage: React.FC = () => {
                                   })
                                 }
                               >
-                                {t('reportWf.cosign')}
+                                {t("reportWf.cosign")}
                               </Button>
                             )}
                             <Button
@@ -367,7 +416,7 @@ export const ReportWorkflowPage: React.FC = () => {
                                 })
                               }
                             >
-                              {t('reportWf.reject')}
+                              {t("reportWf.reject")}
                             </Button>
                           </>
                         )}
@@ -383,7 +432,7 @@ export const ReportWorkflowPage: React.FC = () => {
                               })
                             }
                           >
-                            {t('reportWf.sign')}
+                            {t("reportWf.sign")}
                           </Button>
                         )}
                         {selectedReport.status === "SIGNED" && (
@@ -398,37 +447,43 @@ export const ReportWorkflowPage: React.FC = () => {
                               })
                             }
                           >
-                            {t('reportWf.publish')}
+                            {t("reportWf.publish")}
                           </Button>
                         )}
                       </Space>
                     }
                   >
                     <Descriptions column={2} size="small" bordered>
-                      <Descriptions.Item label={t('reportWf.labelPatient')}>
+                      <Descriptions.Item label={t("reportWf.labelPatient")}>
                         {selectedReport.patientName}
                       </Descriptions.Item>
                       <Descriptions.Item label="ID">
                         {selectedReport.id}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelModality')}>
+                      <Descriptions.Item label={t("reportWf.labelModality")}>
                         {selectedReport.modality}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelBodyPart')}>
+                      <Descriptions.Item label={t("reportWf.labelBodyPart")}>
                         {selectedReport.bodyPart}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelDiagnosis')} span={2}>
+                      <Descriptions.Item
+                        label={t("reportWf.labelDiagnosis")}
+                        span={2}
+                      >
                         {selectedReport.diagnosis ||
                           selectedReport.impression ||
                           "-"}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelRecommendation')} span={2}>
+                      <Descriptions.Item
+                        label={t("reportWf.labelRecommendation")}
+                        span={2}
+                      >
                         {selectedReport.recommendations || "-"}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelCreated')}>
+                      <Descriptions.Item label={t("reportWf.labelCreated")}>
                         {selectedReport.createdTime}
                       </Descriptions.Item>
-                      <Descriptions.Item label={t('reportWf.labelUpdated')}>
+                      <Descriptions.Item label={t("reportWf.labelUpdated")}>
                         {selectedReport.updatedTime}
                       </Descriptions.Item>
                     </Descriptions>
@@ -436,13 +491,13 @@ export const ReportWorkflowPage: React.FC = () => {
 
                   <Tabs
                     size="small"
-                    style={{ marginTop: 'var(--space-3, 12px)' }}
+                    style={{ marginTop: "var(--space-3, 12px)" }}
                     items={[
                       {
                         key: "diff",
                         label: (
                           <span>
-                            <GitBranch size={12} /> {t('reportWf.versionDiff')}
+                            <GitBranch size={12} /> {t("reportWf.versionDiff")}
                           </span>
                         ),
                         children: diffData ? (
@@ -450,7 +505,7 @@ export const ReportWorkflowPage: React.FC = () => {
                             <pre
                               style={{
                                 background: "var(--bg-card)",
-                                padding: 'var(--space-3, 12px)',
+                                padding: "var(--space-3, 12px)",
                                 borderRadius: 4,
                                 fontSize: 12,
                               }}
@@ -459,14 +514,17 @@ export const ReportWorkflowPage: React.FC = () => {
                             </pre>
                           </Card>
                         ) : (
-                          <Empty description={t('reportWf.noData')} image={<Inbox size={48} style={{opacity:0.4}}/>} />
+                          <Empty
+                            description={t("reportWf.noData")}
+                            image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                          />
                         ),
                       },
                       {
                         key: "audit",
                         label: (
                           <span>
-                            <History size={12} /> {t('reportWf.auditTrail')}
+                            <History size={12} /> {t("reportWf.auditTrail")}
                           </span>
                         ),
                         children: auditTrail?.events ? (
@@ -497,7 +555,7 @@ export const ReportWorkflowPage: React.FC = () => {
                                           color: "#f5222d",
                                         }}
                                       >
-                                        {t('reportWf.reason')}: {e.reason}
+                                        {t("reportWf.reason")}: {e.reason}
                                       </div>
                                     )}
                                   </div>
@@ -506,7 +564,10 @@ export const ReportWorkflowPage: React.FC = () => {
                             />
                           </Card>
                         ) : (
-                          <Empty description={t('reportWf.noData')} image={<Inbox size={48} style={{opacity:0.4}}/>} />
+                          <Empty
+                            description={t("reportWf.noData")}
+                            image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                          />
                         ),
                       },
                     ]}
@@ -514,7 +575,10 @@ export const ReportWorkflowPage: React.FC = () => {
                 </>
               ) : (
                 <Card>
-                  <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t('reportWf.selectReportHint')} />
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("reportWf.selectReportHint")}
+                  />
                 </Card>
               )}
             </Col>
@@ -525,7 +589,7 @@ export const ReportWorkflowPage: React.FC = () => {
         <Tabs.TabPane
           tab={
             <span>
-              <Activity size={14} /> {t('reportWf.stateMachine')}
+              <Activity size={14} /> {t("reportWf.stateMachine")}
             </span>
           }
           key="state"
@@ -543,27 +607,34 @@ export const ReportWorkflowPage: React.FC = () => {
                 ),
                 description: (
                   <span style={{ fontSize: 12, color: "#666" }}>
-                    {s === "PENDING_ASSIGNMENT" && t('reportWf.stateDesc.PENDING_ASSIGNMENT')}
-                    {s === "ASSIGNED" && t('reportWf.stateDesc.ASSIGNED')}
-                    {s === "WRITING" && t('reportWf.stateDesc.WRITING')}
-                    {s === "SUBMITTED" && t('reportWf.stateDesc.SUBMITTED')}
-                    {s === "INITIAL_REVIEW" && t('reportWf.stateDesc.INITIAL_REVIEW')}
-                    {s === "FINAL_REVIEW" && t('reportWf.stateDesc.FINAL_REVIEW')}
-                    {s === "CO_SIGN_REVIEW" && t('reportWf.stateDesc.CO_SIGN_REVIEW')}
-                    {s === "REVIEWED" && t('reportWf.stateDesc.REVIEWED')}
-                    {s === "SIGNING" && t('reportWf.stateDesc.SIGNING')}
-                    {s === "SIGNED" && t('reportWf.stateDesc.SIGNED')}
-                    {s === "PUBLISHED" && t('reportWf.stateDesc.PUBLISHED')}
-                    {s === "AMENDING" && t('reportWf.stateDesc.AMENDING')}
-                    {s === "AMENDED" && t('reportWf.stateDesc.AMENDED')}
-                    {s === "REJECTED" && t('reportWf.stateDesc.REJECTED')}
-                    {s === "RECTIFYING" && t('reportWf.stateDesc.RECTIFYING')}
-                    {s === "SUPPLEMENTING" && t('reportWf.stateDesc.SUPPLEMENTING')}
-                    {s === "SUPPLEMENTED" && t('reportWf.stateDesc.SUPPLEMENTED')}
-                    {s === "WITHDRAWN" && t('reportWf.stateDesc.WITHDRAWN')}
-                    {s === "ARCHIVED" && t('reportWf.stateDesc.ARCHIVED')}
-                    {s === "ESCALATED" && t('reportWf.stateDesc.ESCALATED')}
-                    {s === "REDISTRIBUTING" && t('reportWf.stateDesc.REDISTRIBUTING')}
+                    {s === "PENDING_ASSIGNMENT" &&
+                      t("reportWf.stateDesc.PENDING_ASSIGNMENT")}
+                    {s === "ASSIGNED" && t("reportWf.stateDesc.ASSIGNED")}
+                    {s === "WRITING" && t("reportWf.stateDesc.WRITING")}
+                    {s === "SUBMITTED" && t("reportWf.stateDesc.SUBMITTED")}
+                    {s === "INITIAL_REVIEW" &&
+                      t("reportWf.stateDesc.INITIAL_REVIEW")}
+                    {s === "FINAL_REVIEW" &&
+                      t("reportWf.stateDesc.FINAL_REVIEW")}
+                    {s === "CO_SIGN_REVIEW" &&
+                      t("reportWf.stateDesc.CO_SIGN_REVIEW")}
+                    {s === "REVIEWED" && t("reportWf.stateDesc.REVIEWED")}
+                    {s === "SIGNING" && t("reportWf.stateDesc.SIGNING")}
+                    {s === "SIGNED" && t("reportWf.stateDesc.SIGNED")}
+                    {s === "PUBLISHED" && t("reportWf.stateDesc.PUBLISHED")}
+                    {s === "AMENDING" && t("reportWf.stateDesc.AMENDING")}
+                    {s === "AMENDED" && t("reportWf.stateDesc.AMENDED")}
+                    {s === "REJECTED" && t("reportWf.stateDesc.REJECTED")}
+                    {s === "RECTIFYING" && t("reportWf.stateDesc.RECTIFYING")}
+                    {s === "SUPPLEMENTING" &&
+                      t("reportWf.stateDesc.SUPPLEMENTING")}
+                    {s === "SUPPLEMENTED" &&
+                      t("reportWf.stateDesc.SUPPLEMENTED")}
+                    {s === "WITHDRAWN" && t("reportWf.stateDesc.WITHDRAWN")}
+                    {s === "ARCHIVED" && t("reportWf.stateDesc.ARCHIVED")}
+                    {s === "ESCALATED" && t("reportWf.stateDesc.ESCALATED")}
+                    {s === "REDISTRIBUTING" &&
+                      t("reportWf.stateDesc.REDISTRIBUTING")}
                   </span>
                 ),
                 status:
@@ -593,26 +664,26 @@ export const ReportWorkflowPage: React.FC = () => {
         {actionModal?.type === "reject" && (
           <>
             <Alert
-              title={t('reportWf.rejectReasonTitle')}
+              title={t("reportWf.rejectReasonTitle")}
               type="warning"
               showIcon
-              style={{ marginBottom: 'var(--space-2, 8px)' }}
+              style={{ marginBottom: "var(--space-2, 8px)" }}
             />
             <TextArea
               rows={3}
               value={actionReason}
               onChange={(e) => setActionReason(e.target.value)}
-              placeholder={t('reportWf.rejectReasonPlaceholder')}
+              placeholder={t("reportWf.rejectReasonPlaceholder")}
             />
           </>
         )}
         {actionModal?.type === "publish" && (
           <>
             <Alert
-              title={t('reportWf.qualityScoreTitle')}
+              title={t("reportWf.qualityScoreTitle")}
               type="info"
               showIcon
-              style={{ marginBottom: 'var(--space-2, 8px)' }}
+              style={{ marginBottom: "var(--space-2, 8px)" }}
             />
             <InputNumber
               min={0}
@@ -626,16 +697,41 @@ export const ReportWorkflowPage: React.FC = () => {
         {actionModal?.type === "cosign" && (
           <>
             <Alert
-              title={t('reportWf.selectCosignerTitle')}
+              title={t("reportWf.selectCosignerTitle")}
               type="info"
               showIcon
-              style={{ marginBottom: 'var(--space-2, 8px)' }}
+              style={{ marginBottom: "var(--space-2, 8px)" }}
             />
-            <Input
-              value={cosignerId}
-              onChange={(e) => setCosignerId(e.target.value)}
-              placeholder="D001"
+            <Select
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              loading={doctorsLoading}
+              value={cosignerId || undefined}
+              onChange={setCosignerId}
+              placeholder={t("reportWf.cosignerPlaceholder")}
+              options={doctors.map((d) => ({
+                value: d.id,
+                label: `${d.fullName} · ${d.department ?? d.role}`,
+              }))}
             />
+            {cosignerId &&
+              (() => {
+                const picked = doctors.find((d) => d.id === cosignerId);
+                return (
+                  <div
+                    style={{ marginTop: "var(--space-2, 8px)", fontSize: 12 }}
+                  >
+                    <Tag color="blue">{picked?.role ?? "-"}</Tag>
+                    <Tag>{picked?.department ?? "-"}</Tag>
+                    {user?.id === cosignerId ? (
+                      <Tag color="green">{t("reportWf.currentLoginUser")}</Tag>
+                    ) : (
+                      <Tag color="orange">{t("reportWf.cosignMustBeSelf")}</Tag>
+                    )}
+                  </div>
+                );
+              })()}
           </>
         )}
         {["submitReview", "review", "sign"].includes(

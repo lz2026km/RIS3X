@@ -155,6 +155,7 @@ import {
   ShieldAlert,
   Users,
   ClipboardList,
+  Undo2,
 } from "lucide-react";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -775,29 +776,63 @@ function ScoreTab({
   );
 }
 
-function DraftsTab({ drafts }: { drafts: any[] }) {
+function DraftsTab({
+  drafts,
+  onOpenRevisions,
+}: {
+  drafts: any[];
+  onOpenRevisions?: () => void;
+}) {
+  if (drafts.length === 0) {
+    return (
+      <div className="space-y-2">
+        <EmptyState type="nodata" description={t("reportWrite.noVersions")} />
+        {onOpenRevisions && (
+          <Button size="small" block onClick={onOpenRevisions}>
+            {t("reportWrite.openRevisionsPage")}
+          </Button>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="space-y-1.5">
+      <div className="flex items-center justify-between px-1">
+        <span className="text-xs text-slate-500">
+          {t("reportWrite.versionCount", { count: drafts.length })}
+        </span>
+        <Tag color="green" className="text-[10px]">
+          {t("reportWrite.realData")}
+        </Tag>
+      </div>
       {drafts.map((d: any) => (
         <div key={d.id} className="p-2 border border-slate-200 rounded text-xs">
           <div className="flex items-center justify-between">
-            <Tag color={d.autoSaved ? "green" : "default"}>
-              {d.versionLabel}
-            </Tag>
+            <Tag color="blue">{d.versionLabel}</Tag>
             <span className="text-slate-400">
-              {new Date(d.updatedAt).toLocaleString()}
+              {d.updatedAt ? new Date(d.updatedAt).toLocaleString() : "—"}
             </span>
           </div>
           <div className="text-slate-700 mt-1">
             {d.wordCount} {t("reportWrite.wordUnit")}
+            {d.fromState || d.toState ? (
+              <span className="text-slate-400 ml-1">
+                {d.fromState ?? "?"} → {d.toState ?? "?"}
+              </span>
+            ) : null}
           </div>
-          {d.autoSaved && (
-            <Tag color="success" className="text-[10px] mt-1">
-              {t("reportWrite.autoSave")}
-            </Tag>
+          {d.reason && (
+            <div className="text-slate-400 mt-0.5 truncate" title={d.reason}>
+              {d.reason}
+            </div>
           )}
         </div>
       ))}
+      {onOpenRevisions && (
+        <Button size="small" block onClick={onOpenRevisions}>
+          {t("reportWrite.openRevisionsPage")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -1383,6 +1418,96 @@ const LOCKED_EDIT_STATES = [
   "WITHDRAWN",
 ];
 
+// [阶段 4C] 结构化字段无后端落库端点 → 随草稿 htmlContent 内嵌保存 (隐藏节点), 加载时还原并从正文剥离
+const REPORT_FIELDS_ATTR = "data-report-fields";
+function stripEmbeddedReportFields(html: string): {
+  html: string;
+  fields: Record<string, unknown> | null;
+} {
+  const raw = html ?? "";
+  const re = new RegExp(
+    `<div[^>]*${REPORT_FIELDS_ATTR}="([^"]*)"[^>]*>\\s*</div>`,
+    "i",
+  );
+  const m = re.exec(raw);
+  if (!m) return { html: raw, fields: null };
+  let fields: Record<string, unknown> | null = null;
+  try {
+    fields = JSON.parse(decodeURIComponent(m[1] ?? "")) as Record<
+      string,
+      unknown
+    >;
+  } catch {
+    fields = null;
+  }
+  return { html: raw.replace(re, "").trim(), fields };
+}
+function embedReportFields(
+  html: string,
+  fields: Record<string, unknown> | undefined,
+): string {
+  const clean = stripEmbeddedReportFields(html ?? "").html;
+  const values = fields ?? {};
+  if (Object.keys(values).length === 0) return clean;
+  const encoded = encodeURIComponent(JSON.stringify(values));
+  return `${clean}\n<div ${REPORT_FIELDS_ATTR}="${encoded}" style="display:none"></div>`;
+}
+
+// [阶段 4C] 所见/印象/结论/建议分段: 后端仅存 findings/conclusion → impression/结论/建议映射到 conclusion, 不静默丢弃
+function splitReportSections(plainText: string): {
+  findings: string;
+  impression: string;
+  conclusion: string;
+  recommendations: string;
+} {
+  const buckets: Record<
+    "findings" | "impression" | "conclusion" | "recommendations",
+    string[]
+  > = { findings: [], impression: [], conclusion: [], recommendations: [] };
+  let current: keyof typeof buckets = "findings";
+  const heading =
+    /^(?:【)?\s*(检查所见|影像所见|所见|影像表现|印象|诊断意见|诊断结论|结论|建议|推荐意见|处理建议)\s*(?:】)?\s*[:：]?\s*$/;
+  for (const line of (plainText ?? "").split(/\r?\n/)) {
+    const m = heading.exec(line.trim());
+    if (m) {
+      const word = m[1] ?? "";
+      current = /所见|表现/.test(word)
+        ? "findings"
+        : /建议|推荐/.test(word)
+          ? "recommendations"
+          : /结论/.test(word)
+            ? "conclusion"
+            : "impression";
+      continue;
+    }
+    buckets[current].push(line);
+  }
+  const join = (arr: string[]) => arr.join("\n").trim();
+  return {
+    findings: join(buckets.findings),
+    impression: join(buckets.impression),
+    conclusion: join(buckets.conclusion),
+    recommendations: join(buckets.recommendations),
+  };
+}
+function toBackendFields(plainText: string): {
+  findings: string;
+  conclusion: string;
+} {
+  const s = splitReportSections(plainText);
+  const hasSections = Boolean(
+    s.findings || s.impression || s.conclusion || s.recommendations,
+  );
+  const findings = s.findings || plainText || "";
+  const conclusion = [s.impression, s.conclusion, s.recommendations]
+    .filter(Boolean)
+    .join("\n\n");
+  return {
+    findings,
+    conclusion: conclusion || (hasSections ? "" : plainText || ""),
+  };
+}
+
 export default function ReportWritePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -1391,6 +1516,7 @@ export default function ReportWritePage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [context, setContext] = useState<any>(() => ({
     ...REPORT_WRITING_CONTEXT_MOCK,
+    reportId: "",
     patientId: "",
     patientName: "",
     gender: "",
@@ -1400,6 +1526,17 @@ export default function ReportWritePage() {
     referringDept: "",
     referringDoctorName: "",
     laterality: "",
+    // [阶段 4C] 不把演示患者的字段/正文/锚点/既往报告带进真实报告
+    fields: {},
+    document: {
+      reportId: "",
+      html: "",
+      plainText: "",
+      wordCount: 0,
+      writingDurationSec: 0,
+    },
+    anchors: [],
+    priorReports: [],
   }));
   // [v3.0.6.16-4b] 结构化字段规范: GET /reports/field-specs (含参考区间/允许值)
   const [fieldSpecs, setFieldSpecs] = useState<ReportFieldSpecDto[]>([]);
@@ -1509,19 +1646,13 @@ export default function ReportWritePage() {
         const list = res.data;
         const pid = context.patientId;
         const sid = context.studyId ?? context.accessionNumber;
+        // [阶段 4C] 只匹配当前患者/检查: 匹配不到不展示, 绝不用 list[0] 展示无关患者告警
         const hit =
           list.find(
             (a) =>
               (pid && (a.patientId === pid || a.studyId === pid)) ||
               (sid && a.studyId === sid),
-          ) ??
-          (context.reportId === "rpt-038"
-            ? list.find(
-                (a) => a.severity === "critical" || a.severity === "emergency",
-              )
-            : undefined) ??
-          list[0] ??
-          null;
+          ) ?? null;
         setCriticalAlert(hit);
       } catch {
         /* 后端不可用则不展示卡片 */
@@ -1833,6 +1964,60 @@ export default function ReportWritePage() {
     html?: string;
     ts: number;
   } | null>(null);
+  // [阶段 4C] 整篇覆盖确认 (覆盖/追加) + 覆盖前快照 (可撤销)
+  const [applyConfirm, setApplyConfirm] = useState<{
+    text: string;
+    label: string;
+    isAi: boolean;
+  } | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    plainText: string;
+    html: string;
+  } | null>(null);
+  const AI_DRAFT_MARKER = "[AI 初稿]";
+  const requestApplyWholeText = useCallback(
+    (text: string, label: string, isAi: boolean) => {
+      const body = text?.trim();
+      if (!body) return;
+      const marked =
+        isAi && !body.startsWith(AI_DRAFT_MARKER)
+          ? `${AI_DRAFT_MARKER}\n${body}`
+          : body;
+      setUndoSnapshot({
+        plainText: contextRef.current?.document?.plainText ?? "",
+        html: contextRef.current?.document?.html ?? "",
+      });
+      setApplyConfirm({ text: marked, label, isAi });
+    },
+    [],
+  );
+  const confirmApplyWholeText = useCallback(
+    (mode: "overwrite" | "append") => {
+      if (!applyConfirm) return;
+      if (mode === "overwrite") {
+        setEditorSet({ plainText: applyConfirm.text, ts: Date.now() });
+      } else {
+        setVoiceInsert({ text: applyConfirm.text, ts: Date.now() });
+      }
+      message.success(
+        mode === "overwrite"
+          ? t("reportWrite.appliedOverwrite")
+          : t("reportWrite.appliedAppend"),
+      );
+      setApplyConfirm(null);
+    },
+    [applyConfirm],
+  );
+  const undoApplyWholeText = useCallback(() => {
+    if (!undoSnapshot) return;
+    setEditorSet({
+      plainText: undoSnapshot.plainText,
+      html: undoSnapshot.html || undefined,
+      ts: Date.now(),
+    });
+    setUndoSnapshot(null);
+    message.success(t("reportWrite.applyUndone"));
+  }, [undoSnapshot]);
   // [v3.0.6.11-98 Wave 1A P0] 编辑器程序化插入通道 (影像锚点 → 正文图片/占位符)
   const editorRef = useRef<ReportRichEditorHandle>(null);
   // [v3.0.6.11-98 Wave 1A P0] context 实时镜像 (延迟补读回调需读取最新编辑器内容判断是否被修改)
@@ -2293,10 +2478,13 @@ export default function ReportWritePage() {
           .filter(Boolean)
           .join("\n\n");
         // [v3.0.6.11-98 Wave 1A P0] 富文本 HTML 持久化: 优先 htmlContent (图片/表格/格式), 空时 findings 派生 (旧数据兼容)
-        const loadedHtml =
+        // [阶段 4C] 从内嵌节点还原结构化字段, 并将其从编辑器正文剥离
+        const embedded = stripEmbeddedReportFields(
           d.htmlContent && String(d.htmlContent).trim().length > 0
             ? d.htmlContent
-            : `<h2>${t("w9a.reportWrite.findingsSection")}</h2><p>${d.findings ?? ""}</p><h2>${t("w9a.reportWrite.impressionSection")}</h2><p>${d.impression ?? ""}</p>`;
+            : `<h2>${t("w9a.reportWrite.findingsSection")}</h2><p>${d.findings ?? ""}</p><h2>${t("w9a.reportWrite.impressionSection")}</h2><p>${d.impression ?? ""}</p>`,
+        );
+        const loadedHtml = embedded.html;
         setContext((c: any) => ({
           ...c,
           reportId: d.reportId || d.id,
@@ -2309,6 +2497,7 @@ export default function ReportWritePage() {
           clinicalDiagnosis: d.clinicalDiagnosis || "",
           status: d.status || "",
           rejectReason: (d as any).rejectReason ?? "",
+          fields: embedded.fields ?? {},
           gender: "",
           age: "",
           laterality: "",
@@ -2341,10 +2530,12 @@ export default function ReportWritePage() {
             const again = await reportApi.getById(target);
             if (!again.success || !again.data) return;
             const d2 = again.data;
-            const html2 =
+            const embedded2 = stripEmbeddedReportFields(
               d2.htmlContent && String(d2.htmlContent).trim().length > 0
                 ? d2.htmlContent
-                : "";
+                : "",
+            );
+            const html2 = embedded2.html;
             if (!html2) return;
             if (
               (contextRef.current?.document?.html ?? "") !==
@@ -2356,6 +2547,7 @@ export default function ReportWritePage() {
               .join("\n\n");
             setContext((c: any) => ({
               ...c,
+              fields: embedded2.fields ?? c.fields,
               document: {
                 ...c.document,
                 html: html2,
@@ -2424,23 +2616,37 @@ export default function ReportWritePage() {
           }
         }
       }
-      const draftsRes = await reportApi.list({
-        state: "WRITING,SUBMITTED,ASSIGNED,PENDING_ASSIGNMENT,REJECTED",
-        take: "50",
-      });
-      // [W4] getList 归一化为 { items, total }
-      const draftItems = draftsRes.data?.items ?? [];
-      if (draftsRes.success && draftItems.length > 0) {
-        setDrafts(
-          draftItems.map((r, i) => ({
-            id: `${r.reportId || r.id}-${i}`,
-            reportId: r.reportId || r.id,
-            versionLabel: `v${i + 1}`,
-            updatedAt: r.updatedTime,
-            wordCount: (r.findings ?? "").length,
-            autoSaved: i > 0,
-          })),
-        );
+      // [阶段 4C] 「草稿/版本」Tab 不再把其他报告伪装成 v1…vN: 用当前报告真实内容版本快照
+      if (target) {
+        try {
+          const revRes = await reportApi.getRevisions(target);
+          const revs = revRes.success ? (revRes.data?.data ?? []) : [];
+          setDrafts(
+            revs.map((rev) => ({
+              id: rev.id,
+              reportId: rev.reportId || target,
+              versionLabel: `v${rev.versionNumber}`,
+              updatedAt: rev.createdAt,
+              wordCount: [
+                rev.findings,
+                rev.impression,
+                rev.conclusion,
+                rev.diagnosis,
+                rev.recommendations,
+              ]
+                .filter(Boolean)
+                .join("").length,
+              autoSaved: false,
+              reason: rev.reason,
+              fromState: rev.fromState,
+              toState: rev.toState,
+            })),
+          );
+        } catch {
+          setDrafts([]);
+        }
+      } else {
+        setDrafts([]);
       }
     })();
     return () => {
@@ -2631,9 +2837,15 @@ export default function ReportWritePage() {
       if (!silent) setSaving(true);
       try {
         const plainText = context.document.plainText ?? "";
-        const conclusion = context.document.plainText ?? "";
+        // [阶段 4C] 所见/印象/结论/建议分段: impression/结论/建议映射到后端 conclusion, 不静默丢弃
+        const mapped = toBackendFields(plainText);
+        const conclusion = mapped.conclusion;
         // [v3.0.6.11-98 Wave 1A P0] 富文本 HTML 与 plainText 双写 (图片/表格/格式随正文持久化)
-        const htmlContent = context.document.html ?? "";
+        // [阶段 4C] 结构化字段无后端端点 → 随草稿 htmlContent 内嵌保存
+        const htmlContent = embedReportFields(
+          context.document.html ?? "",
+          context.fields ?? {},
+        );
         const existing = await reportApi.getById(reportId);
         // [W2-2] 报告锁: 无后端锁概念 → 本地并发冲突检测 (保存前对比 updatedAt)
         if (
@@ -2661,14 +2873,14 @@ export default function ReportWritePage() {
         const res =
           existing.success && existing.data
             ? await reportApi.update(reportId, {
-                findings: plainText,
+                findings: mapped.findings,
                 conclusion,
                 htmlContent,
               })
             : await reportApi.create({
                 patientId: context.patientId || reportId,
                 examId: reportId,
-                findings: plainText,
+                findings: mapped.findings,
                 conclusion,
                 htmlContent,
               });
@@ -2892,13 +3104,17 @@ export default function ReportWritePage() {
         setFieldErrorOpen(false);
         return;
       }
+      const mapped = toBackendFields(context.document.plainText ?? "");
       const r = await import("@services/writing/writingService").then((m) =>
         m.submitReport(reportId ?? "", {
           finalScore: preScore.score,
           structured: context.fields,
-          html: context.document.html ?? "",
-          plainText: context.document.plainText ?? "",
-          conclusion: context.document.plainText ?? "",
+          html: embedReportFields(
+            context.document.html ?? "",
+            context.fields ?? {},
+          ),
+          plainText: mapped.findings,
+          conclusion: mapped.conclusion,
         }),
       );
       if (r.success) {
@@ -2906,7 +3122,9 @@ export default function ReportWritePage() {
         setShowSubmit(false);
         setTimeout(() => navigate("/report-review"), 1500);
       } else {
-        message.error(t("reportWrite.submitFailedState"));
+        message.error(
+          `${t("reportWrite.submitFailedState")}${r.nextState ? `: ${r.nextState}` : ""}`,
+        );
       }
     } catch (err) {
       message.error(
@@ -3155,7 +3373,8 @@ export default function ReportWritePage() {
             content,
             context,
           );
-          setEditorSet({ plainText: finalText, ts: Date.now() });
+          // [阶段 4C] 套用模板整篇覆盖前确认 (覆盖/追加) + 可撤销
+          requestApplyWholeText(finalText, cached?.name ?? id, false);
           if (resolved.length > 0 || unresolved.length > 0) {
             message.info(
               `${t("w9a.reportWrite.varFillPrefix")}${resolved.length > 0 ? t("w9a.reportWrite.varFilled", { keys: resolved.map((k) => `{{${k}}}`).join(",") }) : ""}${unresolved.length > 0 ? `${resolved.length > 0 ? ";" : ""}${unresolved.map((k) => `{{${k}}}`).join(",")}${t("w9a.reportWrite.varUnresolvedSuffix")}` : ""}`,
@@ -3173,7 +3392,7 @@ export default function ReportWritePage() {
       }
       // [v3.0.6.11-98 Wave1B P0-2] 依赖 context 供模板变量自动填充
     },
-    [context],
+    [context, requestApplyWholeText],
   );
 
   // [v3.0.6.11-95 Wave3B P1] 模板库: 最近使用置顶 (localStorage: report-recent-templates)
@@ -3604,7 +3823,11 @@ export default function ReportWritePage() {
     try {
       const res = await aiDraftApi.acceptDraft(aiDraft.id);
       if (res.success && res.data) {
-        setEditorSet({ plainText: res.data.draftText, ts: Date.now() });
+        requestApplyWholeText(
+          res.data.draftText,
+          t("reportWrite.aiDraft"),
+          true,
+        );
         setAiConfirm(false);
         message.success(t("reportWrite.aiDraftAccepted"));
       } else {
@@ -3615,7 +3838,7 @@ export default function ReportWritePage() {
     } finally {
       setAiActionLoading(false);
     }
-  }, [aiDraft]);
+  }, [aiDraft, requestApplyWholeText]);
 
   // 医生修改后保存
   const handleAiModifySave = useCallback(async () => {
@@ -3624,7 +3847,11 @@ export default function ReportWritePage() {
     try {
       const res = await aiDraftApi.modifyDraft(aiDraft.id, aiEditText);
       if (res.success && res.data) {
-        setEditorSet({ plainText: res.data.draftText, ts: Date.now() });
+        requestApplyWholeText(
+          res.data.draftText,
+          t("reportWrite.aiDraft"),
+          true,
+        );
         setAiConfirm(false);
         message.success(t("reportWrite.modifySaved"));
       } else {
@@ -3635,14 +3862,15 @@ export default function ReportWritePage() {
     } finally {
       setAiActionLoading(false);
     }
-  }, [aiDraft, aiEditText]);
+  }, [aiDraft, aiEditText, requestApplyWholeText]);
 
   const applyAiTextToEditor = useCallback(
     (text: string) => {
       if (!text || isLocked) return;
-      setEditorSet({ plainText: text, ts: Date.now() });
+      // [阶段 4C] 整篇覆盖不再一键清空: 弹确认 (覆盖/追加), 覆盖前快照可撤销
+      requestApplyWholeText(text, t("reportWrite.aiDraft"), true);
     },
-    [isLocked],
+    [isLocked, requestApplyWholeText],
   );
 
   const siderTabs = useMemo(
@@ -3934,7 +4162,19 @@ export default function ReportWritePage() {
           />
         );
       case "drafts":
-        return <DraftsTab drafts={drafts} />;
+        return (
+          <DraftsTab
+            drafts={drafts}
+            onOpenRevisions={
+              reportId
+                ? () =>
+                    navigate(
+                      `/report-revisions?reportId=${encodeURIComponent(reportId)}`,
+                    )
+                : undefined
+            }
+          />
+        );
       case "kw":
         return (
           <KWTab
@@ -4239,6 +4479,17 @@ export default function ReportWritePage() {
           )}
         </div>
         <div className="v3-topbar-right">
+          {/* [阶段 4C] 整篇覆盖后可撤销 (覆盖前快照) */}
+          {undoSnapshot && (
+            <Tooltip title={t("reportWrite.undoApplyHint")}>
+              <Button
+                icon={<Undo2 className="w-4 h-4" />}
+                onClick={undoApplyWholeText}
+              >
+                {t("reportWrite.undoApply")}
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip title={t("reportWrite.aiEnvNote2")}>
             <Button
               icon={<Sparkles className="w-4 h-4" />}
@@ -5001,6 +5252,9 @@ export default function ReportWritePage() {
               <Space>
                 <Type className="w-4 h-4 text-cyan-500" />
                 <span>{t("reportWrite.sectionsLabel")}</span>
+                {context.document.plainText?.includes(AI_DRAFT_MARKER) && (
+                  <Tag color="purple">{t("reportWrite.aiDraftMarker")}</Tag>
+                )}
               </Space>
             }
           >
@@ -5483,7 +5737,7 @@ export default function ReportWritePage() {
         context={context}
         onClose={() => setSectionEngineOpen(false)}
         onApply={(text) => {
-          setEditorSet({ plainText: text, ts: Date.now() });
+          requestApplyWholeText(text, t("reportWrite.sectionTree"), false);
           message.success(t("reportWrite.sectionTreeFilled"));
         }}
       />
@@ -5579,6 +5833,61 @@ export default function ReportWritePage() {
             </div>
           </div>
         )}
+      </Modal>
+      {/* [阶段 4C] 整篇覆盖确认: 覆盖/追加 + 覆盖前快照可撤销 */}
+      <Modal
+        open={applyConfirm !== null}
+        title={t("reportWrite.applyConfirmTitle", {
+          label: applyConfirm?.label ?? "",
+        })}
+        onCancel={() => setApplyConfirm(null)}
+        width={640}
+        destroyOnHidden
+        footer={
+          <div className="flex justify-end gap-2">
+            <ActionButton action="cancel" onClick={() => setApplyConfirm(null)}>
+              {t("reportWrite.cancel")}
+            </ActionButton>
+            <Button onClick={() => confirmApplyWholeText("append")}>
+              {t("reportWrite.appendToReport")}
+            </Button>
+            <Button
+              type="primary"
+              danger
+              onClick={() => confirmApplyWholeText("overwrite")}
+            >
+              {t("reportWrite.overwriteReport")}
+            </Button>
+          </div>
+        }
+      >
+        <Alert
+          type="warning"
+          showIcon
+          className="mb-2"
+          message={t("reportWrite.applyConfirmHint")}
+        />
+        {applyConfirm?.isAi && (
+          <Alert
+            type="info"
+            showIcon
+            className="mb-2"
+            message={t("reportWrite.aiDraftMarkerNote")}
+          />
+        )}
+        <pre
+          style={{
+            maxHeight: 260,
+            overflow: "auto",
+            fontSize: 12,
+            background: "var(--bg-primary)",
+            padding: "var(--space-2, 8px)",
+            borderRadius: 6,
+            whiteSpace: "pre-wrap",
+          }}
+        >
+          {applyConfirm?.text ?? ""}
+        </pre>
       </Modal>
       <ShortcutHelpModal
         open={shortcutHelpOpen}

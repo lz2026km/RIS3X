@@ -180,14 +180,13 @@ export async function getChannelConfig(
 }
 
 export async function updateChannelConfig(
-  channel: DeliveryChannel,
-  patch: Partial<DeliveryChannelConfig>,
+  _channel: DeliveryChannel,
+  _patch: Partial<DeliveryChannelConfig>,
 ): Promise<DeliveryChannelConfig | null> {
-  // 后端无 PUT /dist/channels/:channel 端点 -> 演示态本地更新 (显式标记 demo, 不落库)
-  const idx = DELIVERY_CHANNELS_CONFIG.findIndex((c) => c.channel === channel);
-  if (idx < 0) return null;
-  Object.assign(DELIVERY_CHANNELS_CONFIG[idx]!, patch);
-  return { ...DELIVERY_CHANNELS_CONFIG[idx]!, source: "demo" };
+  // [阶段 4C] 后端无 PUT /dist/channels/:channel 端点: 不再本地改 mock 冒充保存成功
+  throw new Error(
+    "NOT_IMPLEMENTED: 后端未提供通道配置保存接口 (PUT /dist/channels/:channel)",
+  );
 }
 
 // ============================================================
@@ -288,9 +287,7 @@ export async function getDeliveryTask(
   }
 }
 
-export async function retryDeliveryTask(
-  id: string,
-): Promise<{
+export async function retryDeliveryTask(id: string): Promise<{
   success: boolean;
   newStatus: DeliveryStatus;
   retriedAt: string;

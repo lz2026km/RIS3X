@@ -27,7 +27,6 @@ import {
   ThumbsUp,
   ThumbsDown,
   ListChecks,
-  UserCheck,
 } from "lucide-react";
 import {
   type ReviewTask,
@@ -368,10 +367,25 @@ export default function ReportReviewPage() {
         message.warning(t("reportReviewPage.msgRejectReasonRequired"));
         return;
       }
+      if (!user?.id) {
+        message.warning(t("reviewCenter.loginRequired"));
+        return;
+      }
       setSubmitting(true);
       const res =
         decision === "approve"
-          ? await reportApi.review(selectedTask.reportId)
+          ? await reportApi.review(selectedTask.reportId, {
+              type:
+                selectedTask.stage === "final"
+                  ? "final"
+                  : selectedTask.stage === "initial"
+                    ? "initial"
+                    : undefined,
+              doctorId: currentUser.id,
+              doctorName: currentUser.name,
+              suggestion: auditSuggestion.trim() || undefined,
+              score: auditScore,
+            })
           : await reportApi.reject(
               selectedTask.reportId,
               auditSuggestion.trim(),
@@ -395,7 +409,7 @@ export default function ReportReviewPage() {
       }
       setSubmitting(false);
     },
-    [selectedTask, auditSuggestion, loadTasks],
+    [selectedTask, auditSuggestion, auditScore, currentUser, loadTasks],
   );
 
   // [W14-UX] 单条快捷通过 (右键菜单 / 批量复用)
@@ -448,18 +462,9 @@ export default function ReportReviewPage() {
         }
         await loadTasks();
       } else if (action === "assign") {
-        setTasks((prev) =>
-          prev.map((task) =>
-            ids.includes(task.id)
-              ? {
-                  ...task,
-                  reportDoctorId: currentUser.id,
-                  reportDoctorName: currentUser.name,
-                }
-              : task,
-          ),
-        );
-        ok = targets.length;
+        // [阶段 4C] 后端无审核指派端点: 不再本地改任务冒充成功
+        message.error(t("reportReviewPage.assignNotSupported"));
+        return;
       }
       if (fail === 0) {
         message.success(
@@ -1027,11 +1032,6 @@ export default function ReportReviewPage() {
               label: t("w14Ux.batch.reject"),
               icon: <ThumbsDown size={13} />,
               confirm: t("w14Ux.batch.confirm"),
-            },
-            {
-              key: "assign",
-              label: t("w14Ux.batch.assign"),
-              icon: <UserCheck size={13} />,
             },
           ]}
         />

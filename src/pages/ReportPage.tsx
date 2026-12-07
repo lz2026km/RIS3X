@@ -845,6 +845,89 @@ export default function ReportPage() {
     window.print();
   };
 
+  // [阶段 4C] 行内打印: 打印该报告本身 (含患者/检查/所见/意见), 而不是打开详情
+  const printReport = useCallback(async (r: RadiologyReport) => {
+    let data: Record<string, unknown> = { ...r };
+    try {
+      const res = await reportApi.getById(r.id);
+      if (res.success && res.data) data = { ...r, ...res.data };
+    } catch {
+      /* 列表数据也可打印 */
+    }
+    const esc = (v: unknown) =>
+      String(v ?? "").replace(
+        /[<>&"']/g,
+        (ch) =>
+          ({
+            "<": "&lt;",
+            ">": "&gt;",
+            "&": "&amp;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[ch] ?? ch,
+      );
+    const row = (label: string, value: unknown) =>
+      `<div class="meta-item"><b>${esc(label)}</b><span>${esc(value) || "-"}</span></div>`;
+    const findings = data.findings ?? "";
+    const impression = data.impression ?? data.diagnosis ?? "";
+    const recommendations = data.recommendations ?? "";
+    const html = `<!doctype html><html><head><meta charset="utf-8" /><title>${esc(data.reportId ?? r.reportId)}</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: rgb(17, 24, 39); margin: 24px; font-size: 13px; line-height: 1.7; }
+  .org { font-size: 20px; text-align: center; margin: 0 0 4px; letter-spacing: 4px; font-weight: 700; }
+  .sub { text-align: center; color: rgb(100, 116, 139); font-size: 11px; margin-bottom: 14px; }
+  .title { font-size: 17px; font-weight: 700; text-align: center; margin: 8px 0 14px; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 16px; border: 1px solid rgb(203, 213, 225); border-radius: 4px; padding: 8px 12px; margin-bottom: 16px; font-size: 12px; }
+  .meta-item { display: flex; gap: 6px; }
+  .meta-item b { color: rgb(71, 85, 105); font-weight: 600; white-space: nowrap; }
+  .sec { font-size: 14px; margin: 14px 0 6px; border-left: 3px solid rgb(30, 58, 138); padding-left: 8px; font-weight: 700; }
+  .section { white-space: pre-wrap; }
+  .footer { margin-top: 28px; display: flex; justify-content: space-between; font-size: 12px; color: rgb(71, 85, 105); border-top: 1px solid rgb(203, 213, 225); padding-top: 8px; }
+  @page { margin: 14mm; }
+</style></head><body>
+<div class="org">${esc(t("reportPage.printHospital"))}</div>
+<div class="sub">${esc(t("reportPage.printSubtitle"))}</div>
+<div class="title">${esc(t("reportPage.printTitle"))}</div>
+<div class="meta">
+  ${row(t("reportPage.print.patient"), data.patientName)}
+  ${row(t("reportPage.print.reportId"), data.reportId ?? r.reportId)}
+  ${row(t("reportPage.print.exam"), `${data.modality ?? r.modality ?? ""} · ${data.bodyPart ?? r.bodyPart ?? ""}`)}
+  ${row(t("reportPage.print.examItem"), data.examItemName ?? r.examItemName)}
+  ${row(t("reportPage.print.reportDoctor"), data.reportDoctorName ?? r.reportDoctorName)}
+  ${row(t("reportPage.print.createdAt"), data.createdTime ?? r.createdTime)}
+</div>
+<div class="sec">${esc(t("reportPage.print.findings"))}</div>
+<div class="section">${esc(findings) || esc(t("reportPage.print.empty"))}</div>
+<div class="sec">${esc(t("reportPage.print.impression"))}</div>
+<div class="section">${esc(impression) || esc(t("reportPage.print.empty"))}</div>
+${recommendations ? `<div class="sec">${esc(t("reportPage.print.recommendations"))}</div><div class="section">${esc(recommendations)}</div>` : ""}
+<div class="footer"><span>${esc(t("reportPage.print.printedAt"))} ${esc(new Date().toLocaleString())}</span><span>${esc(t("reportPage.print.disclaimer"))}</span></div>
+</body></html>`;
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
+      showToast(t("reportPage.printFailed"), "error");
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    window.setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      window.setTimeout(() => iframe.remove(), 1000);
+    }, 150);
+  }, []);
+
   // [W2-C] 行删除: reportApi.remove (DELETE /reports/:id + reason → WITHDRAWN)
   const handleDeleteReport = async (r: RadiologyReport) => {
     if (deletingIds.has(r.id)) return;
@@ -1087,11 +1170,16 @@ export default function ReportPage() {
           message.error(t("reportPage.selfReviewForbidden"));
           return;
         }
+        const stage =
+          report &&
+          ["FINAL_REVIEW", "CO_SIGN_REVIEW"].includes(toEnState(report.status))
+            ? "final"
+            : "initial";
         await useReportStore
           .getState()
           .review(
             reportId,
-            "initial",
+            stage,
             user?.id ?? "",
             user?.name ?? "",
             suggestion,
@@ -1102,7 +1190,25 @@ export default function ReportPage() {
           message.error(describeReportError(storeError));
           return;
         }
-        setMfaReportId(reportId);
+        const fresh = useReportStore
+          .getState()
+          .reports.find((r) => r.id === reportId);
+        const freshState = toEnState(fresh?.status);
+        setReviewReport(null);
+        setReviewResultModal({
+          show: true,
+          reportId,
+          result:
+            stage === "initial"
+              ? t("reportPage.reviewPassedInitial")
+              : t("reportPage.reviewPassedFinal"),
+          suggestion: suggestion || "(无)",
+        });
+        setReloadTick((n) => n + 1);
+        if (["REVIEWED", "SIGNING"].includes(freshState))
+          setMfaReportId(reportId);
+        else if (freshState === "CO_SIGN_REVIEW")
+          message.info(t("reportPage.cosignRequiredHint"));
       } else {
         await useReportStore.getState().reject(reportId, suggestion || "");
         const storeError = useReportStore.getState().error;
@@ -1139,7 +1245,7 @@ export default function ReportPage() {
       setReviewResultModal({
         show: true,
         reportId,
-        result: "已审核",
+        result: "已签发",
         suggestion: "(MFA已验证)",
       });
       setReloadTick((n) => n + 1);
@@ -1466,7 +1572,7 @@ export default function ReportPage() {
               onView={(r) => setDetailReport(r)}
               onReview={(r) => setReviewReport(r)}
               onPrint={(r) => {
-                setDetailReport(r);
+                void printReport(r);
               }}
               onReject={(r) => {
                 setDetailReport(r);
@@ -1515,8 +1621,9 @@ export default function ReportPage() {
             setReviewReport(r);
           }}
           onPrint={() => {
+            const r = detailReport;
             setDetailReport(null);
-            setTimeout(() => window.print(), 100);
+            if (r) void printReport(r);
           }}
           onExportPDF={(r) => {
             setDetailReport(null);
@@ -1865,50 +1972,9 @@ export default function ReportPage() {
             );
             return;
           } else if (action === "sign") {
-            // [v3.0.6.11-96 Wave3B P1] 批量签署: 单次 POST /reports/batch-transition → SIGNED
-            const ids = Array.from(selectedIds).filter((id) => {
-              const r = allReports.find((x) => x.id === id);
-              return (
-                r &&
-                ["REVIEWED", "SIGNING", "AMENDED"].includes(toEnState(r.status))
-              );
-            });
-            let done = 0;
-            let failed = 0;
-            try {
-              const res = await reportApi.batchTransition(ids, "SIGNED");
-              if (res.success && res.data) {
-                done = (res.data.succeeded ?? []).length;
-                failed = (res.data.failed ?? []).length;
-              }
-            } catch {
-              failed = ids.length - done;
-            }
-            if (done > 0) {
-              setAllReports((prev) =>
-                prev.map((r) =>
-                  ids.includes(r.id)
-                    ? {
-                        ...r,
-                        status: "已签发",
-                        signedTime: new Date().toISOString(),
-                      }
-                    : r,
-                ),
-              );
-            }
-            setSelectedIds(new Set());
+            // [阶段 4C] 批量签发绕过 MFA: 禁用批量, 签发必须逐份走 MFA 验证
             setBulkActionModal((b) => ({ ...b, show: false, loading: false }));
-            showToast(
-              t("w9c.reportPage.bulkSignComplete", {
-                done,
-                failSuffix:
-                  failed > 0
-                    ? t("w9c.reportPage.exportFailSuffix", { failed })
-                    : "",
-              }),
-              failed > 0 ? "info" : "success",
-            );
+            message.error(t("reportPage.batchSignDisabled"));
             return;
           } else if (action === "archive") {
             // [G005 Wave 8] 报告冷归档: 批量归档 (仅 PUBLISHED → ARCHIVED + 归档任务)
