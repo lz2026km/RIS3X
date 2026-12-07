@@ -22,5 +22,24 @@
     "enum": "ReportState",
     "values": ["DRAFT", "SUBMITTED", "ACCEPTED", "REJECTED"],
     "reason": "RQI 上报批次状态是独立词汇表 (REPORT_BATCH_STATUSES), 与 ReportState 状态机无关, 仅部分 token 同名"
+  },
+  {
+    "file": "src/pages/appointments/ExamOrdersPage.tsx",
+    "enum": "AppointmentState",
+    "values": ["PENDING", "SCHEDULED", "REGISTERED", "CANCELLED"],
+    "reason": "这是 ExamOrder 自有状态筛选 (PENDING/SCHEDULED/REGISTERED/CANCELLED), 与 AppointmentState 部分同名但不是同一词汇, 不能按预约状态机补全"
+  },
+  {
+    "file": "src/pages/ReportWritePage.tsx",
+    "enum": "ReportState",
+    "values": [
+      "SIGNED",
+      "PUBLISHED",
+      "AMENDED",
+      "SUPPLEMENTED",
+      "ARCHIVED",
+      "WITHDRAWN"
+    ],
+    "reason": "LOCKED_EDIT_STATES 是「编辑器只读」白名单, 按语义只应含已锁定状态, 不是报告状态筛选全集"
   }
 ]

@@ -350,7 +350,7 @@ export function ExecutionPanel({
             }}
           >
             <div>
-              <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 序列号
               </div>
               <InputNumber
@@ -363,7 +363,7 @@ export function ExecutionPanel({
               />
             </div>
             <div>
-              <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 实际图像数
               </div>
               <InputNumber
@@ -376,7 +376,7 @@ export function ExecutionPanel({
               />
             </div>
             <div style={{ flex: 1, minWidth: 160 }}>
-              <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 描述
               </div>
               <Input
@@ -398,7 +398,7 @@ export function ExecutionPanel({
               登记序列
             </Button>
             {validation.expectedImages > 0 && (
-              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 期望图像数 {validation.expectedImages} · 已登记{" "}
                 {validation.capturedImages}
               </span>
@@ -523,7 +523,7 @@ export function ExecutionPanel({
       </div>
 
       {accessionNumber && (
-        <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
           {t("w7exec.accession")}: {accessionNumber}
         </div>
       )}

@@ -1240,7 +1240,7 @@ export default function ContrastInjectionWorkstationPage() {
                       {sourceLabel && (
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--text-muted, #8b949e)",
                           }}
                         >

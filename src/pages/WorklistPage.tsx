@@ -1,4 +1,5 @@
-import { Card, Select, message } from "antd";
+import { Card, DatePicker, Select, TimePicker, message } from "antd";
+import dayjs from "dayjs";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { useFocusTrap } from "../a11y/SkipLink";
 import { useNavigate } from "react-router-dom";
@@ -6136,18 +6137,17 @@ export default function WorklistPage() {
                 }}
               >
                 <span>{t("worklistActions.reschedule.date")}</span>
-                <input
-                  type="date"
-                  value={rescheduleForm.date}
-                  onChange={(e) =>
-                    setRescheduleForm((f) => ({ ...f, date: e.target.value }))
+                <DatePicker
+                  value={
+                    rescheduleForm.date ? dayjs(rescheduleForm.date) : null
                   }
-                  style={{
-                    border: "1px solid var(--border-color)",
-                    borderRadius: 6,
-                    padding: "6px 10px",
-                    fontSize: 12,
-                  }}
+                  onChange={(d) =>
+                    setRescheduleForm((f) => ({
+                      ...f,
+                      date: d ? d.format("YYYY-MM-DD") : "",
+                    }))
+                  }
+                  style={{ width: "100%" }}
                 />
               </label>
               <label
@@ -6159,18 +6159,21 @@ export default function WorklistPage() {
                 }}
               >
                 <span>{t("worklistActions.reschedule.time")}</span>
-                <input
-                  type="time"
-                  value={rescheduleForm.time}
-                  onChange={(e) =>
-                    setRescheduleForm((f) => ({ ...f, time: e.target.value }))
+                <TimePicker
+                  value={
+                    rescheduleForm.time
+                      ? dayjs(rescheduleForm.time, "HH:mm")
+                      : null
                   }
-                  style={{
-                    border: "1px solid var(--border-color)",
-                    borderRadius: 6,
-                    padding: "6px 10px",
-                    fontSize: 12,
-                  }}
+                  format="HH:mm"
+                  minuteStep={5}
+                  onChange={(d) =>
+                    setRescheduleForm((f) => ({
+                      ...f,
+                      time: d ? d.format("HH:mm") : "",
+                    }))
+                  }
+                  style={{ width: "100%" }}
                 />
               </label>
               <label

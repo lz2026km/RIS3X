@@ -512,7 +512,7 @@ export default function ExamOrdersPage() {
       render: (_: unknown, r: ExamOrderDto) => (
         <Space direction="vertical" size={0}>
           <span>{r.patientName || r.patient?.name || "-"}</span>
-          <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             {r.patientId}
           </span>
         </Space>
@@ -572,7 +572,7 @@ export default function ExamOrdersPage() {
       render: (_: unknown, r: ExamOrderDto) => (
         <Space direction="vertical" size={0}>
           <span>{r.referringDept}</span>
-          <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             {r.referringDoctor}
           </span>
         </Space>

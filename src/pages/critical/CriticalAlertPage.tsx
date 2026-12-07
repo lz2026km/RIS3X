@@ -1189,7 +1189,7 @@ const CriticalAlertPage: React.FC = () => {
                       <Tag
                         key={s.key}
                         color={ts ? "blue" : "default"}
-                        style={{ fontSize: 11 }}
+                        style={{ fontSize: 12 }}
                       >
                         {t(s.label)}: {ts ? new Date(ts).toLocaleString() : "—"}
                       </Tag>
