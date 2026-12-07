@@ -1,4 +1,5 @@
 import { CriticalsService } from "./criticals.service";
+import type { NotificationsGateway } from "../notifications/notifications.gateway";
 import {
   BadRequestException,
   ConflictException,
@@ -37,6 +38,9 @@ const makePrisma = (overrides: Record<string, unknown> = {}) => {
     patient: { findMany: jest.fn().mockRejectedValue(new Error("no db")) },
     systemConfig: {
       findUnique: jest.fn().mockRejectedValue(new Error("no db")),
+    },
+    auditLog: {
+      create: jest.fn().mockRejectedValue(new Error("no db")),
     },
     ...overrides,
   };
@@ -316,9 +320,37 @@ describe("CriticalsService", () => {
   });
 
   describe("notify", () => {
-    it("persists delivery attempts deterministically and flips state to NOTIFIED", async () => {
+    const originalFetch = global.fetch;
+    const envKeys = [
+      "SMS_GATEWAY_URL",
+      "SMS_GATEWAY_TOKEN",
+      "VOICE_GATEWAY_URL",
+      "VOICE_GATEWAY_TOKEN",
+      "WECHAT_GATEWAY_URL",
+      "APP_GATEWAY_URL",
+      "SYSTEM_GATEWAY_URL",
+    ];
+    const savedEnv: Record<string, string | undefined> = {};
+
+    beforeEach(() => {
+      for (const key of envKeys) {
+        savedEnv[key] = process.env[key];
+        delete process.env[key];
+      }
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+      for (const key of envKeys) {
+        if (savedEnv[key] === undefined) delete process.env[key];
+        else process.env[key] = savedEnv[key];
+      }
+    });
+
+    it("persists FAILED with NO_GATEWAY_CONFIGURED when no external gateway is configured", async () => {
       const createMany = jest.fn().mockResolvedValue({ count: 2 });
       const update = jest.fn().mockResolvedValue({});
+      const auditCreate = jest.fn().mockResolvedValue({});
       const prisma = makePrisma({
         criticalValue: {
           findFirst: jest.fn().mockResolvedValue({
@@ -330,16 +362,17 @@ describe("CriticalsService", () => {
           update,
         },
         criticalValueNotification: { createMany },
+        auditLog: { create: auditCreate },
       });
       const service = new CriticalsService(prisma, makeSystemConfig());
       const res = await service.notify({
         criticalId: "cv-1",
         channels: ["PHONE", "SMS"],
+        recipientPhone: "13800000001",
       });
 
       expect(res.count).toBe(2);
       expect(res.status).toBe("NOTIFIED");
-      expect(createMany).toHaveBeenCalled();
       const data = createMany.mock.calls[0][0].data as any[];
       expect(data).toHaveLength(2);
       expect(data[0]).toMatchObject({
@@ -348,10 +381,22 @@ describe("CriticalsService", () => {
         category: "LIFE_THREATENING",
         patientName: "未知患者",
         channel: "PHONE",
-        status: "SUCCESS",
+        status: "FAILED",
       });
-      // 确定性:同通道两次调用结果一致,无随机
-      expect(data[1].status).toBe("SUCCESS");
+      expect(data[1].status).toBe("FAILED");
+      const auditDetails = auditCreate.mock.calls.map(
+        (call) => (call[0] as any).data.detail,
+      );
+      expect(auditDetails).toEqual([
+        expect.objectContaining({
+          status: "FAILED",
+          failureReason: "NO_GATEWAY_CONFIGURED",
+        }),
+        expect.objectContaining({
+          status: "FAILED",
+          failureReason: "NO_GATEWAY_CONFIGURED",
+        }),
+      ]);
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ state: "NOTIFIED" }),
@@ -359,7 +404,7 @@ describe("CriticalsService", () => {
       );
     });
 
-    it("uses frontend-supplied fields when provided", async () => {
+    it("uses frontend-supplied fields when provided and records WECHAT as FAILED without gateway", async () => {
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
       const prisma = makePrisma({
         criticalValue: {
@@ -394,11 +439,13 @@ describe("CriticalsService", () => {
         recipientName: "王医生",
         recipientDept: "神经外科",
         recipientPhone: "13800000000",
+        status: "FAILED",
       });
     });
 
     it("marks delivery FAILED when channel is explicitly disabled in config", async () => {
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const auditCreate = jest.fn().mockResolvedValue({});
       const prisma = makePrisma({
         criticalValue: {
           findFirst: jest.fn().mockResolvedValue({
@@ -416,11 +463,145 @@ describe("CriticalsService", () => {
             value: { enabled: false },
           }),
         },
+        auditLog: { create: auditCreate },
       });
       const service = new CriticalsService(prisma, makeSystemConfig());
-      await service.notify({ criticalId: "cv-3", channels: ["PHONE"] });
+      await service.notify({
+        criticalId: "cv-3",
+        channels: ["PHONE"],
+        recipientPhone: "13800000001",
+      });
       const data = createMany.mock.calls[0][0].data as any[];
       expect(data[0].status).toBe("FAILED");
+      expect((auditCreate.mock.calls[0][0] as any).data.detail).toMatchObject({
+        status: "FAILED",
+        failureReason: "CHANNEL_DISABLED",
+      });
+    });
+
+    it("marks delivery FAILED with the HTTP status when the gateway returns 500", async () => {
+      process.env.SMS_GATEWAY_URL = "https://sms.gateway.test/send";
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: async () => "gateway exploded",
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const auditCreate = jest.fn().mockResolvedValue({});
+      const prisma = makePrisma({
+        criticalValue: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "cv-4",
+            state: "FOUND",
+            description: "x",
+            severity: "HIGH",
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        criticalValueNotification: { createMany },
+        auditLog: { create: auditCreate },
+      });
+      const service = new CriticalsService(prisma, makeSystemConfig());
+      await service.notify({
+        criticalId: "cv-4",
+        channels: ["SMS"],
+        recipientPhone: "13800000002",
+      });
+      const data = createMany.mock.calls[0][0].data as any[];
+      expect(data[0].status).toBe("FAILED");
+      expect((auditCreate.mock.calls[0][0] as any).data.detail).toMatchObject({
+        status: "FAILED",
+        failureReason: "GATEWAY_HTTP_500",
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://sms.gateway.test/send",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+
+    it("marks delivery SENT and persists the real messageId on gateway 200", async () => {
+      process.env.SMS_GATEWAY_URL = "https://sms.gateway.test/send";
+      process.env.SMS_GATEWAY_TOKEN = "secret-token";
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ messageId: "MSG-REAL-1" }),
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const auditCreate = jest.fn().mockResolvedValue({});
+      const prisma = makePrisma({
+        criticalValue: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "cv-5",
+            state: "FOUND",
+            description: "x",
+            severity: "HIGH",
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        criticalValueNotification: { createMany },
+        auditLog: { create: auditCreate },
+      });
+      const service = new CriticalsService(prisma, makeSystemConfig());
+      await service.notify({
+        criticalId: "cv-5",
+        channels: ["SMS"],
+        recipientPhone: "13800000003",
+      });
+      const data = createMany.mock.calls[0][0].data as any[];
+      expect(data[0].status).toBe("SENT");
+      expect(auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            success: true,
+            detail: expect.objectContaining({
+              status: "SENT",
+              messageId: "MSG-REAL-1",
+              failureReason: null,
+            }),
+          }),
+        }),
+      );
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>).Authorization).toBe(
+        "Bearer secret-token",
+      );
+    });
+
+    it("records in-app WebSocket delivery as SENT (IN_APP)", async () => {
+      const push = jest.fn();
+      const gateway = {
+        push,
+        emitWorklistRefresh: jest.fn(),
+      } as unknown as NotificationsGateway;
+      const createMany = jest.fn().mockResolvedValue({ count: 1 });
+      const prisma = makePrisma({
+        criticalValue: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: "cv-6",
+            state: "FOUND",
+            description: "x",
+            severity: "HIGH",
+          }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        criticalValueNotification: { createMany },
+      });
+      const service = new CriticalsService(prisma, makeSystemConfig(), gateway);
+      await service.notify({
+        criticalId: "cv-6",
+        channels: ["APP"],
+      });
+      const data = createMany.mock.calls[0][0].data as any[];
+      expect(data[0].status).toBe("SENT");
+      expect(push).toHaveBeenCalledWith(
+        "*",
+        expect.objectContaining({
+          notification: expect.objectContaining({ channel: "IN_APP" }),
+        }),
+      );
     });
 
     it("throws 404 when critical value does not exist", async () => {
@@ -598,18 +779,16 @@ describe("CriticalsService", () => {
     it("getNotificationStats returns null avg when nothing was notified", async () => {
       const prisma = makePrisma({
         criticalValue: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              {
-                id: "1",
-                state: "FOUND",
-                createdAt: new Date(),
-                notifiedAt: null,
-                voiceCalledAt: null,
-                ackedAt: null,
-              },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "1",
+              state: "FOUND",
+              createdAt: new Date(),
+              notifiedAt: null,
+              voiceCalledAt: null,
+              ackedAt: null,
+            },
+          ]),
         },
         criticalValueNotification: {
           groupBy: jest.fn().mockResolvedValue([]),

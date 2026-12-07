@@ -12,6 +12,10 @@ import {
   NotificationsGateway,
 } from "../notifications/notifications.gateway";
 import { currentTenantId } from "../common/tenant/tenant-utils";
+import {
+  sendChannelViaGateway,
+  type GatewayResult,
+} from "../common/notifications/gateway";
 import { SystemConfigService } from "../system-storage/system-config.service";
 import {
   NATIONAL_CRITICAL_COUNT,
@@ -698,8 +702,20 @@ export class CriticalsService {
     const category =
       dto.category ?? SEVERITY_TO_CATEGORY[existing.severity] ?? "URGENT";
     const patientName = dto.patientName?.trim() || "未知患者";
-    const statuses = await this.resolveDeliveryStatuses(dto.channels);
-    const records = dto.channels.map((channel) => ({
+    const deliveries = await Promise.all(
+      dto.channels.map(async (channel) => ({
+        channel,
+        result: await this.deliverCriticalChannel(channel, {
+          criticalId: dto.criticalId,
+          phone: dto.recipientPhone,
+          content: `【危急值】${patientName} ${finding}`,
+          patientName,
+          category,
+          finding,
+        }),
+      })),
+    );
+    const records = deliveries.map(({ channel, result }) => ({
       criticalId: dto.criticalId,
       patientName,
       patientId: dto.patientId ?? "",
@@ -709,11 +725,16 @@ export class CriticalsService {
       recipientName: dto.recipientName?.trim() || "临床医生",
       recipientDept: dto.recipientDept?.trim() || "临床科室",
       recipientPhone: dto.recipientPhone ?? "",
-      status: statuses[channel],
+      status: result.status,
       triggeredAt: now,
       tenantId,
     }));
     await this.prisma.criticalValueNotification.createMany({ data: records });
+    await Promise.all(
+      deliveries.map(({ result }) =>
+        this.recordDeliveryResult(tenantId, dto.criticalId, operator, result),
+      ),
+    );
     await this.prisma.criticalValue.update({
       where: { id: dto.criticalId, tenantId },
       data: {
@@ -725,12 +746,19 @@ export class CriticalsService {
       },
     });
     // W4-2: 危急值通知发送后即时推送 (通知中心 / 危急值页面)
+    const sentChannels = deliveries
+      .filter((d) => d.result.status === "SENT")
+      .map((d) => d.result.channel);
+    const failedChannels = deliveries
+      .filter((d) => d.result.status === "FAILED")
+      .map((d) => d.result.channel);
     this.gateway.push("*", {
       event: "notify",
       type: "CRITICAL",
       action: "notified",
-      title: "危急值通知已发送",
-      content: `${patientName} 危急值已通知 (${dto.channels.join("/")})`,
+      title:
+        failedChannels.length > 0 ? "危急值通知部分失败" : "危急值通知已发送",
+      content: `${patientName} 危急值通知: 成功 ${sentChannels.join("/") || "无"}; 失败 ${failedChannels.join("/") || "无"}`,
       notification: {
         criticalId: dto.criticalId,
         patientName,
@@ -739,7 +767,10 @@ export class CriticalsService {
       },
       timestamp: Date.now(),
     });
-    return { count: records.length, status: "NOTIFIED" };
+    return {
+      count: records.length,
+      status: "NOTIFIED",
+    };
   }
 
   async escalate(dto: EscalateDto, actorId?: string) {
@@ -772,29 +803,48 @@ export class CriticalsService {
     const category = SEVERITY_TO_CATEGORY[existing.severity] ?? "URGENT";
     const now = new Date();
     const operator = actorId?.trim() || "unknown";
-    const records = dto.newRecipients.flatMap((r) =>
-      (["SMS", "PHONE", "APP"] as const).map((channel) => ({
-        criticalId: dto.criticalId,
-        patientName,
-        patientId,
-        category,
-        finding: dto.reason,
-        channel,
-        recipientName: r.name,
-        recipientDept: r.dept,
-        recipientPhone: r.phone,
-        status: this.resolveDeliveryStatusSync(channel),
-        escalated: true,
-        triggeredAt: now,
-        tenantId,
-      })),
+    const deliveries = await Promise.all(
+      dto.newRecipients.flatMap((r) =>
+        (["SMS", "PHONE", "APP"] as const).map(async (channel) => ({
+          recipient: r,
+          channel,
+          result: await this.deliverCriticalChannel(channel, {
+            criticalId: dto.criticalId,
+            phone: r.phone,
+            content: `【危急值升级】${patientName} ${dto.reason}`,
+            patientName,
+            category,
+            finding: dto.reason,
+          }),
+        })),
+      ),
     );
+    const records = deliveries.map(({ recipient, channel, result }) => ({
+      criticalId: dto.criticalId,
+      patientName,
+      patientId,
+      category,
+      finding: dto.reason,
+      channel,
+      recipientName: recipient.name,
+      recipientDept: recipient.dept,
+      recipientPhone: recipient.phone,
+      status: result.status,
+      escalated: true,
+      triggeredAt: now,
+      tenantId,
+    }));
     const result =
       records.length > 0
         ? await this.prisma.criticalValueNotification.createMany({
             data: records,
           })
         : { count: 0 };
+    await Promise.all(
+      deliveries.map(({ result: delivery }) =>
+        this.recordDeliveryResult(tenantId, dto.criticalId, operator, delivery),
+      ),
+    );
     // 状态由服务端推进 (调用方不再直接 update 覆盖状态)
     if (String(existing.state) !== "ESCALATED") {
       await this.prisma.criticalValue.update({
@@ -1040,7 +1090,9 @@ export class CriticalsService {
     const fmt = (d?: Date | string | null) =>
       d ? new Date(d).toLocaleString("zh-CN", { hour12: false }) : undefined;
     const deliveryNotif =
-      notifications.find((n) => n.status === "SUCCESS") ?? notifications[0];
+      notifications.find(
+        (n) => n.status === "SUCCESS" || n.status === "SENT",
+      ) ?? notifications[0];
     return {
       id: v.id,
       patientName: patientName || "未知患者",
@@ -1080,35 +1132,115 @@ export class CriticalsService {
   }
 
   /**
-   * 确定性投递状态(去掉纯随机):
-   *  - systemConfig 配置 critical_channel_<CHANNEL> = { enabled: false } → FAILED
-   *  - 其余(含未配置外部通道的模拟场景)→ 确定性 SUCCESS,并记录通道 + 时间戳
+   * [v3.0.6.18-3] 真实投递: 每通道独立尝试并返回网关结果, 无配置/网关错误一律 FAILED。
+   *  - APP / SYSTEM → 站内 WebSocket 推送 (成功记为 SENT, channel: IN_APP)
+   *  - SMS / PHONE / WECHAT / DINGTALK / EMAIL → 对应 *_GATEWAY_URL 真实 HTTP POST
+   *  - critical_channel_<CHANNEL> = { enabled: false } → FAILED (CHANNEL_DISABLED)
    */
-  private async resolveDeliveryStatuses(
-    channels: string[],
-  ): Promise<Record<string, string>> {
-    const statuses: Record<string, string> = {};
-    for (const channel of channels) {
-      statuses[channel] = await this.resolveDeliveryStatus(channel);
+  private async deliverCriticalChannel(
+    channel: string,
+    context: {
+      criticalId: string;
+      phone?: string;
+      content: string;
+      patientName: string;
+      category: string;
+      finding: string;
+    },
+  ): Promise<GatewayResult> {
+    const normalized = channel.toUpperCase();
+    if (!(await this.channelEnabled(normalized))) {
+      return {
+        status: "FAILED",
+        channel: normalized,
+        failureReason: "CHANNEL_DISABLED",
+      };
     }
-    return statuses;
+    if (normalized === "APP" || normalized === "SYSTEM") {
+      try {
+        this.gateway.push("*", {
+          event: "notify",
+          type: "CRITICAL",
+          action: "in-app",
+          title: "危急值站内通知",
+          content: context.content,
+          notification: {
+            criticalId: context.criticalId,
+            patientName: context.patientName,
+            category: context.category,
+            finding: context.finding,
+            channel: "IN_APP",
+          },
+          timestamp: Date.now(),
+        });
+        return { status: "SENT", channel: "IN_APP" };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return {
+          status: "FAILED",
+          channel: "IN_APP",
+          failureReason: `IN_APP_PUSH_FAILED: ${message}`,
+        };
+      }
+    }
+    return sendChannelViaGateway(normalized, {
+      to: context.phone ?? "",
+      content: context.content,
+      title: "危急值通知",
+      metadata: {
+        criticalId: context.criticalId,
+        patientName: context.patientName,
+        category: context.category,
+        finding: context.finding,
+      },
+    });
   }
 
-  private async resolveDeliveryStatus(channel: string): Promise<string> {
+  private async channelEnabled(channel: string): Promise<boolean> {
     try {
       const cfg = await this.prisma.systemConfig.findUnique({
         where: { key: `critical_channel_${channel}` },
       });
       const value = (cfg?.value ?? {}) as { enabled?: boolean };
-      if (value.enabled === false) return "FAILED";
+      return value.enabled !== false;
     } catch {
-      // systemConfig 不可用/未配置 → 模拟通道,确定性 SUCCESS
+      return true;
     }
-    return "SUCCESS";
   }
 
-  private resolveDeliveryStatusSync(channel: string): string {
-    return channel ? "SUCCESS" : "FAILED";
+  private async recordDeliveryResult(
+    tenantId: string,
+    criticalId: string,
+    operator: string,
+    result: GatewayResult,
+  ): Promise<void> {
+    try {
+      const audit = (
+        this.prisma as unknown as {
+          auditLog?: { create?: (args: unknown) => Promise<unknown> };
+        }
+      ).auditLog;
+      if (!audit?.create) return;
+      await audit.create({
+        data: {
+          tenantId,
+          userId: operator && operator !== "unknown" ? operator : null,
+          action: "CRITICAL_NOTIFY",
+          resource: "critical_notification",
+          resourceId: criticalId,
+          success: result.status === "SENT",
+          detail: {
+            channel: result.channel,
+            status: result.status,
+            messageId: result.messageId ?? null,
+            failureReason: result.failureReason ?? null,
+            providerResponse: result.providerResponse ?? null,
+          },
+        },
+      });
+    } catch {
+      return;
+    }
   }
 
   // ============ [v3.0.6.11-99 Wave 10D] 总览 / 30日趋势 / 科室维度 / 全流程时间线 ============
@@ -1368,7 +1500,7 @@ export class CriticalsService {
           escalated: 0,
         };
         entry.total += 1;
-        if (n.status === "SUCCESS") entry.success += 1;
+        if (n.status === "SUCCESS" || n.status === "SENT") entry.success += 1;
         else entry.pending += 1;
         if (n.escalated === true) entry.escalated += 1;
         map.set(dept, entry);
