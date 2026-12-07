@@ -14,10 +14,13 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  NotFoundException,
   Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
+import { APPOINTMENT_TRANSITIONS } from "../../appointments/appointments.service";
+import { EXAM_TRANSITIONS } from "../worklist/worklist.service";
 import {
   type ClinicalProfileDto,
   type IdType,
@@ -69,6 +72,7 @@ export interface PrepConfirmResult {
 export interface ConsentRecordDto {
   id: string;
   visitId: string;
+  examId?: string;
   patientId?: string;
   consentType: string;
   procedure: string;
@@ -87,6 +91,7 @@ export interface ChargeItemDto {
   quantity: number;
   amount: number;
   insuranceEligible: boolean;
+  voided?: boolean;
 }
 
 export interface ChargeDto {
@@ -99,9 +104,62 @@ export interface ChargeDto {
   insuranceAmount: number;
   selfPayAmount: number;
   paidAmount: number;
+  refundedAmount?: number;
   balance: number;
   status: "UNPAID" | "PARTIAL" | "PAID";
+  paymentOrderId?: string;
   updatedAt: string;
+}
+
+export interface RegisterInput {
+  appointmentId?: string;
+  examId?: string;
+  patientId: string;
+  prepConfirmed?: boolean;
+  consent?: boolean;
+  paymentId?: string;
+}
+
+export interface RegisterResult {
+  alreadyRegistered: boolean;
+  patientId: string;
+  patientName?: string;
+  appointmentId?: string;
+  appointmentState?: string;
+  examId?: string;
+  examState?: string;
+  accessionNumber?: string;
+  registrationNo: string;
+  visitId: string;
+  registeredAt: string;
+  operatorId?: string;
+}
+
+export interface RegistrationCandidateAppointment {
+  id: string;
+  examId?: string;
+  accessionNumber?: string;
+  modality: string;
+  bodyPart?: string;
+  scheduledAt?: string;
+  state: string;
+  priority?: string;
+}
+
+export interface RegistrationCandidateExam {
+  id: string;
+  accessionNumber: string;
+  modality: string;
+  bodyPart: string;
+  scheduledAt?: string;
+  state: string;
+}
+
+export interface RegistrationCandidates {
+  patientId: string;
+  appointments: RegistrationCandidateAppointment[];
+  exams: RegistrationCandidateExam[];
+  source: "db" | "seed" | "unavailable";
 }
 
 export const DEFAULT_PREP_ITEMS: ReadonlyArray<{
@@ -410,6 +468,315 @@ export class RegistrationService {
   }
 
   // ────────────────────────────────────────────────────────────────────────────
+  // 登记候选 (真实预约/检查) + 完成登记
+  // ────────────────────────────────────────────────────────────────────────────
+
+  /** GET /registration/candidates?patientId= — 当前患者的可登记预约/检查 */
+  async getCandidates(patientId: string): Promise<RegistrationCandidates> {
+    const pid = (patientId ?? "").trim();
+    if (!pid) throw new BadRequestException("patientId 不能为空");
+    const tenantId = currentTenantId();
+    if (!this.prisma?.patient?.findFirst)
+      return {
+        patientId: pid,
+        appointments: [],
+        exams: [],
+        source: "unavailable",
+      };
+    try {
+      const patient = await this.prisma?.patient?.findFirst?.({
+        where: { id: pid, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!patient) throw new NotFoundException(`Patient ${pid} not found`);
+      const appointments =
+        (await this.prisma?.appointment?.findMany?.({
+          where: {
+            tenantId,
+            patientId: pid,
+            state: {
+              in: ["SCHEDULED", "CONFIRMED", "REGISTERED", "CHECKED_IN"],
+            },
+          },
+          orderBy: { scheduledAt: "asc" },
+          take: 50,
+        })) ?? [];
+      const exams =
+        (await this.prisma?.exam?.findMany?.({
+          where: {
+            tenantId,
+            patientId: pid,
+            state: { in: ["SCHEDULED", "ARRIVED", "IN_PROGRESS"] },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        })) ?? [];
+      const examById = new Map<string, any>(
+        (exams as any[]).map((e) => [String(e.id), e]),
+      );
+      const appointmentExamIds = (appointments as any[])
+        .map((a) => a.examId)
+        .filter((id): id is string => Boolean(id));
+      const missingIds = appointmentExamIds.filter((id) => !examById.has(id));
+      if (missingIds.length > 0) {
+        const extra =
+          (await this.prisma?.exam?.findMany?.({
+            where: { tenantId, id: { in: missingIds } },
+            take: 50,
+          })) ?? [];
+        for (const e of extra as any[]) examById.set(String(e.id), e);
+      }
+      return {
+        patientId: pid,
+        appointments: (appointments as any[]).map((a) => ({
+          id: String(a.id),
+          examId: a.examId ?? undefined,
+          accessionNumber: a.examId
+            ? examById.get(String(a.examId))?.accessionNumber
+            : undefined,
+          modality: String(a.modality ?? ""),
+          bodyPart: a.bodyPart ?? undefined,
+          scheduledAt:
+            a.scheduledAt instanceof Date
+              ? a.scheduledAt.toISOString()
+              : (a.scheduledAt ?? undefined),
+          state: String(a.state ?? "SCHEDULED"),
+          priority: a.priority ?? undefined,
+        })),
+        exams: (exams as any[]).map((e) => ({
+          id: String(e.id),
+          accessionNumber: String(e.accessionNumber ?? ""),
+          modality: String(e.modality ?? ""),
+          bodyPart: String(e.bodyPart ?? ""),
+          scheduledAt:
+            e.scheduledAt instanceof Date
+              ? e.scheduledAt.toISOString()
+              : (e.scheduledAt ?? undefined),
+          state: String(e.state ?? "SCHEDULED"),
+        })),
+        source: "db",
+      };
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      this.logger.warn(
+        `[Registration] candidates unavailable: ${(err as Error)?.message}`,
+      );
+      return {
+        patientId: pid,
+        appointments: [],
+        exams: [],
+        source: "unavailable",
+      };
+    }
+  }
+
+  /**
+   * POST /registration/register — 完成登记:
+   * 预约 SCHEDULED/CONFIRMED → REGISTERED, 检查 SCHEDULED → ARRIVED。
+   * 已登记幂等返回当前状态, 不重复推进。
+   */
+  async register(
+    input: RegisterInput,
+    operatorId?: string,
+  ): Promise<RegisterResult> {
+    const patientId = (input.patientId ?? "").trim();
+    if (!patientId) throw new BadRequestException("patientId 不能为空");
+    if (!input.appointmentId && !input.examId)
+      throw new BadRequestException("appointmentId 或 examId 至少提供一个");
+    const tenantId = currentTenantId();
+    const db = this.prisma as any;
+    if (
+      !db?.appointment?.findFirst ||
+      !db?.exam?.findFirst ||
+      !db?.patient?.findFirst
+    )
+      throw new BadRequestException("登记需要真实预约/检查数据源");
+    const now = new Date();
+    try {
+      let appointment: any = null;
+      if (input.appointmentId) {
+        appointment = await db.appointment.findFirst({
+          where: { id: input.appointmentId, tenantId },
+        });
+        if (!appointment)
+          throw new NotFoundException(
+            `Appointment ${input.appointmentId} not found`,
+          );
+        if (appointment.patientId !== patientId)
+          throw new BadRequestException("预约不属于当前患者");
+        if (["CANCELLED", "NO_SHOW", "COMPLETED"].includes(appointment.state))
+          throw new BadRequestException(
+            `预约状态 ${appointment.state} 不可登记`,
+          );
+      }
+      if (
+        appointment?.examId &&
+        input.examId &&
+        appointment.examId !== input.examId
+      )
+        throw new BadRequestException("检查与预约不匹配");
+      const effectiveExamId = input.examId ?? appointment?.examId ?? undefined;
+      let exam: any = null;
+      if (effectiveExamId) {
+        exam = await db.exam.findFirst({
+          where: { id: effectiveExamId, tenantId },
+        });
+        if (!exam)
+          throw new NotFoundException(`Exam ${effectiveExamId} not found`);
+        if (exam.patientId !== patientId)
+          throw new BadRequestException("检查不属于当前患者");
+        if (exam.state === "CANCELLED")
+          throw new BadRequestException("检查已取消, 不可登记");
+      }
+      const patient = await db.patient.findFirst({
+        where: { id: patientId, tenantId, deletedAt: null },
+        select: { id: true, name: true },
+      });
+      if (!patient)
+        throw new NotFoundException(`Patient ${patientId} not found`);
+
+      let changed = false;
+      const appointmentFrom = appointment?.state as string | undefined;
+      if (
+        appointment &&
+        !["REGISTERED", "CHECKED_IN", "IN_PROGRESS"].includes(appointment.state)
+      ) {
+        this.assertAppointmentRegisterTransition(
+          appointment.state,
+          appointment.id,
+        );
+        await db.appointment.update({
+          where: { id: appointment.id, tenantId },
+          data: { state: "REGISTERED" },
+        });
+        appointment.state = "REGISTERED";
+        changed = true;
+      }
+      const examFrom = exam?.state as string | undefined;
+      const examPastArrival = [
+        "ARRIVED",
+        "IN_PROGRESS",
+        "PAUSED",
+        "COMPLETED",
+        "IMAGE_READY",
+        "QC_REJECT",
+        "QC_PASS",
+        "PENDING_REPORT",
+      ].includes(exam?.state);
+      if (exam && !examPastArrival) {
+        this.assertExamArriveTransition(exam.state, exam.id);
+        await db.exam.update({
+          where: { id: exam.id, tenantId },
+          data: { state: "ARRIVED", arrivedAt: exam.arrivedAt ?? now },
+        });
+        exam.state = "ARRIVED";
+        changed = true;
+      }
+
+      const visitId = String(
+        exam?.id ?? appointment?.id ?? effectiveExamId ?? "",
+      );
+      const result: RegisterResult = {
+        alreadyRegistered: !changed,
+        patientId,
+        patientName: patient.name,
+        appointmentId: appointment?.id,
+        appointmentState: appointment?.state,
+        examId: exam?.id ?? effectiveExamId,
+        examState: exam?.state,
+        accessionNumber: exam?.accessionNumber ?? undefined,
+        registrationNo: String(
+          exam?.accessionNumber ??
+            appointment?.id ??
+            exam?.id ??
+            effectiveExamId ??
+            "",
+        ),
+        visitId,
+        registeredAt: now.toISOString(),
+        operatorId,
+      };
+      if (input.paymentId) {
+        const linkedCharge = this.charges.get(visitId);
+        if (linkedCharge) linkedCharge.paymentOrderId = input.paymentId;
+      }
+      await this.writeRegistrationAudit(result, {
+        appointmentFrom,
+        examFrom,
+        prepConfirmed: Boolean(input.prepConfirmed),
+        consent: Boolean(input.consent),
+        paymentId: input.paymentId,
+      });
+      return result;
+    } catch (err) {
+      if (
+        err instanceof BadRequestException ||
+        err instanceof NotFoundException
+      )
+        throw err;
+      throw new BadRequestException(
+        `登记失败: ${(err as Error)?.message ?? "数据源不可用"}`,
+      );
+    }
+  }
+
+  private assertAppointmentRegisterTransition(from: string, id: string): void {
+    const allowed =
+      APPOINTMENT_TRANSITIONS[from as keyof typeof APPOINTMENT_TRANSITIONS] ??
+      [];
+    if (!allowed.includes("REGISTERED"))
+      throw new BadRequestException(
+        `INVALID_TRANSITION: Appointment ${id} ${from} → REGISTERED 不允许 (合法流转: ${allowed.length > 0 ? allowed.join("/") : "无 (终态)"})`,
+      );
+  }
+
+  private assertExamArriveTransition(from: string, id: string): void {
+    const allowed =
+      EXAM_TRANSITIONS[from as keyof typeof EXAM_TRANSITIONS] ?? [];
+    if (!allowed.includes("ARRIVED"))
+      throw new BadRequestException(
+        `INVALID_TRANSITION: Exam ${id} ${from} → ARRIVED 不允许 (合法流转: ${allowed.length > 0 ? allowed.join("/") : "无 (终态)"})`,
+      );
+  }
+
+  private async writeRegistrationAudit(
+    result: RegisterResult,
+    extra: Record<string, unknown>,
+  ): Promise<void> {
+    const audit = (this.prisma as any)?.auditLog?.create;
+    if (!audit) return;
+    try {
+      const detail = JSON.parse(
+        JSON.stringify({
+          patientId: result.patientId,
+          appointmentId: result.appointmentId,
+          appointmentState: result.appointmentState,
+          examId: result.examId,
+          examState: result.examState,
+          accessionNumber: result.accessionNumber,
+          alreadyRegistered: result.alreadyRegistered,
+          ...extra,
+        }),
+      ) as Record<string, unknown>;
+      await audit.call((this.prisma as any).auditLog, {
+        data: {
+          tenantId: currentTenantId(),
+          userId: result.operatorId ?? null,
+          action: "REGISTER",
+          resource: "registration",
+          resourceId: result.visitId || null,
+          detail,
+          success: true,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[Registration] audit write skipped: ${(err as Error)?.message}`,
+      );
+    }
+  }
+
+  // ────────────────────────────────────────────────────────────────────────────
   // 准备项确认
   // ────────────────────────────────────────────────────────────────────────────
 
@@ -467,6 +834,7 @@ export class RegistrationService {
     const record: ConsentRecordDto = {
       id: `consent-${++this.consentSeq}`,
       visitId,
+      examId: body.examId,
       patientId: body.patientId,
       consentType: body.consentType ?? "registration",
       procedure: body.procedure ?? "影像检查登记",
@@ -482,17 +850,15 @@ export class RegistrationService {
     await this.persistConsentStatus(
       body.examId,
       visitId,
-      body.patientId,
       record.status === "refused" ? "refused" : "signed",
     );
     return record;
   }
 
-  /** 同意书状态落 Exam (增强检查 Time-Out 读取真实同意状态, 不再依赖无写入方的内存字段) */
+  /** 同意书状态落 Exam (精确到当前检查; 无 examId 时仅尝试 visitId 直匹配, 不按患者猜测) */
   private async persistConsentStatus(
     examId: string | undefined,
     visitId: string,
-    patientId: string | undefined,
     status: "signed" | "refused",
   ): Promise<void> {
     if (!this.prisma?.exam?.updateMany) return;
@@ -505,23 +871,10 @@ export class RegistrationService {
         });
         return;
       }
-      const direct = await this.prisma.exam.updateMany({
+      await this.prisma.exam.updateMany({
         where: { id: visitId, tenantId },
         data: { consentStatus: status },
       });
-      if ((direct?.count ?? 0) > 0) return;
-      if (!patientId || !this.prisma.exam.findFirst) return;
-      const exam = await this.prisma.exam.findFirst({
-        where: { patientId, tenantId, state: { in: ["SCHEDULED", "ARRIVED"] } },
-        orderBy: { createdAt: "desc" },
-        select: { id: true },
-      });
-      if (exam) {
-        await this.prisma.exam.updateMany({
-          where: { id: exam.id, tenantId },
-          data: { consentStatus: status },
-        });
-      }
     } catch (err) {
       this.logger.warn(
         `[Registration] consent status persist skipped: ${(err as Error)?.message}`,
@@ -537,9 +890,12 @@ export class RegistrationService {
   // 缴费
   // ────────────────────────────────────────────────────────────────────────────
 
-  private seedCharge(visitId: string): ChargeDto {
+  private seedCharge(
+    visitId: string,
+    patientId?: string,
+    patientName?: string,
+  ): ChargeDto {
     const h = hashNum(visitId || "VISIT");
-    const patient = this.allSeedPatients()[h % this.allSeedPatients().length]!;
     const catalog: Array<{
       code: string;
       name: string;
@@ -593,55 +949,102 @@ export class RegistrationService {
       amount: c.price,
       insuranceEligible: c.ins,
     }));
-    const totalAmount = items.reduce((a, i) => a + i.amount, 0);
-    const insuranceAmount = Math.round(
-      items
-        .filter((i) => i.insuranceEligible)
-        .reduce((a, i) => a + i.amount, 0) * 0.7,
-    );
+    const totals = this.computeChargeTotals(items, 0);
     return {
       visitId,
       visitNumber: `V${new Date().getFullYear()}${String(h % 100000).padStart(5, "0")}`,
-      patientId: patient.patientId,
-      patientName: patient.name,
+      patientId: patientId?.trim() ?? "",
+      patientName: patientName?.trim() || patientId?.trim() || "未知患者",
       items,
-      totalAmount,
-      insuranceAmount,
-      selfPayAmount: totalAmount - insuranceAmount,
+      ...totals,
       paidAmount: 0,
-      balance: totalAmount,
+      refundedAmount: 0,
       status: "UNPAID",
       updatedAt: new Date().toISOString(),
     };
   }
 
-  /** GET /registration/:visitId/charge — 缴费单 */
-  getCharge(visitId: string): ChargeDto {
+  private computeChargeTotals(
+    items: ChargeItemDto[],
+    paidAmount: number,
+  ): Pick<
+    ChargeDto,
+    "totalAmount" | "insuranceAmount" | "selfPayAmount" | "balance" | "status"
+  > {
+    const active = items.filter((i) => !i.voided);
+    const totalAmount = active.reduce((a, i) => a + i.amount, 0);
+    const insuranceAmount = Math.round(
+      active
+        .filter((i) => i.insuranceEligible)
+        .reduce((a, i) => a + i.amount, 0) * 0.7,
+    );
+    const balance = Math.max(0, totalAmount - paidAmount);
+    return {
+      totalAmount,
+      insuranceAmount,
+      selfPayAmount: totalAmount - insuranceAmount,
+      balance,
+      status:
+        balance <= 0 && paidAmount > 0
+          ? "PAID"
+          : paidAmount > 0
+            ? "PARTIAL"
+            : "UNPAID",
+    };
+  }
+
+  /** GET /registration/:visitId/charge?patientId=&patientName= — 缴费单 (患者来自当前登记上下文) */
+  getCharge(
+    visitId: string,
+    patientId?: string,
+    patientName?: string,
+  ): ChargeDto {
     const existing = this.charges.get(visitId);
-    if (existing) return existing;
-    const seeded = this.seedCharge(visitId);
+    if (existing) {
+      if (patientId?.trim()) existing.patientId = patientId.trim();
+      if (patientName?.trim() || patientId?.trim())
+        existing.patientName =
+          patientName?.trim() || patientId?.trim() || existing.patientName;
+      return existing;
+    }
+    const seeded = this.seedCharge(visitId, patientId, patientName);
     this.charges.set(visitId, seeded);
     return seeded;
   }
 
-  /** POST /registration/:visitId/pay — 缴费 (stub; 可接 finance) */
+  /** POST /registration/:visitId/pay — 登记缴费单落账 */
   async pay(
     visitId: string,
-    body: { amount?: number; method?: string; operator?: string },
+    body: {
+      amount?: number;
+      method?: string;
+      operator?: string;
+      paymentId?: string;
+    },
   ): Promise<
     ChargeDto & { method: string; paidAt: string; operator?: string }
   > {
     const charge = this.getCharge(visitId);
+    if (charge.balance <= 0 && charge.status === "PAID") {
+      return {
+        ...charge,
+        method: body.method ?? "CASH",
+        paidAt: new Date().toISOString(),
+        operator: body.operator,
+      };
+    }
     const amount = body.amount ?? charge.balance;
     if (!Number.isFinite(amount) || amount <= 0)
       throw new BadRequestException("缴费金额必须大于 0");
+    if (amount > charge.balance + 0.001)
+      throw new BadRequestException("缴费金额不能超过待缴金额");
     const paidAmount = Math.min(charge.totalAmount, charge.paidAmount + amount);
-    const balance = Math.max(0, charge.totalAmount - paidAmount);
+    const totals = this.computeChargeTotals(charge.items, paidAmount);
     const updated: ChargeDto = {
       ...charge,
+      ...totals,
       paidAmount,
-      balance,
-      status: balance <= 0 ? "PAID" : paidAmount > 0 ? "PARTIAL" : "UNPAID",
+      paymentOrderId: body.paymentId ?? charge.paymentOrderId,
       updatedAt: new Date().toISOString(),
     };
     this.charges.set(visitId, updated);
@@ -651,5 +1054,73 @@ export class RegistrationService {
       paidAt: new Date().toISOString(),
       operator: body.operator,
     };
+  }
+
+  /** PATCH /registration/:visitId/charge/items/:code — 改量/作废 */
+  updateChargeItem(
+    visitId: string,
+    code: string,
+    body: { quantity?: number; voided?: boolean; reason?: string },
+  ): ChargeDto {
+    const charge = this.getCharge(visitId);
+    const item = charge.items.find((i) => i.code === code);
+    if (!item) throw new NotFoundException(`Charge item ${code} not found`);
+    if (body.voided) {
+      item.voided = true;
+      item.quantity = 0;
+      item.amount = 0;
+    } else if (body.quantity !== undefined) {
+      if (!Number.isInteger(body.quantity) || body.quantity < 1)
+        throw new BadRequestException("数量必须为大于 0 的整数");
+      item.voided = false;
+      item.quantity = body.quantity;
+      item.amount = item.unitPrice * body.quantity;
+    } else {
+      throw new BadRequestException("quantity 或 voided 至少提供一个");
+    }
+    const totals = this.computeChargeTotals(charge.items, charge.paidAmount);
+    const updated: ChargeDto = {
+      ...charge,
+      ...totals,
+      updatedAt: new Date().toISOString(),
+    };
+    this.charges.set(visitId, updated);
+    return updated;
+  }
+
+  /** POST /registration/:visitId/refund — 退费后回写登记缴费单 */
+  refundCharge(
+    visitId: string,
+    body: {
+      amount?: number;
+      reason?: string;
+      paymentId?: string;
+      operator?: string;
+    },
+  ): ChargeDto {
+    const charge = this.getCharge(visitId);
+    const refundable = Math.max(
+      0,
+      charge.paidAmount - (charge.refundedAmount ?? 0),
+    );
+    if (refundable <= 0)
+      throw new BadRequestException("无可退金额 (缴费单尚未支付)");
+    const amount = body.amount ?? refundable;
+    if (!Number.isFinite(amount) || amount <= 0)
+      throw new BadRequestException("退费金额必须大于 0");
+    if (amount > refundable + 0.001)
+      throw new BadRequestException(`退费金额不能超过可退金额 ${refundable}`);
+    const paidAmount = Math.max(0, charge.paidAmount - amount);
+    const totals = this.computeChargeTotals(charge.items, paidAmount);
+    const updated: ChargeDto = {
+      ...charge,
+      ...totals,
+      paidAmount,
+      refundedAmount: (charge.refundedAmount ?? 0) + amount,
+      paymentOrderId: body.paymentId ?? charge.paymentOrderId,
+      updatedAt: new Date().toISOString(),
+    };
+    this.charges.set(visitId, updated);
+    return updated;
   }
 }

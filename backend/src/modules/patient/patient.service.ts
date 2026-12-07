@@ -93,6 +93,7 @@ export interface ClinicalProfileDto {
   pregnancyStatus: PregnancyStatus;
   renalFunction: RenalFunctionDto;
   isolationFlag: IsolationFlag;
+  implantHistory?: string;
   vitals: VitalsDto;
   updatedAt: string;
   /** 数据来源: db=真实病历列, unknown=患者存在但临床列全空, seed=演示/无 DB 回退 */
@@ -217,6 +218,14 @@ function mapPregnancyStatus(value?: string | null): PregnancyStatus {
 
 function mapIsolationFlag(flag?: boolean | null): IsolationFlag {
   return flag ? "CONTACT" : "NONE";
+}
+
+function toDbPregnancyStatus(status: PregnancyStatus): string {
+  if (status === "PREGNANT") return "pregnant";
+  if (status === "NONE") return "none";
+  if (status === "POSTPARTUM") return "postpartum";
+  if (status === "NOT_APPLICABLE") return "not_applicable";
+  return "unknown";
 }
 
 @Injectable()
@@ -769,6 +778,7 @@ export class PatientService {
       renalFunction:
         patient.egfr != null ? { egfr: patient.egfr, egfrSource: "LIS" } : {},
       isolationFlag: mapIsolationFlag(patient.isolationFlag),
+      implantHistory: implantText || undefined,
       vitals: {},
       updatedAt:
         patient.updatedAt?.toISOString?.() ?? new Date(0).toISOString(),
@@ -784,7 +794,44 @@ export class PatientService {
     const base = await this.getClinicalProfile(id);
     const next = mergeClinicalProfile(base, patch);
     this.clinicalProfiles.set(id, next);
+    await this.persistClinicalProfile(id, patch);
     return next;
+  }
+
+  private async persistClinicalProfile(
+    id: string,
+    patch: Partial<ClinicalProfileDto>,
+  ): Promise<void> {
+    const data: Record<string, unknown> = {};
+    if (patch.structuredAllergyCodes !== undefined)
+      data.allergyHistory =
+        patch.structuredAllergyCodes
+          .map((c) => c.display)
+          .filter(Boolean)
+          .join("；") || null;
+    if (patch.pregnancyStatus !== undefined)
+      data.pregnancyStatus = toDbPregnancyStatus(patch.pregnancyStatus);
+    if (patch.isolationFlag !== undefined)
+      data.isolationFlag = patch.isolationFlag !== "NONE";
+    if (patch.renalFunction?.egfr !== undefined)
+      data.egfr = patch.renalFunction.egfr;
+    if (patch.implantHistory !== undefined)
+      data.implantHistory = patch.implantHistory || null;
+    if (patch.weightKg !== undefined) data.weight = patch.weightKg;
+    if (Object.keys(data).length === 0) return;
+    const patientModel = this.prisma?.patient as
+      { update?: (args: unknown) => Promise<unknown> } | undefined;
+    if (!patientModel?.update) return;
+    try {
+      await patientModel.update({
+        where: { id, tenantId: currentTenantId() },
+        data,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[Patient] clinical-profile persist skipped: ${(err as Error)?.message}`,
+      );
+    }
   }
 
   async get(id: string): Promise<Patient> {

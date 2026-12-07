@@ -341,5 +341,38 @@ describe("PatientService", () => {
       expect(a.source).toBe("seed");
       expect(a.empiId).toBe(b.empiId);
     });
+
+    it("updateClinicalProfile 回写真实 Patient 列 (过敏/妊娠/隔离/eGFR/植入物/体重)", async () => {
+      const update = jest.fn().mockResolvedValue({ id: "P1" });
+      const prisma = makePrisma({
+        patient: {
+          findFirst: jest.fn().mockResolvedValue(basePatient),
+          update,
+        },
+      });
+      const service = new PatientService(prisma);
+      const res = await service.updateClinicalProfile("P1", {
+        structuredAllergyCodes: [
+          { code: "373255001", display: "碘对比剂过敏", severity: "SEVERE" },
+        ],
+        pregnancyStatus: "PREGNANT",
+        isolationFlag: "AIRBORNE",
+        renalFunction: { egfr: 45, creatinine: 130, egfrSource: "LIS" },
+        implantHistory: "心脏起搏器",
+        weightKg: 68,
+      });
+      expect(res.implantHistory).toBe("心脏起搏器");
+      expect(update).toHaveBeenCalledWith({
+        where: { id: "P1", tenantId: "default" },
+        data: expect.objectContaining({
+          allergyHistory: "碘对比剂过敏",
+          pregnancyStatus: "pregnant",
+          isolationFlag: true,
+          egfr: 45,
+          implantHistory: "心脏起搏器",
+          weight: 68,
+        }),
+      });
+    });
   });
 });
