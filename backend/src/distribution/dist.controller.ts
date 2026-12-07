@@ -3,13 +3,15 @@
  *
  *   GET    /dist/tasks               任务列表
  *   GET    /dist/tasks/:id           单任务
+ *   GET    /dist/tasks/:id/receipt   真实投递回执 (无回执来源 -> UNKNOWN)
  *   POST   /dist/tasks               入队分发任务
  *   POST   /dist/tasks/:id/retry     重试
+ *   POST   /dist/process            手动处理一批待投递任务
  *   GET    /dist/channels            渠道列表
  */
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { DistService, CreateDistTaskDto } from "./dist.service";
+import { DistService, CreateDistTaskDto, ProcessDistDto } from "./dist.service";
 
 @ApiTags("dist")
 @ApiBearerAuth()
@@ -31,6 +33,11 @@ export class DistController {
     return this.svc.getTask(id);
   }
 
+  @Get("tasks/:id/receipt")
+  getReceipt(@Param("id") id: string) {
+    return this.svc.getReceipt(id);
+  }
+
   @Post("tasks")
   createTask(@Body() body: CreateDistTaskDto) {
     return this.svc.createTask(body);
@@ -39,6 +46,11 @@ export class DistController {
   @Post("tasks/:id/retry")
   retryTask(@Param("id") id: string) {
     return this.svc.retryTask(id);
+  }
+
+  @Post("process")
+  process(@Body() body?: ProcessDistDto) {
+    return this.svc.processBatch(body);
   }
 
   @Get("channels")
