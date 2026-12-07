@@ -250,17 +250,15 @@ describe("DicomDimseService MPPS (G-05)", () => {
   });
 
   it("listMpps 优先读 DB (有行时返回 DB 数据)", async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([
-        {
-          studyUid: "ST-DB",
-          status: "COMPLETED",
-          steps: [],
-          source: "mpps",
-          updatedAt: new Date("2026-08-10T02:00:00.000Z"),
-        },
-      ]);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        studyUid: "ST-DB",
+        status: "COMPLETED",
+        steps: [],
+        source: "mpps",
+        updatedAt: new Date("2026-08-10T02:00:00.000Z"),
+      },
+    ]);
     const service = new DicomDimseService(
       makePrisma(null, { findMany }),
       makeConfig({}),
@@ -473,13 +471,12 @@ describe("DicomDimseService MPPS → Exam 状态机 (v3.0.6.17-3)", () => {
     const auditCreate = jest.fn().mockResolvedValue({});
     const prisma = {
       exam: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({
-            id: "EX1",
-            state: "SCHEDULED",
-            accessionNumber: "ACC1",
-          }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: "EX1",
+          state: "SCHEDULED",
+          accessionNumber: "ACC1",
+          timeoutVerified: true,
+        }),
         update,
       },
       auditLog: { create: auditCreate },
@@ -546,7 +543,7 @@ describe("DicomDimseService MPPS → Exam 状态机 (v3.0.6.17-3)", () => {
     });
     expect(update).not.toHaveBeenCalled();
     const detail = (auditCreate.mock.calls[0]![0] as any).data.detail;
-    expect(detail.examTransition.skipped).toContain("不接受 MPPS");
+    expect(detail.reason).toContain("不接受 MPPS");
   });
 });
 
@@ -705,5 +702,112 @@ describe("DicomDimseService Storage Commitment (v3.0.6.17-3)", () => {
     });
     expect(result.status).toBe("FAILED");
     expect(result.failureReason).toBe("archive reject");
+  });
+});
+
+describe("DicomDimseService 执行门禁与图像关联 (v3.0.6.21-3A)", () => {
+  it("MPPS IN_PROGRESS 未完成 Time-Out → 跳过并写审计 (不可绕过)", async () => {
+    const update = jest.fn().mockResolvedValue({});
+    const auditCreate = jest.fn().mockResolvedValue({});
+    const prisma = {
+      exam: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "EX4",
+          state: "ARRIVED",
+          timeoutVerified: false,
+        }),
+        update,
+      },
+      auditLog: { create: auditCreate },
+    } as never;
+    const service = new DicomDimseService(prisma, makeConfig({}), undefined);
+    await service.createOrUpdateMpps({
+      studyUid: "ST4",
+      status: "IN_PROGRESS",
+      examId: "EX4",
+    });
+    expect(update).not.toHaveBeenCalled();
+    const actions = auditCreate.mock.calls.map(
+      (c) => (c[0] as any).data.action,
+    );
+    expect(actions).toContain("MPPS_EXAM_TRANSITION_SKIPPED");
+  });
+
+  it("MPPS COMPLETED 完成闭环: 创建待分配报告并写审计", async () => {
+    const update = jest.fn().mockResolvedValue({});
+    const reportCreate = jest.fn().mockResolvedValue({ id: "R1" });
+    const prisma = {
+      exam: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "EX5",
+          state: "IN_PROGRESS",
+          patientId: "P5",
+          tenantId: "default",
+          timeoutVerified: true,
+        }),
+        update,
+      },
+      report: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: reportCreate,
+      },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    } as never;
+    const service = new DicomDimseService(prisma, makeConfig({}), undefined);
+    await service.createOrUpdateMpps({
+      studyUid: "ST5",
+      status: "COMPLETED",
+      examId: "EX5",
+    });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ state: "COMPLETED" }),
+      }),
+    );
+    expect(reportCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          examId: "EX5",
+          patientId: "P5",
+          state: "PENDING_ASSIGNMENT",
+          tenantId: "default",
+        }),
+      }),
+    );
+  });
+
+  it("C-STORE 按 StudyInstanceUID 关联 Exam 写 examId", async () => {
+    const create = jest.fn().mockResolvedValue({});
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prisma = {
+      dicomInstance: { create, updateMany },
+      exam: { findFirst: jest.fn().mockResolvedValue({ id: "EX1" }) },
+    } as never;
+    const storage = {
+      name: "fake",
+      get: jest.fn(),
+      put: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn(),
+      list: jest.fn(),
+      stat: jest.fn(),
+      testConnection: jest.fn(),
+    };
+    const service = new DicomDimseService(
+      prisma,
+      makeConfig({}),
+      storage as never,
+    );
+    await service.cStore({
+      sopClassUid: "1.2.840.10008.5.1.4.1.1.2",
+      sopInstanceUid: "1.2.3.1",
+      studyInstanceUid: "1.2.3",
+      seriesInstanceUid: "1.2.3.4",
+      modality: "CT",
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ examId: "EX1" }),
+      }),
+    );
   });
 });

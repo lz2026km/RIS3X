@@ -279,6 +279,18 @@ model Exam {
   // [v3.0.6.17-3] 结构化增强检查标记 + 知情同意状态 (Time-Out 门禁读取真实列, 不再依赖文本推断)
   isContrastExam    Boolean   @default(false) @map("is_contrast_exam")
   consentStatus     String?   @map("consent_status")
+  // [v3.0.6.21-3A] 检查执行门禁与持久化: 协议/曝光/扫描范围 (原进程 Map), Time-Out 风险获益覆盖, 完成例外原因
+  protocolId          String?  @map("protocol_id")
+  protocolName        String?  @map("protocol_name")
+  seriesCount         Int?     @map("series_count")
+  expectedImages      Int?     @map("expected_images")
+  exposureParams      Json?    @map("exposure_params")
+  scanRange           Json?    @map("scan_range")
+  contrastProtocolId  String?  @map("contrast_protocol_id")
+  timeoutOverride     Json?    @map("timeout_override")
+  noImageReason       String?  @map("no_image_reason")
+  doseExceptionReason String?  @map("dose_exception_reason")
+  seriesQc            ExamSeriesQc[]
   version         Int       @default(0)
   patient         Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
   device          Device?   @relation(fields: [deviceId], references: [id])
@@ -798,6 +810,8 @@ model DicomInstance {
   transferSyntax    String?  @map("transfer_syntax")
   reportId          String?  @map("report_id")
   report            Report?  @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  // [v3.0.6.21-3A] 按 StudyInstanceUID 关联检查 (完成门禁的「至少 1 幅图像」来源)
+  examId            String?  @map("exam_id")
   // [G005 8A] 影像质控确认 (QC 工作台「确认质控」): 状态/结论/备注/操作人/时间
   qcStatus          String?  @map("qc_status")
   qcNote            String?  @map("qc_note")
@@ -808,10 +822,33 @@ model DicomInstance {
   @@index([studyInstanceUid])
   @@index([reportId])
   @@index([tenantId])
+  @@index([tenantId, examId])
   @@index([modality])
   @@index([tenantId, modality])
   @@index([tenantId, qcStatus])
   @@map("dicom_instances")
+}
+
+/// [v3.0.6.21-3A] 序列级质控落库 (原进程 Map): REJECT 置检查 QC_REJECT / 创建重拍申请 / 阻断完成
+model ExamSeriesQc {
+  id           String    @id @default(cuid())
+  tenantId     String    @map("tenant_id")
+  examId       String    @map("exam_id")
+  seriesNumber Int       @map("series_number")
+  quality      String
+  reason       String?
+  score        Float?
+  scoredBy     String?   @map("scored_by")
+  scoredAt     DateTime  @map("scored_at")
+  retakeCount  Int       @default(0) @map("retake_count")
+  note         String?
+  resolvedAt   DateTime? @map("resolved_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  exam         Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, examId])
+  @@index([tenantId, examId, seriesNumber])
+  @@map("exam_series_qc")
 }
 
 // v3.0.6.11-96 Wave 2B (B): MPPS 检查进度记录 (N-CREATE/N-SET 落库)
@@ -2355,7 +2392,7 @@ model ReportRecall {
   @@index([reportId])
   @@map("report_recalls")
 }
-// [v3.0.6.20-5D] �������뵥����: ���� -> ԤԼ -> ����/�Ǽ� -> ���
+// [v3.0.6.20-5D] 独立申请单对象: 开单 -> 预约 -> 到检/登记 -> 检查
 model ExamOrder {
   id                 String   @id @default(cuid())
   tenantId           String   @map("tenant_id")
@@ -2385,7 +2422,7 @@ model ExamOrder {
   @@map("exam_orders")
 }
 
-// [v3.0.6.20-5D] ������Դ�־û� (ԭΪ appointments �ڴ� seed)
+// [v3.0.6.20-5D] 机房资源持久化 (原为 appointments 内存 seed)
 model ExamRoom {
   id         String   @id @default(cuid())
   tenantId   String   @map("tenant_id")
@@ -2404,7 +2441,7 @@ model ExamRoom {
   @@map("exam_rooms")
 }
 
-// [v3.0.6.20-5D] ��Լ��¼: ÿ�θ�Լ���� (ԭ/��ʱ������Դ), �������ͻ��˴� rescheduleOf
+// [v3.0.6.20-5D] 改约记录: 每次改约留痕 (原/新时段与资源), 不依赖客户端传 rescheduleOf
 model AppointmentReschedule {
   id              String   @id @default(cuid())
   tenantId        String   @map("tenant_id")

@@ -44,6 +44,7 @@ import { AppSelectField } from "../../components/common/AppSelectField";
 import { useAuth } from "../../hooks/useAuth";
 import { t } from "../../i18n/appI18n";
 import {
+  Alert,
   Button,
   Input,
   InputNumber,
@@ -328,7 +329,7 @@ export function ExamDetailView({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const lastExamIdRef = useRef<string | null>(null);
   const { user } = useAuth();
-  const canEditLaterality = ["ADMIN", "DIRECTOR"].includes(
+  const canEditLaterality = ["ADMIN", "DIRECTOR", "TECHNICIAN"].includes(
     String(user?.role ?? "").toUpperCase(),
   );
   const [laterality, setLaterality] = useState<string>(
@@ -445,7 +446,8 @@ export function ExamDetailView({
     if (!canEditLaterality) return;
     setLateralitySaving(true);
     try {
-      const res = await examApi.update(exam.id, { laterality: next });
+      // [v3.0.6.21-3A] 技师可修正当前检查侧别: 走 worklist PATCH (带状态机/租户校验)
+      const res = await worklistApi.patch(exam.id, { laterality: next });
       if (res.success) {
         message.success(t("examDetail.lateralitySaved"));
         onStatusChanged?.();
@@ -505,6 +507,9 @@ export function ExamDetailView({
     ctdivol: string;
     note: string;
     retakeReason: string;
+    noImageReason: string;
+    doseExceptionReason: string;
+    imageCount: number;
   } | null>(null);
   const [completeBusy, setCompleteBusy] = useState(false);
 
@@ -621,12 +626,20 @@ export function ExamDetailView({
       return;
     }
     if (state.quality === "ok") {
-      if (state.dlp.trim() === "" && state.ctdivol.trim() === "") {
+      if (
+        state.dlp.trim() === "" &&
+        state.ctdivol.trim() === "" &&
+        state.doseExceptionReason.trim() === ""
+      ) {
         message.warning(t("examDetail.doseRequiredWhenOk"));
         return;
       }
       if (state.note.trim() === "") {
         message.warning(t("examDetail.noteRequired"));
+        return;
+      }
+      if (state.imageCount === 0 && state.noImageReason.trim() === "") {
+        message.warning("尚无关联图像, 请填写「无图像检查」原因");
         return;
       }
     } else if (!state.retakeReason) {
@@ -639,7 +652,10 @@ export function ExamDetailView({
         await saveDoseSilently(state.dlp, state.ctdivol);
         if (state.note.trim() !== "")
           await worklistApi.saveNotes(exam.id, state.note);
-        const res = await worklistApi.complete(exam.id);
+        const res = await worklistApi.complete(exam.id, {
+          noImageReason: state.noImageReason.trim() || undefined,
+          doseExceptionReason: state.doseExceptionReason.trim() || undefined,
+        });
         if (!res.success) {
           message.error(res.error?.message ?? t("examDetail.completeFailed"));
           return;
@@ -698,6 +714,9 @@ export function ExamDetailView({
         ctdivol: doseCtdivol,
         note: "",
         retakeReason: "",
+        noImageReason: "",
+        doseExceptionReason: "",
+        imageCount: Number(exam.imagesAcquired ?? 0),
       });
       return;
     }
@@ -3101,6 +3120,49 @@ export function ExamDetailView({
                       }
                     />
                   </div>
+                </div>
+                {completeModal.imageCount === 0 && (
+                  <div style={{ marginBottom: 14 }}>
+                    <Alert
+                      type="warning"
+                      showIcon
+                      message="尚无关联图像: 完成检查必须填写「无图像检查」原因"
+                      style={{ marginBottom: "var(--space-2, 8px)" }}
+                    />
+                    <Input
+                      value={completeModal.noImageReason}
+                      onChange={(e) =>
+                        setCompleteModal((s) =>
+                          s ? { ...s, noImageReason: e.target.value } : s,
+                        )
+                      }
+                      placeholder="无图像检查原因 (如: 设备故障未采集 / 仅登记未检查)"
+                      maxLength={500}
+                      data-testid="complete-no-image-reason"
+                    />
+                  </div>
+                )}
+                <div style={{ marginBottom: 14 }}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-secondary)",
+                      marginBottom: "var(--space-1, 4px)",
+                    }}
+                  >
+                    剂量豁免原因 (增强检查未记录剂量时必填)
+                  </div>
+                  <Input
+                    value={completeModal.doseExceptionReason}
+                    onChange={(e) =>
+                      setCompleteModal((s) =>
+                        s ? { ...s, doseExceptionReason: e.target.value } : s,
+                      )
+                    }
+                    placeholder="如: 剂量系统未回传, 已人工核对设备显示值"
+                    maxLength={500}
+                    data-testid="complete-dose-exception-reason"
+                  />
                 </div>
               </>
             )}

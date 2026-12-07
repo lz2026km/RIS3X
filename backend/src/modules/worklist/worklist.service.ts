@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -70,6 +71,7 @@ export type RetakeStatus = (typeof RETAKE_STATUSES)[number];
 
 // [v3.0.6.11-104 Wave 3A] 检查前核对 (Time-Out) P0 临床安全闭环
 // 对照 JCI/WHO 手术安全核对: 患者身份双标识 / 检查部位 / 过敏史 / 妊娠状态 / 隔离标记 / 知情同意
+// [v3.0.6.21-3A] + laterality 侧别核对 (技师可修正当前检查侧别)
 export const TIMEOUT_CHECKLIST_KEYS = [
   "identity",
   "bodyPart",
@@ -80,6 +82,7 @@ export const TIMEOUT_CHECKLIST_KEYS = [
   "protocol",
   "implant",
   "egfr",
+  "laterality",
 ] as const;
 export type TimeoutChecklistKey = (typeof TIMEOUT_CHECKLIST_KEYS)[number];
 
@@ -88,6 +91,9 @@ export interface TimeoutCheckItem {
   required: boolean;
   passed: boolean;
   detail: string | null;
+  // [v3.0.6.21-3A] 风险获益覆盖: 该项经授权医师覆盖后仍可勾选 (原因随核对记录留痕)
+  overridden?: boolean;
+  overrideReason?: string | null;
 }
 
 export interface TimeoutChecklistResponse {
@@ -121,6 +127,15 @@ export interface TimeoutChecklistResponse {
   };
   items: TimeoutCheckItem[];
   checklist: Record<string, unknown> | null;
+  // [v3.0.6.21-3A] 已生效的风险获益覆盖 + MR 安全确认状态
+  override?: {
+    reason: string;
+    items: string[];
+    approver: string | null;
+    approverName: string | null;
+    at: string | null;
+  } | null;
+  attestation?: { mrSafety: boolean };
 }
 
 export interface TimeoutVerifyDto {
@@ -128,6 +143,15 @@ export interface TimeoutVerifyDto {
   verifiedBy?: string;
   note?: string;
   checklist?: Partial<Record<TimeoutChecklistKey, boolean>>;
+  // [v3.0.6.21-3A] MR 安全确认 (植入物须明确确认, 仅「有植入物史」不再自动阻断)
+  attestations?: { mrSafety?: boolean };
+}
+
+// [v3.0.6.21-3A] Time-Out 风险获益覆盖 (授权医师/DIRECTOR/ADMIN)
+export interface TimeoutOverrideDto {
+  reason: string;
+  items: TimeoutChecklistKey[];
+  approver?: string;
 }
 
 // 患者 Time-Out 字段 select (新列未迁移时回退 base select, 见 loadTimeoutContext)
@@ -181,6 +205,24 @@ const normalizePriority = (p?: string | null): string | undefined =>
     ? (PRIORITY_ALIASES[p] ?? undefined)
     : undefined;
 
+// [v3.0.6.21-3A] Time-Out 统一门禁 (worklist start/PATCH/batch + DICOM MPPS IN_PROGRESS 共用)
+export function assertTimeoutVerified(
+  exam: Record<string, unknown> | null | undefined,
+  id: string,
+): void {
+  if (!exam?.timeoutVerified) {
+    throw new BadRequestException(
+      `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
+    );
+  }
+}
+
+// [v3.0.6.21-3A] 侧别核对在「已登记侧别」或易混淆侧别模态时必填
+const LATERALITY_REQUIRED_MODALITIES = ["MG", "DX", "CR", "DR", "US", "RF"];
+// [v3.0.6.21-3A] 允许分配/书写报告的前置检查状态 (质控通过后才可进入报告流程)
+const REPORT_QC_GATE_STATES = ["QC_PASS", "PENDING_REPORT"];
+const LATERALITY_VALUES = ["LEFT", "RIGHT", "BILATERAL", "NONE", "NA", ""];
+
 export interface WorklistListParams {
   page?: number;
   pageSize?: number;
@@ -195,6 +237,8 @@ export interface WorklistListParams {
 export interface AssignDto {
   doctorId?: string;
   deviceId?: string;
+  // [v3.0.6.21-3A] 报告质控锁例外 (需明确原因, 随审计留痕)
+  reportExceptionReason?: string;
 }
 
 @Injectable()
@@ -267,6 +311,9 @@ export class WorklistService {
           "retakeRequestedAt",
           "retakeRequestNote",
           "retakeReviewNote",
+          "timeoutOverride",
+          "noImageReason",
+          "doseExceptionReason",
         ].includes(k)
       )
         extras[k] = v;
@@ -354,10 +401,18 @@ export class WorklistService {
   }
 
   private async assignDoctorToExam(
-    exam: { id: string; patientId: string; tenantId: string },
+    exam: {
+      id: string;
+      patientId: string;
+      tenantId: string;
+      state?: string;
+    },
     doctorId: string,
     actorId?: string,
+    exceptionReason?: string,
   ) {
+    // [v3.0.6.21-3A] 报告质控锁: 图像/质控通过前不得分配报告医生 (明确例外原因除外)
+    this.assertReportAssignable(exam, exceptionReason);
     const report = await this.prisma.report.findFirst({
       where: { examId: exam.id, tenantId: currentTenantId() },
       orderBy: { createdAt: "asc" },
@@ -406,6 +461,52 @@ export class WorklistService {
           toState: "ASSIGNED",
         },
         actorId,
+      );
+    }
+  }
+
+  // [v3.0.6.21-3A] 报告质控锁: 仅质控通过/待报告状态可分配, 或显式例外原因 (写审计)
+  private assertReportAssignable(
+    exam: { id?: string; state?: string },
+    exceptionReason?: string,
+  ): void {
+    const state = String(exam.state ?? "");
+    if (REPORT_QC_GATE_STATES.includes(state)) return;
+    if (String(exceptionReason ?? "").trim()) return;
+    throw new BadRequestException(
+      `REPORT_QC_LOCKED: Exam ${exam.id ?? ""} 当前状态 ${state || "UNKNOWN"} 尚未通过影像质控, 不允许分配/书写报告 (需 QC_PASS/PENDING_REPORT 或明确例外原因)`,
+    );
+  }
+
+  /**
+   * [v3.0.6.21-3A] 质控退回时锁定已分配报告: 未书写报告退回待分配并解除医生,
+   * 已进入书写/审核链的报告加 rejectReason 标记 (不篡改已签发内容)。
+   */
+  private async lockReportsOnQcReject(
+    examId: string,
+    note?: string,
+  ): Promise<void> {
+    try {
+      const reports = await this.prisma.report.findMany({
+        where: { examId, tenantId: currentTenantId() },
+        select: { id: true, state: true },
+      });
+      for (const r of reports) {
+        const data: Record<string, unknown> = {
+          rejectReason: `QC_REJECT: ${note?.trim() || "检查质控退回"}`,
+        };
+        if (["PENDING_ASSIGNMENT", "ASSIGNED"].includes(String(r.state))) {
+          data.state = "PENDING_ASSIGNMENT";
+          data.radiologistId = null;
+        }
+        await this.prisma.report.update({
+          where: { id: r.id, tenantId: currentTenantId() },
+          data,
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] lock reports on QC reject failed: ${(err as Error)?.message}`,
       );
     }
   }
@@ -477,8 +578,13 @@ export class WorklistService {
       }),
       this.prisma.exam.count({ where }),
     ]);
+    // [v3.0.6.21-3A] 工作列表影像列显示真实图像数 (DicomInstance 关联)
+    const imageCounts = await this.imageCountsForExams(items as any[]);
     return {
-      items: items.map((e: any) => this.mergeExtras(e)),
+      items: items.map((e: any) => ({
+        ...this.mergeExtras(e),
+        imageCount: imageCounts.get(String(e.id)) ?? 0,
+      })),
       total,
       page,
       pageSize,
@@ -520,6 +626,12 @@ export class WorklistService {
     }
     // [v3.0.6.11-100 Wave 1A (多技师协作)] 主备技师: examExtras/DB 新列 → 姓名解析
     const merged = this.mergeExtras(exam as any);
+    const imageCounts = await this.imageCountsForExams([
+      {
+        id: String(exam.id),
+        studyInstanceUid: (exam as any).studyInstanceUid ?? null,
+      },
+    ]);
     let primaryTechnician: { id: string; fullName: string } | null = null;
     let backupTechnician: { id: string; fullName: string } | null = null;
     const primaryId = (merged as any).primaryTechnicianId;
@@ -553,7 +665,89 @@ export class WorklistService {
         if (backupId) backupTechnician = { id: backupId, fullName: "未知技师" };
       }
     }
-    return { ...merged, ops, primaryTechnician, backupTechnician };
+    return {
+      ...merged,
+      ops,
+      primaryTechnician,
+      backupTechnician,
+      imageCount: imageCounts.get(String(exam.id)) ?? 0,
+    };
+  }
+
+  /**
+   * GET /worklist/:id/images
+   * [v3.0.6.21-3A] 检查关联图像 (DicomInstance.examId 或同一 StudyInstanceUID), 供技师站核对采集数量。
+   */
+  async listExamImages(id: string) {
+    const exam = await this.getExam(id);
+    const model = (this.prisma as any).dicomInstance;
+    const studyInstanceUid = (exam as any).studyInstanceUid as string | null;
+    let items: any[] = [];
+    if (model?.findMany) {
+      try {
+        const or: Array<Record<string, unknown>> = [{ examId: id }];
+        if (studyInstanceUid) or.push({ studyInstanceUid });
+        items = await model.findMany({
+          where: { tenantId: currentTenantId(), OR: or },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            sopInstanceUid: true,
+            seriesInstanceUid: true,
+            sopClassUid: true,
+            modality: true,
+            sizeBytes: true,
+            transferSyntax: true,
+            qcStatus: true,
+            qcNote: true,
+            createdAt: true,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `[Worklist] list exam images failed: ${(err as Error)?.message}`,
+        );
+      }
+    }
+    return { examId: id, count: items.length, items };
+  }
+
+  // [v3.0.6.21-3A] 批量图像计数: examId 或 StudyInstanceUID 匹配
+  private async imageCountsForExams(
+    exams: Array<{ id: string; studyInstanceUid?: string | null }>,
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    const model = (this.prisma as any).dicomInstance;
+    if (!model?.findMany || exams.length === 0) return counts;
+    const ids = exams.map((e) => String(e.id));
+    const studyUids = exams
+      .map((e) => e.studyInstanceUid)
+      .filter((uid): uid is string => Boolean(uid));
+    try {
+      const or: Array<Record<string, unknown>> = [{ examId: { in: ids } }];
+      if (studyUids.length > 0)
+        or.push({ studyInstanceUid: { in: studyUids } });
+      const rows = await model.findMany({
+        where: { tenantId: currentTenantId(), OR: or },
+        select: { examId: true, studyInstanceUid: true },
+      });
+      const examByStudy = new Map(
+        exams
+          .filter((e) => e.studyInstanceUid)
+          .map((e) => [String(e.studyInstanceUid), String(e.id)]),
+      );
+      for (const row of rows) {
+        const examId =
+          row.examId ?? examByStudy.get(String(row.studyInstanceUid));
+        if (!examId) continue;
+        counts.set(String(examId), (counts.get(String(examId)) ?? 0) + 1);
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] image counts failed: ${(err as Error)?.message}`,
+      );
+    }
+    return counts;
   }
 
   async update(
@@ -564,12 +758,15 @@ export class WorklistService {
       deviceId?: string | null;
       bodyPart?: string;
       modality?: string;
+      laterality?: string;
       scheduledAt?: string | null;
       techNote?: string;
       qcNote?: string;
       rating?: string;
       doseDlp?: number;
       doseCtdivol?: number;
+      noImageReason?: string;
+      doseExceptionReason?: string;
     },
   ) {
     const exam = await this.getExam(id);
@@ -582,10 +779,7 @@ export class WorklistService {
         dto.state === "IN_PROGRESS" &&
         TIMEOUT_GATE_FROM.includes(exam.state)
       ) {
-        this.assertTimeoutVerified(
-          exam as unknown as Record<string, unknown>,
-          id,
-        );
+        this.assertTimeoutGate(exam as unknown as Record<string, unknown>, id);
       }
       // [v3.0.6.11-104 Wave 3D] 重拍审批门禁: QC_REJECT → IN_PROGRESS 必须已审批通过
       if (exam.state === "QC_REJECT" && dto.state === "IN_PROGRESS")
@@ -600,6 +794,16 @@ export class WorklistService {
           id,
           dto.qcNote ?? dto.techNote,
         );
+      // [v3.0.6.21-3A] 完成门禁: PATCH state=COMPLETED 与 complete() 共用 (不可绕过)
+      if (dto.state === "COMPLETED") {
+        await this.assertCompletionGates(exam, id, {
+          noImageReason: dto.noImageReason,
+          doseExceptionReason: dto.doseExceptionReason,
+        });
+      }
+      // [v3.0.6.21-3A] 转待报告前不得存在未处理序列质控退回
+      if (dto.state === "PENDING_REPORT")
+        await this.assertNoUnresolvedSeriesReject(id);
       const now = new Date();
       if (dto.state === "ARRIVED" && !(exam as any).arrivedAt)
         data.arrivedAt = now;
@@ -631,16 +835,36 @@ export class WorklistService {
     if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
     if (dto.bodyPart !== undefined) data.bodyPart = dto.bodyPart;
     if (dto.modality !== undefined) data.modality = dto.modality;
+    // [v3.0.6.21-3A] 侧别可由技师在当前检查修正 (Time-Out 核对项)
+    if (dto.laterality !== undefined) {
+      const lat = String(dto.laterality ?? "")
+        .trim()
+        .toUpperCase();
+      if (!LATERALITY_VALUES.includes(lat))
+        throw new BadRequestException(`Invalid laterality: ${dto.laterality}`);
+      data.laterality = lat || null;
+    }
     if (dto.scheduledAt !== undefined)
       data.scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;
     // [v3.0.6.11-103 Wave 11] 剂量记录 (DLP / CTDIvol) 落库 (新列未迁移时回退内存)
     if (dto.doseDlp !== undefined) data.doseDlp = dto.doseDlp;
     if (dto.doseCtdivol !== undefined) data.doseCtdivol = dto.doseCtdivol;
+    // [v3.0.6.21-3A] 完成例外原因 (无图像检查 / 增强检查剂量豁免) 持久化
+    if (dto.noImageReason !== undefined)
+      data.noImageReason = dto.noImageReason?.trim() || null;
+    if (dto.doseExceptionReason !== undefined)
+      data.doseExceptionReason = dto.doseExceptionReason?.trim() || null;
     const result = await this.updateExam(id, data, {
       patient: true,
       device: true,
     });
-    if (dto.state === "PENDING_REPORT" || dto.state === "QC_PASS") {
+    if (dto.state === "QC_REJECT")
+      await this.lockReportsOnQcReject(id, dto.qcNote ?? dto.techNote);
+    if (
+      dto.state === "PENDING_REPORT" ||
+      dto.state === "QC_PASS" ||
+      dto.state === "COMPLETED"
+    ) {
       const created = await this.ensurePendingAssignmentReportSafe(exam);
       if (created) this.notifyReportCreated(id);
     }
@@ -759,7 +983,12 @@ export class WorklistService {
     }
     if (dto.doctorId) {
       await this.assertDoctor(dto.doctorId);
-      await this.assignDoctorToExam(exam, dto.doctorId, actorId);
+      await this.assignDoctorToExam(
+        exam,
+        dto.doctorId,
+        actorId,
+        dto.reportExceptionReason,
+      );
     }
     const result = this.prisma.exam.update({
       where: { id, tenantId: currentTenantId() },
@@ -785,10 +1014,17 @@ export class WorklistService {
       await this.assertDoctor(dto.doctorId);
       const exams = await this.prisma.exam.findMany({
         where,
-        select: { id: true, patientId: true, tenantId: true },
+        select: { id: true, patientId: true, tenantId: true, state: true },
       });
       await Promise.all(
-        exams.map((e) => this.assignDoctorToExam(e, dto.doctorId!, actorId)),
+        exams.map((e) =>
+          this.assignDoctorToExam(
+            e,
+            dto.doctorId!,
+            actorId,
+            dto.reportExceptionReason,
+          ),
+        ),
       );
     }
     this.gateway.emitWorklistRefresh();
@@ -813,7 +1049,7 @@ export class WorklistService {
     if (exam.state !== "ARRIVED")
       throw new BadRequestException(`Exam ${id} is not in ARRIVED state`);
     // [v3.0.6.11-104 Wave 3A P0] 检查前核对门禁: 未完成 Time-Out 不得开始检查 (临床安全闭环)
-    this.assertTimeoutVerified(exam as unknown as Record<string, unknown>, id);
+    this.assertTimeoutGate(exam as unknown as Record<string, unknown>, id);
     const result = await this.updateExam(
       id,
       { state: "IN_PROGRESS", startedAt: new Date() },
@@ -830,25 +1066,133 @@ export class WorklistService {
   }
 
   // [v3.0.6.11-96 Wave 2B (A)] 完成 → 待报告闭环: 检查完成后若无报告实体自动创建 PENDING_ASSIGNMENT 报告
-  async complete(id: string, actorId?: string) {
+  // [v3.0.6.21-3A] 完成门禁: ≥1 幅关联图像或「无图像检查」原因; 序列 QC 无未处理 REJECT; 增强检查剂量必填或原因
+  async complete(
+    id: string,
+    actorId?: string,
+    opts?: { noImageReason?: string; doseExceptionReason?: string },
+  ) {
     const exam = await this.getExam(id);
     if (exam.state !== "IN_PROGRESS")
       throw new BadRequestException(`Exam ${id} is not in IN_PROGRESS state`);
-    const result = await this.updateExam(
-      id,
-      { state: "COMPLETED", completedAt: new Date() },
-      { patient: true },
-    );
+    await this.assertCompletionGates(exam, id, opts);
+    const data: Record<string, unknown> = {
+      state: "COMPLETED",
+      completedAt: new Date(),
+    };
+    if (opts?.noImageReason?.trim())
+      data.noImageReason = opts.noImageReason.trim();
+    if (opts?.doseExceptionReason?.trim())
+      data.doseExceptionReason = opts.doseExceptionReason.trim();
+    const result = await this.updateExam(id, data, { patient: true });
     const created = await this.ensurePendingAssignmentReport(exam);
     if (created) this.notifyReportCreated(id);
     await this.recordOp(
       id,
       "COMPLETE",
-      { action: "COMPLETE", from: "IN_PROGRESS", to: "COMPLETED" },
+      {
+        action: "COMPLETE",
+        from: "IN_PROGRESS",
+        to: "COMPLETED",
+        noImageReason: opts?.noImageReason?.trim() || null,
+        doseExceptionReason: opts?.doseExceptionReason?.trim() || null,
+      },
       actorId,
     );
     this.notifyWorklistChanged("complete", id);
     return result;
+  }
+
+  // [v3.0.6.21-3A] 完成门禁实现 (complete / PATCH state / 批量完成共用)
+  private async assertCompletionGates(
+    exam: Record<string, unknown>,
+    id: string,
+    opts?: { noImageReason?: string; doseExceptionReason?: string },
+  ): Promise<void> {
+    const imageCount = await this.countExamImages(
+      id,
+      exam.studyInstanceUid as string | null | undefined,
+    );
+    const noImageReason = String(opts?.noImageReason ?? "").trim();
+    if (imageCount === 0 && !noImageReason) {
+      throw new BadRequestException(
+        `COMPLETION_BLOCKED: Exam ${id} 尚无关联图像, 请先完成图像采集或填写「无图像检查」原因`,
+      );
+    }
+    const rejected = await this.unresolvedSeriesRejects(id);
+    if (rejected.length > 0) {
+      throw new BadRequestException(
+        `COMPLETION_BLOCKED: Exam ${id} 存在未处理序列质控退回 (序列 ${rejected.join(", ")}), 请先重拍/复核通过`,
+      );
+    }
+    const doseDlp = exam.doseDlp as number | null | undefined;
+    const doseCtdi = exam.doseCtdivol as number | null | undefined;
+    const doseException = String(opts?.doseExceptionReason ?? "").trim();
+    if (
+      this.isContrastExam(exam) &&
+      doseDlp == null &&
+      doseCtdi == null &&
+      !doseException
+    ) {
+      throw new BadRequestException(
+        `COMPLETION_BLOCKED: Exam ${id} 为增强检查, 需记录剂量 (DLP/CTDIvol) 或填写剂量豁免原因`,
+      );
+    }
+  }
+
+  // 关联图像数: DicomInstance.examId 或同一 StudyInstanceUID; 模型不可用时返回 null (不可校验)
+  private async countExamImages(
+    examId: string,
+    studyInstanceUid?: string | null,
+  ): Promise<number | null> {
+    const model = (this.prisma as any).dicomInstance;
+    if (!model?.count) return null;
+    try {
+      const or: Array<Record<string, unknown>> = [{ examId }];
+      if (studyInstanceUid) or.push({ studyInstanceUid });
+      return await model.count({
+        where: { tenantId: currentTenantId(), OR: or },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] image count failed (completion gate skipped): ${(err as Error)?.message}`,
+      );
+      return null;
+    }
+  }
+
+  // 未处理序列退回: 每个序列以最新一条 QC 为准, 最新为 REJECT 即未处理
+  private async unresolvedSeriesRejects(examId: string): Promise<number[]> {
+    const model = (this.prisma as any).examSeriesQc;
+    if (!model?.findMany) return [];
+    try {
+      const rows = await model.findMany({
+        where: { tenantId: currentTenantId(), examId },
+        orderBy: { scoredAt: "asc" },
+        select: { seriesNumber: true, quality: true },
+      });
+      const latest = new Map<number, string>();
+      for (const row of rows)
+        latest.set(Number(row.seriesNumber), String(row.quality));
+      return [...latest.entries()]
+        .filter(([, quality]) => quality === "REJECT")
+        .map(([seriesNumber]) => seriesNumber);
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] series QC read failed (completion gate skipped): ${(err as Error)?.message}`,
+      );
+      return [];
+    }
+  }
+
+  // [v3.0.6.21-3A] 质控通过/转待报告前同样不得存在未处理序列退回
+  private async assertNoUnresolvedSeriesReject(id: string): Promise<void> {
+    const rejected = await this.unresolvedSeriesRejects(id);
+    if (rejected.length > 0) {
+      throw new BadRequestException(
+        `QC_SERIES_REJECTED: Exam ${id} 存在未处理序列质控退回 (序列 ${rejected.join(", ")}), 请先重拍/复核通过`,
+      );
+    }
   }
 
   // ============================================================
@@ -996,15 +1340,36 @@ export class WorklistService {
     return /增强|造影|对比剂|CONTRAST/.test(marker);
   }
 
-  /** 组装核对清单 (患者身份双标识 / 部位 / 过敏 / 妊娠 / 隔离 / 同意 / 协议 / 植入物 / 肾功能) */
+  /** 组装核对清单 (患者身份双标识 / 部位 / 过敏 / 妊娠 / 隔离 / 同意 / 协议 / 植入物 / 肾功能 / 侧别) */
   private buildTimeoutChecklist(
     exam: Record<string, unknown> | null,
     patient: Record<string, unknown> | null,
+    attestations?: { mrSafety?: boolean },
   ): TimeoutChecklistResponse {
     const fertile = this.isFertileFemale(patient);
     const contrastExam = this.isContrastExam(exam);
     const consentRequired = contrastExam;
     const isMr = String(exam?.modality ?? "").toUpperCase() === "MR";
+    const priorChecklist = (exam?.timeoutChecklist ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    const priorAttestations = (priorChecklist?.attestations ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const mrSafetyAttested =
+      attestations?.mrSafety === true || priorAttestations.mrSafety === true;
+    const override = this.timeoutOverrideOf(exam);
+    const overrideItems = new Set(override?.items ?? []);
+    const laterality = String(exam?.laterality ?? "")
+      .trim()
+      .toUpperCase();
+    const lateralityRequired =
+      laterality.length > 0 ||
+      LATERALITY_REQUIRED_MODALITIES.includes(
+        String(exam?.modality ?? "").toUpperCase(),
+      );
     const patientEgfr =
       typeof patient?.egfr === "number" ? (patient.egfr as number) : null;
     const implantHistory = (patient?.implantHistory as string | null) ?? null;
@@ -1035,65 +1400,86 @@ export class WorklistService {
       String(patient?.name ?? "").trim() && (idCard || exam?.accessionNumber),
     );
 
-    const items: TimeoutCheckItem[] = [
-      {
-        key: "identity",
-        required: true,
-        passed: identityPassed,
-        detail: `${(patient?.name as string | null) ?? ""} · ${idCardMasked ?? identitySecondary ?? "--"}`,
-      },
-      {
-        key: "bodyPart",
-        required: true,
-        passed: bodyPart.length > 0,
-        detail: bodyPart || null,
-      },
-      {
-        key: "allergy",
-        required: true,
-        passed: Boolean(patient),
-        detail: allergen,
-      },
-      {
-        key: "pregnancy",
-        required: fertile,
-        passed: !fertile || pregnancyKnown,
-        detail: pregnancyStatus,
-      },
-      {
-        key: "isolation",
-        required: true,
-        passed: Boolean(patient),
-        detail: isolationFlag ? "isolated" : "normal",
-      },
-      {
-        key: "consent",
-        required: consentRequired,
-        passed: !consentRequired || consentSigned,
-        detail: consentRequired
-          ? rawConsentStatus || "pending"
-          : "not_required",
-      },
-      {
-        key: "protocol",
-        required: contrastExam,
-        passed: !contrastExam || bodyPart.length > 0,
-        detail: contrastExam ? bodyPart || null : null,
-      },
-      {
-        key: "implant",
-        required: isMr,
-        passed: !isMr || !implantHistory?.trim(),
-        detail: isMr ? implantHistory : null,
-      },
-      {
-        key: "egfr",
-        required: contrastExam,
-        passed: !contrastExam || (patientEgfr !== null && patientEgfr >= 30),
-        detail:
-          patientEgfr === null ? null : `eGFR ${patientEgfr} mL/min/1.73m²`,
-      },
-    ];
+    const items: TimeoutCheckItem[] = (
+      [
+        {
+          key: "identity",
+          required: true,
+          passed: identityPassed,
+          detail: `${(patient?.name as string | null) ?? ""} · ${idCardMasked ?? identitySecondary ?? "--"}`,
+        },
+        {
+          key: "bodyPart",
+          required: true,
+          passed: bodyPart.length > 0,
+          detail: bodyPart || null,
+        },
+        {
+          key: "allergy",
+          required: true,
+          passed: Boolean(patient),
+          detail: allergen,
+        },
+        {
+          key: "pregnancy",
+          required: fertile,
+          passed: !fertile || pregnancyKnown,
+          detail: pregnancyStatus,
+        },
+        {
+          key: "isolation",
+          required: true,
+          passed: Boolean(patient),
+          detail: isolationFlag ? "isolated" : "normal",
+        },
+        {
+          key: "consent",
+          required: consentRequired,
+          passed: !consentRequired || consentSigned,
+          detail: consentRequired
+            ? rawConsentStatus || "pending"
+            : "not_required",
+        },
+        {
+          key: "protocol",
+          required: contrastExam,
+          passed: !contrastExam || bodyPart.length > 0,
+          detail: contrastExam ? bodyPart || null : null,
+        },
+        {
+          key: "implant",
+          required: isMr,
+          passed: !isMr || mrSafetyAttested,
+          detail: isMr
+            ? [
+                implantHistory?.trim() || "无植入物史",
+                mrSafetyAttested ? "MR 安全确认已签署" : "需 MR 安全确认",
+              ].join(" · ")
+            : null,
+        },
+        {
+          key: "egfr",
+          required: contrastExam,
+          passed: !contrastExam || (patientEgfr !== null && patientEgfr >= 30),
+          detail:
+            patientEgfr === null ? null : `eGFR ${patientEgfr} mL/min/1.73m²`,
+        },
+        {
+          key: "laterality",
+          required: lateralityRequired,
+          passed: !lateralityRequired || laterality.length > 0,
+          detail: laterality || null,
+        },
+      ] as TimeoutCheckItem[]
+    ).map((item) =>
+      overrideItems.has(item.key)
+        ? {
+            ...item,
+            overridden: true,
+            overrideReason: override?.reason ?? null,
+          }
+        : item,
+    );
 
     return {
       examId: String(exam?.id ?? ""),
@@ -1128,6 +1514,28 @@ export class WorklistService {
       items,
       checklist:
         (exam?.timeoutChecklist as Record<string, unknown> | null) ?? null,
+      override,
+      attestation: { mrSafety: mrSafetyAttested },
+    };
+  }
+
+  // [v3.0.6.21-3A] 读取 Exam.timeoutOverride (授权医师覆盖项/原因/审批人)
+  private timeoutOverrideOf(
+    exam: Record<string, unknown> | null | undefined,
+  ): TimeoutChecklistResponse["override"] {
+    const raw = exam?.timeoutOverride;
+    if (!raw || typeof raw !== "object") return null;
+    const record = raw as Record<string, unknown>;
+    const items = Array.isArray(record.items)
+      ? record.items.map((item) => String(item))
+      : [];
+    if (items.length === 0) return null;
+    return {
+      reason: String(record.reason ?? ""),
+      items,
+      approver: record.approver ? String(record.approver) : null,
+      approverName: record.approverName ? String(record.approverName) : null,
+      at: record.at ? String(record.at) : null,
     };
   }
 
@@ -1150,20 +1558,32 @@ export class WorklistService {
     const ctx = await this.loadTimeoutContext(id);
     if (ctx.fromDb && !ctx.exam)
       throw new NotFoundException(`Exam ${id} not found`);
-    const built = this.buildTimeoutChecklist(ctx.exam, ctx.patient);
+    const attestations = { mrSafety: dto.attestations?.mrSafety === true };
+    const built = this.buildTimeoutChecklist(
+      ctx.exam,
+      ctx.patient,
+      attestations,
+    );
     const responses = dto.checklist ?? {};
+    const override = built.override ?? null;
+    const overrideItems = new Set(override?.items ?? []);
     const blocked = built.items
-      .filter(
-        (i) => i.required && (i.passed !== true || responses[i.key] !== true),
-      )
+      .filter((i) => {
+        if (!i.required) return false;
+        const clinicallyAllowed = i.passed === true || overrideItems.has(i.key);
+        return !clinicallyAllowed || responses[i.key] !== true;
+      })
       .map((i) => ({
         key: i.key,
         passed: i.passed,
         confirmed: responses[i.key] === true,
+        overridden: overrideItems.has(i.key),
         reason:
-          i.passed !== true
-            ? `临床数据未通过: ${i.detail ?? "缺少必要数据"}`
-            : "核对人未确认",
+          i.passed !== true && overrideItems.has(i.key)
+            ? `已风险获益覆盖 (${override?.reason ?? ""}), 仍需核对人勾选`
+            : i.passed !== true
+              ? `临床数据未通过: ${i.detail ?? "缺少必要数据"}`
+              : "核对人未确认",
       }));
     if (blocked.length > 0) {
       throw new BadRequestException({
@@ -1180,6 +1600,15 @@ export class WorklistService {
       verifiedAt: now.toISOString(),
       note: dto.note ?? null,
       responses: { ...responses },
+      attestations,
+      override: override
+        ? {
+            reason: override.reason,
+            items: override.items,
+            approver: override.approver,
+            at: override.at,
+          }
+        : null,
       snapshot: {
         patientId: built.patient.id,
         patientName: built.patient.name,
@@ -1211,6 +1640,68 @@ export class WorklistService {
       timeoutVerifiedAt: now.toISOString(),
       checklist: checklistRecord,
     };
+  }
+
+  /**
+   * POST /worklist/:id/timeout-override
+   * [v3.0.6.21-3A] 风险获益覆盖: 仅 DIRECTOR/ADMIN 或授权医师 (DOCTOR) 可对未通过项覆盖,
+   * 覆盖后该项可在核对弹窗勾选, 原因/审批人随 Exam.timeoutOverride 持久化并写审计。
+   */
+  async overrideTimeout(id: string, dto: TimeoutOverrideDto, actorId?: string) {
+    const exam = await this.getExam(id);
+    const actor = actorId
+      ? await this.prisma.user.findFirst({
+          where: { id: actorId, tenantId: currentTenantId() },
+          select: { id: true, fullName: true, role: true },
+        })
+      : null;
+    const role = String(actor?.role ?? "").toUpperCase();
+    if (!["ADMIN", "DIRECTOR", "DOCTOR"].includes(role)) {
+      throw new ForbiddenException(
+        `TIMEOUT_OVERRIDE_FORBIDDEN: 仅 DIRECTOR/ADMIN 或授权医师可执行风险获益覆盖 (actor=${actorId ?? "unknown"}, role=${role || "unknown"})`,
+      );
+    }
+    const reason = String(dto.reason ?? "").trim();
+    if (!reason)
+      throw new BadRequestException(
+        "TIMEOUT_OVERRIDE_REASON_REQUIRED: 覆盖原因不能为空",
+      );
+    const items = Array.from(new Set(dto.items ?? [])).filter((item) =>
+      (TIMEOUT_CHECKLIST_KEYS as readonly string[]).includes(item),
+    );
+    if (items.length === 0)
+      throw new BadRequestException(
+        "TIMEOUT_OVERRIDE_ITEMS_REQUIRED: 需指定至少一个被覆盖的核对项",
+      );
+    const record = {
+      reason,
+      items,
+      approver: actor?.id ?? actorId ?? null,
+      approverName: actor?.fullName ?? null,
+      at: new Date().toISOString(),
+    };
+    await this.updateExam(id, { timeoutOverride: record }, { patient: true });
+    try {
+      const audit = (this.prisma as any).auditLog;
+      if (audit?.create) {
+        await audit.create({
+          data: {
+            tenantId: currentTenantId(),
+            action: "TIMEOUT_OVERRIDE",
+            resource: "exam",
+            resourceId: id,
+            detail: record,
+            success: true,
+          },
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] timeout override audit failed: ${(err as Error)?.message}`,
+      );
+    }
+    this.notifyWorklistChanged("timeout-override", id);
+    return { ok: true, examId: id, override: record, examState: exam.state };
   }
 
   /**
@@ -1283,15 +1774,11 @@ export class WorklistService {
    * [v3.0.6.17-3] 检查前核对 (Time-Out) 统一门禁: 单条 start / 批量 start / PATCH state / 拖拽流转共用。
    * timeoutVerified 只能由 verifyTimeout 在必填项临床数据全部通过后写入。
    */
-  private assertTimeoutVerified(
+  private assertTimeoutGate(
     exam: Record<string, unknown> | null | undefined,
     id: string,
   ): void {
-    if (!exam?.timeoutVerified) {
-      throw new BadRequestException(
-        `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
-      );
-    }
+    assertTimeoutVerified(exam, id);
   }
 
   /**
@@ -1355,6 +1842,7 @@ export class WorklistService {
     ids: string[],
     action: "checkin" | "start" | "complete",
     actorId?: string,
+    opts?: { noImageReason?: string; doseExceptionReason?: string },
   ) {
     const all = await this.loadBatchExams(ids);
     const stateById = new Map(all.map((e) => [e.id, e.state]));
@@ -1385,7 +1873,16 @@ export class WorklistService {
       // [v3.0.6.11-104 Wave 3A P0] 检查前核对门禁: 未完成 Time-Out 不得开始检查 (与单条 start 一致)
       if (action === "start") {
         try {
-          this.assertTimeoutVerified(examRow, id);
+          this.assertTimeoutGate(examRow, id);
+        } catch (err) {
+          failed.push({ id, message: (err as Error).message });
+          continue;
+        }
+      }
+      // [v3.0.6.21-3A] 批量完成与单条 complete 共用门禁 (图像/序列 QC/剂量)
+      if (action === "complete") {
+        try {
+          await this.assertCompletionGates(examRow ?? {}, id, opts);
         } catch (err) {
           failed.push({ id, message: (err as Error).message });
           continue;
@@ -1394,7 +1891,13 @@ export class WorklistService {
       const data: any = { state: to };
       if (action === "checkin") data.arrivedAt = now;
       if (action === "start") data.startedAt = now;
-      if (action === "complete") data.completedAt = now;
+      if (action === "complete") {
+        data.completedAt = now;
+        if (opts?.noImageReason?.trim())
+          data.noImageReason = opts.noImageReason.trim();
+        if (opts?.doseExceptionReason?.trim())
+          data.doseExceptionReason = opts.doseExceptionReason.trim();
+      }
       await this.prisma.exam.update({ where: { id, tenantId }, data });
       // [v3.0.6.11-96 Wave 2B (A)] 批量完成 → 待报告闭环: 自动创建 PENDING_ASSIGNMENT 报告 (与单条 complete 一致)
       if (action === "complete") {
@@ -1464,6 +1967,12 @@ export class WorklistService {
           patientId: true,
           tenantId: true,
           timeoutVerified: true,
+          studyInstanceUid: true,
+          modality: true,
+          bodyPart: true,
+          isContrastExam: true,
+          doseDlp: true,
+          doseCtdivol: true,
         },
       });
       return rows.map((r) =>
@@ -1475,7 +1984,14 @@ export class WorklistService {
       );
       const rows = await this.prisma.exam.findMany({
         where,
-        select: { id: true, state: true, patientId: true, tenantId: true },
+        select: {
+          id: true,
+          state: true,
+          patientId: true,
+          tenantId: true,
+          modality: true,
+          bodyPart: true,
+        },
       });
       return rows.map((r) =>
         this.mergeExtras(r as unknown as Record<string, unknown>),
@@ -1542,6 +2058,9 @@ export class WorklistService {
       state === "QC_PASS" ? "PENDING_REPORT" : state;
     // [v3.0.6.20-5C] 与 EXAM_TRANSITIONS 共用同一合法流转表, 不再使用更宽松的 QC_ALLOWED_FROM
     this.assertExamTransition(exam.state, target, id);
+    // [v3.0.6.21-3A] 质控通过/转待报告前不得存在未处理序列质控退回
+    if (target === "PENDING_REPORT")
+      await this.assertNoUnresolvedSeriesReject(id);
     // [v3.0.6.20-5C] QC_REJECT → PENDING_REPORT 必须有已批准重拍或明确例外原因
     if (exam.state === "QC_REJECT" && target === "PENDING_REPORT") {
       this.assertRetakeOrException(
@@ -1569,6 +2088,10 @@ export class WorklistService {
       patient: true,
       device: true,
     });
+    // [v3.0.6.21-3A] 质控退回: 锁定已分配报告 (退回待分配/加标记), 防止报告先于图像质控产出
+    if (target === "QC_REJECT") {
+      await this.lockReportsOnQcReject(id, qcNote);
+    }
     // [v3.0.6.20-5C] 质控通过 → 待报告: 同步确保报告实体可分配
     if (target === "PENDING_REPORT") {
       const created = await this.ensurePendingAssignmentReportSafe(exam);

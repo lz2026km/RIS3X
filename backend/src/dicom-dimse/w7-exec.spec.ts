@@ -136,6 +136,7 @@ describe("TechExecutionService (协议 / 序列 / QC / 剂量)", () => {
       exam?: unknown;
       update?: jest.Mock;
       dose?: Record<string, jest.Mock>;
+      seriesQc?: Record<string, jest.Mock>;
     } = {},
   ) =>
     ({
@@ -146,6 +147,7 @@ describe("TechExecutionService (协议 / 序列 / QC / 剂量)", () => {
         update: opts.update ?? jest.fn().mockResolvedValue({}),
       },
       ...(opts.dose ? { doseRecord: opts.dose } : {}),
+      ...(opts.seriesQc ? { examSeriesQc: opts.seriesQc } : {}),
     }) as never;
 
   it("协议列表 seed + 新建 + 详情 + 不存在 NotFound", () => {
@@ -206,9 +208,11 @@ describe("TechExecutionService (协议 / 序列 / QC / 剂量)", () => {
     expect(res.retakeCount).toBe(1);
     expect(res.records).toHaveLength(2);
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "EX1" } }),
+      expect.objectContaining({
+        where: { id: "EX1", tenantId: "default" },
+      }),
     );
-    const qc = svc.listSeriesQc("EX1");
+    const qc = await svc.listSeriesQc("EX1");
     expect(qc.some((q) => q.quality === "REJECT")).toBe(true);
   });
 
@@ -221,6 +225,62 @@ describe("TechExecutionService (协议 / 序列 / QC / 剂量)", () => {
     });
     expect(res.retakeTriggered).toBe(false);
     expect(res.retakeCount).toBe(0);
+  });
+
+  // [v3.0.6.21-3A] 序列质控落库 + REJECT 置检查 QC_REJECT / 创建重拍申请
+  it("序列级 QC 落库 exam_series_qc 并置检查 QC_REJECT + 重拍 pending", async () => {
+    const create = jest.fn().mockResolvedValue({ id: "SQC-DB-1" });
+    const update = jest.fn().mockResolvedValue({});
+    const svc = new TechExecutionService(
+      makePrisma({
+        update,
+        seriesQc: { create, findMany: jest.fn().mockResolvedValue([]) },
+      }),
+    );
+    const res = await svc.submitSeriesQc("EX1", {
+      items: [
+        { seriesNumber: 2, quality: "REJECT", reason: "motion_artifact" },
+      ],
+      scoredBy: "TECH1",
+      note: "运动伪影",
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId: "default",
+          examId: "EX1",
+          seriesNumber: 2,
+          quality: "REJECT",
+        }),
+      }),
+    );
+    expect(res.records[0]?.source).toBe("db");
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "EX1", tenantId: "default" },
+        data: expect.objectContaining({
+          state: "QC_REJECT",
+          retakeStatus: "pending",
+          retakeRequestedBy: "TECH1",
+        }),
+      }),
+    );
+  });
+
+  it("getExamProtocol 从 Exam 真实列恢复协议状态 (进程重启不丢)", async () => {
+    const exam = examRow({
+      protocolId: "PRT-0001",
+      protocolName: "胸部 CT 增强",
+      expectedImages: 180,
+      seriesCount: 2,
+      exposureParams: { kVp: 120 },
+      scanRange: { orientation: "axial" },
+    });
+    const svc = new TechExecutionService(makePrisma({ exam }));
+    const summary = await svc.getExamProtocol("EX1");
+    expect(summary.state.source).toBe("db");
+    expect(summary.state.protocolName).toBe("胸部 CT 增强");
+    expect(summary.state.exposureParams?.kVp).toBe(120);
   });
 
   it("RDSR 剂量回写: DLP/CTDIvol/SSDE 落库并读回", async () => {

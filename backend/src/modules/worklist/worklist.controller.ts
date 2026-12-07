@@ -16,6 +16,7 @@ import {
   WorklistService,
   WORKLIST_STATES,
   QC_STATES,
+  TIMEOUT_CHECKLIST_KEYS,
   type AssignDto,
   type WorklistListParams,
 } from "./worklist.service";
@@ -83,26 +84,44 @@ const UpdateWorklistSchema = z.object({
   deviceId: z.string().max(64).nullable().optional(),
   bodyPart: z.string().max(128).optional(),
   modality: z.string().max(32).optional(),
+  // [v3.0.6.21-3A] 侧别由技师在当前检查修正
+  laterality: z
+    .enum(["LEFT", "RIGHT", "BILATERAL", "NONE", "NA", ""])
+    .optional(),
   scheduledAt: z.string().max(40).nullable().optional(),
   // [v3.0.6.11-103 Wave 11] 剂量记录 (CT 剂量: DLP / CTDIvol, 技师工作站完成检查强制项)
   doseDlp: z.coerce.number().min(0).max(100000).optional(),
   doseCtdivol: z.coerce.number().min(0).max(10000).optional(),
+  // [v3.0.6.21-3A] 完成例外原因 (无图像检查 / 增强检查剂量豁免)
+  noImageReason: z.string().max(500).optional(),
+  doseExceptionReason: z.string().max(500).optional(),
 });
 
 const AssignBodySchema = z.object({
   doctorId: z.string().max(64).optional(),
   deviceId: z.string().max(64).optional(),
+  reportExceptionReason: z.string().max(500).optional(),
 });
 
 const BatchAssignBodySchema = z.object({
   ids: z.array(z.string().max(64)).min(1).max(500),
   doctorId: z.string().max(64).optional(),
   deviceId: z.string().max(64).optional(),
+  reportExceptionReason: z.string().max(500).optional(),
 });
 
 // [v3.0.6.11-95 Wave1B] 批量状态流转 (签到/开始/完成): { ids[] } 逐条校验源态
+// [v3.0.6.21-3A] 批量完成同样走完成门禁, 可携带例外原因
 const BatchTransitionBodySchema = z.object({
   ids: z.array(z.string().max(64)).min(1).max(500),
+  noImageReason: z.string().max(500).optional(),
+  doseExceptionReason: z.string().max(500).optional(),
+});
+
+// [v3.0.6.21-3A] 完成门禁例外原因 (无图像检查 / 增强检查剂量豁免)
+const CompleteBodySchema = z.object({
+  noImageReason: z.string().max(500).optional(),
+  doseExceptionReason: z.string().max(500).optional(),
 });
 
 // [v3.0.6.11-99 Wave 10D] 技师备注保存: note 必填; latest=true 覆盖式写入 (默认追加带时间戳)
@@ -151,8 +170,18 @@ export const TimeoutVerifyBodySchema = z.object({
       protocol: z.boolean().optional(),
       implant: z.boolean().optional(),
       egfr: z.boolean().optional(),
+      laterality: z.boolean().optional(),
     })
     .optional(),
+  // [v3.0.6.21-3A] MR 安全确认 (植入物必须明确确认)
+  attestations: z.object({ mrSafety: z.boolean().optional() }).optional(),
+});
+
+// [v3.0.6.21-3A] Time-Out 风险获益覆盖: 原因 + 被覆盖项 (授权医师/DIRECTOR/ADMIN)
+export const TimeoutOverrideBodySchema = z.object({
+  reason: z.string().min(1).max(500),
+  items: z.array(z.enum(TIMEOUT_CHECKLIST_KEYS)).min(1).max(20),
+  approver: z.string().max(64).optional(),
 });
 
 @ApiTags("worklist")
@@ -241,6 +270,12 @@ export class WorklistController {
     return this.service.getById(id);
   }
 
+  // [v3.0.6.21-3A] 检查关联图像列表/数量 (完成门禁与工作列表影像列数据源)
+  @Get(":id/images")
+  images(@Param("id") id: string) {
+    return this.service.listExamImages(id);
+  }
+
   @Patch(":id")
   update(
     @Param("id") id: string,
@@ -256,9 +291,12 @@ export class WorklistController {
       deviceId: body.deviceId,
       bodyPart: body.bodyPart,
       modality: body.modality,
+      laterality: body.laterality,
       scheduledAt: body.scheduledAt,
       doseDlp: body.doseDlp,
       doseCtdivol: body.doseCtdivol,
+      noImageReason: body.noImageReason,
+      doseExceptionReason: body.doseExceptionReason,
     });
   }
 
@@ -283,6 +321,7 @@ export class WorklistController {
       ids: string[];
       doctorId?: string;
       deviceId?: string;
+      reportExceptionReason?: string;
     },
     @Req() req: Request,
   ) {
@@ -291,6 +330,7 @@ export class WorklistController {
       {
         doctorId: body.doctorId,
         deviceId: body.deviceId,
+        reportExceptionReason: body.reportExceptionReason,
       },
       currentUserId(req),
     );
@@ -325,11 +365,14 @@ export class WorklistController {
   }
 
   // [v3.0.6.11-95 Wave1B] 批量完成: 仅 IN_PROGRESS → COMPLETED
+  // [v3.0.6.21-3A] 与单条 complete 同一门禁 (图像/序列 QC/剂量), 可携带例外原因
   @Post("batch-complete")
   batchComplete(
     @Body(new ZodValidationPipe(BatchTransitionBodySchema))
     body: {
       ids: string[];
+      noImageReason?: string;
+      doseExceptionReason?: string;
     },
     @Req() req: Request,
   ) {
@@ -337,6 +380,10 @@ export class WorklistController {
       body.ids,
       "complete",
       currentUserId(req),
+      {
+        noImageReason: body.noImageReason,
+        doseExceptionReason: body.doseExceptionReason,
+      },
     );
   }
 
@@ -394,9 +441,22 @@ export class WorklistController {
       {
         note: body.note,
         checklist: body.checklist,
+        attestations: body.attestations,
       },
       currentUserId(req),
     );
+  }
+
+  // [v3.0.6.21-3A] Time-Out 风险获益覆盖: 未通过项经授权医师覆盖后可勾选 (写审计)
+  @Post(":id/timeout-override")
+  @Roles("ADMIN", "DIRECTOR", "DOCTOR")
+  overrideTimeout(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(TimeoutOverrideBodySchema))
+    body: z.infer<typeof TimeoutOverrideBodySchema>,
+    @Req() req: Request,
+  ) {
+    return this.service.overrideTimeout(id, body, currentUserId(req));
   }
 
   @Post(":id/start")
@@ -405,8 +465,13 @@ export class WorklistController {
   }
 
   @Post(":id/complete")
-  complete(@Param("id") id: string, @Req() req: Request) {
-    return this.service.complete(id, currentUserId(req));
+  complete(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(CompleteBodySchema))
+    body: { noImageReason?: string; doseExceptionReason?: string },
+    @Req() req: Request,
+  ) {
+    return this.service.complete(id, currentUserId(req), body);
   }
 
   // [v3.0.6.11-95 Wave 1A P1] 暂停/继续: IN_PROGRESS → PAUSED → IN_PROGRESS

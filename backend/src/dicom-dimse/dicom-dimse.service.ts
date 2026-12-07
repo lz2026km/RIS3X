@@ -17,6 +17,7 @@ import type { StorageDriver } from "../common/storage/storage.interface";
 import { currentTenantId } from "../common/tenant/tenant-utils";
 import {
   EXAM_TRANSITIONS,
+  assertTimeoutVerified,
   type WorklistState,
 } from "../modules/worklist/worklist.service";
 import type { CFindMwlDto } from "./dto";
@@ -393,6 +394,8 @@ export class DicomDimseService implements OnModuleInit {
     const model = (this.prisma as any).dicomInstance;
     if (model?.create) {
       try {
+        // [v3.0.6.21-3A] 按 StudyInstanceUID 关联 Exam (完成门禁与工作列表影像数)
+        const examId = await this.resolveExamIdForStudy(dto.studyInstanceUid);
         await model.create({
           data: {
             tenantId: currentTenantId(),
@@ -404,8 +407,19 @@ export class DicomDimseService implements OnModuleInit {
             sizeBytes,
             storagePath: objectKey,
             transferSyntax: ts,
+            ...(examId ? { examId } : {}),
           },
         });
+        if (examId && model.updateMany) {
+          await model.updateMany({
+            where: {
+              tenantId: currentTenantId(),
+              studyInstanceUid: dto.studyInstanceUid,
+              examId: null,
+            },
+            data: { examId },
+          });
+        }
       } catch (e) {
         this.logger.error(
           `Failed to persist DICOM instance metadata: ${(e as Error).message}`,
@@ -1193,7 +1207,9 @@ export class DicomDimseService implements OnModuleInit {
     if (!examModel?.findUnique) return null;
     if (link.examId) {
       try {
-        const exam = await examModel.findUnique({ where: { id: link.examId } });
+        const exam = await examModel.findUnique({
+          where: { id: link.examId, tenantId: currentTenantId() },
+        });
         if (exam) return exam;
       } catch {
         /* DB 不可用 */
@@ -1202,7 +1218,10 @@ export class DicomDimseService implements OnModuleInit {
     if (link.accessionNumber) {
       try {
         const exam = await examModel.findUnique({
-          where: { accessionNumber: link.accessionNumber },
+          where: {
+            accessionNumber: link.accessionNumber,
+            tenantId: currentTenantId(),
+          },
         });
         if (exam) return exam;
       } catch {
@@ -1218,7 +1237,12 @@ export class DicomDimseService implements OnModuleInit {
     studyUid: string;
     status: "IN_PROGRESS" | "COMPLETED" | "DISCONTINUED";
     now: string;
-  }): Promise<{ from?: string; to?: string; skipped?: string }> {
+  }): Promise<{
+    from?: string;
+    to?: string;
+    skipped?: string;
+    reportCreated?: boolean;
+  }> {
     const exam = await this.findExamForMpps(params);
     if (!exam) return { skipped: "未找到关联检查" };
     const target =
@@ -1234,19 +1258,63 @@ export class DicomDimseService implements OnModuleInit {
       CANCELLED: ["SCHEDULED", "ARRIVED", "IN_PROGRESS", "PAUSED", "CANCELLED"],
     };
     if (!allowedFrom[target]!.includes(from)) {
-      return {
+      const skipped = `状态 ${from} 不接受 MPPS ${params.status} (避免回退/误取消)`;
+      await this.recordMppsSkip(
+        params.studyUid,
+        exam.id,
         from,
-        skipped: `状态 ${from} 不接受 MPPS ${params.status} (避免回退/误取消)`,
-      };
+        target,
+        skipped,
+      );
+      return { from, skipped };
     }
     const path = this.findExamPath(from, target);
     if (path === null) {
-      return { from, skipped: `${from} → ${target} 非法流转 (状态机拒绝)` };
+      const skipped = `${from} → ${target} 非法流转 (状态机拒绝)`;
+      await this.recordMppsSkip(
+        params.studyUid,
+        exam.id,
+        from,
+        target,
+        skipped,
+      );
+      return { from, skipped };
     }
     if (path.length === 0) return { from, to: from };
     const examModel = (this.prisma as any).exam;
     if (typeof examModel?.update !== "function")
       return { from, skipped: "exam.update 不可用" };
+    // [v3.0.6.21-3A] 进入 IN_PROGRESS 前统一 Time-Out 门禁 (与 worklist start/PATCH 一致, 不可绕过)
+    if (path.includes("IN_PROGRESS") && from !== "IN_PROGRESS") {
+      try {
+        assertTimeoutVerified(exam as Record<string, unknown>, String(exam.id));
+      } catch (err) {
+        const skipped = (err as Error).message;
+        await this.recordMppsSkip(
+          params.studyUid,
+          exam.id,
+          from,
+          target,
+          skipped,
+        );
+        return { from, skipped };
+      }
+    }
+    // [v3.0.6.21-3A] 完成前阻断未处理序列质控退回 (与 worklist complete 门禁一致)
+    if (target === "COMPLETED") {
+      const rejected = await this.unresolvedSeriesRejects(String(exam.id));
+      if (rejected.length > 0) {
+        const skipped = `存在未处理序列质控退回 (序列 ${rejected.join(", ")})`;
+        await this.recordMppsSkip(
+          params.studyUid,
+          exam.id,
+          from,
+          target,
+          skipped,
+        );
+        return { from, skipped };
+      }
+    }
     let current = from;
     for (const next of path) {
       const data: Record<string, unknown> = { state: next };
@@ -1258,10 +1326,127 @@ export class DicomDimseService implements OnModuleInit {
       });
       current = next;
     }
+    // [v3.0.6.21-3A] 完成与 worklist complete() 同等闭环: 创建待分配报告 + 审计
+    let reportCreated = false;
+    if (target === "COMPLETED") {
+      reportCreated = await this.ensurePendingReportForExam(exam);
+      await this.writeAudit("MPPS_EXAM_COMPLETED", "exam", String(exam.id), {
+        studyUid: params.studyUid,
+        from,
+        to: target,
+        reportCreated,
+      });
+    }
     this.logger.log(
       `MPPS ${params.status} → Exam ${exam.id}: ${from} → ${target} (${path.join(" → ")})`,
     );
-    return { from, to: target };
+    return { from, to: target, reportCreated };
+  }
+
+  // [v3.0.6.21-3A] MPPS 非法/被门禁拒绝的流转留痕 (不静默跳过)
+  private async recordMppsSkip(
+    studyUid: string,
+    examId: string,
+    from: string,
+    to: string,
+    reason: string,
+  ): Promise<void> {
+    this.logger.warn(
+      `MPPS → Exam ${examId} skipped (${from} → ${to}): ${reason}`,
+    );
+    await this.writeAudit(
+      "MPPS_EXAM_TRANSITION_SKIPPED",
+      "mpps",
+      studyUid,
+      { examId, from, to, reason },
+      false,
+    );
+  }
+
+  // 未处理序列退回: 每个序列以最新一条 QC 为准, 最新为 REJECT 即未处理
+  private async unresolvedSeriesRejects(examId: string): Promise<number[]> {
+    const model = (this.prisma as any).examSeriesQc;
+    if (!model?.findMany) return [];
+    try {
+      const rows = await model.findMany({
+        where: { tenantId: currentTenantId(), examId },
+        orderBy: { scoredAt: "asc" },
+        select: { seriesNumber: true, quality: true },
+      });
+      const latest = new Map<number, string>();
+      for (const row of rows)
+        latest.set(Number(row.seriesNumber), String(row.quality));
+      return [...latest.entries()]
+        .filter(([, quality]) => quality === "REJECT")
+        .map(([seriesNumber]) => seriesNumber);
+    } catch {
+      return [];
+    }
+  }
+
+  // [v3.0.6.21-3A] MPPS 完成 → 待分配报告 (与 WorklistService.complete 闭环一致)
+  private async ensurePendingReportForExam(exam: any): Promise<boolean> {
+    try {
+      const reportModel = (this.prisma as any).report;
+      if (!reportModel?.findFirst || !reportModel?.create) return false;
+      const existing = await reportModel.findFirst({
+        where: { examId: exam.id, tenantId: currentTenantId() },
+        orderBy: { createdAt: "asc" },
+      });
+      if (existing) return false;
+      await reportModel.create({
+        data: {
+          patientId: exam.patientId,
+          examId: exam.id,
+          state: "PENDING_ASSIGNMENT",
+          tenantId: exam.tenantId ?? currentTenantId(),
+        },
+      });
+      return true;
+    } catch (err) {
+      this.logger.warn(
+        `[DicomDimse] ensure pending report failed: ${(err as Error)?.message}`,
+      );
+      return false;
+    }
+  }
+
+  // [v3.0.6.21-3A] StudyInstanceUID → Exam (study 列优先, 兼容 exam.id / 1.2.840.10008.<id>)
+  private async resolveExamIdForStudy(
+    studyInstanceUid: string,
+  ): Promise<string | null> {
+    const examModel = (this.prisma as any).exam;
+    if (!examModel) return null;
+    const tenantId = currentTenantId();
+    try {
+      if (examModel.findFirst) {
+        const byStudy = await examModel.findFirst({
+          where: { studyInstanceUid, tenantId },
+          select: { id: true },
+        });
+        if (byStudy?.id) return String(byStudy.id);
+      }
+    } catch {
+      /* study_instance_uid 列不可用 → 继续 id 候选 */
+    }
+    const candidates = [
+      studyInstanceUid,
+      studyInstanceUid.replace(/^1\.2\.840\.10008\./, ""),
+    ];
+    for (const id of candidates) {
+      try {
+        const exam = examModel.findUnique
+          ? await examModel.findUnique({
+              where: { id, tenantId },
+              select: { id: true },
+            })
+          : null;
+        if (exam?.id) return String(exam.id);
+      } catch {
+        /* DB 不可用 → 跳过候选 */
+      }
+    }
+    return null;
   }
 
   private async writeAudit(
@@ -1345,9 +1530,7 @@ export class DicomDimseService implements OnModuleInit {
   }
 
   /** [v3.0.6.17-3] 处理到期的 queued/sending 传输: 真实 A-ASSOCIATE + C-STORE-RQ/RSP; 失败退避重试, 不再模拟推进 */
-  async processTransferQueue(
-    nowIso?: string,
-  ): Promise<{
+  async processTransferQueue(nowIso?: string): Promise<{
     processed: number;
     advanced: number;
     retried: number;

@@ -11,6 +11,8 @@ export interface WorklistItemDto {
   priority?: string;
   scheduledAt?: string;
   createdAt?: string;
+  laterality?: string | null;
+  imageCount?: number;
   arrivedAt?: string | null;
   startedAt?: string | null;
   pausedAt?: string | null;
@@ -279,11 +281,16 @@ export type TimeoutChecklistKey =
   | "protocol"
   | "implant"
   | "egfr";
+// [v3.0.6.21-3A] 侧别核对项 (后端 items 可能返回额外 key, 不破坏既有 9 项映射)
+export type TimeoutCheckItemKey = TimeoutChecklistKey | "laterality";
 export interface TimeoutCheckItemDto {
   key: TimeoutChecklistKey;
   required: boolean;
   passed: boolean;
   detail: string | null;
+  // [v3.0.6.21-3A] 风险获益覆盖后可勾选
+  overridden?: boolean;
+  overrideReason?: string | null;
 }
 export interface TimeoutChecklistDto {
   examId: string;
@@ -313,12 +320,29 @@ export interface TimeoutChecklistDto {
   consent: { required: boolean; status: "signed" | "pending" | "not_required" };
   items: TimeoutCheckItemDto[];
   checklist: Record<string, unknown> | null;
+  // [v3.0.6.21-3A] 已生效覆盖 + MR 安全确认
+  override?: {
+    reason: string;
+    items: string[];
+    approver: string | null;
+    approverName: string | null;
+    at: string | null;
+  } | null;
+  attestation?: { mrSafety: boolean };
 }
 export interface TimeoutVerifyDto {
   /** 兼容旧调用方; 后端以 JWT 身份为准, 不再信任该字段 */
   verifiedBy?: string;
   note?: string;
-  checklist: Partial<Record<TimeoutChecklistKey, boolean>>;
+  checklist: Partial<Record<TimeoutCheckItemKey, boolean>>;
+  // [v3.0.6.21-3A] MR 安全确认
+  attestations?: { mrSafety?: boolean };
+}
+// [v3.0.6.21-3A] 风险获益覆盖 (授权医师/DIRECTOR/ADMIN)
+export interface TimeoutOverrideDto {
+  reason: string;
+  items: TimeoutCheckItemKey[];
+  approver?: string;
 }
 
 export const worklistApi = {
@@ -362,10 +386,13 @@ export const worklistApi = {
     await invalidateWorklist();
     return res;
   },
-  batchComplete: async (ids: string[]) => {
+  batchComplete: async (
+    ids: string[],
+    opts?: { noImageReason?: string; doseExceptionReason?: string },
+  ) => {
     const res = await api.post<BatchTransitionResult>(
       "/worklist/batch-complete",
-      { ids },
+      { ids, ...opts },
     );
     await invalidateWorklist();
     return res;
@@ -382,8 +409,11 @@ export const worklistApi = {
     await invalidateWorklist();
     return res;
   },
-  complete: async (id: string) => {
-    const res = await api.post(`/worklist/${id}/complete`, {});
+  complete: async (
+    id: string,
+    opts?: { noImageReason?: string; doseExceptionReason?: string },
+  ) => {
+    const res = await api.post(`/worklist/${id}/complete`, opts ?? {});
     await invalidateWorklist();
     return res;
   },
@@ -567,4 +597,40 @@ export const worklistApi = {
     await invalidateWorklist();
     return res;
   },
+
+  // [v3.0.6.21-3A] 风险获益覆盖: POST /worklist/:id/timeout-override { reason, items[] }
+  overrideTimeout: async (id: string, dto: TimeoutOverrideDto) => {
+    const res = await api.post<{
+      ok: boolean;
+      examId: string;
+      override: {
+        reason: string;
+        items: string[];
+        approver: string | null;
+        approverName: string | null;
+        at: string;
+      };
+    }>(`/worklist/${id}/timeout-override`, dto);
+    await invalidateWorklist();
+    return res;
+  },
+
+  // [v3.0.6.21-3A] 检查关联图像 (数量/列表) — GET /worklist/:id/images
+  getImages: (id: string) =>
+    api.get<{
+      examId: string;
+      count: number;
+      items: Array<{
+        id: string;
+        sopInstanceUid: string;
+        seriesInstanceUid: string;
+        sopClassUid: string;
+        modality: string;
+        sizeBytes: number | null;
+        transferSyntax: string | null;
+        qcStatus: string | null;
+        qcNote: string | null;
+        createdAt: string;
+      }>;
+    }>(`/worklist/${id}/images`),
 };

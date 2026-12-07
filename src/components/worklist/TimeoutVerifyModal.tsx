@@ -2,13 +2,24 @@
 // 用于 WorklistPage / ExamDetailView / ExamDetailPage / 移动端技师站在调用
 // POST /worklist/:id/start 之前完成核对 (后端要求 timeoutVerified=true 才放行)。
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Checkbox, Modal, Spin, Tag, message } from "antd";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Modal,
+  Spin,
+  Tag,
+  message,
+} from "antd";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import {
   worklistApi,
   type TimeoutChecklistDto,
+  type TimeoutCheckItemDto,
   type TimeoutVerifyDto,
 } from "../../services/api/worklistApi";
+import { useAuth } from "../../hooks/useAuth";
 import { t } from "../../i18n/appI18n";
 
 const ITEM_LABEL: Record<string, string> = {
@@ -21,6 +32,7 @@ const ITEM_LABEL: Record<string, string> = {
   protocol: "w6Workflow.timeout.protocol",
   implant: "w6Workflow.timeout.implant",
   egfr: "w6Workflow.timeout.egfr",
+  laterality: "检查侧别",
 };
 
 const ITEM_FIX: Record<string, string> = {
@@ -33,6 +45,7 @@ const ITEM_FIX: Record<string, string> = {
   protocol: "w6Workflow.timeout.fix.protocol",
   implant: "w6Workflow.timeout.fix.implant",
   egfr: "w6Workflow.timeout.fix.egfr",
+  laterality: "在检查详情修正侧别后重新核对",
 };
 
 const KNOWN_KEYS = Object.keys(ITEM_LABEL);
@@ -94,11 +107,29 @@ export default function TimeoutVerifyModal({
   onCancel,
   onVerified,
 }: TimeoutVerifyModalProps) {
+  const { user } = useAuth();
+  const canOverride = ["ADMIN", "DIRECTOR", "DOCTOR"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [data, setData] = useState<TimeoutChecklistDto | null>(null);
   const [checks, setChecks] = useState<Partial<Record<string, boolean>>>({});
   const [blockedKeys, setBlockedKeys] = useState<string[]>([]);
+  // [v3.0.6.21-3A] MR 安全确认 + 风险获益覆盖
+  const [attestation, setAttestation] = useState(false);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [overrideItems, setOverrideItems] = useState<string[]>([]);
+  const [overrideSubmitting, setOverrideSubmitting] = useState(false);
+
+  const canCheck = useCallback(
+    (item: TimeoutCheckItemDto): boolean =>
+      item.passed === true ||
+      item.overridden === true ||
+      (item.key === "implant" && attestation),
+    [attestation],
+  );
 
   const load = useCallback(async (id: string) => {
     setLoading(true);
@@ -107,6 +138,7 @@ export default function TimeoutVerifyModal({
       const res = await worklistApi.getTimeoutChecklist(id);
       if (res.success && res.data) {
         setData(res.data);
+        setAttestation(res.data.attestation?.mrSafety === true);
         const next: Partial<Record<string, boolean>> = {};
         res.data.items.forEach((i) => {
           next[i.key] = i.passed === true && !i.required;
@@ -131,6 +163,10 @@ export default function TimeoutVerifyModal({
       setData(null);
       setChecks({});
       setBlockedKeys([]);
+      setAttestation(false);
+      setOverrideOpen(false);
+      setOverrideReason("");
+      setOverrideItems([]);
       void load(examId);
     }
   }, [open, examId, load]);
@@ -138,7 +174,7 @@ export default function TimeoutVerifyModal({
   const submit = useCallback(async () => {
     if (!data || !examId) return;
     const missing = data.items.filter(
-      (i) => i.required && (i.passed !== true || checks[i.key] !== true),
+      (i) => i.required && (!canCheck(i) || checks[i.key] !== true),
     );
     if (missing.length > 0) {
       setBlockedKeys(missing.map((i) => i.key));
@@ -149,6 +185,7 @@ export default function TimeoutVerifyModal({
     try {
       const res = await worklistApi.verifyTimeout(examId, {
         checklist: checks,
+        attestations: { mrSafety: attestation },
       } as TimeoutVerifyDto);
       if (!res.success) {
         const keys = blockedKeysOf(res.error);
@@ -163,8 +200,7 @@ export default function TimeoutVerifyModal({
               : data.items
                   .filter(
                     (i) =>
-                      i.required &&
-                      (i.passed !== true || checks[i.key] !== true),
+                      i.required && (!canCheck(i) || checks[i.key] !== true),
                   )
                   .map((i) => i.key),
           );
@@ -182,7 +218,39 @@ export default function TimeoutVerifyModal({
     } finally {
       setSubmitting(false);
     }
-  }, [data, examId, checks, onVerified]);
+  }, [data, examId, checks, attestation, canCheck, onVerified]);
+
+  const submitOverride = useCallback(async () => {
+    if (!examId) return;
+    if (!overrideReason.trim()) {
+      message.warning("请填写风险获益覆盖原因");
+      return;
+    }
+    if (overrideItems.length === 0) {
+      message.warning("请选择需要覆盖的核对项");
+      return;
+    }
+    setOverrideSubmitting(true);
+    try {
+      const res = await worklistApi.overrideTimeout(examId, {
+        reason: overrideReason.trim(),
+        items: overrideItems as never,
+      });
+      if (!res.success) {
+        message.error(res.error?.message ?? "风险获益覆盖失败");
+        return;
+      }
+      message.success("风险获益覆盖已记录");
+      setOverrideOpen(false);
+      setOverrideReason("");
+      setOverrideItems([]);
+      await load(examId);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : "风险获益覆盖失败");
+    } finally {
+      setOverrideSubmitting(false);
+    }
+  }, [examId, overrideReason, overrideItems, load]);
 
   const itemDetail = (key: string): string => {
     if (!data) return "--";
@@ -211,6 +279,8 @@ export default function TimeoutVerifyModal({
         return data.patient.egfr === null || data.patient.egfr === undefined
           ? t("w6Workflow.timeout.egfrMissing")
           : `eGFR ${data.patient.egfr} mL/min/1.73m²`;
+      case "laterality":
+        return "未登记 (可在检查详情修正)";
       default:
         return "--";
     }
@@ -218,9 +288,12 @@ export default function TimeoutVerifyModal({
 
   const remaining = data
     ? data.items.filter(
-        (i) => i.required && (i.passed !== true || checks[i.key] !== true),
+        (i) => i.required && (!canCheck(i) || checks[i.key] !== true),
       ).length
     : 0;
+  const overridableItems = data
+    ? data.items.filter((i) => i.required && i.passed !== true && !i.overridden)
+    : [];
 
   return (
     <Modal
@@ -265,6 +338,22 @@ export default function TimeoutVerifyModal({
               })}
             />
           )}
+          {canOverride && overridableItems.length > 0 && (
+            <div>
+              <Button
+                size="small"
+                danger
+                icon={<ShieldAlert size={12} />}
+                onClick={() => {
+                  setOverrideItems(overridableItems.map((i) => i.key));
+                  setOverrideOpen(true);
+                }}
+                data-testid="timeout-override-entry"
+              >
+                风险获益覆盖
+              </Button>
+            </div>
+          )}
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             <div>
               <b>{t("w6Workflow.timeout.patient")}</b>: {data.patient.name} ·{" "}
@@ -297,7 +386,10 @@ export default function TimeoutVerifyModal({
           >
             {data.items.map((item) => {
               const passed = item.passed === true;
-              const highlighted = !passed || blockedKeys.includes(item.key);
+              const allowed = canCheck(item);
+              const highlighted =
+                (!allowed || blockedKeys.includes(item.key)) &&
+                !item.overridden;
               const serverDetail = item.detail?.trim();
               const detailText = serverDetail
                 ? localizeDetail(item.key, serverDetail)
@@ -321,8 +413,8 @@ export default function TimeoutVerifyModal({
                   }}
                 >
                   <Checkbox
-                    checked={passed && checks[item.key] === true}
-                    disabled={!passed}
+                    checked={allowed && checks[item.key] === true}
+                    disabled={!allowed}
                     onChange={(e) =>
                       setChecks((prev) => ({
                         ...prev,
@@ -363,6 +455,10 @@ export default function TimeoutVerifyModal({
                           <CheckCircle2 size={12} />{" "}
                           {t("w6Workflow.timeout.passed")}
                         </span>
+                      ) : item.overridden ? (
+                        <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                          <ShieldAlert size={12} /> 已风险获益覆盖
+                        </Tag>
                       ) : (
                         <span
                           style={{
@@ -387,7 +483,33 @@ export default function TimeoutVerifyModal({
                     >
                       {detailText}
                     </div>
-                    {!passed && fixKey && (
+                    {item.overridden && item.overrideReason && (
+                      <div
+                        style={{
+                          marginTop: "var(--space-1, 4px)",
+                          fontSize: 12,
+                          color: "var(--color-warning-600, #d97706)",
+                        }}
+                      >
+                        覆盖原因: {item.overrideReason}
+                      </div>
+                    )}
+                    {item.key === "implant" &&
+                      String(data.exam.modality).toUpperCase() === "MR" && (
+                        <Checkbox
+                          checked={attestation}
+                          onChange={(e) => setAttestation(e.target.checked)}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            marginTop: "var(--space-1, 4px)",
+                            fontSize: 12,
+                          }}
+                          data-testid="timeout-mr-attestation"
+                        >
+                          MR 安全确认 (植入物/金属已按 MR 安全筛查流程确认)
+                        </Checkbox>
+                      )}
+                    {!allowed && fixKey && (
                       <div
                         style={{
                           marginTop: 2,
@@ -405,6 +527,54 @@ export default function TimeoutVerifyModal({
           </div>
         </div>
       ) : null}
+      <Modal
+        open={overrideOpen}
+        title="风险获益覆盖"
+        onCancel={() => setOverrideOpen(false)}
+        onOk={() => void submitOverride()}
+        okText="确认覆盖"
+        cancelText="取消"
+        confirmLoading={overrideSubmitting}
+      >
+        <Alert
+          type="warning"
+          showIcon
+          message="仅在临床收益大于风险时使用, 操作人与原因将写入审计"
+        />
+        <div style={{ marginTop: "var(--space-3, 12px)" }}>
+          <div style={{ marginBottom: "var(--space-1, 4px)", fontSize: 12 }}>
+            覆盖原因
+          </div>
+          <Input.TextArea
+            rows={3}
+            value={overrideReason}
+            onChange={(e) => setOverrideReason(e.target.value)}
+            placeholder="请说明风险获益评估与替代措施"
+            data-testid="timeout-override-reason"
+          />
+        </div>
+        <div style={{ marginTop: "var(--space-3, 12px)" }}>
+          <div style={{ marginBottom: "var(--space-1, 4px)", fontSize: 12 }}>
+            覆盖核对项
+          </div>
+          <Checkbox.Group
+            value={overrideItems}
+            onChange={(values) => setOverrideItems(values as string[])}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1, 4px)",
+            }}
+          >
+            {overridableItems.map((item) => (
+              <Checkbox key={item.key} value={item.key}>
+                {t(ITEM_LABEL[item.key] ?? item.key)} ·{" "}
+                {item.detail ?? "未通过"}
+              </Checkbox>
+            ))}
+          </Checkbox.Group>
+        </div>
+      </Modal>
     </Modal>
   );
 }

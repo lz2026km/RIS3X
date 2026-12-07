@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
 import { WorklistService, TIMEOUT_CHECKLIST_KEYS } from "./worklist.service";
 import { TimeoutVerifyBodySchema } from "./worklist.controller";
 
@@ -375,8 +379,12 @@ describe("WorklistService", () => {
         .mockResolvedValue({ id: "R1", radiologistId: "U1" });
       const prisma = makePrisma({
         exam: {
-          findFirst: jest.fn().mockResolvedValue(exam),
-          findUnique: jest.fn().mockResolvedValue(exam),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "PENDING_REPORT" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "PENDING_REPORT" }),
           update: jest.fn().mockResolvedValue(exam),
         },
         user: {
@@ -403,8 +411,12 @@ describe("WorklistService", () => {
       const reportCreate = jest.fn().mockResolvedValue({ id: "R2" });
       const prisma = makePrisma({
         exam: {
-          findFirst: jest.fn().mockResolvedValue(exam),
-          findUnique: jest.fn().mockResolvedValue(exam),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "PENDING_REPORT" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "PENDING_REPORT" }),
           update: jest.fn().mockResolvedValue(exam),
         },
         user: { findFirst: jest.fn().mockResolvedValue({ id: "U1" }) },
@@ -573,8 +585,18 @@ describe("WorklistService", () => {
       const prisma = makePrisma({
         exam: {
           findMany: jest.fn().mockResolvedValue([
-            { id: "E1", patientId: "P1", tenantId: "default" },
-            { id: "E2", patientId: "P2", tenantId: "default" },
+            {
+              id: "E1",
+              patientId: "P1",
+              tenantId: "default",
+              state: "PENDING_REPORT",
+            },
+            {
+              id: "E2",
+              patientId: "P2",
+              tenantId: "default",
+              state: "PENDING_REPORT",
+            },
           ]),
         },
         user: { findFirst: jest.fn().mockResolvedValue({ id: "U1" }) },
@@ -2052,6 +2074,341 @@ describe("WorklistService", () => {
       await expect(
         service.approveRetake("E1", { approved: true }, "u-1"),
       ).rejects.toThrow("RETAKE_SOD_VIOLATION");
+    });
+  });
+
+  // [v3.0.6.21-3A] 完成门禁 / Time-Out 覆盖 / 图像关联 / 报告质控锁
+  describe("execution gates (v3.0.6.21-3A)", () => {
+    const inProgress = { ...exam, state: "IN_PROGRESS" };
+    const patientRow = {
+      id: "P1",
+      name: "张三",
+      gender: "MALE",
+      birthDate: new Date("1980-01-01"),
+      idCard: "110101198001010011",
+      allergyHistory: "青霉素过敏",
+      pregnancyStatus: "not_applicable",
+      isolationFlag: false,
+    };
+    const makeRowService = (
+      row: Record<string, unknown>,
+      extra: Record<string, unknown> = {},
+    ) => {
+      const update = jest
+        .fn()
+        .mockResolvedValue({ ...row, state: "COMPLETED" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue(row),
+          findUnique: jest.fn().mockResolvedValue(row),
+          update,
+        },
+        report: {
+          findFirst: jest.fn().mockResolvedValue({ id: "R1" }),
+          create: jest.fn(),
+          update: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        ...extra,
+      });
+      return { service: new WorklistService(prisma), update };
+    };
+
+    it("complete: 无关联图像且无原因 → COMPLETION_BLOCKED", async () => {
+      const { service } = makeRowService(inProgress, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(0) },
+      });
+      await expect(service.complete("E1")).rejects.toThrow(
+        "COMPLETION_BLOCKED",
+      );
+    });
+
+    it("complete: 无图像但填写「无图像检查」原因 → 放行并持久化", async () => {
+      const { service, update } = makeRowService(inProgress, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(0) },
+      });
+      await service.complete("E1", undefined, {
+        noImageReason: "设备故障未采集",
+      });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "COMPLETED",
+            noImageReason: "设备故障未采集",
+          }),
+        }),
+      );
+    });
+
+    it("complete: 存在未处理序列 QC REJECT → 阻断", async () => {
+      const { service } = makeRowService(inProgress, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(2) },
+        examSeriesQc: {
+          findMany: jest.fn().mockResolvedValue([
+            { seriesNumber: 1, quality: "REJECT" },
+            { seriesNumber: 2, quality: "PASS" },
+          ]),
+        },
+      });
+      await expect(service.complete("E1")).rejects.toThrow(
+        "COMPLETION_BLOCKED",
+      );
+    });
+
+    it("complete: 序列后续 PASS 覆盖早先 REJECT → 放行", async () => {
+      const { service } = makeRowService(inProgress, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(2) },
+        examSeriesQc: {
+          findMany: jest.fn().mockResolvedValue([
+            { seriesNumber: 1, quality: "REJECT" },
+            { seriesNumber: 1, quality: "PASS" },
+          ]),
+        },
+      });
+      await service.complete("E1");
+    });
+
+    it("complete: 增强检查缺剂量且无原因 → 阻断; 填写原因放行", async () => {
+      const contrast = {
+        ...inProgress,
+        isContrastExam: true,
+        doseDlp: null,
+        doseCtdivol: null,
+      };
+      const { service } = makeRowService(contrast, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(3) },
+      });
+      await expect(service.complete("E1")).rejects.toThrow(
+        "COMPLETION_BLOCKED",
+      );
+      const { service: s2 } = makeRowService(contrast, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(3) },
+      });
+      await s2.complete("E1", undefined, {
+        doseExceptionReason: "剂量系统未回传, 已人工核对",
+      });
+    });
+
+    it("timeout-override: 技师无权限 (FORBIDDEN), 医师可覆盖并写审计", async () => {
+      const row = {
+        ...exam,
+        state: "ARRIVED",
+        isContrastExam: true,
+        bodyPart: "胸部增强",
+        patient: { ...patientRow, egfr: 22 },
+        consentStatus: "signed",
+      };
+      const auditCreate = jest.fn().mockResolvedValue({});
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue(row),
+          findUnique: jest.fn().mockResolvedValue(row),
+          update: jest.fn().mockResolvedValue(row),
+        },
+        user: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce({
+              id: "t1",
+              role: "TECHNICIAN",
+              fullName: "王技师",
+            })
+            .mockResolvedValue({
+              id: "d1",
+              role: "DOCTOR",
+              fullName: "李医师",
+            }),
+        },
+        auditLog: { create: auditCreate },
+      });
+      const service = new WorklistService(prisma);
+      await expect(
+        service.overrideTimeout(
+          "E1",
+          { reason: "获益大于风险", items: ["egfr"] },
+          "t1",
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      const res = await service.overrideTimeout(
+        "E1",
+        { reason: "获益大于风险", items: ["egfr"] },
+        "d1",
+      );
+      expect(res.override.items).toEqual(["egfr"]);
+      expect(auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: "TIMEOUT_OVERRIDE" }),
+        }),
+      );
+    });
+
+    it("timeout-verify: 覆盖后的 eGFR<30 项可勾选通过", async () => {
+      const row = {
+        ...exam,
+        state: "ARRIVED",
+        isContrastExam: true,
+        bodyPart: "胸部增强",
+        consentStatus: "signed",
+        timeoutOverride: {
+          reason: "获益大于风险",
+          items: ["egfr"],
+          approver: "d1",
+          at: new Date().toISOString(),
+        },
+        patient: { ...patientRow, egfr: 22 },
+      };
+      const { service } = makeRowService(row);
+      const res = await service.verifyTimeout(
+        "E1",
+        {
+          checklist: {
+            identity: true,
+            bodyPart: true,
+            allergy: true,
+            pregnancy: true,
+            isolation: true,
+            consent: true,
+            protocol: true,
+            egfr: true,
+          },
+        },
+        "tech-1",
+      );
+      expect(res.timeoutVerified).toBe(true);
+    });
+
+    it("timeout-verify: MR 植入物须 MR 安全确认才通过", async () => {
+      const row = {
+        ...exam,
+        state: "ARRIVED",
+        modality: "MR",
+        bodyPart: "颅脑",
+        patient: { ...patientRow, implantHistory: "心脏起搏器" },
+      };
+      const { service } = makeRowService(row);
+      const base = {
+        identity: true,
+        bodyPart: true,
+        allergy: true,
+        pregnancy: true,
+        isolation: true,
+        implant: true,
+      };
+      await expect(
+        service.verifyTimeout("E1", { checklist: base }, "tech-1"),
+      ).rejects.toThrow("TIMEOUT_BLOCKED");
+      const { service: s2 } = makeRowService(row);
+      const res = await s2.verifyTimeout(
+        "E1",
+        { checklist: base, attestations: { mrSafety: true } },
+        "tech-1",
+      );
+      expect(res.timeoutVerified).toBe(true);
+    });
+
+    it("laterality: 技师可修正侧别并作为核对项返回", async () => {
+      const update = jest
+        .fn()
+        .mockResolvedValue({ ...exam, laterality: "LEFT" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({ ...exam }),
+          findUnique: jest.fn().mockResolvedValue({ ...exam }),
+          update,
+        },
+      });
+      const service = new WorklistService(prisma);
+      await service.update("E1", { laterality: "LEFT" });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ laterality: "LEFT" }),
+        }),
+      );
+      const checklist = await service.getTimeoutChecklist("E1");
+      expect(checklist.items.map((i) => i.key)).toContain("laterality");
+    });
+
+    it("images: GET /worklist/:id/images 返回关联数量与列表", async () => {
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({
+            ...exam,
+            studyInstanceUid: "1.2.3",
+          }),
+          findUnique: jest.fn().mockResolvedValue({
+            ...exam,
+            studyInstanceUid: "1.2.3",
+          }),
+        },
+        dicomInstance: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "I1",
+              sopInstanceUid: "1.2.3.1",
+              seriesInstanceUid: "1.2.3.4",
+            },
+            {
+              id: "I2",
+              sopInstanceUid: "1.2.3.2",
+              seriesInstanceUid: "1.2.3.4",
+            },
+          ]),
+        },
+      });
+      const service = new WorklistService(prisma);
+      const res = await service.listExamImages("E1");
+      expect(res.count).toBe(2);
+      expect(res.items).toHaveLength(2);
+    });
+
+    it("report QC lock: 未质控分配报告医生 → REPORT_QC_LOCKED", async () => {
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IN_PROGRESS" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IN_PROGRESS" }),
+        },
+        user: { findFirst: jest.fn().mockResolvedValue({ id: "U1" }) },
+      });
+      const service = new WorklistService(prisma);
+      await expect(service.assign("E1", { doctorId: "U1" })).rejects.toThrow(
+        "REPORT_QC_LOCKED",
+      );
+    });
+
+    it("report QC lock: 质控退回将已分配报告退回待分配并加标记", async () => {
+      const reportUpdate = jest.fn().mockResolvedValue({});
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IMAGE_READY" }),
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...exam, state: "IMAGE_READY" }),
+          update: jest.fn().mockResolvedValue({ ...exam, state: "QC_REJECT" }),
+        },
+        report: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ id: "R1", state: "ASSIGNED" }]),
+          update: reportUpdate,
+        },
+      });
+      const service = new WorklistService(prisma);
+      await service.updateQcState("E1", "QC_REJECT", "伪影超标");
+      expect(reportUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "R1", tenantId: "default" },
+          data: expect.objectContaining({
+            state: "PENDING_ASSIGNMENT",
+            radiologistId: null,
+          }),
+        }),
+      );
     });
   });
 });
