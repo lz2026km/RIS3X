@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -538,10 +539,12 @@ export class ReportsService {
       throw new BadRequestException("actorId is required for report update");
     }
     const tenantId = currentTenantId();
+    const actor = await this.loadActor(actorId);
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.report.findUnique({ where: { id, tenantId } });
       if (!current) throw new NotFoundException(`Report ${id} not found`);
       this.assertReportEditable(current, "直接修改内容");
+      this.assertReportWriteAccess(current, actorId, actor);
       try {
         const r = await tx.report.update({
           where: { id, version: current.version, tenantId },
@@ -591,6 +594,20 @@ export class ReportsService {
         `REPORT_LOCKED: 报告 ${report.id} 当前状态 ${report.state} 不可${action}, 请先进入 AMENDING 修订流程并重新签名`,
       );
     }
+  }
+
+  /** [v3.0.6.20-1D] 内容写权限: 作者/被分配医生本人, 或 ADMIN/DIRECTOR */
+  private assertReportWriteAccess(
+    report: Pick<Report, "id" | "radiologistId">,
+    actorId: string,
+    actor: { role?: string | null } | null,
+  ): void {
+    const role = String(actor?.role ?? "").toUpperCase();
+    if (role === "ADMIN" || role === "DIRECTOR") return;
+    if (report.radiologistId && report.radiologistId === actorId) return;
+    throw new ForbiddenException(
+      `REPORT_FORBIDDEN: 无权修改报告 ${report.id} (仅作者/已分配医生/管理员/主任)`,
+    );
   }
 
   async delete(id: string, reason: string, actorId: string) {

@@ -20,13 +20,11 @@ const makePrisma = (overrides: Record<string, unknown> = {}) => {
     reportRevisionContent: {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
-      create: jest
-        .fn()
-        .mockImplementation(async ({ data }: any) => ({
-          id: "rrc-1",
-          createdAt: new Date(),
-          ...data,
-        })),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({
+        id: "rrc-1",
+        createdAt: new Date(),
+        ...data,
+      })),
       count: jest.fn().mockResolvedValue(0),
     },
     user: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -218,17 +216,17 @@ describe("ReportsService htmlContent 持久化 (Wave1A P0)", () => {
   });
 
   it("update() writes htmlContent and leaves findings untouched when omitted", async () => {
-    const update = jest
-      .fn()
-      .mockResolvedValue({
-        id: "RPT-H2",
-        htmlContent: "<table><tr><td>1</td></tr></table>",
-        findings: "旧所见",
-        patient: null,
-      });
+    const update = jest.fn().mockResolvedValue({
+      id: "RPT-H2",
+      htmlContent: "<table><tr><td>1</td></tr></table>",
+      findings: "旧所见",
+      patient: null,
+    });
     const prisma = makePrisma({
       report: {
-        findUnique: jest.fn().mockResolvedValue({ id: "RPT-H2", version: 0 }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: "RPT-H2", version: 0, radiologistId: "U1" }),
         update,
       },
     });
@@ -255,17 +253,17 @@ describe("ReportsService htmlContent 持久化 (Wave1A P0)", () => {
   });
 
   it("update() skips htmlContent when undefined (保留已有 HTML)", async () => {
-    const update = jest
-      .fn()
-      .mockResolvedValue({
-        id: "RPT-H3",
-        htmlContent: "旧HTML",
-        findings: "新所见",
-        patient: null,
-      });
+    const update = jest.fn().mockResolvedValue({
+      id: "RPT-H3",
+      htmlContent: "旧HTML",
+      findings: "新所见",
+      patient: null,
+    });
     const prisma = makePrisma({
       report: {
-        findUnique: jest.fn().mockResolvedValue({ id: "RPT-H3", version: 0 }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: "RPT-H3", version: 0, radiologistId: "U1" }),
         update,
       },
     });
@@ -285,17 +283,15 @@ describe("ReportsService htmlContent 持久化 (Wave1A P0)", () => {
   });
 
   it("toReportDto defaults htmlContent to empty string for legacy rows", async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([
-        {
-          id: "RPT-H4",
-          patient: null,
-          findings: "x",
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      ]);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: "RPT-H4",
+        patient: null,
+        findings: "x",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ]);
     const count = jest.fn().mockResolvedValue(1);
     const prisma = makePrisma({ report: { findMany, count } });
     const service = new ReportsService(
@@ -418,13 +414,11 @@ describe("ReportsService 补发/重签门禁 (v3.0.6.19)", () => {
   });
 
   it("transition() PUBLISHED → PUBLISHED is rejected and records no republish revision", async () => {
-    const update = jest
-      .fn()
-      .mockResolvedValue({
-        id: "R1",
-        state: "PUBLISHED",
-        publishedAt: new Date(),
-      });
+    const update = jest.fn().mockResolvedValue({
+      id: "R1",
+      state: "PUBLISHED",
+      publishedAt: new Date(),
+    });
     const revisionCreate = jest.fn().mockResolvedValue({});
     const prisma = makePrisma({
       report: {
@@ -549,13 +543,11 @@ describe("ReportsService 完整性与权限门禁 (v3.0.6.19)", () => {
           ),
       },
       user: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: "U1",
-            role: "DOCTOR",
-            seniority: "resident",
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: "U1",
+          role: "DOCTOR",
+          seniority: "resident",
+        }),
       },
     });
     const service = new ReportsService(
@@ -576,13 +568,11 @@ describe("ReportsService 完整性与权限门禁 (v3.0.6.19)", () => {
           .mockResolvedValue(baseReport({ state: "REVIEWED" })),
       },
       user: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: "U1",
-            role: "TECHNICIAN",
-            seniority: "attending",
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: "U1",
+          role: "TECHNICIAN",
+          seniority: "attending",
+        }),
       },
     });
     const service = new ReportsService(
@@ -599,15 +589,13 @@ describe("ReportsService 完整性与权限门禁 (v3.0.6.19)", () => {
   it("linked critical value forces double sign before final review", async () => {
     const prisma = makePrisma({
       report: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue(
-            baseReport({
-              state: "FINAL_REVIEW",
-              isCritical: false,
-              examId: "E1",
-            }),
-          ),
+        findUnique: jest.fn().mockResolvedValue(
+          baseReport({
+            state: "FINAL_REVIEW",
+            isCritical: false,
+            examId: "E1",
+          }),
+        ),
       },
       criticalValue: { findFirst: jest.fn().mockResolvedValue({ id: "CV-1" }) },
     });
@@ -639,5 +627,94 @@ describe("ReportsService 完整性与权限门禁 (v3.0.6.19)", () => {
     await expect(service.transition("R1", "SUBMITTED", "U1")).rejects.toThrow(
       "字段校验失败",
     );
+  });
+});
+
+// [v3.0.6.20-1D] PATCH /reports/:id 归属校验: 仅作者/已分配医生/ADMIN/DIRECTOR 可改, 跨租户 404
+describe("ReportsService.update 归属与租户校验 (v3.0.6.20-1D)", () => {
+  const editableReport = (over: Record<string, unknown> = {}) => ({
+    id: "R1",
+    tenantId: "default",
+    radiologistId: "AUTHOR",
+    state: "WRITING",
+    version: 1,
+    findings: "",
+    conclusion: "",
+    impression: "",
+    diagnosis: "",
+    recommendations: "",
+    qualityScore: null,
+    ...over,
+  });
+
+  const makeUpdateService = (
+    report: Record<string, unknown> | null,
+    user: Record<string, unknown> | null = null,
+  ) => {
+    const update = jest.fn().mockResolvedValue({ id: "R1", patient: null });
+    const findUnique = jest.fn().mockResolvedValue(report);
+    const prisma = makePrisma({
+      report: { findUnique, update },
+      user: { findFirst: jest.fn().mockResolvedValue(user) },
+    });
+    const service = new ReportsService(
+      prisma as never,
+      makeQueue(),
+      makeSystemConfig({}),
+    );
+    return { service, update, findUnique };
+  };
+
+  it("allows the report author", async () => {
+    const { service, update } = makeUpdateService(editableReport(), {
+      id: "AUTHOR",
+      role: "DOCTOR",
+    });
+    await service.update("R1", { findings: "作者修改" }, "AUTHOR");
+    expect(update).toHaveBeenCalled();
+  });
+
+  it("allows the assigned radiologist", async () => {
+    const { service, update } = makeUpdateService(
+      editableReport({ radiologistId: "ASSIGNED" }),
+      { id: "ASSIGNED", role: "DOCTOR" },
+    );
+    await service.update("R1", { findings: "分配医生修改" }, "ASSIGNED");
+    expect(update).toHaveBeenCalled();
+  });
+
+  it("rejects an unrelated doctor with REPORT_FORBIDDEN", async () => {
+    const { service, update } = makeUpdateService(editableReport(), {
+      id: "OTHER",
+      role: "DOCTOR",
+    });
+    await expect(
+      service.update("R1", { findings: "越权修改" }, "OTHER"),
+    ).rejects.toThrow("REPORT_FORBIDDEN");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("allows ADMIN and DIRECTOR even when not the author", async () => {
+    for (const role of ["ADMIN", "DIRECTOR"]) {
+      const { service, update } = makeUpdateService(editableReport(), {
+        id: `U-${role}`,
+        role,
+      });
+      await service.update("R1", { findings: role }, `U-${role}`);
+      expect(update).toHaveBeenCalled();
+    }
+  });
+
+  it("returns 404 (tenant-scoped) when the report is outside the current tenant", async () => {
+    const { service, findUnique } = makeUpdateService(null, {
+      id: "U1",
+      role: "ADMIN",
+    });
+    await expect(service.update("R1", { findings: "x" }, "U1")).rejects.toThrow(
+      "Report R1 not found",
+    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: "R1", tenantId: "default" },
+    });
   });
 });

@@ -252,7 +252,7 @@ describe("ReportsService", () => {
         ...mockReport,
         findings: "updated",
       });
-      const result = await svc.update("r1", { findings: "updated" }, "u1");
+      const result = await svc.update("r1", { findings: "updated" }, "d1");
       expect(result.findings).toBe("updated");
     });
 
@@ -262,7 +262,7 @@ describe("ReportsService", () => {
       await svc.update(
         "r1",
         { findings: "f", state: "PUBLISHED" } as any,
-        "u1",
+        "d1",
       );
       const updateCall = txMock.report.update.mock.calls[0][0];
       expect(updateCall.data).not.toHaveProperty("state");
@@ -273,7 +273,7 @@ describe("ReportsService", () => {
     it("throws ConflictException on version conflict", async () => {
       txMock.report.findUnique.mockResolvedValue(mockReport);
       txMock.report.update.mockRejectedValue({ code: "P2025" });
-      await expect(svc.update("r1", { findings: "x" }, "u1")).rejects.toThrow(
+      await expect(svc.update("r1", { findings: "x" }, "d1")).rejects.toThrow(
         ConflictException,
       );
     });

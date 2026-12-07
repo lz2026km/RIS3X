@@ -1374,6 +1374,15 @@ function buildMipFigureHtml(
   ].join("");
 }
 
+const LOCKED_EDIT_STATES = [
+  "SIGNED",
+  "PUBLISHED",
+  "AMENDED",
+  "SUPPLEMENTED",
+  "ARCHIVED",
+  "WITHDRAWN",
+];
+
 export default function ReportWritePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -2171,6 +2180,19 @@ export default function ReportWritePage() {
   // [W2-2] 报告锁 / 并发冲突提示
   const [lockConflict, setLockConflict] = useState(false);
   const lastKnownUpdatedAtRef = useRef<string | null>(null);
+  const [conflictServer, setConflictServer] = useState<{
+    plainText: string;
+    updatedTime: string;
+  } | null>(null);
+  const [entryLoading, setEntryLoading] = useState(true);
+  const [entryError, setEntryError] = useState<{
+    reportId: string;
+    notFound: boolean;
+    message?: string;
+  } | null>(null);
+  const [entryQuery, setEntryQuery] = useState("");
+  const [entryResults, setEntryResults] = useState<any[]>([]);
+  const [entrySearching, setEntrySearching] = useState(false);
   // [v3.0.6.11-95 Wave2B P1] 历史报告真实化: getById 回填后按 patientId 拉全量本地过滤
   const [priorReports, setPriorReports] = useState<any[]>([]);
   const [priorSource, setPriorSource] = useState<"api" | "mock">("mock");
@@ -2231,29 +2253,41 @@ export default function ReportWritePage() {
         }
       }
       if (!target) {
+        if (cancelled) return;
+        setEntryLoading(false);
+        setEntryError(null);
+        setReportId(null);
         const listRes = await reportApi.list({ take: "20" });
         // [W4] getList 归一化为 { items, total }
-        const listItems = listRes.data?.items ?? [];
-        if (listRes.success && listItems.length > 0) {
-          const prefer =
-            listItems.find(
-              (r) =>
-                !/(已发布|已审核|已双签|published|reviewed|signed|REVIEWED|PUBLISHED|SIGNED)/i.test(
-                  r.status ?? "",
-                ),
-            ) ?? listItems[0];
-          if (prefer) target = prefer.reportId || prefer.id;
-        }
-      }
-      if (!target) {
+        if (!cancelled)
+          setEntryResults(listRes.success ? (listRes.data?.items ?? []) : []);
         return;
       }
-      if (cancelled || !target) return;
-      setReportId(target);
+      setEntryLoading(true);
+      setEntryError(null);
+      if (cancelled) return;
+      setReportId(null);
+      setLockConflict(false);
+      setConflictServer(null);
       lastSavedRef.current = "";
       const ctxRes = await reportApi.getById(target);
-      if (ctxRes.success && ctxRes.data) {
+      if (cancelled) return;
+      if (!ctxRes.success || !ctxRes.data) {
+        const code = String(ctxRes.error?.code ?? "");
+        const errMessage = String(ctxRes.error?.message ?? "");
+        setEntryError({
+          reportId: target,
+          notFound:
+            /404|NOT_FOUND/i.test(code) || /not found|不存在/i.test(errMessage),
+          message: errMessage,
+        });
+        setEntryLoading(false);
+        return;
+      }
+      {
         const d = ctxRes.data;
+        setReportId(target);
+        setEntryLoading(false);
         lastKnownUpdatedAtRef.current = d.updatedTime ?? null;
         const plainText = [d.findings, d.impression, d.recommendations]
           .filter(Boolean)
@@ -2266,15 +2300,23 @@ export default function ReportWritePage() {
         setContext((c: any) => ({
           ...c,
           reportId: d.reportId || d.id,
-          patientId: d.patientId || c.patientId,
-          examId: d.examId || c.examId,
-          studyUid: presetStudyUid ?? c.studyUid,
+          patientId: d.patientId || "",
+          examId: d.examId || "",
+          studyUid: presetStudyUid ?? "",
           modality: d.modality || c.modality,
           bodyPart: d.bodyPart || c.bodyPart,
           patientName: d.patientName || "",
           clinicalDiagnosis: d.clinicalDiagnosis || "",
           status: d.status || "",
           rejectReason: (d as any).rejectReason ?? "",
+          gender: "",
+          age: "",
+          laterality: "",
+          referringDept: "",
+          referringDoctorName: "",
+          clinicalIndication: "",
+          clinicalHistory: "",
+          pastHistory: "",
           document: {
             ...c.document,
             reportId: d.reportId || d.id,
@@ -2577,6 +2619,14 @@ export default function ReportWritePage() {
   const doSave = useCallback(
     async (silent: boolean): Promise<boolean> => {
       if (!reportId || savingRef.current) return false;
+      if (LOCKED_EDIT_STATES.includes(toEnState(context.status))) {
+        if (!silent) message.warning(t("reportEntry.lockedBlocked"));
+        return false;
+      }
+      if (lockConflict) {
+        if (!silent) message.warning(t("reportEntry.concurrentBlocked"));
+        return false;
+      }
       savingRef.current = true;
       if (!silent) setSaving(true);
       try {
@@ -2586,13 +2636,27 @@ export default function ReportWritePage() {
         const htmlContent = context.document.html ?? "";
         const existing = await reportApi.getById(reportId);
         // [W2-2] 报告锁: 无后端锁概念 → 本地并发冲突检测 (保存前对比 updatedAt)
-        if (existing.success && existing.data && existing.data.updatedTime) {
-          if (
-            lastKnownUpdatedAtRef.current &&
-            existing.data.updatedTime !== lastKnownUpdatedAtRef.current
-          ) {
-            setLockConflict(true);
-          }
+        if (
+          existing.success &&
+          existing.data &&
+          existing.data.updatedTime &&
+          lastKnownUpdatedAtRef.current &&
+          existing.data.updatedTime !== lastKnownUpdatedAtRef.current
+        ) {
+          const serverPlainText = [
+            existing.data.findings,
+            existing.data.impression,
+            existing.data.recommendations,
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+          setConflictServer({
+            plainText: serverPlainText,
+            updatedTime: existing.data.updatedTime,
+          });
+          setLockConflict(true);
+          if (!silent) message.warning(t("reportEntry.concurrentBlocked"));
+          return false;
         }
         const res =
           existing.success && existing.data
@@ -2616,12 +2680,7 @@ export default function ReportWritePage() {
             existing.data?.updatedTime ??
             new Date().toISOString();
           lastSavedRef.current = `${plainText}|${context.document.html ?? ""}`;
-          if (!silent)
-            message.success(
-              lockConflict
-                ? t("reportWrite.savedWithOverwrite2")
-                : t("reportWrite.reportSaved"),
-            );
+          if (!silent) message.success(t("reportWrite.reportSaved"));
           return true;
         }
         if (!silent)
@@ -2636,6 +2695,72 @@ export default function ReportWritePage() {
       }
     },
     [reportId, context, lockConflict],
+  );
+
+  const reloadConflictReport = useCallback(async () => {
+    if (!reportId) return;
+    try {
+      const res = await reportApi.getById(reportId);
+      if (!res.success || !res.data) {
+        message.error(t("reportEntry.reloadFailed"));
+        return;
+      }
+      const d = res.data;
+      const plainText = [d.findings, d.impression, d.recommendations]
+        .filter(Boolean)
+        .join("\n\n");
+      const loadedHtml =
+        d.htmlContent && String(d.htmlContent).trim().length > 0
+          ? d.htmlContent
+          : `<p><strong>${t("w9a.reportWrite.findingsSection")}</strong></p><p>${d.findings ?? ""}</p><p><strong>${t("w9a.reportWrite.impressionSection")}</strong></p><p>${d.impression ?? ""}</p>`;
+      lastKnownUpdatedAtRef.current = d.updatedTime ?? null;
+      lastSavedRef.current = `${plainText}|${loadedHtml}`;
+      setConflictServer(null);
+      setLockConflict(false);
+      setContext((c: any) => ({
+        ...c,
+        reportId: d.reportId || d.id,
+        status: d.status || c.status,
+        document: {
+          ...c.document,
+          reportId: d.reportId || d.id,
+          html: loadedHtml,
+          plainText,
+          wordCount: plainText.length,
+          lastEditedAt: d.updatedTime,
+        },
+      }));
+      setEditorSet({ plainText: "", html: loadedHtml, ts: Date.now() });
+      message.success(t("reportEntry.reloaded"));
+    } catch {
+      message.error(t("reportEntry.reloadFailed"));
+    }
+  }, [reportId]);
+
+  const handleEntrySearch = useCallback(async (value: string) => {
+    setEntryQuery(value);
+    setEntrySearching(true);
+    try {
+      const keyword = value.trim();
+      const res = await reportApi.list({
+        take: "20",
+        ...(keyword ? { keyword } : {}),
+      });
+      setEntryResults(res.success ? (res.data?.items ?? []) : []);
+    } catch {
+      setEntryResults([]);
+    } finally {
+      setEntrySearching(false);
+    }
+  }, []);
+
+  const openReport = useCallback(
+    (r: any) => {
+      const id = r?.reportId || r?.id;
+      if (!id) return;
+      navigate(`/write-report?reportId=${encodeURIComponent(String(id))}`);
+    },
+    [navigate],
   );
 
   // [v3.0.6.11-98 Wave 1A P0] 影像锚定 → 报告正文接线: 锚点缩略图(dataURL)以 图X 图注插入,
@@ -2797,7 +2922,6 @@ export default function ReportWritePage() {
   const reportStatus = toEnState(statusRaw);
   const canSign = ["REVIEWED", "SIGNING"].includes(reportStatus);
   const canPublish = reportStatus === "SIGNED";
-  const isPublished = reportStatus === "PUBLISHED";
   const inFlight = [
     "SUBMITTED",
     "INITIAL_REVIEW",
@@ -2805,7 +2929,7 @@ export default function ReportWritePage() {
     "CO_SIGN_REVIEW",
   ].includes(reportStatus);
   const isRejected = reportStatus === "REJECTED";
-  const isLocked = isPublished;
+  const isLocked = LOCKED_EDIT_STATES.includes(reportStatus);
 
   const handleSign = useCallback(async () => {
     if (!reportId) return;
@@ -3513,10 +3637,13 @@ export default function ReportWritePage() {
     }
   }, [aiDraft, aiEditText]);
 
-  const applyAiTextToEditor = useCallback((text: string) => {
-    if (!text) return;
-    setEditorSet({ plainText: text, ts: Date.now() });
-  }, []);
+  const applyAiTextToEditor = useCallback(
+    (text: string) => {
+      if (!text || isLocked) return;
+      setEditorSet({ plainText: text, ts: Date.now() });
+    },
+    [isLocked],
+  );
 
   const siderTabs = useMemo(
     () => [
@@ -3867,6 +3994,120 @@ export default function ReportWritePage() {
 
   const PASSED_COUNT = preScore.checklist.filter((c: any) => c.passed).length;
 
+  if (!reportId) {
+    return (
+      <Layout className="v3-root">
+        <style>{V3_STYLES}</style>
+        <Content className="v3-content">
+          <Card
+            className="v3-card"
+            title={
+              <Space>
+                <FileText className="w-4 h-4 text-cyan-500" />
+                <span>{t("reportEntry.title")}</span>
+              </Space>
+            }
+          >
+            {entryError && (
+              <Alert
+                type="error"
+                showIcon
+                className="mb-3"
+                message={
+                  entryError.notFound
+                    ? t("reportEntry.notFoundTitle")
+                    : t("reportEntry.loadFailedTitle")
+                }
+                description={
+                  entryError.notFound
+                    ? t("reportEntry.notFoundDesc", { id: entryError.reportId })
+                    : t("reportEntry.loadFailedDesc", {
+                        id: entryError.reportId,
+                        message: entryError.message ?? "",
+                      })
+                }
+              />
+            )}
+            {entryLoading ? (
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "var(--space-6, 24px)",
+                }}
+              >
+                <Spin /> {t("reportEntry.loading")}
+              </div>
+            ) : (
+              <EmptyState
+                type={
+                  entryError
+                    ? entryError.notFound
+                      ? "nopermission"
+                      : "nodata"
+                    : "nodata"
+                }
+                description={
+                  entryError
+                    ? t("reportEntry.reselectHint")
+                    : t("reportEntry.emptyHint")
+                }
+                action={
+                  <Space
+                    direction="vertical"
+                    size="middle"
+                    style={{ width: 560, maxWidth: "100%" }}
+                  >
+                    <Input.Search
+                      allowClear
+                      enterButton
+                      loading={entrySearching}
+                      placeholder={t("reportEntry.searchPlaceholder")}
+                      prefix={<SearchX className="w-3 h-3 text-slate-400" />}
+                      value={entryQuery}
+                      onChange={(e) => setEntryQuery(e.target.value)}
+                      onSearch={(v) => void handleEntrySearch(v)}
+                    />
+                    <Space
+                      direction="vertical"
+                      size="small"
+                      style={{ width: "100%" }}
+                    >
+                      {entryResults.map((r: any) => {
+                        const rid = String(r?.reportId || r?.id || "");
+                        return (
+                          <Button
+                            key={rid}
+                            block
+                            onClick={() => openReport(r)}
+                            style={{ textAlign: "left" }}
+                          >
+                            {rid} · {r?.patientName || "--"} ·{" "}
+                            {displayStatus(r?.status ?? r?.state)}
+                          </Button>
+                        );
+                      })}
+                      {entryResults.length === 0 && (
+                        <span className="text-xs text-slate-400">
+                          {t("reportEntry.searchEmpty")}
+                        </span>
+                      )}
+                    </Space>
+                    <Button
+                      icon={<ChevronLeft className="w-4 h-4" />}
+                      onClick={() => navigate("/reports")}
+                    >
+                      {t("reportEntry.backToList")}
+                    </Button>
+                  </Space>
+                }
+              />
+            )}
+          </Card>
+        </Content>
+      </Layout>
+    );
+  }
+
   return (
     <Layout className="v3-root">
       <style>{V3_STYLES}</style>
@@ -4010,6 +4251,7 @@ export default function ReportWritePage() {
             <ActionButton
               action="save"
               loading={saving}
+              disabled={!reportId || isLocked || lockConflict}
               onClick={() => void doSave(false)}
             >
               {t("reportWrite.save")}
@@ -4128,6 +4370,20 @@ export default function ReportWritePage() {
       <Layout>
         {/* 主内容区 */}
         <Content className="v3-content">
+          {/* [v3.0.6.20-1D] 加载确认: 患者信息 + 报告号, 防止写到错误患者的报告 */}
+          {reportId && (
+            <Alert
+              type="info"
+              showIcon
+              className="no-print"
+              icon={<FileText className="w-4 h-4" />}
+              message={t("reportEntry.loadedBanner", {
+                reportNo: context.reportId || reportId,
+                patient: context.patientName || "--",
+              })}
+              description={t("reportEntry.loadedBannerDesc")}
+            />
+          )}
           {/* [W2-2] 报告锁 / 并发冲突提示 */}
           {isLocked && (
             <Alert
@@ -4165,7 +4421,36 @@ export default function ReportWritePage() {
               type="warning"
               showIcon
               className="no-print"
-              message={t("reportWrite.concurrentEditWarn")}
+              message={t("reportEntry.conflictTitle")}
+              description={
+                <div className="space-y-2">
+                  <div>
+                    {t("reportEntry.conflictDesc", {
+                      updatedAt: conflictServer?.updatedTime ?? "--",
+                    })}
+                  </div>
+                  <Space>
+                    <Button
+                      size="small"
+                      onClick={() => void reloadConflictReport()}
+                    >
+                      {t("reportEntry.reloadServer")}
+                    </Button>
+                    <Button
+                      size="small"
+                      disabled={!conflictServer}
+                      onClick={() =>
+                        setDiffTarget({
+                          oldText: conflictServer?.plainText ?? "",
+                          label: t("reportEntry.serverVersionLabel"),
+                        })
+                      }
+                    >
+                      {t("reportEntry.compareServer")}
+                    </Button>
+                  </Space>
+                </div>
+              }
             />
           )}
           {/* [v3.0.6.11-95 Wave2B P1] 草稿超时提醒 (打开超过 24h 未更新) */}
@@ -4549,6 +4834,7 @@ export default function ReportWritePage() {
               reportId={reportId ?? ""}
               initialTemplateId="recist"
               initialValues={context.fields}
+              readOnly={isLocked}
               onChange={(values) =>
                 setContext((c: any) => ({ ...c, fields: values }))
               }
@@ -4727,7 +5013,7 @@ export default function ReportWritePage() {
               onChange={(doc) =>
                 setContext((c: any) => ({ ...c, document: doc }))
               }
-              externalInsert={voiceInsert}
+              externalInsert={isLocked ? null : voiceInsert}
               onExternalInsertConsumed={() => setVoiceInsert(null)}
               externalSet={editorSet}
               onExternalSetConsumed={() => setEditorSet(null)}

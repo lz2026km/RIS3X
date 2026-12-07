@@ -4,7 +4,7 @@
  * 全部路由由 RequireAuth 包裹(基于 sidebarConfig 的角色映射)
  */
 import React, { lazy } from "react";
-import { Navigate, type RouteObject } from "react-router-dom";
+import { Navigate, useLocation, type RouteObject } from "react-router-dom";
 import { RequireAuth } from "../components/auth/RequireAuth";
 import { SIDEBAR_ITEMS, type Role } from "./sidebarConfig";
 
@@ -1103,6 +1103,14 @@ const wrapped = (path: string, element: React.ReactNode): RouteObject => ({
   ),
 });
 
+function RedirectWithSearch({ to }: { to: string }) {
+  const location = useLocation();
+  return React.createElement(Navigate, {
+    to: { pathname: to, search: location.search },
+    replace: true,
+  });
+}
+
 export const routes: RouteObject[] = [
   // 无需鉴权的路由
   { path: "/login", element: React.createElement(LoginPage) },
@@ -1134,7 +1142,7 @@ export const routes: RouteObject[] = [
   ), // [v3.0.6.11-92 Wave1B P0] 移动端医生工作台 /report/write 目标路由
   wrapped(
     "/reports/v3-write",
-    React.createElement(Navigate, { to: "/write-report", replace: true }),
+    React.createElement(RedirectWithSearch, { to: "/write-report" }),
   ),
   wrapped("/statistics", React.createElement(StatisticsPage)),
   wrapped("/critical-value", React.createElement(CriticalValuePage)),
