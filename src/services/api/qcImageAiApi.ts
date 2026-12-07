@@ -6,7 +6,12 @@ import { api } from "./client";
 
 export interface QcImageAiResult {
   id: string;
+  // [G005 1B P0] studyId = 后端解析出的真实 examId (无关联时为空), 不再用 DICOM 实例 ID 冒充
   studyId: string;
+  examId?: string;
+  instanceId: string;
+  accessionNumber?: string;
+  studyInstanceUid?: string;
   patientName: string;
   modality: string;
   device: string;
@@ -77,6 +82,11 @@ export interface QcImageAiScoreV2Dto {
 
 export interface QcImageAiScoreV2Result extends QcImageAiScoreV2Dto {
   id: string;
+  // [G005 1B P0] 后端从 dicom_instances → Report → Exam 解析的真实检查关联
+  examId?: string;
+  accessionNumber?: string;
+  studyInstanceUid?: string;
+  patientName?: string;
   createdAt: string;
 }
 
@@ -172,23 +182,10 @@ export interface QcImageAiStatsV1 {
   byOperator: Record<string, number>;
 }
 
-const V1_NAMES = [
-  "张伟",
-  "李娜",
-  "王芳",
-  "赵敏",
-  "陈杰",
-  "刘洋",
-  "孙浩",
-  "周婷",
-];
-
 // V2 评分记录 → V1 展示形状 (ImageQualityControlPage 列契约: studyId/patientName/device/examDate/score/maxScore/issues/status)
+// [G005 1B P0] 检查号/患者姓名一律取后端真实关联值; examId 缺失时 studyId 为空, 由页面禁用质控操作。
 function toV1Result(r: QcImageAiScoreV2Result): QcImageAiResult {
-  let h = 0;
-  const seedText = `${r.instanceId}:${r.modality}`;
-  for (let i = 0; i < seedText.length; i++)
-    h = (h * 31 + seedText.charCodeAt(i)) >>> 0;
+  const examId = r.examId?.trim() || "";
   const dims = [
     r.artifactScores.motion,
     r.artifactScores.metal,
@@ -209,8 +206,12 @@ function toV1Result(r: QcImageAiScoreV2Result): QcImageAiResult {
     }));
   return {
     id: r.id,
-    studyId: r.instanceId,
-    patientName: V1_NAMES[h % V1_NAMES.length] ?? "未知患者",
+    studyId: examId,
+    examId: examId || undefined,
+    instanceId: r.instanceId,
+    accessionNumber: r.accessionNumber,
+    studyInstanceUid: r.studyInstanceUid,
+    patientName: r.patientName?.trim() || "--",
     modality: r.modality,
     device: "QC-AI v2",
     examDate: (r.createdAt ?? "").slice(0, 10),

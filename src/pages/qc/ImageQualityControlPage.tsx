@@ -22,6 +22,7 @@ import {
   Button,
   Spin,
   Input,
+  InputNumber,
   Select,
   Space,
   message,
@@ -38,7 +39,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatCard, StatCardGrid } from "../../components/common/StatCard";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -51,6 +52,27 @@ const MODALITY_OPTIONS = ["CT", "MR", "DR", "US", "MG", "DSA"].map((m) => ({
   label: m,
   value: m,
 }));
+// [G005 1B P0] 后端 score-v2 无自动 AI 评分: 表单改为人工评分, 每项必须由用户录入
+type ManualScoreKey =
+  "motion" | "metal" | "ring" | "setup" | "rotation" | "offset" | "exposure";
+const MANUAL_SCORE_FIELDS: Array<{ key: ManualScoreKey; labelKey: string }> = [
+  { key: "motion", labelKey: "imageQualityControl.dimArtifactMotion" },
+  { key: "metal", labelKey: "imageQualityControl.dimArtifactMetal" },
+  { key: "ring", labelKey: "imageQualityControl.dimArtifactRing" },
+  { key: "setup", labelKey: "imageQualityControl.dimPositioningSetup" },
+  { key: "rotation", labelKey: "imageQualityControl.dimPositioningRotation" },
+  { key: "offset", labelKey: "imageQualityControl.dimPositioningOffset" },
+  { key: "exposure", labelKey: "imageQualityControl.dimExposure" },
+];
+const EMPTY_MANUAL_SCORES: Record<ManualScoreKey, number | null> = {
+  motion: null,
+  metal: null,
+  ring: null,
+  setup: null,
+  rotation: null,
+  offset: null,
+  exposure: null,
+};
 const STATUS_META: Record<string, { color: string; labelKey: string }> = {
   pending: { color: "warning", labelKey: "imageQualityControl.statusPending" },
   reviewed: { color: "blue", labelKey: "imageQualityControl.statusReviewed" },
@@ -72,32 +94,66 @@ export default function ImageQualityControlPage() {
   const [scoreModality, setScoreModality] = useState("CT");
   const [operatorId, setOperatorId] = useState("");
   const [scoring, setScoring] = useState(false);
+  const [manualScores, setManualScores] =
+    useState<Record<ManualScoreKey, number | null>>(EMPTY_MANUAL_SCORES);
+  const [exposureValue, setExposureValue] = useState<"不足" | "正常" | "过度">(
+    "正常",
+  );
   // [W2-C] 受控分页
   const [resultPage, setResultPage] = useState(1);
   // [v3.0.6.11-92 Wave1B P0] 质控回写 busy key (质控通过/驳回 → worklistApi.updateState)
   const [qcBusy, setQcBusy] = useState("");
+  // [G005 1B P0] 本地质控结论: 列表刷新后保留, 使驳回后的重拍登记入口不丢失
+  const qcStatusRef = useRef<Record<string, "accepted" | "rejected">>({});
 
   // [v3.0.6.16-9] 质控通过/驳回 → 写回 exam 状态 (通过 → QC_PASS → 后端映射 PENDING_REPORT 待报告, 驳回 → QC_REJECT)
+  // [G005 1B P0] 必须使用真实 examId; 通过状态机 COMPLETED/IN_PROGRESS → IMAGE_READY → QC_PASS|QC_REJECT
   const handleQc = async (
     r: QcImageAiResult,
     state: "QC_PASS" | "QC_REJECT",
   ) => {
+    if (!r.examId) {
+      message.warning(t("imageQualityControl.unlinkedExamHint"));
+      return;
+    }
     const key = `${r.id}:${state === "QC_PASS" ? "pass" : "reject"}`;
     if (qcBusy) return;
     setQcBusy(key);
     try {
+      let current: string | undefined;
+      try {
+        const detail = await worklistApi.getById(r.examId);
+        if (detail.success && detail.data) current = detail.data.state;
+      } catch {
+        current = undefined;
+      }
+      if (!current || current === "COMPLETED" || current === "IN_PROGRESS") {
+        const ready = await worklistApi.updateState(r.examId, "IMAGE_READY");
+        if (!ready.success && current) {
+          message.error(
+            ready.error?.message ?? t("imageQualityControl.qcActionFailed"),
+          );
+          return;
+        }
+      }
       const res = await worklistApi.updateState(
-        r.studyId,
+        r.examId,
         state,
         state === "QC_REJECT"
-          ? `影像质控驳回: AI 评分 ${r.score}/${r.maxScore}`
+          ? `影像质控驳回: 评分 ${r.score}/${r.maxScore}`
           : "影像质控通过",
       );
       if (res.success) {
+        qcStatusRef.current[r.id] =
+          state === "QC_PASS" ? "accepted" : "rejected";
         message.success(
           state === "QC_PASS"
-            ? t("imageQualityControl.qcPassedMsg", { studyId: r.studyId })
-            : t("imageQualityControl.qcRejectedMsg", { studyId: r.studyId }),
+            ? t("imageQualityControl.qcPassedMsg", {
+                studyId: r.accessionNumber ?? r.examId,
+              })
+            : t("imageQualityControl.qcRejectedMsg", {
+                studyId: r.accessionNumber ?? r.examId,
+              }),
         );
         setResults((prev) =>
           prev.map((x) =>
@@ -143,16 +199,21 @@ export default function ImageQualityControlPage() {
   };
 
   const handleRetake = async (r: QcImageAiResult) => {
+    if (!r.examId) {
+      message.warning(t("imageQualityControl.unlinkedExamHint"));
+      return;
+    }
     const key = `${r.id}:retake`;
     if (qcBusy) return;
     setQcBusy(key);
     try {
       // [W6] 重拍登记门禁: QC_REJECT 后提交重拍申请, 审批通过前不得流转 IN_PROGRESS
-      const res = await worklistApi.requestRetake(r.studyId, {
+      const res = await worklistApi.requestRetake(r.examId, {
         reason: retakeReason,
         note: "影像质控重拍申请",
       });
       if (res.success) {
+        delete qcStatusRef.current[r.id];
         message.success(t("w6Workflow.retake.requested"));
         setResults((prev) =>
           prev.map((x) => (x.id === r.id ? { ...x, status: "pending" } : x)),
@@ -185,7 +246,12 @@ export default function ImageQualityControlPage() {
         qcImageAiApi.getStatsV2(modality === "all" ? undefined : { modality }),
       ]);
       if (listRes.success && Array.isArray(listRes.data))
-        setResults(listRes.data as unknown as QcImageAiResult[]);
+        setResults(
+          (listRes.data as unknown as QcImageAiResult[]).map((x) => ({
+            ...x,
+            status: qcStatusRef.current[x.id] ?? x.status,
+          })),
+        );
       else
         setError(
           listRes.error?.message ??
@@ -229,9 +295,25 @@ export default function ImageQualityControlPage() {
     };
   }, [modality]);
 
+  // [G005 1B P0] 综合分由人工录入的 7 个维度求平均 (未录完为 null)
+  const manualOverall = useMemo(() => {
+    const values = MANUAL_SCORE_FIELDS.map((f) => manualScores[f.key]);
+    if (values.some((v) => v === null)) return null;
+    const sum = values.reduce<number>((s, v) => s + (v as number), 0);
+    return Math.round((sum / values.length) * 10) / 10;
+  }, [manualScores]);
+
   const handleScore = async () => {
     if (!instanceId.trim()) {
       message.warning(t("imageQualityControl.enterInstanceId"));
+      return;
+    }
+    const complete = MANUAL_SCORE_FIELDS.every((f) => {
+      const v = manualScores[f.key];
+      return typeof v === "number" && v >= 1 && v <= 5;
+    });
+    if (!complete || manualOverall === null) {
+      message.warning(t("imageQualityControl.enterAllScores"));
       return;
     }
     setScoring(true);
@@ -239,10 +321,21 @@ export default function ImageQualityControlPage() {
       const res = await qcImageAiApi.scoreV2({
         instanceId: instanceId.trim(),
         modality: scoreModality,
-        artifactScores: { motion: 4, metal: 4, ring: 4 },
-        positioningScores: { setup: 4, rotation: 4, offset: 4 },
-        exposure: { value: "正常", score: 4 },
-        overall: 4,
+        artifactScores: {
+          motion: manualScores.motion as number,
+          metal: manualScores.metal as number,
+          ring: manualScores.ring as number,
+        },
+        positioningScores: {
+          setup: manualScores.setup as number,
+          rotation: manualScores.rotation as number,
+          offset: manualScores.offset as number,
+        },
+        exposure: {
+          value: exposureValue,
+          score: manualScores.exposure as number,
+        },
+        overall: manualOverall,
         operatorId: operatorId.trim() || undefined,
       });
       if (res.success) {
@@ -250,6 +343,7 @@ export default function ImageQualityControlPage() {
           t("imageQualityControl.scoreDoneMsg", { score: res.data.overall }),
         );
         setInstanceId("");
+        setManualScores(EMPTY_MANUAL_SCORES);
         void load();
       } else {
         message.error(
@@ -271,7 +365,14 @@ export default function ImageQualityControlPage() {
       dataIndex: "studyId",
       width: 150,
       ellipsis: true,
-      render: (v: string) => <code style={{ fontSize: 11 }}>{v}</code>,
+      render: (v: string, r: QcImageAiResult) =>
+        v ? (
+          <code style={{ fontSize: 11 }} title={r.instanceId}>
+            {r.accessionNumber ?? v}
+          </code>
+        ) : (
+          <Tag>{t("imageQualityControl.unlinkedExam")}</Tag>
+        ),
     },
     {
       title: t("imageQualityControl.colPatient"),
@@ -340,42 +441,48 @@ export default function ImageQualityControlPage() {
       key: "qc",
       width: 190,
       fixed: "right",
-      render: (_: unknown, r: QcImageAiResult) => (
-        <Space size={4}>
-          <Button
-            size="small"
-            type="primary"
-            ghost
-            icon={<CheckCircle size={12} />}
-            loading={qcBusy === `${r.id}:pass`}
-            onClick={() => void handleQc(r, "QC_PASS")}
-          >
-            {t("imageQualityControl.pass")}
-          </Button>
-          <Button
-            size="small"
-            danger
-            ghost
-            icon={<XCircle size={12} />}
-            loading={qcBusy === `${r.id}:reject`}
-            onClick={() => void handleQc(r, "QC_REJECT")}
-          >
-            {t("imageQualityControl.reject")}
-          </Button>
-          {/* [v3.0.6.11-95 Wave 1A P1] 驳回后提供重拍登记: QC_REJECT → IN_PROGRESS */}
-          {r.status === "rejected" && (
+      render: (_: unknown, r: QcImageAiResult) => {
+        const linked = Boolean(r.examId);
+        return (
+          <Space size={4}>
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              icon={<CheckCircle size={12} />}
+              disabled={!linked}
+              loading={qcBusy === `${r.id}:pass`}
+              onClick={() => void handleQc(r, "QC_PASS")}
+            >
+              {t("imageQualityControl.pass")}
+            </Button>
             <Button
               size="small"
               danger
-              icon={<RefreshCw size={12} />}
-              loading={qcBusy === `${r.id}:retake`}
-              onClick={() => openRetakeModal(r)}
+              ghost
+              icon={<XCircle size={12} />}
+              disabled={!linked}
+              loading={qcBusy === `${r.id}:reject`}
+              onClick={() => void handleQc(r, "QC_REJECT")}
             >
-              {t("imageQualityControl.retakeRegister")}
+              {t("imageQualityControl.reject")}
             </Button>
-          )}
-        </Space>
-      ),
+            {/* [v3.0.6.11-95 Wave 1A P1] 驳回后提供重拍登记: QC_REJECT → IN_PROGRESS */}
+            {linked && r.status === "rejected" && (
+              <Button
+                size="small"
+                danger
+                icon={<RefreshCw size={12} />}
+                loading={qcBusy === `${r.id}:retake`}
+                onClick={() => openRetakeModal(r)}
+              >
+                {t("imageQualityControl.retakeRegister")}
+              </Button>
+            )}
+            {!linked && <Tag>{t("imageQualityControl.unlinkedExam")}</Tag>}
+          </Space>
+        );
+      },
     },
   ];
 
@@ -428,27 +535,14 @@ export default function ImageQualityControlPage() {
         }}
       >
         {["all", "CT", "MR", "DR", "US", "MG", "DSA"].map((m) => (
-          <button
+          <Button
             key={m}
+            size="small"
+            type={modality === m ? "primary" : "default"}
             onClick={() => setModality(m)}
-            style={{
-              padding: "6px 14px",
-              background:
-                modality === m ? "var(--color-primary-800)" : "var(--bg-card)",
-              color: modality === m ? "#fff" : "#475569",
-              border:
-                "1px solid " +
-                (modality === m
-                  ? "var(--color-primary-800)"
-                  : "var(--border-color)"),
-              borderRadius: 6,
-              cursor: "pointer",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
           >
             {m === "all" ? t("imageQualityControl.all") : m}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -525,11 +619,78 @@ export default function ImageQualityControlPage() {
                 value={scoreModality}
                 onChange={setScoreModality}
               />
+              <Row gutter={[8, 8]}>
+                {MANUAL_SCORE_FIELDS.map((f) => (
+                  <Col span={12} key={f.key}>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: THEME_TOKENS.textSecondary,
+                        marginBottom: 2,
+                      }}
+                    >
+                      {t(f.labelKey)}
+                    </div>
+                    <InputNumber
+                      min={1}
+                      max={5}
+                      step={1}
+                      style={{ width: "100%" }}
+                      value={manualScores[f.key]}
+                      onChange={(v) =>
+                        setManualScores((prev) => ({
+                          ...prev,
+                          [f.key]: typeof v === "number" ? v : null,
+                        }))
+                      }
+                    />
+                  </Col>
+                ))}
+                <Col span={12}>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: THEME_TOKENS.textSecondary,
+                      marginBottom: 2,
+                    }}
+                  >
+                    {t("imageQualityControl.exposureValueLabel")}
+                  </div>
+                  <Select
+                    style={{ width: "100%" }}
+                    options={[
+                      {
+                        label: t("imageQualityControl.exposureUnder"),
+                        value: "不足",
+                      },
+                      {
+                        label: t("imageQualityControl.exposureNormal"),
+                        value: "正常",
+                      },
+                      {
+                        label: t("imageQualityControl.exposureOver"),
+                        value: "过度",
+                      },
+                    ]}
+                    value={exposureValue}
+                    onChange={(v) =>
+                      setExposureValue(v as "不足" | "正常" | "过度")
+                    }
+                  />
+                </Col>
+              </Row>
               <Input
                 placeholder={t("imageQualityControl.operatorIdPlaceholder")}
                 value={operatorId}
                 onChange={(e) => setOperatorId(e.target.value)}
               />
+              <div style={{ fontSize: 12, color: THEME_TOKENS.textSecondary }}>
+                {t("imageQualityControl.manualScoreHint")}
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 600 }}>
+                {t("imageQualityControl.overallComputed")}:{" "}
+                {manualOverall ?? "--"} / 5
+              </div>
               <Button
                 type="primary"
                 block
@@ -537,12 +698,9 @@ export default function ImageQualityControlPage() {
                 loading={scoring}
               >
                 {scoring
-                  ? t("imageQualityControl.scoring")
-                  : t("imageQualityControl.startScoring")}
+                  ? t("imageQualityControl.savingScore")
+                  : t("imageQualityControl.saveScore")}
               </Button>
-              <div style={{ fontSize: 12, color: THEME_TOKENS.textSecondary }}>
-                {t("imageQualityControl.scoreDimensions")}
-              </div>
             </Space>
           </Card>
 
@@ -763,7 +921,7 @@ export default function ImageQualityControlPage() {
       <Modal
         title={t("imageQualityControl.retakeModalTitle", {
           patient: retakeTarget?.patientName ?? "",
-          studyId: retakeTarget?.studyId ?? "",
+          studyId: retakeTarget?.accessionNumber ?? retakeTarget?.studyId ?? "",
         })}
         open={retakeConfirmOpen}
         onCancel={() => setRetakeConfirmOpen(false)}
