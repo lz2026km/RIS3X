@@ -146,8 +146,16 @@ describe("AppointmentsService", () => {
 
     it("creates appointment when no overlap", async () => {
       const tx = createTxMock();
-      tx.patient.findUnique.mockResolvedValue({ id: "p1", name: "张三" });
-      tx.device.findUnique.mockResolvedValue({ id: "d1" });
+      tx.patient.findFirst.mockResolvedValue({ id: "p1", name: "张三" });
+      mockPrismaService.device = {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: "d1", name: "CT-1", modality: "CT" }),
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+      mockPrismaService.user = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrismaService.appointment = tx.appointment;
+      tx.appointment.findMany.mockResolvedValue([]);
       tx.appointment.findFirst.mockResolvedValue(null);
       tx.appointment.create.mockResolvedValue(mockAppointment);
       tx.exam.create.mockResolvedValue({ id: "e1" });
@@ -165,36 +173,40 @@ describe("AppointmentsService", () => {
       );
     });
 
-    it("creates patient automatically when patientId unknown", async () => {
+    it("rejects unknown patientId instead of merging by name", async () => {
       const tx = createTxMock();
-      tx.patient.findUnique.mockResolvedValue(null);
       tx.patient.findFirst.mockResolvedValue(null);
-      tx.patient.create.mockResolvedValue({
-        id: "p-new",
-        name: dto.patientName,
-      });
-      tx.device.findUnique.mockResolvedValue({ id: "d1" });
-      tx.appointment.findFirst.mockResolvedValue(null);
-      tx.appointment.create.mockResolvedValue(mockAppointment);
-      tx.exam.create.mockResolvedValue({ id: "e1" });
+      mockPrismaService.device = {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: "d1", name: "CT-1", modality: "CT" }),
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+      mockPrismaService.user = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrismaService.appointment = tx.appointment;
+      tx.appointment.findMany.mockResolvedValue([]);
       mockPrismaService.$transaction.mockImplementation((cb: any) => cb(tx));
-      const result = await svc.create(dto);
-      expect(result.id).toBe("a1");
-      expect(tx.patient.create).toHaveBeenCalled();
+      await expect(svc.create(dto)).rejects.toThrow(BadRequestException);
+      expect(tx.patient.create).not.toHaveBeenCalled();
     });
 
     it("throws ConflictException on overlap", async () => {
       const tx = createTxMock();
-      tx.patient.findUnique.mockResolvedValue({ id: "p1", name: "张三" });
-      tx.device.findUnique.mockResolvedValue({ id: "d1" });
+      tx.patient.findFirst.mockResolvedValue({ id: "p1", name: "张三" });
       tx.appointment.findFirst.mockResolvedValue(mockAppointment);
       mockPrismaService.$transaction.mockImplementation((cb: any) => cb(tx));
       // [W5] 冲突引擎改由顶层 prisma 读取既有预约 (跨 设备/机房/技师/患者/容量)
+      mockPrismaService.device = {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: "d1", name: "CT-1", modality: "CT" }),
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+      mockPrismaService.user = { findMany: jest.fn().mockResolvedValue([]) };
       mockPrismaService.appointment = tx.appointment;
       mockPrismaService.appointment.findMany.mockResolvedValue([
         mockAppointment,
       ]);
-      mockPrismaService.device = { findMany: jest.fn().mockResolvedValue([]) };
       await expect(svc.create(dto)).rejects.toThrow(ConflictException);
       expect(tx.exam.create).not.toHaveBeenCalled();
     });

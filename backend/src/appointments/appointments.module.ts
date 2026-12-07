@@ -7,11 +7,13 @@ import { PrismaModule } from "../prisma/prisma.module";
 import { NotificationChannelModule } from "../modules/notification-channel/notification-channel.module";
 import { AppointmentsController } from "./appointments.controller";
 import { AppointmentsService } from "./appointments.service";
+import { ExamOrdersController } from "./exam-orders.controller";
+import { ExamOrdersService } from "./exam-orders.service";
 
 @Module({
   imports: [PrismaModule, NotificationChannelModule],
-  controllers: [AppointmentsController],
-  providers: [AppointmentsService],
-  exports: [AppointmentsService],
+  controllers: [AppointmentsController, ExamOrdersController],
+  providers: [AppointmentsService, ExamOrdersService],
+  exports: [AppointmentsService, ExamOrdersService],
 })
 export class AppointmentsModule {}

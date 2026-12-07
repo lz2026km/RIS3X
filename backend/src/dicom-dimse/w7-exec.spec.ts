@@ -30,6 +30,7 @@ const examRow = (overrides: Record<string, unknown> = {}) => ({
   deviceId: "DEV1",
   patient: { name: "张明远" },
   device: { name: "CT-01", aeTitle: "CT_SCANNER_01" },
+  studyInstanceUid: "2.25.12345678901234567890",
   retakeCount: 0,
   qcNotes: "",
   ...overrides,
@@ -78,8 +79,21 @@ describe("MwlService (MWL C-FIND SCP)", () => {
     const res = await svc.listWorklistItems({ modality: "CT" });
     expect(res.source).toBe("db");
     expect(res.items[0]!.accessionNumber).toBe("ACC-EX1");
-    expect(res.items[0]!.studyInstanceUid).toContain("EX1");
+    expect(res.items[0]!.studyInstanceUid).toBe("2.25.12345678901234567890");
     expect(res.items[0]!.scheduledStationAeTitle).toBe("CT_SCANNER_01");
+  });
+
+  it("默认过滤已完成/已取消检查", async () => {
+    const findMany = jest.fn().mockResolvedValue([examRow()]);
+    const svc = new MwlService({ exam: { findMany } } as never);
+    await svc.listWorklistItems({});
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          state: { notIn: ["COMPLETED", "CANCELLED"] },
+        }),
+      }),
+    );
   });
 
   it("query 返回 C-FIND JSON dataset 形状 (scheduledProcedureStepSequence)", async () => {
@@ -343,7 +357,7 @@ describe("MwlService ���ǳ־û� (v3.0.6.17-3)", () => {
         findMany: jest
           .fn()
           .mockResolvedValue([
-            { studyUid: "1.2.840.10008.EX1", status: "COMPLETED" },
+            { studyUid: "2.25.12345678901234567890", status: "COMPLETED" },
           ]),
       },
     } as never;

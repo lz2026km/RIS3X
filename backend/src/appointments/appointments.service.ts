@@ -21,6 +21,7 @@ import {
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentTenantId } from "../common/tenant/tenant-utils";
+import { generateDicomUid } from "../common/utils/dicom-uid";
 import { NotificationChannelService } from "../modules/notification-channel/notification-channel.service";
 import type {
   Appointment,
@@ -56,9 +57,14 @@ export interface CreateAppointmentDto {
   priority?: string;
   note?: string;
   referringDoctor?: string;
+  referringDept?: string;
+  laterality?: string;
+  accessionNumber?: string;
   createdById: string;
   /** 仅在 patientId 无法匹配现有患者时用于新建患者 (可选) */
   gender?: "MALE" | "FEMALE" | "OTHER";
+  idCard?: string;
+  birthDate?: string | Date;
   phone?: string;
   // ===== [W5] 资源与安全字段 (内存增强, DB-less 安全) =====
   roomId?: string;
@@ -97,6 +103,7 @@ export interface UpdateAppointmentDto {
   consentRequired?: boolean;
   cancelReason?: string;
   rescheduleOf?: string;
+  rescheduleReason?: string;
   greenChannel?: boolean;
   insuranceType?: string;
   insurancePreAuthNo?: string;
@@ -610,11 +617,9 @@ export class AppointmentsService {
 
   /**
    * 创建预约 (P0):
-   * 1. 解析/新建患者 (patientId 无效时按姓名+手机号匹配, 仍未命中则新建)
-   * 2. 解析/新建设备 (前端设备 id 可能与真实设备不一致, 按 code 或 name 匹配)
-   * 3. 事务内完整落库 Appointment
-   * 4. 同事务创建 Exam (SCHEDULED) → 工作列表立即可见
-   * [W5] 冲突引擎: 设备/机房/技师/患者/容量/工作时间 全维度预检
+   * - patientId 必须真实存在; 无 patientId 时仅按 idCard (唯一) 或 phone+name 匹配, 不按姓名合并
+   * - 设备必须是真实 Device (含 AE Title/modality), 不存在返回 400
+   * - 同事务创建 Exam 并回填 Appointment.examId
    */
   async create(dto: CreateAppointmentDto): Promise<Appointment> {
     const tenantId = currentTenantId();
@@ -623,16 +628,15 @@ export class AppointmentsService {
       ? new Date(dto.endAt)
       : new Date(startAt.getTime() + (dto.durationMin ?? 30) * 60 * 1000);
 
-    // [W5] 冲突预检 (事务外, 避免 DB-less 假 Prisma 缺少 findMany on tx)
-    const resolvedDeviceId = await this.resolveDeviceId(
-      dto.deviceId,
-      dto.deviceName,
-    );
+    const device = await this.resolveDevice(dto.deviceId, dto.deviceName);
+    const technician = await this.resolveTechnician(dto.technicianId);
+    const room = await this.resolveRoom(dto.roomId);
+
     const conflicts = await this.detectConflicts({
       id: undefined,
-      deviceId: resolvedDeviceId,
-      roomId: dto.roomId,
-      technicianId: dto.technicianId,
+      deviceId: device?.id,
+      roomId: room?.id,
+      technicianId: technician?.id,
       patientId: dto.patientId,
       modality: dto.modality,
       startAt,
@@ -647,84 +651,44 @@ export class AppointmentsService {
       );
     }
 
-    const room = dto.roomId
-      ? this.rooms.find((r) => r.id === dto.roomId)
-      : undefined;
-    const tech = dto.technicianId
-      ? this.technicians.find((t) => t.id === dto.technicianId)
-      : undefined;
+    const waitlistSeq = dto.greenChannel
+      ? undefined
+      : ++this.waitlistSeqCounter;
+    const durationMin =
+      dto.durationMin ??
+      Math.round((endAt.getTime() - startAt.getTime()) / 60000);
 
     return this.prisma.$transaction(async (tx) => {
-      // 1) 患者解析
-      let patient = dto.patientId
-        ? await tx.patient.findUnique({ where: { id: dto.patientId } })
-        : null;
-      if (!patient) {
-        patient = await tx.patient.findFirst({
-          where: { name: dto.patientName, tenantId },
-        });
-      }
-      if (!patient) {
-        patient = await tx.patient.create({
-          data: {
-            tenantId,
-            name: dto.patientName,
-            gender: (dto.gender ?? "OTHER") as Gender,
-            phone: dto.phone ?? null,
-          },
-        });
-      }
+      const patient = await this.resolvePatient(tx, dto, tenantId);
 
-      // 2) 设备解析
-      let device = dto.deviceId
-        ? await tx.device.findUnique({ where: { id: dto.deviceId } })
-        : null;
-      if (!device && (dto.deviceId || dto.deviceName)) {
-        device = await tx.device.findFirst({
-          where: {
-            tenantId,
-            OR: [{ code: dto.deviceId }, { name: dto.deviceName }],
-          },
-        });
-      }
-      if (!device && (dto.deviceId || dto.deviceName)) {
-        device = await tx.device.create({
-          data: {
-            tenantId,
-            code: dto.deviceId ?? `DEV-${Date.now()}`,
-            name: dto.deviceName ?? dto.deviceId,
-            modality: dto.modality,
-            state: "IDLE",
-          },
-        });
-      }
-      const deviceId = device?.id ?? null;
-
-      // 3) 联动创建 Exam → 工作列表 (检查号走 DB 号池), 预约回填 examId
       const accessionNumber = await this.accession.next(dto.modality, {
         tenantId,
         counter: this.accessionCounter(tx),
       });
-      // [v3.0.6.17-3] 结构化增强检查标记: 对比剂/增强模态/显式请求 → Exam.isContrastExam (Time-Out 门禁读取)
       const isContrastExam =
         Boolean(dto.contrastAgent) ||
         /增强|造影|对比剂|CONTRAST/i.test(
           `${dto.modality} ${dto.bodyPart ?? ""}`,
         );
+
       const exam = await tx.exam.create({
         data: {
           tenantId,
           patientId: patient.id,
           accessionNumber,
+          studyInstanceUid: generateDicomUid(),
           modality: dto.modality,
           bodyPart: dto.bodyPart || "未指定",
           scheduledAt: startAt,
-          deviceId,
-          roomId: dto.roomId ?? room?.id ?? null,
+          deviceId: device?.id ?? null,
+          roomId: room?.id ?? null,
           state: "SCHEDULED",
           priority: (PRIORITY_MAP[dto.priority ?? "ROUTINE"] ??
             "ROUTINE") as AppointmentPriority,
           isContrastExam,
+          referringDept: dto.referringDept ?? null,
+          clinicalIndication: dto.clinicalIndication ?? null,
+          laterality: dto.laterality ?? null,
         },
       });
 
@@ -732,13 +696,13 @@ export class AppointmentsService {
         data: {
           tenantId,
           patientId: patient.id,
-          patientName: dto.patientName,
+          patientName: dto.patientName || patient.name,
           modality: dto.modality,
           bodyPart: dto.bodyPart ?? null,
-          deviceId,
+          deviceId: device?.id ?? null,
           examId: exam.id,
-          roomId: dto.roomId ?? room?.id ?? null,
-          technicianId: dto.technicianId ?? tech?.id ?? null,
+          roomId: room?.id ?? null,
+          technicianId: technician?.id ?? null,
           rescheduledFromId: dto.rescheduleOf ?? null,
           greenChannel: dto.greenChannel ?? false,
           scheduledAt: startAt,
@@ -747,46 +711,137 @@ export class AppointmentsService {
             "ROUTINE") as AppointmentPriority,
           createdById: dto.createdById ?? null,
           state: "SCHEDULED",
+          durationMin,
+          bufferMin: dto.bufferMin ?? 0,
+          prepInstruction: dto.prepInstruction ?? null,
+          consentRequired: dto.consentRequired ?? false,
+          insuranceType: dto.insuranceType ?? null,
+          insurancePreAuthNo: dto.insurancePreAuthNo ?? null,
+          heightCm: dto.heightCm ?? null,
+          waitlistSeq: waitlistSeq ?? null,
+          renalFunction: dto.renalFunction ?? null,
         },
       });
 
-      // 5) [W5] 增强字段落内存 + 审计
-      const waitlistSeq = dto.greenChannel
-        ? undefined
-        : ++this.waitlistSeqCounter;
+      const patientPatch: Record<string, unknown> = {};
+      if (dto.weightKg !== undefined) patientPatch.weight = dto.weightKg;
+      if (dto.allergyHistory !== undefined)
+        patientPatch.allergyHistory = dto.allergyHistory;
+      if (dto.pregnant !== undefined)
+        patientPatch.pregnancyStatus = dto.pregnant ? "pregnant" : "none";
+      if (dto.renalFunction !== undefined) {
+        const egfr = Number(String(dto.renalFunction).replace(/[^\d.]/g, ""));
+        if (Number.isFinite(egfr) && egfr > 0) patientPatch.egfr = egfr;
+      }
+      if (Object.keys(patientPatch).length > 0) {
+        await tx.patient.update({
+          where: { id: patient.id, tenantId },
+          data: patientPatch,
+        });
+      }
+
       this.extended.set(appointment.id, {
-        roomId: dto.roomId ?? room?.id,
-        roomName: dto.roomName ?? room?.name,
-        technicianId: dto.technicianId ?? tech?.id,
-        technicianName: dto.technicianName ?? tech?.name,
-        durationMin:
-          dto.durationMin ??
-          Math.round((endAt.getTime() - startAt.getTime()) / 60000),
-        bufferMin: dto.bufferMin ?? 0,
-        prepInstruction: dto.prepInstruction,
-        consentRequired: dto.consentRequired ?? false,
-        insuranceType: dto.insuranceType,
-        insurancePreAuthNo: dto.insurancePreAuthNo,
-        greenChannel: dto.greenChannel ?? false,
-        waitlistSeq,
-        noShowAt: null,
-        cancelReason: undefined,
-        rescheduleOf: dto.rescheduleOf,
-        weightKg: dto.weightKg,
-        heightCm: dto.heightCm,
-        allergyHistory: dto.allergyHistory,
-        pregnant: dto.pregnant,
-        renalFunction: dto.renalFunction,
-        contrastAgent: dto.contrastAgent,
-        clinicalIndication: dto.clinicalIndication,
+        roomName: room?.name,
+        technicianName: technician?.fullName,
       });
       this.pushAudit(appointment.id, "CREATE", dto.createdById, {
         greenChannel: dto.greenChannel ?? false,
         accessionNumber,
+        examId: exam.id,
       });
 
       return this.decorate(appointment);
     });
+  }
+
+  private async resolvePatient(
+    db: any,
+    dto: CreateAppointmentDto,
+    tenantId: string,
+  ): Promise<any> {
+    if (dto.patientId) {
+      const patient = await db.patient.findFirst({
+        where: { id: dto.patientId, tenantId, deletedAt: null },
+      });
+      if (!patient)
+        throw new BadRequestException(`患者不存在: ${dto.patientId}`);
+      return patient;
+    }
+    if (dto.idCard) {
+      const byCard = await db.patient.findUnique({
+        where: { idCard: dto.idCard, tenantId },
+      });
+      if (byCard && byCard.tenantId === tenantId) return byCard;
+    }
+    if (dto.phone && dto.patientName) {
+      const byPhone = await db.patient.findFirst({
+        where: { tenantId, phone: dto.phone, name: dto.patientName },
+      });
+      if (byPhone) return byPhone;
+    }
+    if (!dto.patientName)
+      throw new BadRequestException("缺少 patientId 或 patientName");
+    return db.patient.create({
+      data: {
+        tenantId,
+        name: dto.patientName,
+        gender: (dto.gender ?? "OTHER") as Gender,
+        phone: dto.phone ?? null,
+        idCard: dto.idCard ?? null,
+        birthDate: dto.birthDate ? new Date(dto.birthDate) : null,
+      },
+    });
+  }
+
+  private async resolveDevice(
+    deviceId?: string,
+    deviceName?: string,
+  ): Promise<any | null> {
+    if (!deviceId && !deviceName) return null;
+    const device = await this.prisma.device.findFirst({
+      where: {
+        tenantId: currentTenantId(),
+        OR: [
+          ...(deviceId ? [{ id: deviceId }, { code: deviceId }] : []),
+          ...(deviceName ? [{ name: deviceName }] : []),
+        ],
+      },
+    });
+    if (!device)
+      throw new BadRequestException(
+        `设备不存在: ${deviceId ?? deviceName ?? ""}`,
+      );
+    return device;
+  }
+
+  private async resolveTechnician(technicianId?: string): Promise<any | null> {
+    if (!technicianId) return null;
+    const user = await this.prisma.user.findFirst({
+      where: { id: technicianId, tenantId: currentTenantId(), active: true },
+    });
+    if (!user) throw new BadRequestException(`技师不存在: ${technicianId}`);
+    if (user.role !== "TECHNICIAN")
+      throw new BadRequestException(`用户 ${technicianId} 不是技师`);
+    return user;
+  }
+
+  private async resolveRoom(roomId?: string): Promise<any | null> {
+    if (!roomId) return null;
+    try {
+      const rows = await (this.prisma as any).examRoom?.findMany({
+        where: { tenantId: currentTenantId() },
+      });
+      if (Array.isArray(rows) && rows.length > 0) {
+        const match = rows.find((r: any) => r.id === roomId);
+        if (!match) throw new BadRequestException(`机房不存在: ${roomId}`);
+        return match;
+      }
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+    }
+    const seed = seedRooms.find((r) => r.id === roomId);
+    if (seed) return seed;
+    throw new BadRequestException(`机房不存在: ${roomId}`);
   }
 
   /**
@@ -871,16 +926,42 @@ export class AppointmentsService {
             dto.durationMin * 60000,
         );
       }
-      if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
-      if (dto.roomId !== undefined) data.roomId = dto.roomId;
-      if (dto.technicianId !== undefined) data.technicianId = dto.technicianId;
+      if (dto.durationMin !== undefined) data.durationMin = dto.durationMin;
+      if (dto.bufferMin !== undefined) data.bufferMin = dto.bufferMin;
+      if (dto.consentRequired !== undefined)
+        data.consentRequired = dto.consentRequired;
+      if (dto.insuranceType !== undefined)
+        data.insuranceType = dto.insuranceType;
+      if (dto.insurancePreAuthNo !== undefined)
+        data.insurancePreAuthNo = dto.insurancePreAuthNo;
+      if (dto.deviceId !== undefined) {
+        const device = await this.resolveDevice(dto.deviceId);
+        data.deviceId = device?.id ?? null;
+      }
+      if (dto.roomId !== undefined) {
+        const room = await this.resolveRoom(dto.roomId);
+        data.roomId = room?.id ?? null;
+      }
+      if (dto.technicianId !== undefined) {
+        const tech = await this.resolveTechnician(dto.technicianId);
+        data.technicianId = tech?.id ?? null;
+      }
       if (dto.cancelReason !== undefined) data.cancelReason = dto.cancelReason;
-      if (dto.rescheduleOf !== undefined)
+      if (dto.rescheduleOf !== undefined) {
+        const original = await tx.appointment.findFirst({
+          where: { id: dto.rescheduleOf, tenantId },
+        });
+        if (!original)
+          throw new BadRequestException(
+            `改约原预约不存在: ${dto.rescheduleOf}`,
+          );
         data.rescheduledFromId = dto.rescheduleOf;
+      }
       if (dto.greenChannel !== undefined) data.greenChannel = dto.greenChannel;
       if (dto.state === "CANCELLED") {
         data.cancelledAt = now;
         data.cancelledBy = actorId ?? null;
+        data.cancelledFromState = current.state;
       }
       if (dto.state === "NO_SHOW") {
         data.noShowAt = now;
@@ -892,6 +973,28 @@ export class AppointmentsService {
           data: { ...data, version: { increment: 1 } },
         });
         await this.syncExamFromAppointment(tx, current, dto, tenantId);
+        const scheduleChanged =
+          (data.scheduledAt &&
+            new Date(data.scheduledAt).getTime() !==
+              new Date(current.scheduledAt).getTime()) ||
+          (data.deviceId !== undefined && data.deviceId !== current.deviceId) ||
+          (data.roomId !== undefined && data.roomId !== current.roomId);
+        if (scheduleChanged && tx.appointmentReschedule?.create) {
+          await tx.appointmentReschedule.create({
+            data: {
+              tenantId,
+              appointmentId: id,
+              fromScheduledAt: current.scheduledAt,
+              toScheduledAt: data.scheduledAt ?? current.scheduledAt,
+              fromDeviceId: current.deviceId ?? null,
+              toDeviceId: data.deviceId ?? current.deviceId ?? null,
+              fromRoomId: current.roomId ?? null,
+              toRoomId: data.roomId ?? current.roomId ?? null,
+              reason: dto.rescheduleReason ?? dto.cancelReason ?? null,
+              operatorId: actorId ?? null,
+            },
+          });
+        }
         // [W5] 合并增强字段
         const patch: ExtendedAppointmentFields = {};
         for (const k of [
@@ -960,10 +1063,63 @@ export class AppointmentsService {
           cancelReason: reason ?? current.cancelReason ?? null,
           cancelledAt: this.now(),
           cancelledBy: actorId ?? null,
+          cancelledFromState: current.state,
         },
       });
       await this.cancelExamIfNotStarted(tx, current, tenantId);
       this.pushAudit(id, "CANCEL", actorId ?? null, { reason });
+      return this.decorate(updated);
+    });
+  }
+
+  async restoreCancelled(id: string, actorId?: string): Promise<Appointment> {
+    const tenantId = currentTenantId();
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.appointment.findFirst({
+        where: { id, tenantId },
+      });
+      if (!current) throw new NotFoundException(`Appointment ${id} not found`);
+      if (current.state !== "CANCELLED")
+        throw new BadRequestException(
+          `RESTORE_INVALID: Appointment ${id} 当前不是 CANCELLED`,
+        );
+      const restoreState = String(
+        current.cancelledFromState ?? "SCHEDULED",
+      ) as AppointmentState;
+      const restorable = (APPOINTMENT_TRANSITIONS[restoreState] ?? []).includes(
+        "CANCELLED",
+      );
+      if (!restorable)
+        throw new BadRequestException(
+          `RESTORE_INVALID: ${restoreState} 不是可取消状态`,
+        );
+      const updated = await tx.appointment.update({
+        where: { id, tenantId },
+        data: {
+          state: restoreState,
+          cancelledAt: null,
+          cancelledBy: null,
+          cancelReason: null,
+          cancelledFromState: null,
+        },
+      });
+      if (current.examId && tx.exam?.findFirst && tx.exam?.update) {
+        const exam = await tx.exam.findFirst({
+          where: { id: current.examId, tenantId },
+        });
+        if (exam && exam.state === "CANCELLED" && !exam.startedAt) {
+          await tx.exam.update({
+            where: { id: exam.id, tenantId },
+            data: {
+              state: restoreState === "CHECKED_IN" ? "ARRIVED" : "SCHEDULED",
+              cancelReason: null,
+              cancelledAt: null,
+              cancelledBy: null,
+            },
+          });
+        }
+      }
+      this.pushAudit(id, "RESTORE", actorId ?? null, { restoreState });
       return this.decorate(updated);
     });
   }
@@ -1002,12 +1158,28 @@ export class AppointmentsService {
     if (dto.startAt) data.scheduledAt = new Date(dto.startAt);
     if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
     if (dto.roomId !== undefined) data.roomId = dto.roomId;
+    if (dto.state === "CHECKED_IN") {
+      if (String(exam.state ?? "SCHEDULED") === "SCHEDULED") {
+        data.state = "ARRIVED";
+        data.arrivedAt = exam.arrivedAt ?? this.now();
+      }
+    }
     if (dto.state === "CANCELLED" || dto.state === "NO_SHOW") {
       if (
         !exam.startedAt &&
         ["SCHEDULED", "ARRIVED"].includes(String(exam.state ?? "SCHEDULED"))
       )
         data.state = "CANCELLED";
+    }
+    if (dto.state === "CHECKED_IN" && db?.examOrder?.updateMany) {
+      await db.examOrder.updateMany({
+        where: {
+          examId: current.examId,
+          tenantId,
+          status: "SCHEDULED",
+        },
+        data: { status: "REGISTERED" },
+      });
     }
     if (Object.keys(data).length === 0) return;
     await db.exam.update({ where: { id: exam.id, tenantId }, data });
@@ -1016,27 +1188,6 @@ export class AppointmentsService {
   // ══════════════════════════════════════════════════════════════════
   // [W5] 冲突引擎
   // ══════════════════════════════════════════════════════════════════
-  /** 将前端设备 id/名称解析为真实设备主键 (DB-less 回退原值) */
-  private async resolveDeviceId(
-    deviceId: string,
-    deviceName?: string,
-  ): Promise<string | undefined> {
-    try {
-      const devices = (await this.prisma.device.findMany({
-        where: { tenantId: currentTenantId() },
-      })) as any[];
-      const match = devices.find(
-        (d) =>
-          d.id === deviceId ||
-          d.code === deviceId ||
-          (deviceName != null && d.name === deviceName),
-      );
-      return match?.id ?? deviceId;
-    } catch {
-      return deviceId;
-    }
-  }
-
   private async detectConflicts(
     candidate: ConflictCandidate & { id?: string },
   ): Promise<AppointmentConflict[]> {
@@ -1107,8 +1258,10 @@ export class AppointmentsService {
       : {
           ...(DEFAULT_DEVICE_RULES[candidate.modality ?? ""] ?? DEFAULT_RULE),
         };
+    const rooms = await this.listRooms();
+    const technicians = await this.listTechnicians();
     const room = candidate.roomId
-      ? this.rooms.find((r) => r.id === candidate.roomId)
+      ? rooms.find((r) => r.id === candidate.roomId)
       : undefined;
     const roomRule = room
       ? {
@@ -1120,8 +1273,8 @@ export class AppointmentsService {
     return conflictEngine.detect({
       candidate,
       existing,
-      rooms: this.rooms as RoomResource[],
-      technicians: this.technicians,
+      rooms: rooms as RoomResource[],
+      technicians,
       devices,
       deviceRule,
       roomRule,
@@ -1156,34 +1309,118 @@ export class AppointmentsService {
   // ══════════════════════════════════════════════════════════════════
   // [W5] 资源: 机房 CRUD / 技师列表 / 时段容量
   // ══════════════════════════════════════════════════════════════════
-  listRooms(): Required<RoomDto>[] {
+  private mapRoom(r: any): Required<RoomDto> {
+    return {
+      id: r.id,
+      name: r.name,
+      modality: r.modality,
+      location: r.location ?? "",
+      maxPerSlot: r.maxPerSlot ?? 4,
+      openTime: r.openTime ?? "08:00",
+      closeTime: r.closeTime ?? "18:00",
+      status: r.status ?? "ACTIVE",
+    };
+  }
+
+  async listRooms(): Promise<Required<RoomDto>[]> {
+    try {
+      const rows = await (this.prisma as any).examRoom?.findMany({
+        where: { tenantId: currentTenantId() },
+        orderBy: { name: "asc" },
+      });
+      if (Array.isArray(rows) && rows.length > 0)
+        return rows.map((r: any) => this.mapRoom(r));
+    } catch (err) {
+      this.logger.warn(
+        `[Appointments] room DB query failed, in-memory fallback: ${(err as Error).message}`,
+      );
+    }
     return this.rooms.map((r) => ({ ...r }));
   }
 
-  createRoom(dto: RoomDto): Required<RoomDto> {
-    const id = dto.id ?? `ROOM-${String(++this.roomSeq).padStart(3, "0")}`;
-    if (this.rooms.some((r) => r.id === id))
-      throw new ConflictException(`机房 ${id} 已存在`);
-    const room: Required<RoomDto> = {
-      id,
-      name: dto.name,
-      modality: dto.modality,
-      location: dto.location ?? "",
-      maxPerSlot:
-        dto.maxPerSlot ?? DEFAULT_DEVICE_RULES[dto.modality]?.maxPerSlot ?? 4,
-      openTime:
-        dto.openTime ?? DEFAULT_DEVICE_RULES[dto.modality]?.openTime ?? "08:00",
-      closeTime:
-        dto.closeTime ??
-        DEFAULT_DEVICE_RULES[dto.modality]?.closeTime ??
-        "18:00",
-      status: dto.status ?? "ACTIVE",
-    };
-    this.rooms.push(room);
-    return room;
+  async createRoom(dto: RoomDto): Promise<Required<RoomDto>> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).examRoom;
+    if (!model?.create) {
+      const id = dto.id ?? `ROOM-${String(++this.roomSeq).padStart(3, "0")}`;
+      if (this.rooms.some((r) => r.id === id))
+        throw new ConflictException(`机房 ${id} 已存在`);
+      const room: Required<RoomDto> = {
+        id,
+        name: dto.name,
+        modality: dto.modality,
+        location: dto.location ?? "",
+        maxPerSlot:
+          dto.maxPerSlot ?? DEFAULT_DEVICE_RULES[dto.modality]?.maxPerSlot ?? 4,
+        openTime:
+          dto.openTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.openTime ??
+          "08:00",
+        closeTime:
+          dto.closeTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.closeTime ??
+          "18:00",
+        status: dto.status ?? "ACTIVE",
+      };
+      this.rooms.push(room);
+      return room;
+    }
+    const existing = await model.findFirst({
+      where: {
+        tenantId,
+        OR: [{ name: dto.name }, ...(dto.id ? [{ id: dto.id }] : [])],
+      },
+    });
+    if (existing)
+      throw new ConflictException(`机房 ${dto.id ?? dto.name} 已存在`);
+    const row = await model.create({
+      data: {
+        ...(dto.id ? { id: dto.id } : {}),
+        tenantId,
+        name: dto.name,
+        modality: dto.modality,
+        location: dto.location ?? "",
+        maxPerSlot:
+          dto.maxPerSlot ?? DEFAULT_DEVICE_RULES[dto.modality]?.maxPerSlot ?? 4,
+        openTime:
+          dto.openTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.openTime ??
+          "08:00",
+        closeTime:
+          dto.closeTime ??
+          DEFAULT_DEVICE_RULES[dto.modality]?.closeTime ??
+          "18:00",
+        status: dto.status ?? "ACTIVE",
+      },
+    });
+    return this.mapRoom(row);
   }
 
-  updateRoom(id: string, dto: Partial<RoomDto>): Required<RoomDto> {
+  async updateRoom(
+    id: string,
+    dto: Partial<RoomDto>,
+  ): Promise<Required<RoomDto>> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).examRoom;
+    if (model?.update) {
+      const existing = await model.findFirst({ where: { id, tenantId } });
+      if (!existing) throw new NotFoundException(`Room ${id} not found`);
+      const data: Record<string, unknown> = {};
+      for (const key of [
+        "name",
+        "modality",
+        "location",
+        "maxPerSlot",
+        "openTime",
+        "closeTime",
+        "status",
+      ] as const) {
+        if (dto[key] !== undefined) data[key] = dto[key];
+      }
+      return this.mapRoom(
+        await model.update({ where: { id, tenantId }, data }),
+      );
+    }
     const idx = this.rooms.findIndex((r) => r.id === id);
     if (idx < 0) throw new NotFoundException(`Room ${id} not found`);
     const updated = { ...this.rooms[idx]!, ...dto, id };
@@ -1191,14 +1428,48 @@ export class AppointmentsService {
     return updated;
   }
 
-  deleteRoom(id: string): { ok: boolean; id: string } {
+  async deleteRoom(id: string): Promise<{ ok: boolean; id: string }> {
+    const tenantId = currentTenantId();
+    const model = (this.prisma as any).examRoom;
+    if (model?.deleteMany) {
+      const result = await model.deleteMany({ where: { id, tenantId } });
+      if (!result?.count) throw new NotFoundException(`Room ${id} not found`);
+      return { ok: true, id };
+    }
     const idx = this.rooms.findIndex((r) => r.id === id);
     if (idx < 0) throw new NotFoundException(`Room ${id} not found`);
     this.rooms.splice(idx, 1);
     return { ok: true, id };
   }
 
-  listTechnicians(params?: { modality?: string }): TechnicianResource[] {
+  async listTechnicians(params?: {
+    modality?: string;
+  }): Promise<TechnicianResource[]> {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: {
+          tenantId: currentTenantId(),
+          role: "TECHNICIAN",
+          active: true,
+        },
+        orderBy: { fullName: "asc" },
+      });
+      const mapped = (users as any[]).map((u) => ({
+        id: u.id,
+        name: u.fullName,
+        modality: u.department ?? "",
+        status: "ACTIVE",
+        shiftStart: "08:00",
+        shiftEnd: "18:00",
+      }));
+      return params?.modality
+        ? mapped.filter((t) => t.modality === params.modality)
+        : mapped;
+    } catch (err) {
+      this.logger.warn(
+        `[Appointments] technician DB query failed, in-memory fallback: ${(err as Error).message}`,
+      );
+    }
     const list = params?.modality
       ? this.technicians.filter((t) => t.modality === params.modality)
       : this.technicians;
@@ -1224,12 +1495,11 @@ export class AppointmentsService {
         `[Appointments] slotCapacity DB query failed: ${(err as Error).message}`,
       );
     }
+    const rooms = await this.listRooms();
     const max = params.roomId
-      ? (this.rooms.find((r) => r.id === params.roomId)?.maxPerSlot ??
+      ? (rooms.find((r) => r.id === params.roomId)?.maxPerSlot ??
         DEFAULT_RULE.maxPerSlot)
-      : this.technicians && params.deviceId
-        ? DEFAULT_RULE.maxPerSlot
-        : DEFAULT_RULE.maxPerSlot;
+      : DEFAULT_RULE.maxPerSlot;
     const slots: Array<{
       slot: string;
       count: number;
@@ -1540,21 +1810,88 @@ export class AppointmentsService {
     return { ...waiting[0] };
   }
 
-  /** [W5] 分配等候患者到预约/时段 */
-  assignWaitlist(
+  /** [W5] 分配等候患者到预约/时段 (真实创建预约或绑定已有预约) */
+  async assignWaitlist(
     id: string,
     payload?: {
       appointmentId?: string;
       deviceId?: string;
       startAt?: string | Date;
     },
-  ): Record<string, any> {
+  ): Promise<Record<string, any>> {
     const entry = this.waitlistQueue.find((w) => w.id === id);
     if (!entry) throw new NotFoundException(`Waitlist ${id} not found`);
+    if (entry.status !== "WAITING")
+      throw new BadRequestException(`Waitlist ${id} 已分配`);
+    const tenantId = currentTenantId();
+    if (payload?.appointmentId) {
+      const existing = await this.prisma.appointment.findFirst({
+        where: { id: payload.appointmentId, tenantId },
+      });
+      if (!existing)
+        throw new BadRequestException(`预约不存在: ${payload.appointmentId}`);
+      entry.appointmentId = existing.id;
+      entry.examId = existing.examId;
+    } else {
+      if (!entry.patientId)
+        throw new BadRequestException("候补条目缺少 patientId, 无法创建预约");
+      const patient = await this.prisma.patient.findFirst({
+        where: { id: entry.patientId, tenantId, deletedAt: null },
+      });
+      if (!patient)
+        throw new BadRequestException(`患者不存在: ${entry.patientId}`);
+      const device = payload?.deviceId
+        ? await this.resolveDevice(payload.deviceId)
+        : await this.prisma.device.findFirst({
+            where: { tenantId, modality: entry.modality },
+            orderBy: { name: "asc" },
+          });
+      if (!device)
+        throw new BadRequestException(
+          `无可用设备: ${payload?.deviceId ?? entry.modality}`,
+        );
+      let startAt = payload?.startAt ? new Date(payload.startAt) : null;
+      if (!startAt) {
+        for (let i = 0; i < 16 && !startAt; i += 1) {
+          const candidate = new Date(this.now().getTime() + i * 30 * 60 * 1000);
+          const conflicts = await this.detectConflicts({
+            deviceId: device.id,
+            modality: entry.modality,
+            patientId: patient.id,
+            startAt: candidate,
+            endAt: new Date(candidate.getTime() + 30 * 60 * 1000),
+          });
+          if (!conflictEngine.hasBlockingConflict(conflicts))
+            startAt = candidate;
+        }
+      }
+      if (!startAt)
+        throw new ConflictException("候补自动分配: 未来 8 小时无可用时段");
+      const created = await this.create({
+        patientId: patient.id,
+        patientName: entry.patientName,
+        modality: entry.modality,
+        bodyPart: entry.bodyPart,
+        startAt,
+        endAt: new Date(startAt.getTime() + 30 * 60 * 1000),
+        deviceId: device.id,
+        deviceName: device.name,
+        priority:
+          entry.priority === "critical"
+            ? "STAT"
+            : entry.priority === "urgent"
+              ? "URGENT"
+              : "ROUTINE",
+        createdById: "waitlist",
+        clinicalIndication: entry.examItemName,
+      });
+      entry.appointmentId = created.id;
+      entry.examId = created.examId;
+      entry.deviceId = device.id;
+    }
     entry.status = "ASSIGNED";
     entry.assignedAt = this.now().toISOString();
-    entry.appointmentId = payload?.appointmentId ?? null;
-    entry.deviceId = payload?.deviceId ?? null;
+    entry.deviceId = payload?.deviceId ?? entry.deviceId ?? null;
     return { ...entry };
   }
 
@@ -1787,6 +2124,44 @@ export class AppointmentsService {
     source?: string;
   }): Promise<Array<Record<string, any>>> {
     let rows: Array<Record<string, any>> = [];
+    try {
+      const tenantId = currentTenantId();
+      const records = (await (
+        this.prisma as any
+      ).appointmentReschedule?.findMany({
+        where: { tenantId },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      })) as any[] | undefined;
+      if (Array.isArray(records) && records.length > 0) {
+        const ids = [...new Set(records.map((r) => r.appointmentId))];
+        const appts = (await this.prisma.appointment.findMany({
+          where: { id: { in: ids }, tenantId },
+          include: { patient: true },
+        })) as any[];
+        const byId = new Map(appts.map((a) => [a.id, a]));
+        return records.map((r) => {
+          const a = byId.get(r.appointmentId);
+          return {
+            id: r.id,
+            appointmentId: r.appointmentId,
+            patientName: a?.patientName ?? "",
+            phone: a?.patient?.phone ?? "",
+            examType: a?.bodyPart
+              ? `${a.modality} ${a.bodyPart}`
+              : (a?.modality ?? ""),
+            originalDate: this.toIsoString(r.fromScheduledAt).slice(0, 10),
+            originalTime: this.toIsoString(r.fromScheduledAt).slice(11, 16),
+            newDate: this.toIsoString(r.toScheduledAt).slice(0, 10),
+            newTime: this.toIsoString(r.toScheduledAt).slice(11, 16),
+            reason: r.reason ?? "reschedule",
+            operateTime: this.formatDateTime(r.createdAt),
+          };
+        });
+      }
+    } catch {
+      rows = [];
+    }
     try {
       const tenantId = currentTenantId();
       const items = (await this.prisma.appointment.findMany({
@@ -2085,12 +2460,14 @@ export class AppointmentsService {
   // [W5] 急诊绿色通道
   // ══════════════════════════════════════════════════════════════════
   /**
-   * 绿色通道: 为急诊 STAT 预约保留下一个可用时段 (同设备无冲突的最近 30min 槽)
-   * 返回保留记录 (不落库, 供前端向导立即创建)。
+   * 绿色通道: 为急诊 STAT 预约保留下一个可用时段并真实创建 Appointment + Exam。
    */
   async greenChannel(dto: {
     patientName: string;
     patientId?: string;
+    idCard?: string;
+    phone?: string;
+    gender?: "MALE" | "FEMALE" | "OTHER";
     modality: string;
     bodyPart?: string;
     deviceId: string;
@@ -2100,12 +2477,13 @@ export class AppointmentsService {
     createdById?: string;
     startAt?: string | Date;
   }): Promise<Record<string, any>> {
+    const device = await this.resolveDevice(dto.deviceId, dto.deviceName);
     const base = dto.startAt ? new Date(dto.startAt) : this.now();
     let reservedAt: Date | null = null;
     for (let i = 0; i < 8 && !reservedAt; i += 1) {
       const candidate = new Date(base.getTime() + i * 30 * 60 * 1000);
       const conflicts = await this.detectConflicts({
-        deviceId: dto.deviceId,
+        deviceId: device?.id,
         roomId: dto.roomId,
         technicianId: dto.technicianId,
         patientId: dto.patientId,
@@ -2118,30 +2496,75 @@ export class AppointmentsService {
     }
     if (!reservedAt)
       throw new ConflictException("绿色通道: 未来 4 小时内无可用时段");
-    const reservation = {
-      id: `GC-${Date.now()}`,
-      patientName: dto.patientName,
+    const created = await this.create({
       patientId: dto.patientId ?? "",
+      patientName: dto.patientName,
+      idCard: dto.idCard,
+      phone: dto.phone,
+      gender: dto.gender,
       modality: dto.modality,
-      bodyPart: dto.bodyPart ?? "",
-      deviceId: dto.deviceId,
-      deviceName: dto.deviceName ?? "",
-      roomId: dto.roomId ?? null,
-      technicianId: dto.technicianId ?? null,
-      reservedStartAt: reservedAt.toISOString(),
-      reservedEndAt: new Date(
-        reservedAt.getTime() + 30 * 60 * 1000,
-      ).toISOString(),
+      bodyPart: dto.bodyPart,
+      startAt: reservedAt,
+      endAt: new Date(reservedAt.getTime() + 30 * 60 * 1000),
+      deviceId: device?.id ?? dto.deviceId,
+      deviceName: device?.name ?? dto.deviceName ?? dto.deviceId,
+      roomId: dto.roomId,
+      technicianId: dto.technicianId,
       priority: "STAT",
       greenChannel: true,
-      createdById: dto.createdById ?? null,
-      createdAt: this.now().toISOString(),
+      createdById: dto.createdById ?? "green-channel",
+    });
+    return {
+      id: created.id,
+      appointmentId: created.id,
+      examId: created.examId,
+      patientName: created.patientName,
+      patientId: created.patientId,
+      modality: created.modality,
+      bodyPart: created.bodyPart ?? "",
+      deviceId: created.deviceId ?? dto.deviceId,
+      deviceName: dto.deviceName ?? "",
+      roomId: created.roomId ?? null,
+      technicianId: created.technicianId ?? null,
+      reservedStartAt: this.toIsoString(created.scheduledAt),
+      reservedEndAt: this.toIsoString(created.endAt),
+      priority: "STAT",
+      greenChannel: true,
+      createdById: created.createdById ?? null,
+      createdAt: this.toIsoString(created.createdAt),
     };
-    this.greenChannelReservations.push(reservation);
-    return { ...reservation };
   }
 
-  listGreenChannel(): Array<Record<string, any>> {
+  async listGreenChannel(): Promise<Array<Record<string, any>>> {
+    try {
+      const rows = (await this.prisma.appointment.findMany({
+        where: { tenantId: currentTenantId(), greenChannel: true },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      })) as any[];
+      if (rows.length > 0)
+        return rows.map((a) => ({
+          id: a.id,
+          appointmentId: a.id,
+          examId: a.examId,
+          patientName: a.patientName,
+          patientId: a.patientId,
+          modality: a.modality,
+          bodyPart: a.bodyPart ?? "",
+          deviceId: a.deviceId ?? "",
+          deviceName: "",
+          roomId: a.roomId ?? null,
+          technicianId: a.technicianId ?? null,
+          reservedStartAt: this.toIsoString(a.scheduledAt),
+          reservedEndAt: this.toIsoString(a.endAt),
+          priority: "STAT",
+          greenChannel: true,
+          createdById: a.createdById ?? null,
+          createdAt: this.toIsoString(a.createdAt),
+        }));
+    } catch {
+      // DB 不可用 → 内存回退
+    }
     return this.greenChannelReservations.map((r) => ({ ...r }));
   }
 
@@ -2158,6 +2581,37 @@ export class AppointmentsService {
       tenantId: currentTenantId(),
       counter: this.accessionCounter(this.prisma),
     });
+  }
+
+  /** 预览下一个检查号 (只读号池, 不消耗序号) */
+  async peekAccession(
+    modality: string,
+    opts?: { year?: number },
+  ): Promise<string> {
+    const tenantId = currentTenantId();
+    const year = opts?.year ?? new Date().getFullYear();
+    const mod =
+      (modality || "XX")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 4) || "XX";
+    let lastSeq = 0;
+    if (
+      this.prisma &&
+      typeof (this.prisma as any).accessionCounter?.findUnique === "function"
+    ) {
+      try {
+        const row = await (this.prisma as any).accessionCounter.findUnique({
+          where: { tenantId_modality_year: { tenantId, modality: mod, year } },
+        });
+        lastSeq = Number(row?.lastSeq ?? 0);
+      } catch {
+        lastSeq = this.accession.peek(mod, { year });
+      }
+    } else {
+      lastSeq = this.accession.peek(mod, { year });
+    }
+    return this.accession.peekNext(mod, { year, currentSeq: lastSeq });
   }
 
   private accessionCounter(client: any): AccessionCounter | undefined {

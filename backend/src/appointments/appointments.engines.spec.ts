@@ -308,6 +308,17 @@ describe("AppointmentsService 检查号号池", () => {
     expect(a1).not.toBe(a2);
     expect(a1.startsWith("MR")).toBe(true);
   });
+
+  it("peekAccession 只读号池, 不消耗序号", async () => {
+    const findUnique = jest.fn(async () => ({ lastSeq: 7 }));
+    const prisma: any = { accessionCounter: { findUnique } };
+    const service = new AppointmentsService(prisma);
+    const a = await service.peekAccession("CT", { year: 2026 });
+    const b = await service.peekAccession("CT", { year: 2026 });
+    expect(a).toBe(b);
+    expect(findUnique).toHaveBeenCalledTimes(2);
+    expect(service.parseAccession(a).seq).toBe(8);
+  });
 });
 
 describe("AppointmentsService 等候队列 (Waitlist)", () => {
@@ -315,16 +326,19 @@ describe("AppointmentsService 等候队列 (Waitlist)", () => {
     appointment: {
       findMany: async () => [],
       count: async () => 0,
-      findFirst: async () => null,
+      findFirst: async ({ where }: any = {}) =>
+        where?.id
+          ? { id: where.id, examId: "e-1", tenantId: where.tenantId }
+          : null,
       findUnique: async () => null,
       update: async ({ data }: any) => data,
     },
     device: { findMany: async () => [] },
   });
 
-  it("addWaitlist 入队并 listWaitlist 可见", () => {
+  it("addWaitlist 入队并 listWaitlist 可见", async () => {
     const service = new AppointmentsService(makePrisma() as any);
-    const before = service.listTechnicians().length;
+    const before = (await service.listTechnicians()).length;
     expect(before).toBeGreaterThan(0);
     const entry = service.addWaitlist({
       patientName: "测试甲",
@@ -337,12 +351,12 @@ describe("AppointmentsService 等候队列 (Waitlist)", () => {
     expect(next?.patientName).toBeTruthy();
   });
 
-  it("nextWaitlist 按优先级 critical > urgent > normal", () => {
+  it("nextWaitlist 按优先级 critical > urgent > normal", async () => {
     const service = new AppointmentsService(makePrisma() as any);
     // 先排空 seed 队列 (确定性)
     let seeded = service.nextWaitlist();
     while (seeded) {
-      service.assignWaitlist(seeded.id);
+      await service.assignWaitlist(seeded.id, { appointmentId: "a-1" });
       seeded = service.nextWaitlist();
     }
     service.addWaitlist({
@@ -370,9 +384,11 @@ describe("AppointmentsService 等候队列 (Waitlist)", () => {
       modality: "MR",
       priority: "critical",
     });
-    const assigned = service.assignWaitlist(entry.id, { deviceId: "dev-9" });
+    const assigned = await service.assignWaitlist(entry.id, {
+      appointmentId: "a-1",
+    });
     expect(assigned.status).toBe("ASSIGNED");
-    expect(assigned.deviceId).toBe("dev-9");
+    expect(assigned.appointmentId).toBe("a-1");
     const stillWaiting = (await service.waitlist()).filter(
       (w) => w.status === "WAITING",
     );

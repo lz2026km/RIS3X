@@ -49,6 +49,14 @@ export interface AppointmentDto {
   renalFunction?: string;
   contrastAgent?: boolean;
   clinicalIndication?: string;
+  // [v3.0.6.20-5D] 开单/身份/取消恢复字段
+  idCard?: string;
+  gender?: "MALE" | "FEMALE" | "OTHER";
+  referringDept?: string;
+  laterality?: string;
+  accessionNumber?: string;
+  scheduledAt?: string;
+  cancelledFromState?: string | null;
 }
 
 // ===== [W5] 资源/冲突/提醒/失约/绿色通道 DTO =====
@@ -229,6 +237,63 @@ export interface AccessionParseResultDto {
   check?: string;
 }
 
+// [v3.0.6.20-5D] 独立申请单 (开单 → 预约 → 到检/登记)
+export interface ExamOrderDto {
+  id: string;
+  tenantId?: string;
+  patientId: string;
+  patientName?: string;
+  patient?: {
+    id: string;
+    name: string;
+    gender?: string;
+    birthDate?: string | null;
+    idCard?: string | null;
+    phone?: string | null;
+  } | null;
+  accessionNumber?: string | null;
+  referringDept: string;
+  referringDoctor: string;
+  clinicalIndication: string;
+  modality: string;
+  bodyPart: string;
+  laterality?: string | null;
+  priority: "ROUTINE" | "URGENT" | "STAT" | string;
+  isContrast: boolean;
+  status: "PENDING" | "SCHEDULED" | "REGISTERED" | "CANCELLED" | string;
+  appointmentId?: string | null;
+  examId?: string | null;
+  createdBy: string;
+  cancelledBy?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateExamOrderInput {
+  patientId: string;
+  referringDept: string;
+  referringDoctor: string;
+  clinicalIndication: string;
+  modality: string;
+  bodyPart: string;
+  laterality?: "LEFT" | "RIGHT" | "BILATERAL" | "NONE" | "NA";
+  priority?: "ROUTINE" | "URGENT" | "STAT";
+  isContrast?: boolean;
+  accessionNumber?: string;
+}
+
+export interface ScheduleExamOrderInput {
+  deviceId: string;
+  deviceName?: string;
+  startAt: string;
+  endAt?: string;
+  durationMin?: number;
+  roomId?: string;
+  technicianId?: string;
+}
+
 export interface AppointmentRulesDto {
   id?: string;
   deviceId: string;
@@ -270,7 +335,19 @@ export const appointmentApi = {
 
   update: (
     id: string,
-    data: Partial<Pick<AppointmentDto, "state" | "startAt" | "endAt" | "note">>,
+    data: Partial<
+      Pick<
+        AppointmentDto,
+        | "state"
+        | "startAt"
+        | "endAt"
+        | "note"
+        | "deviceId"
+        | "roomId"
+        | "technicianId"
+        | "rescheduleOf"
+      >
+    > & { rescheduleReason?: string },
   ) => api.patch<AppointmentDto>(`/appointments/${id}`, data),
 
   cancel: (id: string, reason?: string) =>
@@ -429,6 +506,50 @@ export const appointmentApi = {
     api.get<{ accessionNumber: string }>(
       `/appointments/accession/next?modality=${encodeURIComponent(modality)}${year != null ? `&year=${year}` : ""}`,
     ),
+
+  // [v3.0.6.20-5D] 预览检查号 (只读号池, 不消耗)
+  peekAccession: (modality: string, year?: number) =>
+    api.get<{ accessionNumber: string }>(
+      `/appointments/accession/peek?modality=${encodeURIComponent(modality)}${year != null ? `&year=${year}` : ""}`,
+    ),
+
+  // [v3.0.6.20-5D] 恢复已取消预约
+  restore: (id: string) =>
+    api.post<AppointmentDto>(`/appointments/${id}/restore`),
+
+  // ===== [v3.0.6.20-5D] 独立申请单 =====
+  listExamOrders: (params?: {
+    skip?: number;
+    take?: number;
+    status?: string;
+    patientId?: string;
+    modality?: string;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.skip != null) query.set("skip", String(params.skip));
+    if (params?.take != null) query.set("take", String(params.take));
+    if (params?.status) query.set("status", params.status);
+    if (params?.patientId) query.set("patientId", params.patientId);
+    if (params?.modality) query.set("modality", params.modality);
+    const qs = query.toString();
+    return api.getList<ExamOrderDto>(`/exam-orders${qs ? "?" + qs : ""}`);
+  },
+
+  createExamOrder: (data: CreateExamOrderInput) =>
+    api.post<ExamOrderDto>("/exam-orders", data),
+
+  getExamOrder: (id: string) => api.get<ExamOrderDto>(`/exam-orders/${id}`),
+
+  updateExamOrder: (
+    id: string,
+    data: Partial<Omit<CreateExamOrderInput, "patientId" | "accessionNumber">>,
+  ) => api.patch<ExamOrderDto>(`/exam-orders/${id}`, data),
+
+  cancelExamOrder: (id: string, reason?: string) =>
+    api.post<ExamOrderDto>(`/exam-orders/${id}/cancel`, { reason }),
+
+  scheduleExamOrder: (id: string, data: ScheduleExamOrderInput) =>
+    api.post<ExamOrderDto>(`/exam-orders/${id}/schedule`, data),
 
   // [G005 W4B] 解析检查号 → 结构化字段 (GET /appointments/accession/parse)
   parseAccession: (accession: string) =>

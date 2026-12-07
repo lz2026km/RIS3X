@@ -69,7 +69,17 @@ export class AccessionPolicy {
       seq = (this.counters.get(key) ?? 0) + 1;
     }
     this.counters.set(key, Math.max(this.counters.get(key) ?? 0, seq));
-    const body = `${mod}${year}${String(seq).padStart(5, "0")}`;
+    return this.format(mod, seq, year);
+  }
+
+  /** 按序号格式化检查号 (预览/回填共用, 不改变计数) */
+  format(
+    modality: string,
+    seq: number,
+    year: number = this.defaultYear,
+  ): string {
+    const mod = this.normalize(modality);
+    const body = `${mod}${year}${String(Math.max(0, seq)).padStart(5, "0")}`;
     return `${body}${AccessionPolicy.checkDigit(body)}`;
   }
 
@@ -78,6 +88,17 @@ export class AccessionPolicy {
     const mod = this.normalize(modality);
     const year = opts?.year ?? this.defaultYear;
     return this.counters.get(`${mod}-${year}`) ?? 0;
+  }
+
+  /** 预览下一个检查号 (不改变任何计数; currentSeq 由调用方从号池只读取得) */
+  peekNext(
+    modality: string,
+    opts?: { year?: number; currentSeq?: number },
+  ): string {
+    const mod = this.normalize(modality);
+    const year = opts?.year ?? this.defaultYear;
+    const seq = opts?.currentSeq ?? this.counters.get(`${mod}-${year}`) ?? 0;
+    return this.format(mod, seq + 1, year);
   }
 
   /** 解析检查号 → 结构化字段 (校验失败返回 valid=false) */

@@ -1,6 +1,10 @@
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentTenantId } from "../common/tenant/tenant-utils";
+import {
+  deterministicDicomUid,
+  isValidDicomUid,
+} from "../common/utils/dicom-uid";
 import type { MwlQueryDto } from "./dto";
 
 export type WorklistItemState =
@@ -350,10 +354,7 @@ export class MwlService implements OnModuleInit {
     records: Array<{ studyUid: string; status: string }>,
   ): WorklistItemEntry {
     const candidates = new Set<string>([item.studyInstanceUid]);
-    if (item.examId) {
-      candidates.add(item.examId);
-      candidates.add(`1.2.840.10008.${item.examId}`);
-    }
+    if (item.examId) candidates.add(item.examId);
     const record = records.find((rec) => candidates.has(rec.studyUid));
     if (!record) return item;
     const mapped: WorklistItemState =
@@ -377,8 +378,36 @@ export class MwlService implements OnModuleInit {
     if (query.date && item.scheduledDate !== query.date) return false;
     if (query.dateFrom && item.scheduledDate < query.dateFrom) return false;
     if (query.dateTo && item.scheduledDate > query.dateTo) return false;
-    if (!query.includeCompleted && item.state === "DISCONTINUED") return false;
+    if (
+      !query.includeCompleted &&
+      ["DISCONTINUED", "COMPLETED"].includes(item.state)
+    )
+      return false;
     return true;
+  }
+
+  private async ensureStudyUids(rows: any[]): Promise<void> {
+    for (const exam of rows) {
+      if (exam.studyInstanceUid && isValidDicomUid(exam.studyInstanceUid))
+        continue;
+      const uid = deterministicDicomUid(`exam:${exam.tenantId}:${exam.id}`);
+      exam.studyInstanceUid = uid;
+      if (typeof this.prisma.exam.update === "function") {
+        try {
+          await this.prisma.exam.update({
+            where: {
+              id: exam.id,
+              tenantId: exam.tenantId ?? currentTenantId(),
+            },
+            data: { studyInstanceUid: uid },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `[MwlService] persist study UID for ${exam.id} failed: ${(err as Error)?.message}`,
+          );
+        }
+      }
+    }
   }
 
   private async queryDatabase(
@@ -391,6 +420,8 @@ export class MwlService implements OnModuleInit {
     if (query.patientId) where.patientId = query.patientId;
     if (query.patientName)
       where.patient = { name: { contains: query.patientName } };
+    if (!query.includeCompleted)
+      where.state = { notIn: ["COMPLETED", "CANCELLED"] };
     if (query.stationAE || query.date || query.dateFrom || query.dateTo) {
       where.device = query.stationAE ? { aeTitle: query.stationAE } : undefined;
       const range: Record<string, Date> = {};
@@ -402,12 +433,13 @@ export class MwlService implements OnModuleInit {
       if (query.dateTo) range.lte = new Date(`${query.dateTo}T23:59:59`);
       where.scheduledAt = range;
     }
-    const rows = await this.prisma.exam.findMany({
+    const rows = (await this.prisma.exam.findMany({
       where: where as never,
       include: { patient: true, device: true },
       orderBy: { scheduledAt: "asc" },
       take: 200,
-    });
+    })) as any[];
+    await this.ensureStudyUids(rows);
     return rows.map((exam: any, index: number) => {
       const dt: Date | null = exam.scheduledAt ?? null;
       const stateMap: Record<string, WorklistItemState> = {
@@ -417,7 +449,12 @@ export class MwlService implements OnModuleInit {
         PAUSED: "IN_PROGRESS",
         COMPLETED: "COMPLETED",
         CANCELLED: "DISCONTINUED",
+        IMAGE_READY: "COMPLETED",
+        QC_REJECT: "COMPLETED",
+        QC_PASS: "COMPLETED",
+        PENDING_REPORT: "COMPLETED",
       };
+      const studyUid = String(exam.studyInstanceUid);
       return {
         id: `MWL-DB-${exam.id}`,
         accessionNumber: exam.accessionNumber ?? `EXAM-${index + 1}`,
@@ -425,8 +462,8 @@ export class MwlService implements OnModuleInit {
         patientId: exam.patientId,
         modality: exam.modality,
         bodyPart: exam.bodyPart,
-        studyInstanceUid: `1.2.840.10008.${exam.id}`,
-        seriesInstanceUid: `1.2.840.10008.${exam.id}.1`,
+        studyInstanceUid: studyUid,
+        seriesInstanceUid: `${studyUid}.1`,
         requestedProcedureId: `RP-${exam.accessionNumber ?? exam.id}`,
         requestedProcedureDescription: exam.bodyPart,
         scheduledStationAeTitle: exam.device?.aeTitle ?? "",
@@ -434,7 +471,7 @@ export class MwlService implements OnModuleInit {
         scheduledTime: dt
           ? `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}:00`
           : "",
-        contrast: /增强|contrast/i.test(String(exam.bodyPart ?? "")),
+        contrast: Boolean(exam.isContrastExam),
         priority: exam.priority ?? "ROUTINE",
         state: stateMap[exam.state] ?? "SCHEDULED",
         examId: exam.id,
@@ -444,9 +481,7 @@ export class MwlService implements OnModuleInit {
     });
   }
 
-  async listWorklistItems(
-    query: MwlQueryDto = {},
-  ): Promise<{
+  async listWorklistItems(query: MwlQueryDto = {}): Promise<{
     items: WorklistItemEntry[];
     total: number;
     source: "db" | "seed" | "mixed";

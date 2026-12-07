@@ -52,7 +52,12 @@ const CreateSchema = z.object({
   priority: z.enum(["ROUTINE", "URGENT", "STAT"]).default("ROUTINE"),
   note: z.string().optional(),
   referringDoctor: z.string().optional(),
+  referringDept: z.string().optional(),
+  laterality: z.enum(["LEFT", "RIGHT", "BILATERAL", "NONE", "NA"]).optional(),
+  accessionNumber: z.string().optional(),
   createdById: z.string().min(1),
+  idCard: z.string().optional(),
+  birthDate: z.string().datetime().or(z.date()).optional(),
   // [W5] 资源与安全字段
   roomId: z.string().optional(),
   roomName: z.string().optional(),
@@ -88,6 +93,7 @@ const UpdateSchema = z.object({
   consentRequired: z.boolean().optional(),
   cancelReason: z.string().optional(),
   rescheduleOf: z.string().optional(),
+  rescheduleReason: z.string().optional(),
   greenChannel: z.boolean().optional(),
   insuranceType: z.string().optional(),
   insurancePreAuthNo: z.string().optional(),
@@ -142,6 +148,9 @@ const ReminderPlanSchema = z.object({
 const GreenChannelSchema = z.object({
   patientName: z.string().min(1),
   patientId: z.string().optional(),
+  idCard: z.string().optional(),
+  phone: z.string().optional(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
   modality: z.string().min(1),
   bodyPart: z.string().optional(),
   deviceId: z.string().min(1),
@@ -364,7 +373,20 @@ export class AppointmentsController {
     @Query("year") year?: string,
   ) {
     return {
-      accessionNumber: await this.service.nextAccession(
+      accessionNumber: await this.service.peekAccession(
+        modality ?? "CT",
+        year ? { year: Number(year) } : undefined,
+      ),
+    };
+  }
+
+  @Get("accession/peek")
+  async peekAccession(
+    @Query("modality") modality?: string,
+    @Query("year") year?: string,
+  ) {
+    return {
+      accessionNumber: await this.service.peekAccession(
         modality ?? "CT",
         year ? { year: Number(year) } : undefined,
       ),
@@ -412,6 +434,11 @@ export class AppointmentsController {
     @Body(new ZodValidationPipe(CreateSchema)) body: CreateAppointmentDto,
   ) {
     return this.service.create(body);
+  }
+
+  @Post(":id/restore")
+  restore(@Param("id") id: string, @Req() req: Request) {
+    return this.service.restoreCancelled(id, currentUserId(req));
   }
 
   @Patch(":id")

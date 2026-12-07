@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
+import { generateDicomUid } from "../../common/utils/dicom-uid";
 import { SystemConfigService } from "../../system-storage/system-config.service";
 // [SEC] 检查状态机合法流转表由 worklist 模块持有 (EXAM_TRANSITIONS), exam 模块复用同一张表
 import {
@@ -592,6 +593,7 @@ export class ExamService {
       data: {
         patientId: dto.patientId,
         accessionNumber: dto.accessionNumber,
+        studyInstanceUid: generateDicomUid(),
         modality: dto.modality,
         bodyPart: dto.bodyPart,
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
@@ -703,7 +705,7 @@ export class ExamService {
           continue;
         }
         const existing = await this.prisma.exam.findUnique({
-          where: { accessionNumber: row.accessionNumber.trim() },
+          where: { accessionNumber: row.accessionNumber.trim(), tenantId },
           select: { id: true },
         });
         if (existing) {
@@ -714,6 +716,7 @@ export class ExamService {
           data: {
             patientId: row.patientId,
             accessionNumber: row.accessionNumber.trim(),
+            studyInstanceUid: generateDicomUid(),
             modality: row.modality.trim(),
             bodyPart: row.bodyPart.trim(),
             scheduledAt: row.scheduledAt ? new Date(row.scheduledAt) : null,
@@ -817,6 +820,7 @@ export class ExamService {
           tenantId: exam.tenantId,
           patientId: exam.patientId,
           accessionNumber: `${exam.accessionNumber}-S${stamp}-${i + 1}`,
+          studyInstanceUid: generateDicomUid(),
           modality: exam.modality,
           bodyPart: exam.bodyPart,
           scheduledAt: exam.scheduledAt,

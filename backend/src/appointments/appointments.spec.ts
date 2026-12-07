@@ -20,9 +20,34 @@ const makePrisma = () => {
   const devices = new Map<string, AnyRow>();
   const exams = new Map<string, AnyRow>();
   const appointmentRules = new Map<string, AnyRow>();
+  const users = new Map<string, AnyRow>();
 
   let seq = 0;
   const nextId = () => `id-${++seq}`;
+
+  patients.set("p-base", {
+    id: "p-base",
+    name: "测试患者",
+    gender: "MALE",
+    tenantId: "default",
+    deletedAt: null,
+  });
+  devices.set("dev-base", {
+    id: "dev-base",
+    code: "DEV-CT-X1",
+    name: "CT-1（GE Revolution CT）",
+    modality: "CT",
+    aeTitle: "CT_SCANNER_01",
+    tenantId: "default",
+  });
+  users.set("TECH-CT-01", {
+    id: "TECH-CT-01",
+    fullName: "王技师",
+    role: "TECHNICIAN",
+    department: "CT",
+    active: true,
+    tenantId: "default",
+  });
 
   const tx = {
     appointment: {
@@ -66,10 +91,21 @@ const makePrisma = () => {
       },
     },
     patient: {
-      findUnique: async ({ where }: any) => patients.get(where.id) ?? null,
+      findUnique: async ({ where }: any) => {
+        if (where?.idCard) {
+          for (const p of patients.values())
+            if (p.idCard === where.idCard) return p;
+          return null;
+        }
+        return patients.get(where.id) ?? null;
+      },
       findFirst: async ({ where }: any) => {
         for (const p of patients.values()) {
-          if (where?.name && p.name === where.name) return p;
+          if (where?.id && p.id !== where.id) continue;
+          if (where?.tenantId && p.tenantId !== where.tenantId) continue;
+          if (where?.name && p.name !== where.name) continue;
+          if (where?.phone && p.phone !== where.phone) continue;
+          return p;
         }
         return null;
       },
@@ -77,6 +113,13 @@ const makePrisma = () => {
         const p: AnyRow = { ...data, id: nextId(), createdAt: new Date() };
         patients.set(p.id, p);
         return p;
+      },
+      update: async ({ where, data }: any) => {
+        const p = patients.get(where.id);
+        if (!p) throw { code: "P2025" };
+        const updated = { ...p, ...data };
+        patients.set(p.id, updated);
+        return updated;
       },
     },
     device: {
@@ -150,7 +193,38 @@ const makePrisma = () => {
       },
     },
     device: {
+      findFirst: async ({ where }: any) => {
+        const ors: any[] = where?.OR ?? [];
+        for (const d of devices.values()) {
+          if (where?.tenantId && d.tenantId !== where.tenantId) continue;
+          for (const o of ors) {
+            if (o.id && d.id === o.id) return d;
+            if (o.code && d.code === o.code) return d;
+            if (o.name && d.name === o.name) return d;
+          }
+        }
+        return null;
+      },
       findMany: async () => [...devices.values()],
+    },
+    user: {
+      findFirst: async ({ where }: any) => {
+        for (const u of users.values()) {
+          if (where?.id && u.id !== where.id) continue;
+          if (where?.tenantId && u.tenantId !== where.tenantId) continue;
+          if (where?.active !== undefined && u.active !== where.active)
+            continue;
+          return u;
+        }
+        return null;
+      },
+      findMany: async ({ where }: any = {}) =>
+        [...users.values()].filter(
+          (u) =>
+            (!where?.tenantId || u.tenantId === where.tenantId) &&
+            (!where?.role || u.role === where.role) &&
+            (where?.active === undefined || u.active === where.active),
+        ),
     },
     appointmentRule: {
       findMany: async ({ where }: any = {}) =>
@@ -204,6 +278,7 @@ const makePrisma = () => {
     devices,
     exams,
     appointmentRules,
+    users,
   };
 };
 
@@ -216,12 +291,12 @@ const baseDto = (
   overrides: Partial<CreateAppointmentDto> = {},
 ): CreateAppointmentDto => ({
   patientName: "测试患者",
-  patientId: "unknown-patient-id",
+  patientId: "p-base",
   modality: "CT",
   bodyPart: "胸部",
   startAt: "2026-08-05T01:00:00.000Z",
   endAt: "2026-08-05T01:30:00.000Z",
-  deviceId: "DEV-CT-X1",
+  deviceId: "dev-base",
   deviceName: "CT-1（GE Revolution CT）",
   priority: "URGENT",
   note: "空腹检查",
@@ -277,49 +352,68 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
     expect(tx.exam.create.mock.calls[0][0].data.isContrastExam).toBe(true);
   });
 
-  it("create 患者自动解析: patientId 无效时按姓名匹配已有患者", async () => {
-    const { prisma, patients } = makePrisma();
+  it("create 患者校验: patientId 不存在时 400, 不按姓名合并", async () => {
+    const { prisma } = makePrisma();
     const service = new AppointmentsService(prisma);
-    // 先种一个患者
-    patients.set("p-seed", {
-      id: "p-seed",
-      name: "张三",
-      gender: "MALE",
-      tenantId: "default",
-    });
-    const created = await withTenant("default", () =>
-      service.create(baseDto({ patientName: "张三" })),
-    );
-    expect(created.patientId).toBe("p-seed");
+    await expect(
+      withTenant("default", () =>
+        service.create(baseDto({ patientId: "unknown-patient-id" })),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it("create 患者自动新建: 姓名也匹配不到时创建新患者", async () => {
+  it("create 患者新建: 无 patientId 且 idCard/手机号均未命中时创建新患者", async () => {
     const { prisma, patients } = makePrisma();
     const service = new AppointmentsService(prisma);
     const created = await withTenant("default", () =>
-      service.create(baseDto({ gender: "FEMALE", phone: "13800138000" })),
+      service.create(
+        baseDto({
+          patientId: "",
+          patientName: "新患者",
+          gender: "FEMALE",
+          phone: "13800138000",
+        }),
+      ),
     );
     const p = patients.get(created.patientId);
     expect(p).toBeTruthy();
-    expect(p!.name).toBe("测试患者");
+    expect(p!.name).toBe("新患者");
     expect(p!.gender).toBe("FEMALE");
     expect(p!.phone).toBe("13800138000");
   });
 
-  it("create 设备自动解析: 按 code 匹配现有设备", async () => {
-    const { prisma, devices } = makePrisma();
-    const service = new AppointmentsService(prisma);
-    devices.set("dev-1", {
-      id: "dev-1",
-      code: "DEV-CT-X1",
-      name: "CT-1（GE Revolution CT）",
-      modality: "CT",
+  it("create 患者匹配: 优先 idCard (唯一)", async () => {
+    const { prisma, patients } = makePrisma();
+    patients.set("p-card", {
+      id: "p-card",
+      name: "身份证患者",
+      idCard: "310101199001010011",
       tenantId: "default",
+      deletedAt: null,
     });
+    const service = new AppointmentsService(prisma);
     const created = await withTenant("default", () =>
-      service.create(baseDto()),
+      service.create(
+        baseDto({
+          patientId: "",
+          patientName: "身份证患者",
+          idCard: "310101199001010011",
+        }),
+      ),
     );
-    expect(created.deviceId).toBe("dev-1");
+    expect(created.patientId).toBe("p-card");
+  });
+
+  it("create 设备校验: 设备不存在时 400 (不自动造设备)", async () => {
+    const { prisma } = makePrisma();
+    const service = new AppointmentsService(prisma);
+    await expect(
+      withTenant("default", () =>
+        service.create(
+          baseDto({ deviceId: "DEV-NOT-EXIST", deviceName: "NO-DEVICE" }),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("create 时间冲突: 同设备重叠时段抛 ConflictException 且不创建 Exam", async () => {
@@ -334,7 +428,7 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
     });
     appointments.set("a-1", {
       id: "a-1",
-      deviceId: "dev-1",
+      deviceId: "dev-base",
       state: "SCHEDULED",
       scheduledAt: new Date("2026-08-05T01:15:00.000Z"),
       tenantId: "default",
@@ -538,8 +632,15 @@ describe("AppointmentsService (P0 预约→检查联动)", () => {
     });
 
     it("改约 → 同步 Exam scheduledAt/deviceId/roomId", async () => {
-      const { prisma, appointments, exams } = makePrisma();
+      const { prisma, appointments, exams, devices } = makePrisma();
       const service = new AppointmentsService(prisma);
+      devices.set("dev-2", {
+        id: "dev-2",
+        code: "DEV-MR-01",
+        name: "MR-1",
+        modality: "MR",
+        tenantId: "default",
+      });
       appointments.set("a-1", {
         id: "a-1",
         patientName: "张三",

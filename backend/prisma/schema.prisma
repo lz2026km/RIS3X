@@ -229,6 +229,7 @@ model Exam {
   tenantId        String    @map("tenant_id")
   patientId       String    @map("patient_id")
   accessionNumber String    @unique @map("accession_number")
+  studyInstanceUid String?  @unique @map("study_instance_uid")
   modality        String
   bodyPart        String    @map("body_part")
   // [v3.0.6.16-9] æ£€æŸ¥å·¥ä½œæµè¡¥é½: ä¾§åˆ« (å·¦å³é”™è¯¯æ˜¯æœ€å…¸åž‹å¯é¢„é˜²ä¸è‰¯äº‹ä»¶)ã€
@@ -437,6 +438,7 @@ model Device {
   code          String      @unique
   name          String
   modality      String
+  aeTitle       String?     @map("ae_title")
   manufacturer  String?
   location      String?
   // [v3.0.6.16-9] è®¾å¤‡å°è´¦: åž‹å·/åºåˆ—å· (è¯„å®¡ä¸Žç»´ä¿æº¯æºå¿…éœ€; æ­¤å‰ devicemgmt æŽ¥å—è¿™ä¸¤ä¸ªå­—æ®µä½†è¡¨é‡Œæ²¡æœ‰ -> å†™å…¥ 500)
@@ -524,9 +526,19 @@ model Appointment {
   cancelReason      String?             @map("cancel_reason")
   cancelledAt       DateTime?           @map("cancelled_at")
   cancelledBy       String?             @map("cancelled_by")
+  cancelledFromState String?            @map("cancelled_from_state")
   noShowAt          DateTime?           @map("no_show_at")
   noShowFromState   String?             @map("no_show_from_state")
   greenChannel      Boolean             @default(false) @map("green_channel")
+  durationMin       Int?                @map("duration_min")
+  bufferMin         Int?                @map("buffer_min")
+  prepInstruction   String?             @map("prep_instruction")
+  consentRequired   Boolean             @default(false) @map("consent_required")
+  insuranceType     String?             @map("insurance_type")
+  insurancePreAuthNo String?            @map("insurance_pre_auth_no")
+  heightCm          Float?              @map("height_cm")
+  waitlistSeq       Int?                @map("waitlist_seq")
+  renalFunction     String?             @map("renal_function")
   version           Int                 @default(0)
   patient           Patient             @relation(fields: [patientId], references: [id], onDelete: Restrict)
   device            Device?             @relation(fields: [deviceId], references: [id])
@@ -1830,6 +1842,7 @@ model Dicom4dJob {
 
 model TriageRecord {
   id           String   @id @default(cuid())
+  tenantId     String   @default("default") @map("tenant_id")
   examId       String
   patientId    String
   patientName  String?
@@ -1839,11 +1852,19 @@ model TriageRecord {
   rules        Json?
   status       String   @default("PENDING")
   assignedTo   String?
+  assignedDoctorId String? @map("assigned_doctor_id")
+  esiLevel     Int?     @map("esi_level")
+  queuePriority String? @map("queue_priority")
+  nurseId      String?  @map("nurse_id")
+  nurseName    String?  @map("nurse_name")
+  vitals       Json?
+  reTriageAt   DateTime? @map("re_triage_at")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   @@index([examId])
   @@index([status, score])
+  @@index([tenantId, status])
   @@map("triage_records")
 }
 
@@ -2126,6 +2147,7 @@ model QueueState {
   currentNumber String?   @map("current_number")
   lastCallAt    DateTime? @map("last_call_at")
   calledCount   Int       @default(0) @map("called_count")
+  priority      String?
   completedAt   DateTime? @map("completed_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
@@ -2332,4 +2354,72 @@ model ReportRecall {
   @@index([tenantId, recalledAt])
   @@index([reportId])
   @@map("report_recalls")
+}
+// [v3.0.6.20-5D] ¶ÀÁ¢ÉêÇëµ¥¶ÔÏó: ¿ªµ¥ -> Ô¤Ô¼ -> µ½¼ì/µÇ¼Ç -> ¼ì²é
+model ExamOrder {
+  id                 String   @id @default(cuid())
+  tenantId           String   @map("tenant_id")
+  patientId          String   @map("patient_id")
+  accessionNumber    String?  @map("accession_number")
+  referringDept      String   @map("referring_dept")
+  referringDoctor    String   @map("referring_doctor")
+  clinicalIndication String   @map("clinical_indication")
+  modality           String
+  bodyPart           String   @map("body_part")
+  laterality         String?
+  priority           String   @default("ROUTINE")
+  isContrast         Boolean  @default(false) @map("is_contrast")
+  status             String   @default("PENDING")
+  appointmentId      String?  @map("appointment_id")
+  examId             String?  @map("exam_id")
+  createdBy          String   @map("created_by")
+  cancelledBy        String?  @map("cancelled_by")
+  cancelledAt        DateTime? @map("cancelled_at")
+  cancelReason       String?  @map("cancel_reason")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([tenantId, status])
+  @@index([tenantId, patientId])
+  @@index([tenantId, createdAt])
+  @@map("exam_orders")
+}
+
+// [v3.0.6.20-5D] »ú·¿×ÊÔ´³Ö¾Ã»¯ (Ô­Îª appointments ÄÚ´æ seed)
+model ExamRoom {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  name       String
+  modality   String
+  location   String   @default("")
+  maxPerSlot Int      @default(4) @map("max_per_slot")
+  openTime   String   @default("08:00") @map("open_time")
+  closeTime  String   @default("18:00") @map("close_time")
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, name])
+  @@index([tenantId, modality])
+  @@map("exam_rooms")
+}
+
+// [v3.0.6.20-5D] ¸ÄÔ¼¼ÇÂ¼: Ã¿´Î¸ÄÔ¼ÁôºÛ (Ô­/ÐÂÊ±¶ÎÓë×ÊÔ´), ²»ÒÀÀµ¿Í»§¶Ë´« rescheduleOf
+model AppointmentReschedule {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  appointmentId   String   @map("appointment_id")
+  fromScheduledAt DateTime @map("from_scheduled_at")
+  toScheduledAt   DateTime @map("to_scheduled_at")
+  fromDeviceId    String?  @map("from_device_id")
+  toDeviceId      String?  @map("to_device_id")
+  fromRoomId      String?  @map("from_room_id")
+  toRoomId        String?  @map("to_room_id")
+  reason          String?
+  operatorId      String?  @map("operator_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, appointmentId])
+  @@index([tenantId, createdAt])
+  @@map("appointment_reschedules")
 }
