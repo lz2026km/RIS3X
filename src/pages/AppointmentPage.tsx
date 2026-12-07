@@ -56,7 +56,7 @@ import {
   Zap,
   ClipboardList,
 } from "lucide-react";
-import { initialModalityDevices } from "../data/initialData";
+import { deviceApi, type DeviceDto } from "../services/api/deviceApi";
 import {
   appointmentApi,
   type AppointmentDto,
@@ -67,6 +67,7 @@ import {
   type SlotCapacityDto,
   worklistApi,
 } from "../services/api";
+import type { AppointmentRulesDto } from "../services/api/appointmentApi";
 import { notificationsApi } from "../services/api/notificationsApi";
 import { invalidateApiCacheByPrefix } from "../services/api/client";
 import { getCurrentUser } from "../utils/auth";
@@ -129,17 +130,6 @@ interface Appointment {
   cancelReason?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-interface AppointmentRules {
-  deviceId: string;
-  deviceName: string;
-  maxDailyAppointments: number;
-  maxPerTimeSlot: number;
-  minAdvanceDays: number;
-  maxAdvanceDays: number;
-  noShowPenalty: number;
-  enabled: boolean;
 }
 
 // [v3.0.6.16-9] 预约状态机来源: backend/src/appointments/appointments.service.ts APPOINTMENT_TRANSITIONS
@@ -346,6 +336,7 @@ function parseCsv(text: string): Record<string, unknown>[] {
 // 导入行 → AppointmentDto 载荷 (字段宽松匹配: 中文/英文表头)
 function rowToAppointment(
   row: Record<string, unknown>,
+  devices: DeviceDto[],
 ): Omit<AppointmentDto, "id" | "state" | "createdAt" | "updatedAt"> | null {
   const get = (...keys: string[]) => {
     for (const k of keys) {
@@ -364,8 +355,8 @@ function rowToAppointment(
   const end = new Date(start.getTime() + 60 * 60 * 1000);
   if (Number.isNaN(start.getTime())) return null;
   const device =
-    initialModalityDevices.find((d) => String(d.name).includes(deviceName)) ??
-    initialModalityDevices.find((d) => deviceName.includes(String(d.modality)));
+    devices.find((d) => String(d.name).includes(deviceName)) ??
+    devices.find((d) => deviceName.includes(String(d.modality)));
   return {
     patientName,
     patientId: get("患者ID", "patientId", "idCard") || uniqueId("P"),
@@ -378,7 +369,7 @@ function rowToAppointment(
     endAt: end.toISOString(),
     deviceId: device?.id ?? uniqueId("DEV-IMP"),
     deviceName,
-    room: device?.location ?? undefined,
+    room: device?.room ?? undefined,
     priority: "ROUTINE",
     note: get("备注", "note") || undefined,
     referringDoctor: get("申请医生", "referringDoctor") || undefined,
@@ -718,17 +709,7 @@ export default function AppointmentPage() {
           setLoadError(aptRes.error?.message || t("apptPage.loadFailed"));
         }
         if (rulesRes.success && Array.isArray(rulesRes.data)) {
-          setRules(rulesRes.data as unknown as AppointmentRules[]);
-          // [v3.0.6.11-99 Wave8A P1] 本地持久化规则优先 (后端无规则保存端点, 标注: 待后端规则 CRUD)
-          try {
-            const saved = JSON.parse(
-              localStorage.getItem("g005_appointment_rules") || "null",
-            );
-            if (Array.isArray(saved) && saved.length > 0)
-              setRules(saved as AppointmentRules[]);
-          } catch {
-            /* ignore */
-          }
+          setRules(rulesRes.data as AppointmentRulesDto[]);
         }
       } catch {
         if (!cancelled) setLoadError(t("apptPage.loadFailed"));
@@ -739,7 +720,21 @@ export default function AppointmentPage() {
       cancelled = true;
     };
   }, [reloadTick, selectedDevice, listFilterDate]);
-  const [rules, setRules] = useState<AppointmentRules[]>([]);
+  const [rules, setRules] = useState<AppointmentRulesDto[]>([]);
+
+  // [v3.0.6.22-2C] 真实设备列表 (含模态/AE 信息), 替换 initialModalityDevices mock
+  const [devices, setDevices] = useState<DeviceDto[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const res = await deviceApi.list({ take: 200 });
+      if (cancelled) return;
+      setDevices(res.success && Array.isArray(res.data) ? res.data : []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // [W2-4] 一键预约: 支持 /appointments?patientId=xxx 从患者详情直达预约表单
   const [patientPreset, setPatientPreset] = useState<{
@@ -778,6 +773,7 @@ export default function AppointmentPage() {
         });
         setFormData((prev) => ({
           ...prev,
+          patientId: pid,
           patientName: name,
           gender: gender.includes("女") ? "女" : "男",
           age: String(p.age ?? ""),
@@ -945,38 +941,40 @@ export default function AppointmentPage() {
         content: `${w.patientName} 的 ${w.examItemName}（${w.modality}），期望 ${w.preferredDate} ${w.preferredTime}，现已有空位，请及时来院。`,
         targetId: w.id,
       });
-      setWaitlist((prev) =>
-        prev.map((x) => (x.id === w.id ? { ...x, notified: true } : x)),
-      );
       if (res.success) {
+        setWaitlist((prev) =>
+          prev.map((x) => (x.id === w.id ? { ...x, notified: true } : x)),
+        );
         message.success(`${t("apptPage.notifySent")} ${w.patientName}`);
       } else {
-        message.warning(t("apptPage.notifyUnavailable"));
+        message.warning(res.error?.message || t("apptPage.notifyUnavailable"));
       }
-    } catch {
-      setWaitlist((prev) =>
-        prev.map((x) => (x.id === w.id ? { ...x, notified: true } : x)),
-      );
-      message.warning(t("apptPage.notifyUnavailable"));
+    } catch (e) {
+      message.warning((e as Error)?.message || t("apptPage.notifyUnavailable"));
     } finally {
       setWaitlistNotifyLoading(null);
     }
   };
 
-  // [v3.0.6.11-98 Wave3B P1] 自动排序: 候补名单按优先级(危重>紧急>普通) + 登记时间升序 本地排序
-  const handleWaitlistAutoSort = () => {
-    const priorityOrder: Record<string, number> = {
-      critical: 0,
-      urgent: 1,
-      normal: 2,
-    };
-    const sorted = [...waitlist].sort(
-      (a, b) =>
-        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) ||
-        String(a.addedAt).localeCompare(String(b.addedAt)),
-    );
-    setWaitlist(sorted);
-    message.success(t("apptPage.waitlistSorted"));
+  // [v3.0.6.22-2C] 候补自动分配: 后端按设备可用时段自动排期并创建预约 (POST /appointments/waitlist/:id/assign)
+  const handleWaitlistAutoAssign = async (w: WaitlistPatient) => {
+    setWaitlistNotifyLoading(w.id);
+    try {
+      const res = await appointmentApi.assignWaitlist(w.id);
+      if (!res.success) {
+        message.error(res.error?.message ?? t("apptPage.autoAssignFailed"));
+        return;
+      }
+      message.success(t("apptPage.waitlistAssigned"));
+      const wl = await appointmentApi.getWaitlist();
+      if (wl.success && Array.isArray(wl.data))
+        setWaitlist(wl.data as unknown as WaitlistPatient[]);
+      setReloadTick((n) => n + 1);
+    } catch (e) {
+      message.error((e as Error)?.message || t("apptPage.autoAssignFailed"));
+    } finally {
+      setWaitlistNotifyLoading(null);
+    }
   };
 
   // 冲突检测
@@ -1008,6 +1006,7 @@ export default function AppointmentPage() {
 
   // 新建预约表单状态
   const [formData, setFormData] = useState({
+    patientId: "",
     patientName: "",
     gender: "男",
     age: "",
@@ -1058,14 +1057,18 @@ export default function AppointmentPage() {
     [currentWeekStart],
   );
 
-  // 过滤后的设备
+  // 过滤后的设备 (真实 /devices)
   const filteredDevices = useMemo(() => {
     if (selectedDevice === "all")
-      return initialModalityDevices.filter((d) => d.status !== "维护中");
-    return initialModalityDevices.filter(
-      (d) => d.id === selectedDevice && d.status !== "维护中",
+      return devices.filter(
+        (d) => !/维护|maintenance|offline|broken/i.test(String(d.status)),
+      );
+    return devices.filter(
+      (d) =>
+        d.id === selectedDevice &&
+        !/维护|maintenance|offline|broken/i.test(String(d.status)),
     );
-  }, [selectedDevice]);
+  }, [devices, selectedDevice]);
 
   // 按日期和设备分组的预约
   const appointmentsByDateDevice = useMemo(() => {
@@ -1401,9 +1404,7 @@ export default function AppointmentPage() {
     AppointmentDto,
     "id" | "state" | "createdAt" | "updatedAt"
   > | null => {
-    const device = initialModalityDevices.find(
-      (d) => d.id === formData.deviceId,
-    );
+    const device = devices.find((d) => d.id === formData.deviceId);
     const startAt = new Date(
       `${formData.examDate}T${formData.examTime || "08:00"}:00`,
     );
@@ -1417,15 +1418,15 @@ export default function AppointmentPage() {
           : "ROUTINE";
     return {
       patientName: formData.patientName,
-      // [W2-4] 一键预约: 优先使用患者详情传入的 patientId, 保证预约与患者关联
-      patientId: patientPreset?.patientId || `RAD-P${Date.now()}`,
+      // [v3.0.6.22-2C] 患者必须来自真实搜索/预设, 不再拼接占位 ID
+      patientId: formData.patientId || patientPreset?.patientId || "",
       modality: formData.examType,
       bodyPart: formData.bodyPart || undefined,
       startAt: startAt.toISOString(),
       endAt: endAt.toISOString(),
       deviceId: formData.deviceId,
       deviceName: formData.deviceName || device?.name || "",
-      room: device?.location || undefined,
+      room: device?.room || undefined,
       priority,
       note: formData.notes || undefined,
       referringDoctor: formData.referringDoctorName || undefined,
@@ -1465,6 +1466,7 @@ export default function AppointmentPage() {
 
   const resetAppointmentForm = () => {
     setFormData({
+      patientId: "",
       patientName: "",
       gender: "男",
       age: "",
@@ -1510,6 +1512,8 @@ export default function AppointmentPage() {
       const errs: Record<string, string> = {};
       if (!formData.patientName.trim())
         errs.patientName = t("apptPage.errPatientName");
+      if (!formData.patientId)
+        errs.patientId = t("stage2Frontend.appt.patientRequired");
       if (
         formData.idCard &&
         formData.idCard.length > 0 &&
@@ -1774,6 +1778,19 @@ export default function AppointmentPage() {
 
   const handleRestoreNoShow = async (apt: Appointment) => {
     const res = await appointmentApi.restoreNoShow(apt.id);
+    if (!res.success) {
+      message.error(res.error?.message ?? t("apptPage.restoreFailed"));
+      return;
+    }
+    message.success(t("apptPage.restoreSuccess"));
+    setShowDetailModal(false);
+    setSelectedAppointment(null);
+    setReloadTick((n) => n + 1);
+  };
+
+  // [v3.0.6.22-2C] 恢复已取消预约 (POST /appointments/:id/restore)
+  const handleRestoreCancelled = async (apt: Appointment) => {
+    const res = await appointmentApi.restore(apt.id);
     if (!res.success) {
       message.error(res.error?.message ?? t("apptPage.restoreFailed"));
       return;
@@ -2269,6 +2286,12 @@ export default function AppointmentPage() {
                   searchKeyword={searchKeyword}
                   setSearchKeyword={setSearchKeyword}
                   appointments={appointments}
+                  devices={devices.map((d) => ({
+                    id: d.id,
+                    name: d.name,
+                    modality: d.modality,
+                    aeTitle: (d as DeviceDto & { aeTitle?: string }).aeTitle,
+                  }))}
                   getStatusConfig={getStatusConfig}
                   formatDate={formatDate}
                   formatDateCht={formatDateCht}
@@ -2551,7 +2574,7 @@ export default function AppointmentPage() {
                         .filter((rule) => {
                           const kw = ruleSearch.trim().toLowerCase();
                           if (!kw) return true;
-                          const device = initialModalityDevices.find(
+                          const device = devices.find(
                             (d) => d.id === rule.deviceId,
                           );
                           return (
@@ -2563,12 +2586,12 @@ export default function AppointmentPage() {
                           );
                         })
                         .map((rule) => {
-                          const device = initialModalityDevices.find(
+                          const device = devices.find(
                             (d) => d.id === rule.deviceId,
                           );
                           return (
                             <div
-                              key={rule.deviceId}
+                              key={rule.id ?? rule.deviceId}
                               style={{
                                 background: "var(--bg-card)",
                                 borderRadius: 8,
@@ -2875,17 +2898,33 @@ export default function AppointmentPage() {
                         })}
                       <button
                         onClick={() => {
-                          // [v3.0.6.11-99 Wave8A P1] 规则受控表单已就绪: localStorage 持久化 + toast (后端无规则保存端点, 标注)
-                          try {
-                            localStorage.setItem(
-                              "g005_appointment_rules",
-                              JSON.stringify(rules),
-                            );
-                          } catch {
-                            /* ignore */
-                          }
-                          message.success(t("apptPage.rulesSaved"));
-                          setShowRules(false);
+                          void (async () => {
+                            try {
+                              const results = await Promise.all(
+                                rules.map((rule) =>
+                                  rule.id
+                                    ? appointmentApi.updateRule(rule.id, rule)
+                                    : appointmentApi.createRule(rule),
+                                ),
+                              );
+                              const failed = results.find((r) => !r.success);
+                              if (failed) {
+                                message.error(
+                                  failed.error?.message ??
+                                    t("stage2Frontend.appt.rulesSaveFailed"),
+                                );
+                                return;
+                              }
+                              message.success(t("apptPage.rulesSaved"));
+                              setShowRules(false);
+                              setReloadTick((n) => n + 1);
+                            } catch (e) {
+                              message.error(
+                                (e as Error)?.message ||
+                                  t("stage2Frontend.appt.rulesSaveFailed"),
+                              );
+                            }
+                          })();
                         }}
                         style={{
                           padding: "8px",
@@ -3052,7 +3091,7 @@ export default function AppointmentPage() {
                               let fail = 0;
                               const errors: string[] = [];
                               for (const row of rows) {
-                                const payload = rowToAppointment(row);
+                                const payload = rowToAppointment(row, devices);
                                 if (!payload) {
                                   fail++;
                                   errors.push(t("apptPage.missingFields"));
@@ -3375,7 +3414,7 @@ export default function AppointmentPage() {
                               {t("apptPage.notify")}
                             </button>
                             <button
-                              onClick={handleWaitlistAutoSort}
+                              onClick={() => void handleWaitlistAutoAssign(w)}
                               style={{
                                 padding: "3px 10px",
                                 borderRadius: 4,
@@ -3561,24 +3600,39 @@ export default function AppointmentPage() {
                               {
                                 label: t("apptPage.exportData"),
                                 icon: Download,
-                                action: async () => {
-                                  const btn =
-                                    document.activeElement as HTMLButtonElement;
-                                  btn.disabled = true;
-                                  const orig = btn.innerHTML;
-                                  btn.innerHTML = t("apptPage.exporting");
-                                  await new Promise((r) => setTimeout(r, 1500));
-                                  localStorage.setItem(
-                                    "g005_appointment_export",
-                                    JSON.stringify({
-                                      timestamp: new Date().toISOString(),
-                                    }),
+                                action: () => {
+                                  const header =
+                                    "ID,Patient,Gender,Age,ExamItem,Modality,Device,Date,Time,Status";
+                                  const rows = appointments.map((a) =>
+                                    [
+                                      a.id,
+                                      a.patientName,
+                                      a.gender,
+                                      a.age,
+                                      a.examItemName,
+                                      a.modality,
+                                      a.deviceName,
+                                      a.examDate,
+                                      a.examTime,
+                                      a.state ?? a.status,
+                                    ]
+                                      .map(
+                                        (v) =>
+                                          `"${String(v ?? "").replace(/"/g, '""')}"`,
+                                      )
+                                      .join(","),
                                   );
-                                  btn.innerHTML = t("apptPage.exportSuccess");
-                                  setTimeout(() => {
-                                    btn.innerHTML = orig;
-                                    btn.disabled = false;
-                                  }, 2000);
+                                  const blob = new Blob(
+                                    ["\ufeff" + [header, ...rows].join("\n")],
+                                    { type: "text/csv;charset=utf-8" },
+                                  );
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = "appointments.csv";
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                  message.success(t("apptPage.exportSuccess"));
                                 },
                                 color: "#059669",
                                 bg: "#22c55e22",
@@ -3960,7 +4014,8 @@ export default function AppointmentPage() {
 
               {/* 操作 */}
               {(selectedTransitions.length > 0 ||
-                selectedState === "NO_SHOW") && (
+                selectedState === "NO_SHOW" ||
+                selectedState === "CANCELLED") && (
                 <div
                   style={{
                     borderTop: `1px solid ${borderGray}`,
@@ -4017,12 +4072,24 @@ export default function AppointmentPage() {
                         {t("apptPage.action.restore")}
                       </Button>
                     )}
+                    {selectedState === "CANCELLED" && (
+                      <Button
+                        size="small"
+                        type="primary"
+                        onClick={() =>
+                          void handleRestoreCancelled(selectedAppointment)
+                        }
+                      >
+                        {t("apptPage.action.restore")}
+                      </Button>
+                    )}
                     <Button
                       size="small"
                       icon={<Edit2 size={13} />}
                       onClick={() => {
                         setFormData((prev) => ({
                           ...prev,
+                          patientId: selectedAppointment.patientId,
                           patientName: selectedAppointment.patientName,
                           gender: selectedAppointment.gender,
                           age: String(selectedAppointment.age),

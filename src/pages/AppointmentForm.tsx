@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DatePicker } from "antd";
+import { DatePicker, Select } from "antd";
 import dayjs from "dayjs";
 import { Checkbox } from "antd";
 import {
@@ -15,11 +15,7 @@ import {
   ChevronRight,
   Loader2,
 } from "lucide-react";
-import {
-  initialModalityDevices,
-  initialExamItems,
-  initialUsers,
-} from "../data/initialData";
+import { initialExamItems } from "../data/initialData";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { FormField } from "../components/common/FormField";
 import { t } from "../i18n/appI18n";
@@ -31,6 +27,10 @@ import {
   type TechnicianDto,
   type AppointmentConflictDto,
 } from "../services/api";
+import type { PatientDto } from "../services/api/patientApi";
+import { selfRegistrationApi } from "../services/api/w12PatientApi";
+import { deviceApi, type DeviceDto } from "../services/api/deviceApi";
+import { userApi, type UserDto } from "../services/api/userApi";
 import type { AccessionParseResultDto } from "../services/api/appointmentApi";
 
 const primaryBlue = "var(--color-primary-800)";
@@ -89,7 +89,98 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   const [step, setStep] = useState(0);
   const [rooms, setRooms] = useState<RoomDto[]>([]);
   const [technicians, setTechnicians] = useState<TechnicianDto[]>([]);
+  const [devices, setDevices] = useState<DeviceDto[]>([]);
+  const [doctors, setDoctors] = useState<UserDto[]>([]);
+  const [patientOptions, setPatientOptions] = useState<PatientDto[]>([]);
+  const [patientSearching, setPatientSearching] = useState(false);
   const [conflicts, setConflicts] = useState<AppointmentConflictDto[]>([]);
+
+  useEffect(() => {
+    if (!showForm) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [r, tech, dev, users] = await Promise.all([
+          appointmentApi.getRooms(),
+          appointmentApi.getTechnicians(),
+          deviceApi.list({ take: 200 }),
+          userApi.list(0, 200),
+        ]);
+        if (cancelled) return;
+        if (r.success && Array.isArray(r.data)) setRooms(r.data);
+        if (tech.success && Array.isArray(tech.data)) setTechnicians(tech.data);
+        if (dev.success && Array.isArray(dev.data)) setDevices(dev.data);
+        if (users.success && Array.isArray(users.data))
+          setDoctors(users.data.filter((u) => u.role === "DOCTOR"));
+      } catch {
+        /* 接口失败时保持空列表, 由必填校验阻止提交 */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showForm]);
+
+  const searchPatients = (keyword: string) => {
+    const q = keyword.trim();
+    if (!q) {
+      setPatientOptions([]);
+      return;
+    }
+    setPatientSearching(true);
+    const body = /^\d{11}$/.test(q)
+      ? { phone: q }
+      : /^\d{17}[\dxX]$/.test(q)
+        ? { idCard: q }
+        : { name: q };
+    void selfRegistrationApi
+      .identify(body)
+      .then((res) => {
+        if (!res.success || !res.data) {
+          setPatientOptions([]);
+          return;
+        }
+        const seen = new Set<string>();
+        const merged = [res.data.matched, ...res.data.candidates]
+          .filter((p): p is NonNullable<typeof p> => !!p)
+          .filter((p) => {
+            if (seen.has(p.patientId)) return false;
+            seen.add(p.patientId);
+            return true;
+          })
+          .map(
+            (p) =>
+              ({
+                id: p.patientId,
+                name: p.name,
+                gender: p.gender,
+                age: p.age,
+                phone: p.phone,
+                idCard: p.idCard,
+              }) as PatientDto,
+          );
+        setPatientOptions(merged);
+      })
+      .catch(() => setPatientOptions([]))
+      .finally(() => setPatientSearching(false));
+  };
+
+  const pickPatient = (patientId: string) => {
+    const p = patientOptions.find((x) => x.id === patientId);
+    if (!p) return;
+    setFormData({
+      ...formData,
+      patientId: p.id,
+      patientName: p.name ?? p.patientName ?? "",
+      gender:
+        p.gender === "FEMALE" || p.gender === "女"
+          ? t("w8.appointmentForm.female")
+          : t("w8.appointmentForm.male"),
+      age: p.age != null ? String(p.age) : "",
+      phone: p.phone ?? "",
+      idCard: p.idCard ?? "",
+    });
+  };
   const [checking, setChecking] = useState(false);
   const [accessionPreview, setAccessionPreview] = useState("");
   const [accessionPreviewFailed, setAccessionPreviewFailed] = useState(false);
@@ -97,27 +188,6 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   const [accessionParsed, setAccessionParsed] =
     useState<AccessionParseResultDto | null>(null);
   const [accessionParseFailed, setAccessionParseFailed] = useState(false);
-
-  useEffect(() => {
-    if (!showForm) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [r, tech] = await Promise.all([
-          appointmentApi.getRooms(),
-          appointmentApi.getTechnicians(),
-        ]);
-        if (cancelled) return;
-        if (r.success && Array.isArray(r.data)) setRooms(r.data);
-        if (tech.success && Array.isArray(tech.data)) setTechnicians(tech.data);
-      } catch {
-        /* demo 回退: 无接口时用设备派生机房 */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [showForm]);
 
   useEffect(() => {
     if (!showForm || !formData.deviceId || !formData.examDate) {
@@ -130,7 +200,7 @@ export default function AppointmentForm(props: AppointmentFormProps) {
     setAccessionPreviewFailed(false);
     const year = Number(String(formData.examDate).slice(0, 4)) || undefined;
     appointmentApi
-      .nextAccession(formData.examType, year)
+      .peekAccession(formData.examType, year)
       .then((res) => {
         if (cancelled) return;
         if (res.success && res.data?.accessionNumber) {
@@ -199,6 +269,8 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   const stepValid = (s: number): string[] => {
     const errs: string[] = [];
     if (s === 0) {
+      if (!String(formData.patientId || "").trim())
+        errs.push(t("stage2Frontend.appt.patientSearch"));
       if (!String(formData.patientName || "").trim())
         errs.push(t("w8.appointmentForm.patientName"));
       if (formData.phone && !/^1[3-9]\d{9}$/.test(formData.phone))
@@ -230,9 +302,7 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   const runConflictCheck = async () => {
     setChecking(true);
     try {
-      const device = initialModalityDevices.find(
-        (d) => d.id === formData.deviceId,
-      );
+      const device = devices.find((d) => d.id === formData.deviceId);
       const startAt = new Date(
         `${formData.examDate}T${formData.examTime || "08:00"}:00`,
       );
@@ -431,6 +501,35 @@ export default function AppointmentForm(props: AppointmentFormProps) {
               <User size={12} />
               {t("w8.appointmentForm.patientInfo")}
             </div>
+            <div style={{ marginBottom: "var(--space-2, 8px)" }}>
+              <FormField
+                label={t("stage2Frontend.appt.patientSearch")}
+                required
+                error={fieldError("patientId")}
+              >
+                <Select
+                  showSearch
+                  filterOption={false}
+                  value={formData.patientId || undefined}
+                  placeholder={t(
+                    "stage2Frontend.appt.patientSearchPlaceholder",
+                  )}
+                  loading={patientSearching}
+                  onSearch={searchPatients}
+                  onChange={pickPatient}
+                  style={{ width: "100%" }}
+                  options={patientOptions.map((p) => ({
+                    value: p.id,
+                    label: `${p.name ?? p.patientName ?? p.id} · ${p.idCard ?? p.phone ?? p.id}`,
+                  }))}
+                  notFoundContent={
+                    patientSearching
+                      ? undefined
+                      : t("stage2Frontend.appt.noPatient")
+                  }
+                />
+              </FormField>
+            </div>
             <div
               style={{
                 display: "grid",
@@ -615,24 +714,28 @@ export default function AppointmentForm(props: AppointmentFormProps) {
                   <AppSelectField
                     value={formData.deviceId}
                     onChange={(v) => {
-                      const device = initialModalityDevices.find(
-                        (d: any) => d.id === v,
-                      );
+                      const device = devices.find((d) => d.id === v);
                       set({
                         deviceId: String(v ?? ""),
                         deviceName: device?.name || "",
                       });
                     }}
                     placeholder={t("w8.appointmentForm.selectDevice")}
-                    options={initialModalityDevices
+                    options={devices
                       .filter(
-                        (d: any) =>
+                        (d) =>
                           d.modality === formData.examType &&
-                          d.status !== "维护中",
+                          !/维护|maintenance|offline|broken/i.test(
+                            String(d.status),
+                          ),
                       )
-                      .map((d: any) => ({
+                      .map((d) => ({
                         value: d.id,
-                        label: d.name.split("（")[0],
+                        label: `${d.name} · ${d.modality}${
+                          (d as DeviceDto & { aeTitle?: string }).aeTitle
+                            ? ` · ${(d as DeviceDto & { aeTitle?: string }).aeTitle}`
+                            : ""
+                        }`,
                       }))}
                     style={inputStyle(bc("deviceId"))}
                   />
@@ -786,16 +889,19 @@ export default function AppointmentForm(props: AppointmentFormProps) {
                 <AppSelectField
                   value={formData.referringDoctorId}
                   onChange={(v) => {
-                    const u = initialUsers.find((u: any) => u.id === v);
+                    const u = doctors.find((x) => x.id === v);
                     set({
                       referringDoctorId: String(v ?? ""),
-                      referringDoctorName: u?.name || "",
+                      referringDoctorName: u?.fullName || "",
                     });
                   }}
                   placeholder={t("w8.appointmentForm.selectDoctor")}
-                  options={initialUsers
-                    .filter((u: any) => u.role === "doctor")
-                    .map((u: any) => ({ value: u.id, label: u.name }))}
+                  options={doctors.map((u) => ({
+                    value: u.id,
+                    label: u.department
+                      ? `${u.fullName} · ${u.department}`
+                      : u.fullName,
+                  }))}
                   style={inputStyle(borderGray)}
                 />
               </div>

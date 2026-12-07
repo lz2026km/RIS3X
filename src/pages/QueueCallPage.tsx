@@ -2,7 +2,7 @@
 // 检查室状态面板 + 叫号队列列表 + 呼叫/重呼/完成按钮 + 统计面板
 // 深蓝主色 var(--color-primary-800)
 
-import { Card } from "antd";
+import { Card, Button, Tag, message } from "antd";
 import { useState, useEffect, useCallback } from "react";
 import {
   Monitor,
@@ -17,7 +17,6 @@ import {
   BarChart3,
   PieChart,
 } from "lucide-react";
-import { initialQueueCalls } from "../data/initialData";
 import { queueApi, type QueueCallDto } from "../services/api";
 import { listItems } from "../services/api/client";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
@@ -30,6 +29,7 @@ import { t } from "../i18n/appI18n";
 
 interface QueueCallItem {
   id: string;
+  examId?: string;
   queueNum: string;
   patientId: string;
   patientName: string;
@@ -60,6 +60,67 @@ interface ExamRoomStatus {
   waitCount: number;
   doctorName: string;
 }
+
+// [v3.0.6.22-2C] 后端 QueueCallDto → 页面模型: 队列号使用后端稳定 queueNumber, 状态兼容中英文
+const mapQueueDto = (q: QueueCallDto): QueueCallItem => {
+  const raw = q as QueueCallDto & {
+    patientId?: string;
+    gender?: string;
+    age?: number;
+    modality?: string;
+    priority?: string;
+    patientType?: string;
+    registerTime?: string;
+  };
+  const statusMap: Record<string, QueueCallItem["status"]> = {
+    waiting: "等待中",
+    等待中: "等待中",
+    called: "已呼叫",
+    已呼叫: "已呼叫",
+    in_service: "检查中",
+    检查中: "检查中",
+    completed: "已完成",
+    已完成: "已完成",
+  };
+  const priorityMap: Record<string, QueueCallItem["priority"]> = {
+    STAT: "危重",
+    危重: "危重",
+    URGENT: "紧急",
+    紧急: "紧急",
+    ROUTINE: "普通",
+    普通: "普通",
+  };
+  const typeMap: Record<string, QueueCallItem["patientType"]> = {
+    EMERGENCY: "急诊",
+    急诊: "急诊",
+    INPATIENT: "住院",
+    住院: "住院",
+    OUTPATIENT: "门诊",
+    门诊: "门诊",
+    CHECKUP: "体检",
+    体检: "体检",
+  };
+  return {
+    id: q.id,
+    examId: q.examId,
+    queueNum: q.queueNumber || q.queueNum || "",
+    patientId: raw.patientId ?? "",
+    patientName: q.patientName,
+    gender: raw.gender ?? "",
+    age: Number(raw.age ?? 0),
+    modality: raw.modality ?? "",
+    examItemName: q.examItem ?? "",
+    examRoom: q.examRoom ?? q.roomName ?? "",
+    roomId: q.roomId ?? "",
+    status: statusMap[String(q.status)] ?? "等待中",
+    registerTime: raw.registerTime ?? "",
+    waitMinutes: Number(q.waitMinutes ?? 0),
+    priority: priorityMap[String(raw.priority ?? "普通")] ?? "普通",
+    patientType: typeMap[String(raw.patientType ?? "门诊")] ?? "门诊",
+    calledCount: Number(q.calledCount ?? 0),
+    lastCalledTime: q.lastCalledTime ?? q.calledAt,
+  };
+};
 
 // ============================================================
 // 样式常量
@@ -692,7 +753,6 @@ export default function QueueCallPage() {
 
   // [G005 W1-C] 检查室状态: 接入 queueApi.getRoomStatus (GET /queue/rooms, 后端 queue.controller)
   const [examRooms, setExamRooms] = useState<ExamRoomStatus[]>([]);
-  const [roomsFromApi, setRoomsFromApi] = useState(false);
 
   // [G005 Wave1A P0] 房间明细: GET /queue/:roomId + GET /queue/:roomId/status (点击检查室卡片加载)
   const [roomDetail, setRoomDetail] = useState<{
@@ -732,87 +792,11 @@ export default function QueueCallPage() {
     };
   }, [selectedRoom]);
 
-  // 模拟检查室数据 (API 不可用时回退)
-  const mockExamRooms: ExamRoomStatus[] = [
-    {
-      id: "ROOM-CT1",
-      name: "CT室1",
-      roomNumber: "CT-01",
-      modality: ["CT"],
-      status: "使用中",
-      currentPatient: "王芳",
-      currentQueueNum: "Q002",
-      completedToday: 12,
-      waitCount: 5,
-      doctorName: "李明辉",
-    },
-    {
-      id: "ROOM-MR1",
-      name: "MR室1",
-      roomNumber: "MR-01",
-      modality: ["MR"],
-      status: "空闲",
-      currentPatient: null,
-      currentQueueNum: null,
-      completedToday: 8,
-      waitCount: 3,
-      doctorName: "王秀峰",
-    },
-    {
-      id: "ROOM-DR1",
-      name: "DR室1",
-      roomNumber: "DR-01",
-      modality: ["DR"],
-      status: "空闲",
-      currentPatient: null,
-      currentQueueNum: null,
-      completedToday: 15,
-      waitCount: 7,
-      doctorName: "张海涛",
-    },
-    {
-      id: "ROOM-DSA1",
-      name: "DSA室1",
-      roomNumber: "DSA-01",
-      modality: ["DSA"],
-      status: "使用中",
-      currentPatient: "刘洋",
-      currentQueueNum: "Q004",
-      completedToday: 3,
-      waitCount: 2,
-      doctorName: "刘芳",
-    },
-    {
-      id: "ROOM-MG1",
-      name: "钼靶室1",
-      roomNumber: "MG-01",
-      modality: ["MG"],
-      status: "空闲",
-      currentPatient: null,
-      currentQueueNum: null,
-      completedToday: 6,
-      waitCount: 4,
-      doctorName: "赵晓敏",
-    },
-    {
-      id: "ROOM-CT2",
-      name: "CT室2",
-      roomNumber: "CT-02",
-      modality: ["CT"],
-      status: "暂停",
-      currentPatient: null,
-      currentQueueNum: null,
-      completedToday: 10,
-      waitCount: 0,
-      doctorName: "陈志强",
-    },
-  ];
-
-  // [G005 W1-C] 加载房间状态 (后端 /queue/rooms, 失败回退本地演示数据)
+  // [G005 W1-C] 加载房间状态 (后端 /queue/rooms), 失败显示错误, 不再回退本地演示数据
   const loadRooms = useCallback(async () => {
     try {
       const res = await queueApi.getRoomStatus();
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      if (res.success && Array.isArray(res.data)) {
         const mapped = (res.data as unknown as Array<Record<string, unknown>>)
           .map((r) => ({
             id: String(r.id ?? ""),
@@ -833,20 +817,18 @@ export default function QueueCallPage() {
             doctorName: "--",
           }))
           .filter((r) => r.id);
-        if (mapped.length > 0) {
-          setExamRooms(mapped);
-          setRoomsFromApi(true);
-          return;
-        }
+        setExamRooms(mapped);
+        return;
       }
-    } catch {
-      /* fallback 本地演示数据 */
+      setExamRooms([]);
+      setLoadError(res.error?.message || t("stage2Frontend.queue.roomEmpty"));
+    } catch (e) {
+      setExamRooms([]);
+      setLoadError(
+        (e as Error)?.message || t("stage2Frontend.queue.roomEmpty"),
+      );
     }
-    if (examRooms.length === 0) {
-      setExamRooms(mockExamRooms);
-      setRoomsFromApi(false);
-    }
-  }, [examRooms.length]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -854,12 +836,14 @@ export default function QueueCallPage() {
       const res = await queueApi.list();
       if (cancelled) return;
       const rows = listItems<QueueCallDto>(res);
-      if (res.success && rows.length > 0) {
-        setQueueCalls(rows as unknown as QueueCallItem[]);
+      if (res.success) {
+        setQueueCalls(rows.map(mapQueueDto));
         setLoadError(null);
       } else {
-        setQueueCalls(initialQueueCalls);
-        setLoadError(t("queueCall.loadFailedLocal"));
+        setQueueCalls([]);
+        setLoadError(
+          res.error?.message || t("stage2Frontend.queue.loadFailed"),
+        );
       }
       setLoading(false);
     })();
@@ -874,8 +858,8 @@ export default function QueueCallPage() {
     const interval = setInterval(async () => {
       const res = await queueApi.list();
       const rows = listItems<QueueCallDto>(res);
-      if (res.success && rows.length > 0) {
-        setQueueCalls(rows as unknown as QueueCallItem[]);
+      if (res.success) {
+        setQueueCalls(rows.map(mapQueueDto));
       }
       void loadRooms();
     }, 15000);
@@ -921,50 +905,72 @@ export default function QueueCallPage() {
     return matchesSearch && matchesModality && matchesStatus;
   });
 
-  // 叫号操作
+  // 叫号操作 ([v3.0.6.22-2C] 后端成功后才刷新列表)
+  const reloadQueue = useCallback(async () => {
+    const res = await queueApi.list();
+    const rows = listItems<QueueCallDto>(res);
+    if (res.success) {
+      setQueueCalls(rows.map(mapQueueDto));
+      setLoadError(null);
+    } else {
+      setLoadError(res.error?.message || t("stage2Frontend.queue.loadFailed"));
+    }
+  }, []);
+
   const handleCall = async (item: QueueCallItem) => {
-    await queueApi.call(
+    const res = await queueApi.call(
       item.roomId,
-      item.patientId ? { patientId: item.patientId } : undefined,
+      item.examId
+        ? { examId: item.examId }
+        : item.patientId
+          ? { patientId: item.patientId }
+          : undefined,
     );
-    setQueueCalls((prev) =>
-      prev.map((q) =>
-        q.id === item.id
-          ? {
-              ...q,
-              status: "已呼叫" as const,
-              calledCount: q.calledCount + 1,
-              lastCalledTime: currentTime.toLocaleString("zh-CN"),
-            }
-          : q,
-      ),
-    );
+    if (!res.success) {
+      message.error(res.error?.message || t("stage2Frontend.queue.callFailed"));
+      return;
+    }
+    message.success(t("queueCall.call"));
+    await reloadQueue();
   };
 
   // 重呼操作
   const handleRecall = async (item: QueueCallItem) => {
-    await queueApi.recall(item.id);
-    setQueueCalls((prev) =>
-      prev.map((q) =>
-        q.id === item.id
-          ? {
-              ...q,
-              calledCount: q.calledCount + 1,
-              lastCalledTime: currentTime.toLocaleString("zh-CN"),
-            }
-          : q,
-      ),
-    );
+    const res = await queueApi.recall(item.id);
+    if (!res.success) {
+      message.error(
+        res.error?.message || t("stage2Frontend.queue.recallFailed"),
+      );
+      return;
+    }
+    message.success(t("queueCall.recall"));
+    await reloadQueue();
   };
 
   // 完成操作
   const handleComplete = async (item: QueueCallItem) => {
-    await queueApi.complete(item.id);
-    setQueueCalls((prev) =>
-      prev.map((q) =>
-        q.id === item.id ? { ...q, status: "已完成" as const } : q,
-      ),
-    );
+    const res = await queueApi.complete(item.id);
+    if (!res.success) {
+      message.error(
+        res.error?.message || t("stage2Frontend.queue.completeFailed"),
+      );
+      return;
+    }
+    message.success(t("queueCall.complete"));
+    await reloadQueue();
+  };
+
+  // 过号: 释放当前叫号条目 (后端 complete), 成功后刷新队列
+  const handleSkip = async (item: QueueCallItem) => {
+    const res = await queueApi.complete(item.id);
+    if (!res.success) {
+      message.error(
+        res.error?.message || t("stage2Frontend.queue.completeFailed"),
+      );
+      return;
+    }
+    message.success(t("stage2Frontend.queue.skipped"));
+    await reloadQueue();
   };
 
   // [v3.0.6.11-104 Wave 2D] 调整排队优先级 (POST /queue/:id/priority)
@@ -1179,42 +1185,63 @@ export default function QueueCallPage() {
                     >
                       {item.status}
                     </div>
+                    {item.status === "等待中" && (
+                      <Tag
+                        color="blue"
+                        style={{ marginTop: "var(--space-1, 4px)" }}
+                      >
+                        {t("stage2Frontend.queue.checkedIn")}
+                      </Tag>
+                    )}
                     <div style={styles.queueWait}>
                       {t("queueCall.waitMinutes", { n: item.waitMinutes })}
                     </div>
                   </div>
                   <div style={styles.queueActions}>
                     {item.status === "等待中" && (
-                      <button
-                        style={styles.btnCall}
-                        onClick={() => handleCall(item)}
+                      <Button
+                        size="small"
+                        type="primary"
+                        icon={<Phone size={12} />}
+                        onClick={() => void handleCall(item)}
                       >
-                        <Phone size={12} /> {t("queueCall.call")}
-                      </button>
+                        {t("stage2Frontend.queue.call")}
+                      </Button>
                     )}
                     {item.status === "已呼叫" && (
                       <>
-                        <button
-                          style={styles.btnRecall}
-                          onClick={() => handleRecall(item)}
+                        <Button
+                          size="small"
+                          icon={<RefreshCw size={12} />}
+                          onClick={() => void handleRecall(item)}
                         >
-                          <RefreshCw size={12} /> {t("queueCall.recall")}
-                        </button>
-                        <button
-                          style={styles.btnComplete}
-                          onClick={() => handleComplete(item)}
+                          {t("stage2Frontend.queue.recall")}
+                        </Button>
+                        <Button
+                          size="small"
+                          onClick={() => void handleSkip(item)}
                         >
-                          <CheckCircle size={12} /> 完成
-                        </button>
+                          {t("stage2Frontend.queue.skip")}
+                        </Button>
+                        <Button
+                          size="small"
+                          type="primary"
+                          icon={<CheckCircle size={12} />}
+                          onClick={() => void handleComplete(item)}
+                        >
+                          {t("stage2Frontend.queue.complete")}
+                        </Button>
                       </>
                     )}
                     {item.status === "检查中" && (
-                      <button
-                        style={styles.btnComplete}
-                        onClick={() => handleComplete(item)}
+                      <Button
+                        size="small"
+                        type="primary"
+                        icon={<CheckCircle size={12} />}
+                        onClick={() => void handleComplete(item)}
                       >
-                        <CheckCircle size={12} /> {t("queueCall.complete")}
-                      </button>
+                        {t("stage2Frontend.queue.complete")}
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -1246,15 +1273,18 @@ export default function QueueCallPage() {
               </div>
               <span style={{ fontSize: 12, color: TEXT_MUTED }}>
                 {t("queueCall.roomCount", { count: examRooms.length })}{" "}
-                {roomsFromApi
-                  ? t("queueCall.realtime")
-                  : t("queueCall.demoData")}
+                {t("queueCall.realtime")}
               </span>
             </div>
             <div
               style={{ ...styles.cardBody, padding: "var(--space-3, 12px)" }}
             >
               <div style={styles.roomGrid}>
+                {examRooms.length === 0 && !loading && (
+                  <div style={{ fontSize: 12, color: TEXT_MUTED }}>
+                    {t("stage2Frontend.queue.roomEmpty")}
+                  </div>
+                )}
                 {examRooms.map((room) => (
                   <Card
                     key={room.id}

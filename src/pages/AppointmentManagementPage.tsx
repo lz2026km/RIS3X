@@ -3,9 +3,17 @@
 // 功能：预约列表、改约/取消、冲突检测、预约统计
 import { useState, useMemo, useCallback, useEffect } from "react";
 import dayjs from "dayjs";
-import { DatePicker, message } from "antd";
+import {
+  DatePicker,
+  message,
+  Button,
+  Checkbox,
+  Dropdown,
+  Pagination,
+  Select,
+} from "antd";
+import type { MenuProps } from "antd";
 import { replayOrderEvent } from "../utils/orderStateAdapter";
-import { uniqueId } from "../utils/uniqueId";
 import {
   CalendarClock,
   ListOrdered,
@@ -33,12 +41,16 @@ import {
 // [G005 W4B] 检查号解析 + 改期历史类型
 import type {
   AccessionParseResultDto,
+  AppointmentDto,
   RescheduleRecordDto,
 } from "../services/api/appointmentApi";
 import { formatDateObj } from "../utils/date";
 import { t } from "../i18n/appI18n";
 import { PageContainer } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
+import { usePagination } from "../hooks/usePagination";
+import { selfRegistrationApi } from "../services/api/w12PatientApi";
+import { deviceApi, type DeviceDto } from "../services/api/deviceApi";
 
 // ==================== 类型定义 ====================
 interface Appointment {
@@ -65,6 +77,7 @@ interface Appointment {
   clinicalDiagnosis: string;
   notes: string;
   status: "pending" | "confirmed" | "checked-in" | "cancelled" | "completed";
+  state?: AppointmentDto["state"];
   priority: "normal" | "urgent" | "critical";
   cancelReason?: string;
   createdAt: string;
@@ -682,6 +695,7 @@ const mapAppointmentDto = (d: any): Appointment => {
     clinicalDiagnosis: d.note ?? "",
     notes: d.note ?? "",
     status: stateMap[d.state] ?? "pending",
+    state: d.state,
     priority:
       d.priority === "URGENT"
         ? "urgent"
@@ -721,12 +735,12 @@ export default function AppointmentManagementPage() {
       const { appointmentApi } = await import("../services/api/appointmentApi");
       const res = await appointmentApi.list({ take: 100 });
       const items = res.data?.items ?? [];
-      if (res.success && items.length > 0) {
+      if (res.success) {
         setAppointments(items.map(mapAppointmentDto));
         setDataSource("real");
         setListError(null);
       } else {
-        setListError(t("apptMgmt.serviceUnavailable"));
+        setListError(res.error?.message ?? t("apptMgmt.serviceUnavailable"));
         setDataSource("demo");
       }
     } catch {
@@ -753,6 +767,74 @@ export default function AppointmentManagementPage() {
   // [W2-C] 新建预约 (appointmentApi.create)
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [devices, setDevices] = useState<DeviceDto[]>([]);
+  const [patientOptions, setPatientOptions] = useState<
+    Array<{
+      id: string;
+      name: string;
+      gender?: string;
+      age?: number;
+      phone?: string;
+      idCard?: string;
+    }>
+  >([]);
+  const [patientSearching, setPatientSearching] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void deviceApi
+      .list({ take: 200 })
+      .then((res) => {
+        if (!cancelled && res.success && Array.isArray(res.data))
+          setDevices(res.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const searchPatients = (keyword: string) => {
+    const q = keyword.trim();
+    if (!q) {
+      setPatientOptions([]);
+      return;
+    }
+    setPatientSearching(true);
+    const body = /^\d{11}$/.test(q)
+      ? { phone: q }
+      : /^\d{17}[\dxX]$/.test(q)
+        ? { idCard: q }
+        : { name: q };
+    void selfRegistrationApi
+      .identify(body)
+      .then((res) => {
+        if (!res.success || !res.data) {
+          setPatientOptions([]);
+          return;
+        }
+        const seen = new Set<string>();
+        setPatientOptions(
+          [res.data.matched, ...res.data.candidates]
+            .filter((p): p is NonNullable<typeof p> => !!p)
+            .filter((p) => {
+              if (seen.has(p.patientId)) return false;
+              seen.add(p.patientId);
+              return true;
+            })
+            .map((p) => ({
+              id: p.patientId,
+              name: p.name,
+              gender: p.gender,
+              age: p.age,
+              phone: p.phone,
+              idCard: p.idCard,
+            })),
+        );
+      })
+      .catch(() => setPatientOptions([]))
+      .finally(() => setPatientSearching(false));
+  };
   const [createForm, setCreateForm] = useState({
     patientName: "",
     patientId: "",
@@ -763,85 +845,80 @@ export default function AppointmentManagementPage() {
     examDate: formatDateObj(new Date()),
     examTime: "09:00",
     priority: "normal" as "normal" | "urgent" | "critical",
+    deviceId: "",
     deviceName: "",
     clinicalDiagnosis: "",
   });
   const handleCreateAppointment = async () => {
-    if (!createForm.patientName.trim() || !createForm.examItemName.trim())
+    if (
+      !createForm.patientId ||
+      !createForm.examItemName.trim() ||
+      !createForm.deviceId
+    ) {
+      message.warning(t("stage2Frontend.apptMgmt.createFieldsRequired"));
       return;
+    }
     setCreating(true);
     try {
       const { appointmentApi } = await import("../services/api/appointmentApi");
+      const startAt = new Date(
+        `${createForm.examDate}T${createForm.examTime}:00`,
+      );
+      if (Number.isNaN(startAt.getTime())) {
+        message.error(t("apptMgmt.invalidTime"));
+        return;
+      }
+      const endAt = new Date(startAt.getTime() + 30 * 60 * 1000);
+      const device = devices.find((d) => d.id === createForm.deviceId);
       const res = await appointmentApi.create({
         patientName: createForm.patientName.trim(),
-        patientId: createForm.patientId || uniqueId("P"),
+        patientId: createForm.patientId,
         modality: createForm.modality,
         bodyPart: createForm.bodyPart || createForm.examItemName.trim(),
-        startAt: `${createForm.examDate}T${createForm.examTime}:00`,
-        endAt: `${createForm.examDate}T${createForm.examTime}:30`,
-        deviceId: "DEV-" + createForm.modality + "-01",
-        deviceName: createForm.deviceName || `${createForm.modality}设备`,
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+        deviceId: createForm.deviceId,
+        deviceName: device?.name || createForm.deviceName,
+        room: device?.room || undefined,
         priority: (createForm.priority === "urgent"
           ? "URGENT"
           : createForm.priority === "critical"
             ? "STAT"
-            : "ROUTINE") as any,
+            : "ROUTINE") as "ROUTINE" | "URGENT" | "STAT",
         note: createForm.clinicalDiagnosis || "",
         referringDoctor: "当前用户",
         createdById: "cur-user",
       });
-      if (res.success) {
-        setDataSource("real");
-        const deviceName =
-          createForm.deviceName || `${createForm.modality}设备`;
-        const newApt: Appointment = {
-          id: `IMG-${String(appointments.length + 1).padStart(3, "0")}`,
-          patientId: createForm.patientId || uniqueId("P"),
-          patientName: createForm.patientName.trim(),
-          patientInitials: getNameInitials(createForm.patientName.trim()),
-          gender: "未知",
-          age: 0,
-          idCard: "",
-          phone: createForm.phone || "",
-          examItemId: "EI-NEW",
-          examItemName: createForm.examItemName.trim(),
-          modality: createForm.modality,
-          bodyPart: createForm.bodyPart || createForm.examItemName.trim(),
-          examDate: createForm.examDate,
-          examTime: createForm.examTime,
-          deviceId: "DEV-" + createForm.modality + "-01",
-          deviceName,
-          roomId: "",
-          roomName: "",
-          referringDoctorId: "",
-          referringDoctorName: "当前用户",
-          clinicalDiagnosis: createForm.clinicalDiagnosis || "",
-          notes: "",
-          status: "pending",
-          priority: createForm.priority,
-          createdAt: new Date().toISOString().replace("T", " ").slice(0, 16),
-          updatedAt: new Date().toISOString().replace("T", " ").slice(0, 16),
-        };
-        setAppointments((prev) => [...prev, newApt]);
-        setShowCreateModal(false);
-        setCreateForm({
-          patientName: "",
-          patientId: "",
-          phone: "",
-          modality: "CT",
-          examItemName: "",
-          bodyPart: "",
-          examDate: formatDateObj(new Date()),
-          examTime: "09:00",
-          priority: "normal",
-          deviceName: "",
-          clinicalDiagnosis: "",
-        });
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("stage2Frontend.apptMgmt.createFailed"),
+        );
+        return;
       }
-    } catch {
-      /* 演示环境使用本地状态 */
+      setDataSource("real");
+      setAppointments((prev) => [...prev, mapAppointmentDto(res.data)]);
+      setShowCreateModal(false);
+      setCreateForm({
+        patientName: "",
+        patientId: "",
+        phone: "",
+        modality: "CT",
+        examItemName: "",
+        bodyPart: "",
+        examDate: formatDateObj(new Date()),
+        examTime: "09:00",
+        priority: "normal",
+        deviceId: "",
+        deviceName: "",
+        clinicalDiagnosis: "",
+      });
+    } catch (e) {
+      message.error(
+        (e as Error)?.message || t("stage2Frontend.apptMgmt.createFailed"),
+      );
+    } finally {
+      setCreating(false);
     }
-    setCreating(false);
   };
   const [cancelReason, setCancelReason] = useState("");
   const [rescheduleData, setRescheduleData] = useState({
@@ -997,6 +1074,150 @@ export default function AppointmentManagementPage() {
 
     return list;
   }, [appointments, searchKeyword, filterModality, filterStatus, filterDate]);
+
+  // [v3.0.6.22-2C] 分页 + 批量选择 + 行级状态动作 (与后端状态机一致)
+  const listPagination = usePagination(filteredAppointments, 10);
+  const [selectedAptIds, setSelectedAptIds] = useState<Set<string>>(new Set());
+  const [rowBusyId, setRowBusyId] = useState("");
+
+  const runRowAction = async (apt: Appointment, action: string) => {
+    if (action === "print") {
+      window.print();
+      return;
+    }
+    setRowBusyId(apt.id);
+    try {
+      const { appointmentApi } = await import("../services/api/appointmentApi");
+      let res: { success: boolean; error?: { message?: string } } | undefined;
+      switch (action) {
+        case "confirm":
+          res = await appointmentApi.update(apt.id, { state: "CONFIRMED" });
+          break;
+        case "register":
+          res = await appointmentApi.update(apt.id, { state: "REGISTERED" });
+          break;
+        case "checkIn":
+          res = await appointmentApi.update(apt.id, { state: "CHECKED_IN" });
+          break;
+        case "start":
+          res = await appointmentApi.update(apt.id, { state: "IN_PROGRESS" });
+          break;
+        case "complete":
+          res = await appointmentApi.update(apt.id, { state: "COMPLETED" });
+          break;
+        case "noShow":
+          res = await appointmentApi.markNoShow(apt.id);
+          break;
+        case "restore":
+          res =
+            apt.state === "NO_SHOW"
+              ? await appointmentApi.restoreNoShow(apt.id)
+              : await appointmentApi.restore(apt.id);
+          break;
+        case "remind":
+          res = await appointmentApi.createReminderPlan({
+            appointmentId: apt.id,
+            patientName: apt.patientName,
+            phone: apt.phone || undefined,
+            channel: "SMS",
+            scheduledAt: new Date().toISOString(),
+          });
+          break;
+        default:
+          return;
+      }
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("stage2Frontend.apptMgmt.actionFailed"),
+        );
+        return;
+      }
+      message.success(
+        action === "remind"
+          ? t("stage2Frontend.apptMgmt.remindSent")
+          : t("stage2Frontend.apptMgmt.actionDone"),
+      );
+      await loadAppointments(true);
+    } catch (e) {
+      message.error(
+        (e as Error)?.message || t("stage2Frontend.apptMgmt.actionFailed"),
+      );
+    } finally {
+      setRowBusyId("");
+    }
+  };
+
+  const rowActionItems = (apt: Appointment): MenuProps["items"] => {
+    const state = apt.state;
+    const items: NonNullable<MenuProps["items"]> = [];
+    if (state === "SCHEDULED")
+      items.push({
+        key: "confirm",
+        label: t("stage2Frontend.apptMgmt.confirm"),
+      });
+    if (state === "SCHEDULED" || state === "CONFIRMED")
+      items.push({
+        key: "register",
+        label: t("stage2Frontend.apptMgmt.register"),
+      });
+    if (
+      state === "SCHEDULED" ||
+      state === "CONFIRMED" ||
+      state === "REGISTERED"
+    )
+      items.push({
+        key: "checkIn",
+        label: t("stage2Frontend.apptMgmt.checkIn"),
+      });
+    if (state === "CHECKED_IN")
+      items.push({ key: "start", label: t("stage2Frontend.apptMgmt.start") });
+    if (state === "IN_PROGRESS")
+      items.push({
+        key: "complete",
+        label: t("stage2Frontend.apptMgmt.complete"),
+      });
+    if (
+      state === "SCHEDULED" ||
+      state === "CONFIRMED" ||
+      state === "REGISTERED" ||
+      state === "CHECKED_IN"
+    )
+      items.push({ key: "noShow", label: t("stage2Frontend.apptMgmt.noShow") });
+    if (state === "CANCELLED" || state === "NO_SHOW")
+      items.push({
+        key: "restore",
+        label: t("stage2Frontend.apptMgmt.restore"),
+      });
+    items.push({ key: "print", label: t("stage2Frontend.apptMgmt.print") });
+    items.push({ key: "remind", label: t("stage2Frontend.apptMgmt.remind") });
+    return items;
+  };
+
+  const runBatchAction = async (action: "confirm" | "checkIn" | "cancel") => {
+    const ids = [...selectedAptIds];
+    if (ids.length === 0) return;
+    const { appointmentApi } = await import("../services/api/appointmentApi");
+    let ok = 0;
+    let firstError = "";
+    for (const id of ids) {
+      const res =
+        action === "cancel"
+          ? await appointmentApi.cancel(id)
+          : await appointmentApi.update(id, {
+              state: action === "confirm" ? "CONFIRMED" : "CHECKED_IN",
+            });
+      if (res.success) ok += 1;
+      else if (!firstError)
+        firstError =
+          res.error?.message ?? t("stage2Frontend.apptMgmt.actionFailed");
+    }
+    if (ok > 0) {
+      message.success(t("stage2Frontend.apptMgmt.actionDone"));
+      setSelectedAptIds(new Set());
+      await loadAppointments(true);
+    }
+    if (firstError) message.error(firstError);
+  };
 
   // 冲突检测
   const checkConflicts = (apt: Appointment): ConflictInfo[] => {
@@ -1312,7 +1533,8 @@ export default function AppointmentManagementPage() {
     },
     tableHeader: {
       display: "grid",
-      gridTemplateColumns: "120px 100px 100px 120px 100px 80px 100px 120px",
+      gridTemplateColumns:
+        "36px 120px 100px 100px 120px 100px 80px 100px 140px",
       padding: "14px 20px",
       backgroundColor: "var(--bg-card)",
       borderBottom: `1px solid ${COLORS.border}`,
@@ -1322,7 +1544,8 @@ export default function AppointmentManagementPage() {
     },
     tableRow: {
       display: "grid",
-      gridTemplateColumns: "120px 100px 100px 120px 100px 80px 100px 120px",
+      gridTemplateColumns:
+        "36px 120px 100px 100px 120px 100px 80px 100px 140px",
       padding: "14px 20px",
       borderBottom: `1px solid ${COLORS.border}`,
       alignItems: "center",
@@ -1837,153 +2060,266 @@ export default function AppointmentManagementPage() {
 
         {/* 列表视图 */}
         {viewMode === "list" && (
-          <div style={styles.table}>
-            <div style={styles.tableHeader}>
-              <div>{t("apptMgmt.colId")}</div>
-              <div>{t("apptMgmt.colPatient")}</div>
-              <div>{t("apptMgmt.colExamItem")}</div>
-              <div>{t("apptMgmt.colBodyPart")}</div>
-              <div>{t("apptMgmt.colTime")}</div>
-              <div>{t("apptMgmt.colStatus")}</div>
-              <div>{t("apptMgmt.colPriority")}</div>
-              <div>{t("apptMgmt.colActions")}</div>
-            </div>
-            {filteredAppointments.length === 0 ? (
+          <>
+            {selectedAptIds.size > 0 && (
               <div
                 style={{
-                  padding: "40px",
-                  textAlign: "center",
-                  color: COLORS.textSecondary,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  marginBottom: "12px",
                 }}
               >
-                <CalendarClock
-                  size={48}
-                  style={{ marginBottom: "12px", opacity: 0.5 }}
-                />
-                <div>{t("apptMgmt.emptyAppointments")}</div>
+                <span style={{ fontSize: 12, color: COLORS.textSecondary }}>
+                  {t("stage2Frontend.apptMgmt.batchSelected", {
+                    count: selectedAptIds.size,
+                  })}
+                </span>
+                <Button
+                  size="small"
+                  onClick={() => void runBatchAction("confirm")}
+                >
+                  {t("stage2Frontend.apptMgmt.batchConfirm")}
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => void runBatchAction("checkIn")}
+                >
+                  {t("stage2Frontend.apptMgmt.batchCheckIn")}
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  onClick={() => void runBatchAction("cancel")}
+                >
+                  {t("stage2Frontend.apptMgmt.batchCancel")}
+                </Button>
               </div>
-            ) : (
-              filteredAppointments.map((apt, idx) => {
-                const statusCfg =
-                  STATUS_CONFIG[apt.status] ?? STATUS_CONFIG.pending!;
-                const priorityCfg =
-                  PRIORITY_CONFIG[apt.priority] ?? PRIORITY_CONFIG.normal!;
-                const conflicts = checkConflicts(apt);
-                const hasConflict = conflicts.length > 0;
-
-                return (
-                  <div
-                    key={apt.id}
-                    style={{
-                      ...styles.tableRow,
-                      backgroundColor:
-                        idx % 2 === 0 ? "white" : "var(--bg-primary, #f8fafc)",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.backgroundColor =
-                        COLORS.primaryLight)
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.backgroundColor =
-                        idx % 2 === 0
-                          ? "var(--bg-card, #ffffff)"
-                          : "var(--bg-primary, #f8fafc)")
-                    }
-                  >
-                    <div style={{ fontWeight: "500", color: COLORS.primary }}>
-                      {apt.id}
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: "500" }}>{apt.patientName}</div>
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          color: COLORS.textSecondary,
-                        }}
-                      >
-                        {apt.gender}/{apt.age}
-                        {t("apptMgmt.ageSuffix")}
-                      </div>
-                    </div>
-                    <div>
-                      <div>{apt.examItemName}</div>
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          color: COLORS.textSecondary,
-                        }}
-                      >
-                        {apt.modality}
-                      </div>
-                    </div>
-                    <div>{apt.bodyPart}</div>
-                    <div>
-                      <div>{apt.examDate}</div>
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          color: COLORS.textSecondary,
-                        }}
-                      >
-                        {apt.examTime}
-                      </div>
-                    </div>
-                    <div>
-                      <span style={styles.badge(statusCfg.bg, statusCfg.color)}>
-                        {hasConflict && (
-                          <AlertTriangle
-                            size={14}
-                            style={{ marginRight: "4px" }}
-                          />
-                        )}
-                        {statusCfg.label}
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ display: "flex", alignItems: "center" }}>
-                        <span style={styles.priorityDot(priorityCfg.color)} />
-                        {priorityCfg.label}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button
-                        style={styles.actionBtn("secondary")}
-                        onClick={() => {
-                          setSelectedAppointment(apt);
-                          setShowDetailModal(true);
-                        }}
-                        title={t("apptMgmt.viewDetail")}
-                      >
-                        <CalendarCheck size={14} />
-                      </button>
-                      {apt.status !== "cancelled" &&
-                        apt.status !== "completed" && (
-                          <>
-                            <button
-                              style={styles.actionBtn("primary")}
-                              onClick={() => openRescheduleModal(apt)}
-                              title={t("apptMgmt.reschedule")}
-                            >
-                              <ArrowRightLeft size={14} />
-                            </button>
-                            <button
-                              style={styles.actionBtn("danger")}
-                              onClick={() => {
-                                setSelectedAppointment(apt);
-                                setShowCancelModal(true);
-                              }}
-                              title={t("apptMgmt.cancelAppointment")}
-                            >
-                              <XCircle size={14} />
-                            </button>
-                          </>
-                        )}
-                    </div>
-                  </div>
-                );
-              })
             )}
-          </div>
+            <div style={styles.table}>
+              <div style={styles.tableHeader}>
+                <div>
+                  <Checkbox
+                    checked={
+                      listPagination.pageData.length > 0 &&
+                      listPagination.pageData.every((a) =>
+                        selectedAptIds.has(a.id),
+                      )
+                    }
+                    indeterminate={
+                      listPagination.pageData.some((a) =>
+                        selectedAptIds.has(a.id),
+                      ) &&
+                      !listPagination.pageData.every((a) =>
+                        selectedAptIds.has(a.id),
+                      )
+                    }
+                    onChange={(e) => {
+                      setSelectedAptIds((prev) => {
+                        const next = new Set(prev);
+                        for (const a of listPagination.pageData) {
+                          if (e.target.checked) next.add(a.id);
+                          else next.delete(a.id);
+                        }
+                        return next;
+                      });
+                    }}
+                  />
+                </div>
+                <div>{t("apptMgmt.colId")}</div>
+                <div>{t("apptMgmt.colPatient")}</div>
+                <div>{t("apptMgmt.colExamItem")}</div>
+                <div>{t("apptMgmt.colBodyPart")}</div>
+                <div>{t("apptMgmt.colTime")}</div>
+                <div>{t("apptMgmt.colStatus")}</div>
+                <div>{t("apptMgmt.colPriority")}</div>
+                <div>{t("apptMgmt.colActions")}</div>
+              </div>
+              {filteredAppointments.length === 0 ? (
+                <div
+                  style={{
+                    padding: "40px",
+                    textAlign: "center",
+                    color: COLORS.textSecondary,
+                  }}
+                >
+                  <CalendarClock
+                    size={48}
+                    style={{ marginBottom: "12px", opacity: 0.5 }}
+                  />
+                  <div>{t("apptMgmt.emptyAppointments")}</div>
+                </div>
+              ) : (
+                listPagination.pageData.map((apt, idx) => {
+                  const statusCfg =
+                    STATUS_CONFIG[apt.status] ?? STATUS_CONFIG.pending!;
+                  const priorityCfg =
+                    PRIORITY_CONFIG[apt.priority] ?? PRIORITY_CONFIG.normal!;
+                  const conflicts = checkConflicts(apt);
+                  const hasConflict = conflicts.length > 0;
+
+                  return (
+                    <div
+                      key={apt.id}
+                      style={{
+                        ...styles.tableRow,
+                        backgroundColor:
+                          idx % 2 === 0
+                            ? "white"
+                            : "var(--bg-primary, #f8fafc)",
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.backgroundColor =
+                          COLORS.primaryLight)
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.backgroundColor =
+                          idx % 2 === 0
+                            ? "var(--bg-card, #ffffff)"
+                            : "var(--bg-primary, #f8fafc)")
+                      }
+                    >
+                      <div>
+                        <Checkbox
+                          checked={selectedAptIds.has(apt.id)}
+                          onChange={(e) =>
+                            setSelectedAptIds((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(apt.id);
+                              else next.delete(apt.id);
+                              return next;
+                            })
+                          }
+                        />
+                      </div>
+                      <div style={{ fontWeight: "500", color: COLORS.primary }}>
+                        {apt.id}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: "500" }}>
+                          {apt.patientName}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: COLORS.textSecondary,
+                          }}
+                        >
+                          {apt.gender}/{apt.age}
+                          {t("apptMgmt.ageSuffix")}
+                        </div>
+                      </div>
+                      <div>
+                        <div>{apt.examItemName}</div>
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: COLORS.textSecondary,
+                          }}
+                        >
+                          {apt.modality}
+                        </div>
+                      </div>
+                      <div>{apt.bodyPart}</div>
+                      <div>
+                        <div>{apt.examDate}</div>
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: COLORS.textSecondary,
+                          }}
+                        >
+                          {apt.examTime}
+                        </div>
+                      </div>
+                      <div>
+                        <span
+                          style={styles.badge(statusCfg.bg, statusCfg.color)}
+                        >
+                          {hasConflict && (
+                            <AlertTriangle
+                              size={14}
+                              style={{ marginRight: "4px" }}
+                            />
+                          )}
+                          {statusCfg.label}
+                        </span>
+                      </div>
+                      <div>
+                        <span style={{ display: "flex", alignItems: "center" }}>
+                          <span style={styles.priorityDot(priorityCfg.color)} />
+                          {priorityCfg.label}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          style={styles.actionBtn("secondary")}
+                          onClick={() => {
+                            setSelectedAppointment(apt);
+                            setShowDetailModal(true);
+                          }}
+                          title={t("apptMgmt.viewDetail")}
+                        >
+                          <CalendarCheck size={14} />
+                        </button>
+                        {apt.status !== "cancelled" &&
+                          apt.status !== "completed" && (
+                            <>
+                              <button
+                                style={styles.actionBtn("primary")}
+                                onClick={() => openRescheduleModal(apt)}
+                                title={t("apptMgmt.reschedule")}
+                              >
+                                <ArrowRightLeft size={14} />
+                              </button>
+                              <button
+                                style={styles.actionBtn("danger")}
+                                onClick={() => {
+                                  setSelectedAppointment(apt);
+                                  setShowCancelModal(true);
+                                }}
+                                title={t("apptMgmt.cancelAppointment")}
+                              >
+                                <XCircle size={14} />
+                              </button>
+                            </>
+                          )}
+                        <Dropdown
+                          menu={{
+                            items: rowActionItems(apt),
+                            onClick: ({ key }) => void runRowAction(apt, key),
+                          }}
+                          trigger={["click"]}
+                        >
+                          <Button
+                            size="small"
+                            icon={<ListOrdered size={14} />}
+                            loading={rowBusyId === apt.id}
+                            aria-label={t("apptMgmt.colActions")}
+                          />
+                        </Dropdown>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div
+                style={{
+                  padding: "12px 20px",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <Pagination
+                  current={listPagination.pagination.current}
+                  pageSize={listPagination.pagination.pageSize}
+                  total={listPagination.pagination.total}
+                  showSizeChanger={false}
+                  onChange={listPagination.pagination.onChange}
+                />
+              </div>
+            </div>
+          </>
         )}
 
         {/* 日历视图 */}
@@ -2798,56 +3134,50 @@ export default function AppointmentManagementPage() {
             >
               <div style={styles.formGroup}>
                 <label style={styles.formLabel}>
-                  {t("apptMgmt.patientNameLabel")}
+                  {t("stage2Frontend.appt.patientSearch")}
                 </label>
-                <input
-                  style={styles.formInput}
-                  value={createForm.patientName}
-                  onChange={(e) =>
+                <Select
+                  showSearch
+                  filterOption={false}
+                  style={{ width: "100%" }}
+                  value={createForm.patientId || undefined}
+                  placeholder={t(
+                    "stage2Frontend.appt.patientSearchPlaceholder",
+                  )}
+                  loading={patientSearching}
+                  onSearch={searchPatients}
+                  onChange={(id: string) => {
+                    const p = patientOptions.find((x) => x.id === id);
+                    if (!p) return;
                     setCreateForm({
                       ...createForm,
-                      patientName: e.target.value,
-                    })
+                      patientId: p.id,
+                      patientName: p.name,
+                      phone: p.phone ?? "",
+                    });
+                  }}
+                  notFoundContent={
+                    patientSearching
+                      ? undefined
+                      : t("stage2Frontend.appt.noPatient")
                   }
-                  placeholder={t("apptMgmt.patientNamePlaceholder")}
+                  options={patientOptions.map((p) => ({
+                    value: p.id,
+                    label: `${p.name} · ${p.idCard ?? p.phone ?? p.id}`,
+                  }))}
                 />
-              </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "var(--space-3, 12px)",
-                }}
-              >
-                <div style={styles.formGroup}>
-                  <label style={styles.formLabel}>
-                    {t("apptMgmt.patientIdLabel")}
-                  </label>
-                  <input
-                    style={styles.formInput}
-                    value={createForm.patientId}
-                    onChange={(e) =>
-                      setCreateForm({
-                        ...createForm,
-                        patientId: e.target.value,
-                      })
-                    }
-                    placeholder={t("apptMgmt.patientIdPlaceholder")}
-                  />
-                </div>
-                <div style={styles.formGroup}>
-                  <label style={styles.formLabel}>
-                    {t("apptMgmt.labelPhone")}
-                  </label>
-                  <input
-                    style={styles.formInput}
-                    value={createForm.phone}
-                    onChange={(e) =>
-                      setCreateForm({ ...createForm, phone: e.target.value })
-                    }
-                    placeholder={t("apptMgmt.optional")}
-                  />
-                </div>
+                {createForm.patientId && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: COLORS.textSecondary,
+                      marginTop: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {createForm.patientName} · {createForm.patientId}
+                    {createForm.phone ? ` · ${createForm.phone}` : ""}
+                  </div>
+                )}
               </div>
               <div
                 style={{
@@ -2897,6 +3227,36 @@ export default function AppointmentManagementPage() {
                     ].map((m) => ({ value: m, label: m }))}
                   />
                 </div>
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.formLabel}>
+                  {t("w8.appointmentForm.device")}
+                </label>
+                <AppSelectField
+                  style={styles.formInput}
+                  value={createForm.deviceId}
+                  onChange={(v) => {
+                    const d = devices.find((x) => x.id === v);
+                    setCreateForm({
+                      ...createForm,
+                      deviceId: String(v ?? ""),
+                      deviceName: d?.name || "",
+                      modality: d?.modality || createForm.modality,
+                    });
+                  }}
+                  placeholder={t("w8.appointmentForm.selectDevice")}
+                  options={devices
+                    .filter(
+                      (d) =>
+                        !/维护|maintenance|offline|broken/i.test(
+                          String(d.status),
+                        ),
+                    )
+                    .map((d) => ({
+                      value: d.id,
+                      label: `${d.name} · ${d.modality}`,
+                    }))}
+                />
               </div>
               <div style={styles.formGroup}>
                 <label style={styles.formLabel}>

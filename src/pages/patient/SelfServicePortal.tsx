@@ -1336,10 +1336,14 @@ export default function SelfServicePortal() {
           message.warning(t("w12Patient.sr.checkIn.BLOCKED"));
         else message.success(t("w12Patient.sr.checkInBtn"));
       } else {
-        message.error(t("w12Patient.loadFailed"));
+        message.error(
+          res.error?.message || t("stage2Frontend.portal.checkInFailed"),
+        );
       }
-    } catch {
-      message.error(t("w12Patient.loadFailed"));
+    } catch (e) {
+      message.error(
+        (e as Error)?.message || t("stage2Frontend.portal.checkInFailed"),
+      );
     } finally {
       setSrBusy(false);
     }
@@ -1351,16 +1355,15 @@ export default function SelfServicePortal() {
     try {
       const res = await selfRegistrationApi.issueQueueNumber({
         patientId: srPatient.patientId,
-        modality: "CT",
       });
       if (res.success && res.data) {
         setSrQueue(res.data);
         message.success(t("w12Patient.sr.issued"));
       } else {
-        message.error(t("w12Patient.loadFailed"));
+        message.error(res.error?.message || t("w12Patient.loadFailed"));
       }
-    } catch {
-      message.error(t("w12Patient.loadFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message || t("w12Patient.loadFailed"));
     } finally {
       setSrBusy(false);
     }

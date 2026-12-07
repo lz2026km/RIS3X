@@ -11,7 +11,7 @@ import {
   CalendarClock,
   X,
 } from "lucide-react";
-import { initialModalityDevices } from "../data/initialData";
+import { t } from "../i18n/appI18n";
 import {
   useContextMenu,
   type ContextMenuItem,
@@ -19,7 +19,6 @@ import {
 import { DataTable } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
 import BatchActionBar from "../components/batch/BatchActionBar";
-import { t } from "../i18n/appI18n";
 
 const primaryBlue = "var(--color-primary-800)";
 const textGray = "#64748b";
@@ -73,6 +72,13 @@ interface Props {
   searchKeyword: string;
   setSearchKeyword: (v: string) => void;
   appointments: Appointment[];
+  // [v3.0.6.22-2C] 真实设备列表 (含 AE Title), 用于设备筛选下拉
+  devices?: Array<{
+    id: string;
+    name: string;
+    modality: string;
+    aeTitle?: string;
+  }>;
   getStatusConfig: (status: string) => {
     label: string;
     bg: string;
@@ -115,6 +121,7 @@ export default function AppointmentCalendar(props: Props) {
     searchKeyword,
     setSearchKeyword,
     appointments,
+    devices = [],
     getStatusConfig,
     formatDate,
     formatDateCht,
@@ -331,12 +338,24 @@ export default function AppointmentCalendar(props: Props) {
               onChange={(v) => setSelectedDevice(String(v ?? ""))}
               options={[
                 { value: "all", label: "全部设备" },
-                ...initialModalityDevices
-                  .filter((d: any) => d.status !== "维护中")
-                  .map((d: any) => ({
-                    value: d.id,
-                    label: `${d.name.split("（")[0]} · ${d.modality}`,
-                  })),
+                ...(devices.length > 0
+                  ? devices.map((d) => ({
+                      value: d.id,
+                      label: `${d.name} · ${d.modality}${d.aeTitle ? ` · ${d.aeTitle}` : ""}`,
+                    }))
+                  : Array.from(
+                      new Map(
+                        appointments
+                          .filter((a) => a.deviceId)
+                          .map((a) => [
+                            a.deviceId,
+                            {
+                              value: a.deviceId,
+                              label: `${a.deviceName || a.deviceId} · ${a.modality}`,
+                            },
+                          ]),
+                      ).values(),
+                    )),
               ]}
               style={{
                 padding: "5px 10px",

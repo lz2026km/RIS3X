@@ -368,6 +368,36 @@ export default function MwlManagerPage() {
                 ),
               },
               {
+                title: t("stage2Frontend.mwl.studyUid"),
+                dataIndex: "studyInstanceUid",
+                key: "studyInstanceUid",
+                width: 220,
+                render: (v: string) => {
+                  const uid = String(v ?? "");
+                  const valid =
+                    /^[0-9]+(\.[0-9]+)*$/.test(uid) && uid.length <= 64;
+                  return (
+                    <span
+                      style={{
+                        fontFamily: "monospace",
+                        fontSize: 12,
+                        wordBreak: "break-all",
+                      }}
+                    >
+                      {uid || "--"}
+                      {uid && !valid && (
+                        <Tag
+                          color="red"
+                          style={{ marginLeft: "var(--space-1, 4px)" }}
+                        >
+                          {t("stage2Frontend.mwl.invalidUid")}
+                        </Tag>
+                      )}
+                    </span>
+                  );
+                },
+              },
+              {
                 title: t("w7exec.patient"),
                 dataIndex: "patientName",
                 key: "patientName",
