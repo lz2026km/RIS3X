@@ -244,6 +244,7 @@ export interface WorklistListParams {
 export interface AssignDto {
   doctorId?: string;
   deviceId?: string;
+  roomId?: string;
   // [v3.0.6.21-3A] 报告质控锁例外 (需明确原因, 随审计留痕)
   reportExceptionReason?: string;
 }
@@ -405,6 +406,14 @@ export class WorklistService {
     });
     if (!device) throw new BadRequestException(`Device ${deviceId} not found`);
     return device;
+  }
+
+  private async assertRoom(roomId: string) {
+    const room = await this.prisma.examRoom.findFirst({
+      where: { id: roomId, tenantId: currentTenantId() },
+    });
+    if (!room) throw new BadRequestException(`Room ${roomId} not found`);
+    return room;
   }
 
   private async assignDoctorToExam(
@@ -763,6 +772,7 @@ export class WorklistService {
       state?: WorklistState;
       priority?: string;
       deviceId?: string | null;
+      roomId?: string | null;
       bodyPart?: string;
       modality?: string;
       laterality?: string;
@@ -841,6 +851,10 @@ export class WorklistService {
     if (dto.qcNote !== undefined) data.qcNotes = dto.qcNote;
     if (dto.rating !== undefined) data.qualityRating = dto.rating;
     if (dto.deviceId !== undefined) data.deviceId = dto.deviceId;
+    if (dto.roomId !== undefined) {
+      if (dto.roomId) await this.assertRoom(dto.roomId);
+      data.roomId = dto.roomId;
+    }
     if (dto.bodyPart !== undefined) data.bodyPart = dto.bodyPart;
     if (dto.modality !== undefined) data.modality = dto.modality;
     // [v3.0.6.21-3A] 侧别可由技师在当前检查修正 (Time-Out 核对项)
@@ -984,13 +998,17 @@ export class WorklistService {
   }
 
   async assign(id: string, dto: AssignDto, actorId?: string) {
-    if (!dto.doctorId && !dto.deviceId)
-      throw new BadRequestException("doctorId or deviceId is required");
+    if (!dto.doctorId && !dto.deviceId && !dto.roomId)
+      throw new BadRequestException("doctorId, deviceId or roomId is required");
     const exam = await this.getExam(id);
     const data: any = {};
     if (dto.deviceId) {
       await this.assertDevice(dto.deviceId);
       data.deviceId = dto.deviceId;
+    }
+    if (dto.roomId) {
+      await this.assertRoom(dto.roomId);
+      data.roomId = dto.roomId;
     }
     if (dto.doctorId) {
       await this.assertDoctor(dto.doctorId);
@@ -1011,15 +1029,25 @@ export class WorklistService {
   }
 
   async batchAssign(ids: string[], dto: AssignDto, actorId?: string) {
-    if (!dto.doctorId && !dto.deviceId)
-      throw new BadRequestException("doctorId or deviceId is required");
+    if (!dto.doctorId && !dto.deviceId && !dto.roomId)
+      throw new BadRequestException("doctorId, deviceId or roomId is required");
     const where = { id: { in: ids }, tenantId: currentTenantId() };
+    let updated = 0;
     if (dto.deviceId) {
       await this.assertDevice(dto.deviceId);
-      await this.prisma.exam.updateMany({
+      const res = await this.prisma.exam.updateMany({
         where,
         data: { deviceId: dto.deviceId },
       });
+      updated = res.count;
+    }
+    if (dto.roomId) {
+      await this.assertRoom(dto.roomId);
+      const res = await this.prisma.exam.updateMany({
+        where,
+        data: { roomId: dto.roomId },
+      });
+      updated = Math.max(updated, res.count);
     }
     if (dto.doctorId) {
       await this.assertDoctor(dto.doctorId);
@@ -1037,9 +1065,10 @@ export class WorklistService {
           ),
         ),
       );
+      updated = Math.max(updated, exams.length);
     }
     this.gateway.emitWorklistRefresh();
-    return { ok: true, updated: ids.length };
+    return { ok: true, updated };
   }
 
   async checkIn(id: string) {

@@ -28,6 +28,13 @@ import {
   CheckCircle2,
   CloudDownload,
   ExternalLink,
+  Play,
+  Pause,
+  RotateCcw,
+  RefreshCw,
+  CheckCheck,
+  Download,
+  X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Inbox } from "lucide-react";
@@ -283,6 +290,8 @@ interface ListViewProps {
   transferStatus?: Record<string, string>;
   /** [G005 v3.0.6.11-99 Wave 10E-1] 列配置面板: 隐藏列 key 集合 (actions 列恒显示) */
   hiddenColumns?: string[];
+  /** [v3.0.6.18-5A] 按当前状态计算出的合法单行动作 (行内图标 + 右键菜单共用) */
+  rowActions?: (exam: RadiologyExam) => WorklistRowAction[];
   /** [W14-UX] 右键上下文菜单动作 (查看/分配/打印/导出/危急值/重排/取消) */
   contextActions?: {
     onView?: (exam: RadiologyExam) => void;
@@ -294,6 +303,39 @@ interface ListViewProps {
     onCancel?: (exam: RadiologyExam) => void;
   };
 }
+
+// [v3.0.6.18-5A] 单行合法动作描述 (由 WorklistPage 统一计算, 列表/卡片/批量栏共用同一判定)
+export interface WorklistRowAction {
+  key: string;
+  label: string;
+  danger?: boolean;
+  onSelect: () => void;
+}
+
+const rowActionIcon = (key: string) => {
+  switch (key) {
+    case "checkin":
+      return <UserCheck size={12} />;
+    case "start":
+      return <Play size={12} />;
+    case "pause":
+      return <Pause size={12} />;
+    case "resume":
+      return <RotateCcw size={12} />;
+    case "complete":
+      return <CheckCircle2 size={12} />;
+    case "cancel":
+      return <X size={12} />;
+    case "retakeRequest":
+      return <RefreshCw size={12} />;
+    case "retakeApprove":
+      return <CheckCheck size={12} />;
+    case "retakeRegister":
+      return <RotateCcw size={12} />;
+    default:
+      return <Play size={12} />;
+  }
+};
 
 // 影像缩略图预览: 有 thumbnail 用图, 无则显示模态图标 + 帧数
 function ImagePreviewCell({ exam }: { exam: RadiologyExam }) {
@@ -415,6 +457,7 @@ export function ListView({
   transferStatus,
   // [G005 v3.0.6.11-99 Wave 10E-1] 列配置面板: 隐藏列 key 集合 (由 WorklistPage 传入)
   hiddenColumns,
+  rowActions,
   contextActions,
 }: ListViewProps) {
   // [W3-C] 受控分页: 工作列表 (全量数据前端切片)
@@ -425,47 +468,52 @@ export function ListView({
     "worklist-context-menu",
   );
 
-  const buildContextItems = (exam: RadiologyExam): ContextMenuItem[] => [
-    {
-      key: "view",
-      label: t("w14Ux.contextMenu.view"),
-      onSelect: () => (contextActions?.onView ?? onRowClick)(exam),
-    },
-    {
-      key: "assign",
-      label: t("w14Ux.contextMenu.assignDoctor"),
-      onSelect: () => onAssignDoctor?.(exam),
-    },
-    {
-      key: "print",
-      label: t("w14Ux.contextMenu.printBarcode"),
-      onSelect: () => contextActions?.onPrint?.(exam),
-    },
-    {
-      key: "export",
-      label: t("w14Ux.contextMenu.export"),
-      onSelect: () => contextActions?.onExport?.(exam),
-    },
-    {
-      key: "critical",
-      label: t("w14Ux.contextMenu.markCritical"),
-      onSelect: () => onCriticalValueClick?.(exam),
-      dividerBefore: true,
-    },
-    {
-      key: "reschedule",
-      label: t("w14Ux.contextMenu.reschedule"),
-      onSelect: () => contextActions?.onReschedule?.(exam),
-    },
-    {
-      key: "cancel",
-      label: t("w14Ux.contextMenu.cancel"),
-      danger: true,
-      confirm: t("w14Ux.contextMenu.confirmDelete"),
-      dividerBefore: true,
-      onSelect: () => contextActions?.onCancel?.(exam),
-    },
-  ];
+  const buildContextItems = (exam: RadiologyExam): ContextMenuItem[] => {
+    const stateItems: ContextMenuItem[] = (rowActions?.(exam) ?? []).map(
+      (action, index) => ({
+        key: `state-${action.key}`,
+        label: action.label,
+        danger: action.danger,
+        dividerBefore: index === 0,
+        onSelect: action.onSelect,
+      }),
+    );
+    return [
+      {
+        key: "view",
+        label: t("w14Ux.contextMenu.view"),
+        onSelect: () => (contextActions?.onView ?? onRowClick)(exam),
+      },
+      {
+        key: "assign",
+        label: t("w14Ux.contextMenu.assignDoctor"),
+        onSelect: () => onAssignDoctor?.(exam),
+      },
+      ...stateItems,
+      {
+        key: "print",
+        label: t("w14Ux.contextMenu.printBarcode"),
+        onSelect: () => contextActions?.onPrint?.(exam),
+        dividerBefore: true,
+      },
+      {
+        key: "export",
+        label: t("w14Ux.contextMenu.export"),
+        onSelect: () => contextActions?.onExport?.(exam),
+      },
+      {
+        key: "critical",
+        label: t("w14Ux.contextMenu.markCritical"),
+        onSelect: () => onCriticalValueClick?.(exam),
+        dividerBefore: true,
+      },
+      {
+        key: "reschedule",
+        label: t("w14Ux.contextMenu.reschedule"),
+        onSelect: () => contextActions?.onReschedule?.(exam),
+      },
+    ];
+  };
   const baseColumns = useMemo<ProColumn<RadiologyExam>[]>(
     () => [
       {
@@ -904,16 +952,33 @@ export function ListView({
         title: t("wl.colActions"),
         dataIndex: "id",
         key: "actions",
-        width: 180,
+        width: 300,
         fixed: "right",
         render: (_value, exam) => (
           <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            {/* [v3.0.6.18-5A] 当前状态合法动作 (签到/开始/暂停/恢复/完成/取消/重拍) */}
+            {(rowActions?.(exam) ?? []).map((action) => (
+              <Button
+                key={action.key}
+                type="link"
+                size="small"
+                danger={action.danger}
+                icon={rowActionIcon(action.key)}
+                title={action.label}
+                aria-label={action.label}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  action.onSelect();
+                }}
+              />
+            ))}
             {/* [G005 放射流程P0] 检查→阅片: 行操作直达 DICOM 阅片 */}
             <Button
               type="link"
               size="small"
               icon={<ImageIcon size={12} />}
               title={t("wl.actionRead")}
+              aria-label={t("wl.actionRead")}
               onClick={(event) => {
                 event.stopPropagation();
                 navigate(
@@ -926,6 +991,7 @@ export function ListView({
               size="small"
               icon={<Eye size={12} />}
               title={t("wl.actionView")}
+              aria-label={t("wl.actionView")}
               onClick={(event) => {
                 event.stopPropagation();
                 onRowClick(exam);
@@ -937,6 +1003,7 @@ export function ListView({
               size="small"
               icon={<ExternalLink size={12} />}
               title={t("wl.actionDetail")}
+              aria-label={t("wl.actionDetail")}
               onClick={(event) => {
                 event.stopPropagation();
                 window.open(`/exam/${encodeURIComponent(exam.id)}`, "_blank");
@@ -947,6 +1014,7 @@ export function ListView({
               size="small"
               icon={<UserCheck size={12} />}
               title={t("wl.actionAssignDoctor")}
+              aria-label={t("wl.actionAssignDoctor")}
               onClick={(event) => {
                 event.stopPropagation();
                 onAssignDoctor?.(exam);
@@ -957,6 +1025,7 @@ export function ListView({
               size="small"
               icon={<FileText size={12} />}
               title={t("wl.actionRequisition")}
+              aria-label={t("wl.actionRequisition")}
               onClick={(event) => {
                 event.stopPropagation();
                 onViewRequisition?.(exam);
@@ -967,9 +1036,21 @@ export function ListView({
               size="small"
               icon={<History size={12} />}
               title={t("wl.actionHistory")}
+              aria-label={t("wl.actionHistory")}
               onClick={(event) => {
                 event.stopPropagation();
                 onViewHistory?.(exam);
+              }}
+            />
+            <Button
+              type="link"
+              size="small"
+              icon={<Download size={12} />}
+              title={t("worklistActions.export")}
+              aria-label={t("worklistActions.export")}
+              onClick={(event) => {
+                event.stopPropagation();
+                contextActions?.onExport?.(exam);
               }}
             />
           </div>
@@ -984,6 +1065,9 @@ export function ListView({
       onViewHistory,
       onCriticalValueClick,
       prefetchStatus,
+      rowActions,
+      contextActions,
+      navigate,
     ],
   );
 
@@ -1015,7 +1099,7 @@ export function ListView({
           }}
           sticky
           pagination={listPagination.pagination}
-          scroll={{ x: 2200 }}
+          scroll={{ x: 2400 }}
           rowSelection={{
             preserveSelectedRowKeys: true,
             selectedRowKeys: [...selectedIds],

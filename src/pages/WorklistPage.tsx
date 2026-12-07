@@ -1,4 +1,4 @@
-import { Card } from "antd";
+import { Card, Select, message } from "antd";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { useFocusTrap } from "../a11y/SkipLink";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +42,8 @@ import {
   reportApi,
   worklistApi,
   userApi,
+  appointmentApi,
+  deviceApi,
 } from "../services/api";
 import type {
   WorklistOverviewDto,
@@ -59,6 +61,7 @@ import { POLL_INTERVAL_MS } from "../config/examStatusMapping";
 import type { RadiologyExam, ExamStatus } from "../types";
 import type { ExamDto, ReportDto, UserDto } from "../types/dto";
 import { worklistSmartApi } from "../services/api/worklistSmartApi";
+import { exportWorklistToCsv } from "../utils/exportWorklist";
 import {
   displayExamStatus,
   normalizeExamStatus,
@@ -413,6 +416,48 @@ const SLA_CLOSED_STATUSES = new Set(["COMPLETED", "CANCELLED"]);
 
 const isClosedExam = (exam: RadiologyExam): boolean =>
   SLA_CLOSED_STATUSES.has(normalizeExamStatus(exam.status));
+
+// ============================================================
+// [v3.0.6.18-5A] 单行合法动作判定: 行内图标 / 右键菜单 / 批量栏 / 卡片视图共用
+// ============================================================
+export type WorklistRowActionKey =
+  | "checkin"
+  | "start"
+  | "pause"
+  | "resume"
+  | "complete"
+  | "cancel"
+  | "retakeRequest"
+  | "retakeApprove"
+  | "retakeRegister";
+
+const rowActionKeysForExam = (
+  exam: Pick<RadiologyExam, "status" | "retakeStatus">,
+): WorklistRowActionKey[] => {
+  switch (normalizeExamStatus(exam.status)) {
+    case "SCHEDULED":
+      return ["checkin", "cancel"];
+    case "ARRIVED":
+      return ["start", "cancel"];
+    case "IN_PROGRESS":
+      return ["pause", "complete", "cancel"];
+    case "PAUSED":
+      return ["resume", "cancel"];
+    case "QC_REJECT":
+      if (exam.retakeStatus === "pending") return ["retakeApprove"];
+      if (exam.retakeStatus === "approved") return ["retakeRegister"];
+      return ["retakeRequest"];
+    default:
+      return [];
+  }
+};
+
+const BATCH_ACTION_ROW_KEY: Record<string, WorklistRowActionKey> = {
+  assign: "checkin",
+  start: "start",
+  complete: "complete",
+  cancel: "cancel",
+};
 
 // CLOSED exams (completed/cancelled) use actual TAT (completedAt|updatedAt - created);
 // OPEN exams keep accruing from now - created. Invalid times fall back to 0 (never NaN).
@@ -851,6 +896,21 @@ export default function WorklistPage() {
     }
   }, []);
 
+  // [v3.0.6.18-5A] 真实 CSV 导出 (前端生成): 行导出与批量导出共用
+  const exportExamsToCsv = useCallback(
+    (list: RadiologyExam[], fileName?: string): number => {
+      const count = exportWorklistToCsv(list, fileName);
+      if (count === 0) {
+        message.warning(t("worklistActions.export.empty"));
+        return 0;
+      }
+      recordBatchActivity(t("worklistPage.actionLabel.export"), count, "local");
+      message.success(t("worklistActions.export.done", { count }));
+      return count;
+    },
+    [recordBatchActivity],
+  );
+
   const [batch, setBatch] = useState<BatchState>({
     selectedIds: new Set(),
     operation: null,
@@ -898,6 +958,47 @@ export default function WorklistPage() {
       cancelled = true;
     };
   }, []);
+
+  // [v3.0.6.18-5A] 真实机房列表: 批量分配检查室与改约共用 (后端 GET /appointments/rooms)
+  const [roomOptions, setRoomOptions] = useState<
+    Array<{ id: string; name: string; modality: string }>
+  >([]);
+  useEffect(() => {
+    let cancelled = false;
+    appointmentApi
+      .getRooms()
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setRoomOptions(
+          list
+            .filter((r) => !!r.id)
+            .map((r) => ({
+              id: String(r.id),
+              name: r.name,
+              modality: r.modality,
+            })),
+        );
+      })
+      .catch(() => {
+        /* 房间接口不可用时回退静态机房 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const effectiveRoomOptions = useMemo(
+    () =>
+      roomOptions.length > 0
+        ? roomOptions
+        : initialExamRooms.map((r) => ({
+            id: r.id,
+            name: r.name,
+            modality: r.modality.join(","),
+          })),
+    [roomOptions],
+  );
 
   const [selectedExam, setSelectedExam] = useState<RadiologyExam | null>(null);
   const [historyDrawerTab, setHistoryDrawerTab] = useState<
@@ -949,6 +1050,25 @@ export default function WorklistPage() {
   } | null>(null);
   // [W6] 检查前核对 (Time-Out) 门禁: 未核对时弹窗, 完成后才放行开始检查
   const [timeoutExam, setTimeoutExam] = useState<RadiologyExam | null>(null);
+
+  // [v3.0.6.18-5A] 取消原因 / 改约弹窗
+  const [cancelTarget, setCancelTarget] = useState<RadiologyExam | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelReasonError, setCancelReasonError] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] =
+    useState<RadiologyExam | null>(null);
+  const [rescheduleForm, setRescheduleForm] = useState<{
+    date: string;
+    time: string;
+    deviceId: string;
+    roomId: string;
+  }>({ date: "", time: "", deviceId: "", roomId: "" });
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleDevices, setRescheduleDevices] = useState<
+    Array<{ id: string; name: string; modality: string }>
+  >([]);
 
   const [checkIn, setCheckIn] = useState<CheckInState>(initialCheckIn);
 
@@ -1023,6 +1143,8 @@ export default function WorklistPage() {
   const confirmFocusRef = useFocusTrap(!!confirmModalConfig?.open);
   const batchResultFocusRef = useFocusTrap(!!batchResultModalData?.open);
   const printPreviewFocusRef = useFocusTrap(!!printPreviewModalData?.open);
+  const cancelModalFocusRef = useFocusTrap(cancelTarget !== null);
+  const rescheduleModalFocusRef = useFocusTrap(rescheduleTarget !== null);
 
   const applyPreset = useCallback(
     (preset: { name: string; filters: FilterState }) => {
@@ -1912,11 +2034,20 @@ export default function WorklistPage() {
   // 批量操作 (改优先级/分配检查室) → 真实后端调用 + 列表刷新
   //   - priority: 逐条 PATCH /worklist/:id { priority }
   //   - room:     POST /worklist/batch-assign { ids, roomId }
-  //   - print/export: 保留原前端行为 (打印预览 / 模拟导出)
+  //   - print/export: 打印预览 / 真实 CSV 导出
   // ============================================================
   const executeBatchOperation = async () => {
     if (selectedIds.size === 0) return;
-    const action = batch.operation || "print";
+    const action = batch.operation;
+    if (!action) {
+      setConfirmModalConfig({
+        open: true,
+        title: t("worklistPage.msg.tip"),
+        message: t("worklistActions.batch.pickOperation"),
+        onConfirm: () => setConfirmModalConfig(null),
+      });
+      return;
+    }
     const ids = Array.from(selectedIds);
     const actionLabels: Record<string, string> = {
       priority: t("worklistPage.actionLabel.priority", {
@@ -1924,7 +2055,8 @@ export default function WorklistPage() {
       }),
       room: t("worklistPage.actionLabel.room", {
         name:
-          initialExamRooms.find((r) => r.id === batch.roomValue)?.name || "-",
+          effectiveRoomOptions.find((r) => r.id === batch.roomValue)?.name ||
+          "-",
       }),
       print: t("worklistPage.actionLabel.print"),
       export: t("worklistPage.actionLabel.export"),
@@ -1936,22 +2068,8 @@ export default function WorklistPage() {
       return;
     }
     if (action === "export") {
-      recordBatchActivity(
-        t("worklistPage.actionLabel.export"),
-        ids.length,
-        "local",
-      );
-      setBatchResultModalData({
-        open: true,
-        action: actionLabels[action] || action,
-        count: ids.length,
-        results: [
-          t("worklistPage.batchExecuted", {
-            count: ids.length,
-            action: actionLabels[action] || action,
-          }),
-        ],
-      });
+      const selectedExams = exams.filter((e) => selectedIds.has(e.id));
+      exportExamsToCsv(selectedExams, `worklist-selection-${ids.length}`);
       resetBatchSelection();
       return;
     }
@@ -1962,16 +2080,28 @@ export default function WorklistPage() {
     let failCount = 0;
     try {
       if (action === "room") {
+        if (!batch.roomValue) {
+          setConfirmModalConfig({
+            open: true,
+            title: t("worklistPage.msg.tip"),
+            message: t("worklistActions.batch.noEligible", {
+              action: t("worklistPage.actionLabel.roomAssign"),
+            }),
+            onConfirm: () => setConfirmModalConfig(null),
+          });
+          return;
+        }
         recordBatchActivity(
           t("worklistPage.actionLabel.roomAssign"),
           ids.length,
           "api",
         );
-        // [W4] 后端 AssignBodySchema 仅接受 doctorId/deviceId (roomId 不被接受, 之前也被 zod 剥离)
-        const res = await worklistApi.batchAssign(ids, {});
+        const res = await worklistApi.batchAssign(ids, {
+          roomId: batch.roomValue,
+        });
         if (res.success) {
           okCount = Number(
-            (res.data as { updated?: number } | null)?.updated ?? ids.length,
+            (res.data as { updated?: number } | null)?.updated ?? 0,
           );
           results.push(t("worklistPage.roomAssigned"));
           ids.forEach((id) =>
@@ -2057,6 +2187,30 @@ export default function WorklistPage() {
         complete: t("worklistPage.batch.complete"),
         cancel: t("worklistPage.batch.cancel"),
       };
+      // [v3.0.6.18-5A] 与行操作同一套合法动作判定: 过滤不满足源态的检查
+      const rowKey = BATCH_ACTION_ROW_KEY[action];
+      const targetIds = rowKey
+        ? ids.filter((id) => {
+            const exam = exams.find((e) => e.id === id);
+            return exam ? rowActionKeysForExam(exam).includes(rowKey) : false;
+          })
+        : ids;
+      const skipped = ids.length - targetIds.length;
+      if (targetIds.length === 0) {
+        setBatchResultModalData({
+          open: true,
+          action: labels[action] ?? action,
+          count: ids.length,
+          results: [
+            t("worklistActions.batch.noEligible", {
+              action: labels[action] ?? action,
+            }),
+          ],
+        });
+        return;
+      }
+      if (skipped > 0)
+        results.push(t("worklistActions.batch.skipped", { count: skipped }));
       try {
         if (
           action === "assign" ||
@@ -2065,10 +2219,10 @@ export default function WorklistPage() {
         ) {
           const batch =
             action === "assign"
-              ? await worklistApi.batchCheckIn(ids)
+              ? await worklistApi.batchCheckIn(targetIds)
               : action === "start"
-                ? await worklistApi.batchStart(ids)
-                : await worklistApi.batchComplete(ids);
+                ? await worklistApi.batchStart(targetIds)
+                : await worklistApi.batchComplete(targetIds);
           if (batch.success) {
             const data = (batch.data ?? { succeeded: [], failed: [] }) as {
               succeeded?: Array<{ id: string }>;
@@ -2081,7 +2235,7 @@ export default function WorklistPage() {
               .forEach((f) => results.push(`${f.id}: ${f.message}`));
             (data.succeeded ?? []).forEach((s) => log(action, s.id));
           } else {
-            failCount = ids.length;
+            failCount = targetIds.length;
             results.push(
               batch.error?.message ??
                 t("worklistPage.batchActionFailed", {
@@ -2090,7 +2244,7 @@ export default function WorklistPage() {
             );
           }
         } else {
-          for (const id of ids) {
+          for (const id of targetIds) {
             let res: { success: boolean; error?: { message?: string } };
             try {
               res = await examApi.cancel(id, t("worklistPage.batch.cancel"));
@@ -2112,7 +2266,7 @@ export default function WorklistPage() {
           }
         }
       } catch (err) {
-        failCount = ids.length;
+        failCount = targetIds.length;
         results.push(
           err instanceof Error
             ? err.message
@@ -2125,7 +2279,7 @@ export default function WorklistPage() {
       setBatchResultModalData({
         open: true,
         action: labels[action] ?? action,
-        count: ids.length,
+        count: targetIds.length,
         results: [
           t("worklistPage.batchSuccessSimple", {
             ok: okCount,
@@ -2145,7 +2299,7 @@ export default function WorklistPage() {
         roomValue: "",
       });
     },
-    [log, refreshAfterMutation],
+    [log, refreshAfterMutation, exams],
   );
 
   const handleBatchAction = useCallback(
@@ -2448,16 +2602,16 @@ export default function WorklistPage() {
   );
 
   // ============================================================
-  // 单条真实操作: 开始 / 取消 / 看板拖拽转移
+  // 单条真实操作: 签到/开始/暂停/恢复/完成/取消/重拍 / 看板拖拽转移
   // ============================================================
   const transitionExamTo = useCallback(
     async (
       exam: RadiologyExam,
       target: string,
-      opts?: { skipTimeout?: boolean },
-    ) => {
+      opts?: { skipTimeout?: boolean; reason?: string },
+    ): Promise<boolean> => {
       const from = normalizeExamStatus(exam.status);
-      if (from === target) return;
+      if (from === target) return false;
       // [W6] 检查前核对 (Time-Out) 门禁: 后端要求 timeoutVerified=true 才能 start
       if (
         target === "IN_PROGRESS" &&
@@ -2465,7 +2619,7 @@ export default function WorklistPage() {
         exam.timeoutVerified === false
       ) {
         setTimeoutExam(exam);
-        return;
+        return false;
       }
       let res: { success: boolean; error?: { message?: string } };
       try {
@@ -2481,7 +2635,10 @@ export default function WorklistPage() {
         } else if (target === "COMPLETED") {
           res = await examApi.complete(exam.id);
         } else if (target === "CANCELLED") {
-          res = await examApi.cancel(exam.id, "看板拖拽取消");
+          res = await examApi.cancel(
+            exam.id,
+            opts?.reason ?? t("worklistPage.techCancel"),
+          );
         } else if (
           target === "IMAGE_READY" ||
           target === "QC_REJECT" ||
@@ -2491,17 +2648,19 @@ export default function WorklistPage() {
         } else if (target === "PENDING_REPORT") {
           res = await worklistApi.updateStatus(exam.id, target);
         } else {
-          return;
+          return false;
         }
         if (res.success) {
           log(`status_${target.toLowerCase()}`, exam.id, { from });
           void refreshAfterMutation();
+          return true;
         } else if (
           target === "IN_PROGRESS" &&
           (res.error?.message ?? "").includes("TIMEOUT_NOT_VERIFIED")
         ) {
           // [W6] 后端门禁兜底: 未核对时弹 Time-Out 弹窗
           setTimeoutExam(exam);
+          return false;
         } else {
           setConfirmModalConfig({
             open: true,
@@ -2514,6 +2673,7 @@ export default function WorklistPage() {
             onConfirm: () => setConfirmModalConfig(null),
           });
           void refreshAfterMutation();
+          return false;
         }
       } catch (err) {
         setConfirmModalConfig({
@@ -2526,6 +2686,7 @@ export default function WorklistPage() {
           onConfirm: () => setConfirmModalConfig(null),
         });
         void refreshAfterMutation();
+        return false;
       }
     },
     [log, refreshAfterMutation],
@@ -2563,27 +2724,314 @@ export default function WorklistPage() {
       void transitionExamTo(target, "IN_PROGRESS", { skipTimeout: true });
   }, [timeoutExam, transitionExamTo]);
 
-  const handleCancelExam = useCallback(
-    (exam: RadiologyExam) => {
-      setConfirmModalConfig({
-        open: true,
-        title: t("worklistPage.msg.cancelExam"),
-        message: t("worklistPage.confirmCancel", { patient: exam.patientName }),
-        variant: "danger",
-        onConfirm: () => {
-          replayExamActorTo(exam, {
-            type: "CANCEL",
-            reason: t("worklistPage.techCancel"),
-            by: exam.technologistId ?? "system",
-            imagesAcquired: 0,
-          });
-          setConfirmModalConfig(null);
-          void transitionExamTo(exam, "CANCELLED");
-        },
-      });
+  // [v3.0.6.18-5A] 取消检查: 弹窗填写原因 → POST /worklist/:id/cancel { reason }
+  const handleCancelExam = useCallback((exam: RadiologyExam) => {
+    setCancelTarget(exam);
+    setCancelReason("");
+    setCancelReasonError(false);
+  }, []);
+
+  const confirmCancelExam = useCallback(async () => {
+    if (!cancelTarget) return;
+    const reason = cancelReason.trim();
+    if (!reason) {
+      setCancelReasonError(true);
+      return;
+    }
+    setCancelBusy(true);
+    const ok = await transitionExamTo(cancelTarget, "CANCELLED", { reason });
+    setCancelBusy(false);
+    setCancelTarget(null);
+    if (ok) {
+      message.success(t("worklistActions.cancel.cancelled"));
+      setCancelReason("");
+    }
+  }, [cancelTarget, cancelReason, transitionExamTo]);
+
+  const showActionError = useCallback((action: string, detail?: string) => {
+    setConfirmModalConfig({
+      open: true,
+      title: t("worklistPage.msg.operationFailed"),
+      message: t("worklistActions.failed", {
+        action,
+        message: detail ?? t("worklistPage.failed"),
+      }),
+      onConfirm: () => setConfirmModalConfig(null),
+    });
+  }, []);
+
+  const requestRetake = useCallback(
+    async (exam: RadiologyExam) => {
+      try {
+        const res = await worklistApi.requestRetake(exam.id, {
+          reason: "other",
+        });
+        if (res.success) {
+          setExams((prev) =>
+            prev.map((e) =>
+              e.id === exam.id ? { ...e, retakeStatus: "pending" } : e,
+            ),
+          );
+          log("retake_request", exam.id);
+          message.success(t("worklistActions.retake.requested"));
+          void refreshAfterMutation();
+        } else {
+          showActionError(
+            t("worklistActions.retakeRequest"),
+            res.error?.message,
+          );
+        }
+      } catch (err) {
+        showActionError(
+          t("worklistActions.retakeRequest"),
+          err instanceof Error ? err.message : undefined,
+        );
+      }
     },
-    [transitionExamTo],
+    [log, refreshAfterMutation, showActionError],
   );
+
+  const approveRetake = useCallback(
+    async (exam: RadiologyExam) => {
+      try {
+        const res = await worklistApi.approveRetake(exam.id, {
+          approved: true,
+        });
+        if (res.success) {
+          setExams((prev) =>
+            prev.map((e) =>
+              e.id === exam.id ? { ...e, retakeStatus: "approved" } : e,
+            ),
+          );
+          log("retake_approve", exam.id);
+          message.success(t("worklistActions.retake.approved"));
+          void refreshAfterMutation();
+        } else {
+          showActionError(
+            t("worklistActions.retakeApprove"),
+            res.error?.message,
+          );
+        }
+      } catch (err) {
+        showActionError(
+          t("worklistActions.retakeApprove"),
+          err instanceof Error ? err.message : undefined,
+        );
+      }
+    },
+    [log, refreshAfterMutation, showActionError],
+  );
+
+  const registerRetake = useCallback(
+    async (exam: RadiologyExam) => {
+      try {
+        const res = await worklistApi.updateState(exam.id, "IN_PROGRESS");
+        if (res.success) {
+          setExams((prev) =>
+            prev.map((e) =>
+              e.id === exam.id
+                ? {
+                    ...e,
+                    status: "IN_PROGRESS" as ExamStatus,
+                    retakeStatus: null,
+                  }
+                : e,
+            ),
+          );
+          log("retake_register", exam.id);
+          message.success(t("worklistActions.retake.registered"));
+          void refreshAfterMutation();
+        } else {
+          showActionError(
+            t("worklistActions.retakeRegister"),
+            res.error?.message,
+          );
+        }
+      } catch (err) {
+        showActionError(
+          t("worklistActions.retakeRegister"),
+          err instanceof Error ? err.message : undefined,
+        );
+      }
+    },
+    [log, refreshAfterMutation, showActionError],
+  );
+
+  const runRowAction = useCallback(
+    (exam: RadiologyExam, key: WorklistRowActionKey) => {
+      switch (key) {
+        case "checkin":
+          void transitionExamTo(exam, "ARRIVED");
+          break;
+        case "start":
+          handleStartExam(exam);
+          break;
+        case "pause":
+          void transitionExamTo(exam, "PAUSED");
+          break;
+        case "resume":
+          void transitionExamTo(exam, "IN_PROGRESS");
+          break;
+        case "complete":
+          void transitionExamTo(exam, "COMPLETED");
+          break;
+        case "cancel":
+          handleCancelExam(exam);
+          break;
+        case "retakeRequest":
+          setConfirmModalConfig({
+            open: true,
+            title: t("worklistActions.retake.requestTitle"),
+            message: t("worklistActions.retake.requestConfirm", {
+              patient: exam.patientName,
+            }),
+            onConfirm: () => {
+              setConfirmModalConfig(null);
+              void requestRetake(exam);
+            },
+          });
+          break;
+        case "retakeApprove":
+          setConfirmModalConfig({
+            open: true,
+            title: t("worklistActions.retake.approveTitle"),
+            message: t("worklistActions.retake.approveConfirm", {
+              patient: exam.patientName,
+            }),
+            onConfirm: () => {
+              setConfirmModalConfig(null);
+              void approveRetake(exam);
+            },
+          });
+          break;
+        case "retakeRegister":
+          setConfirmModalConfig({
+            open: true,
+            title: t("worklistActions.retakeRegister"),
+            message: t("worklistActions.retake.registerConfirm", {
+              patient: exam.patientName,
+            }),
+            onConfirm: () => {
+              setConfirmModalConfig(null);
+              void registerRetake(exam);
+            },
+          });
+          break;
+        default:
+          break;
+      }
+    },
+    [
+      transitionExamTo,
+      handleStartExam,
+      handleCancelExam,
+      requestRetake,
+      approveRetake,
+      registerRetake,
+    ],
+  );
+
+  const buildRowActions = useCallback(
+    (exam: RadiologyExam) =>
+      rowActionKeysForExam(exam).map((key) => ({
+        key,
+        label: t(`worklistActions.${key}`),
+        danger: key === "cancel",
+        onSelect: () => runRowAction(exam, key),
+      })),
+    [runRowAction],
+  );
+
+  // [v3.0.6.18-5A] 改约: 日期/时间/设备/检查室 → PATCH /worklist/:id { scheduledAt, deviceId, roomId }
+  const loadRescheduleOptions = useCallback(async (modality: string) => {
+    try {
+      const res = await deviceApi.list({ take: 200, modality });
+      const list = Array.isArray(res.data) ? res.data : [];
+      if (list.length > 0) {
+        setRescheduleDevices(
+          list.map((d) => ({ id: d.id, name: d.name, modality: d.modality })),
+        );
+      } else {
+        setRescheduleDevices(
+          initialModalityDevices
+            .filter((d) => d.modality === modality)
+            .map((d) => ({
+              id: d.id,
+              name: d.name,
+              modality: String(d.modality),
+            })),
+        );
+      }
+    } catch {
+      setRescheduleDevices(
+        initialModalityDevices
+          .filter((d) => d.modality === modality)
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            modality: String(d.modality),
+          })),
+      );
+    }
+  }, []);
+
+  const openReschedule = useCallback(
+    (exam: RadiologyExam) => {
+      setRescheduleError(null);
+      setRescheduleForm({
+        date:
+          (exam.examDate || exam.createdTime || "").slice(0, 10) ||
+          new Date().toISOString().slice(0, 10),
+        time: exam.examTime || exam.scheduledTime || "09:00",
+        deviceId: exam.deviceId ?? "",
+        roomId: exam.roomId ?? "",
+      });
+      setRescheduleTarget(exam);
+      void loadRescheduleOptions(String(exam.modality));
+    },
+    [loadRescheduleOptions],
+  );
+
+  const saveReschedule = useCallback(async () => {
+    if (!rescheduleTarget) return;
+    if (!rescheduleForm.date) {
+      setRescheduleError(t("worklistActions.reschedule.dateRequired"));
+      return;
+    }
+    const time = rescheduleForm.time || "00:00";
+    const timePart = time.length === 5 ? `${time}:00` : time;
+    const scheduledAt = new Date(
+      `${rescheduleForm.date}T${timePart}`,
+    ).toISOString();
+    setRescheduleBusy(true);
+    setRescheduleError(null);
+    try {
+      const payload: Record<string, unknown> = {
+        scheduledAt,
+        deviceId: rescheduleForm.deviceId || null,
+        roomId: rescheduleForm.roomId || null,
+      };
+      const res = await worklistApi.patch(rescheduleTarget.id, payload);
+      if (res.success) {
+        log("reschedule", rescheduleTarget.id, { scheduledAt });
+        message.success(t("worklistActions.reschedule.saved"));
+        setRescheduleTarget(null);
+        void refreshAfterMutation();
+      } else {
+        setRescheduleError(
+          res.error?.message ?? t("worklistActions.reschedule.failed"),
+        );
+      }
+    } catch (err) {
+      setRescheduleError(
+        err instanceof Error
+          ? err.message
+          : t("worklistActions.reschedule.failed"),
+      );
+    } finally {
+      setRescheduleBusy(false);
+    }
+  }, [rescheduleTarget, rescheduleForm, log, refreshAfterMutation]);
 
   // 批量操作 (走真实 API)
   const logBatchAction = useCallback(
@@ -2593,7 +3041,8 @@ export default function WorklistPage() {
     [handleBatchAction],
   );
 
-  // Enhanced batch actions
+  // Enhanced batch actions: 与行操作共用同一套合法动作判定 (无合法选中项时隐藏)
+  const selectedExamsForBatch = exams.filter((e) => selectedIds.has(e.id));
   const enhancedBatchActions = [
     {
       key: "assign",
@@ -2619,7 +3068,13 @@ export default function WorklistPage() {
       icon: <X size={14} />,
       confirm: t("worklistPage.batch.confirmCancel"),
     },
-  ];
+  ].filter((action) => {
+    const rowKey = BATCH_ACTION_ROW_KEY[action.key];
+    if (!rowKey) return false;
+    return selectedExamsForBatch.some((exam) =>
+      rowActionKeysForExam(exam).includes(rowKey),
+    );
+  });
 
   // Keyboard shortcuts
   useKeyboardShortcuts([
@@ -2829,6 +3284,18 @@ export default function WorklistPage() {
               title={t("worklistPage.prefetchAllTitle")}
             >
               {t("worklistPage.prefetchAll")}
+            </AppButton>
+            <AppButton
+              variant="default"
+              size="compact"
+              onClick={() =>
+                exportExamsToCsv(smartOrderedExams, "worklist-filtered")
+              }
+              icon={<Download size={12} />}
+              testId="export-filtered"
+              title={t("worklistActions.export")}
+            >
+              {t("worklistActions.export")}
             </AppButton>
           </div>
         </div>
@@ -4561,6 +5028,7 @@ export default function WorklistPage() {
         onClear={clearSelection}
         onExecute={executeBatchOperation}
         totalSelected={selectedIds.size}
+        rooms={effectiveRoomOptions}
       />
 
       <BatchActionBar
@@ -4610,6 +5078,7 @@ export default function WorklistPage() {
           prefetchStatus={prefetchStatusMap}
           transferStatus={transferStatusMap}
           hiddenColumns={hiddenColumnKeys}
+          rowActions={buildRowActions}
           contextActions={{
             onView: (exam) => {
               setHistoryDrawerTab("info");
@@ -4619,16 +5088,12 @@ export default function WorklistPage() {
             onPrint: (exam) =>
               setPrintPreviewModalData({ open: true, examIds: [exam.id] }),
             onExport: (exam) =>
-              setBatchResultModalData({
-                open: true,
-                action: t("worklistPage.actionLabel.export"),
-                count: 1,
-                results: [exam.accessionNumber ?? exam.id],
-              }),
+              exportExamsToCsv(
+                [exam],
+                `worklist-${exam.accessionNumber || exam.id}`,
+              ),
             onCritical: handleCriticalValueClick,
-            onReschedule: (exam) => {
-              void transitionExamTo(exam, "SCHEDULED");
-            },
+            onReschedule: openReschedule,
             onCancel: handleCancelExam,
           }}
         />
@@ -4639,6 +5104,7 @@ export default function WorklistPage() {
           exams={smartOrderedExams}
           selectedIds={selectedIds}
           onSelect={setSelectedIds}
+          rowActions={buildRowActions}
           onRowClick={(exam) => {
             setHistoryDrawerTab("info");
             setSelectedExam(exam);
@@ -5470,6 +5936,339 @@ export default function WorklistPage() {
                 onClick={confirmModalConfig.onConfirm}
               >
                 {t("worklistPage.confirm.confirm")}
+              </ActionButton>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* [v3.0.6.18-5A] 取消检查: 必填原因 → POST /worklist/:id/cancel */}
+      {cancelTarget && (
+        <div
+          ref={cancelModalFocusRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("worklistActions.cancel.title")}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0,0,0,0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setCancelTarget(null);
+          }}
+          onClick={() => setCancelTarget(null)}
+        >
+          <Card
+            bordered={false}
+            style={{
+              background: "var(--bg-card)",
+              borderRadius: 12,
+              padding: "var(--space-6, 24px)",
+              width: 440,
+            }}
+            onClick={(e) => e.stopPropagation()}
+            styles={{ body: { padding: 0 } }}
+          >
+            <h3
+              style={{
+                margin: "0 0 12px",
+                fontSize: 16,
+                fontWeight: 700,
+                color: "var(--color-primary-800)",
+              }}
+            >
+              {t("worklistActions.cancel.title")}
+            </h3>
+            <p
+              style={{
+                margin: "0 0 12px",
+                fontSize: 14,
+                color: "var(--text-secondary)",
+              }}
+            >
+              {t("worklistActions.cancel.message", {
+                patient: cancelTarget.patientName,
+              })}
+            </p>
+            <label
+              style={{
+                display: "grid",
+                gap: 6,
+                fontSize: 12,
+                color: "var(--text-secondary)",
+              }}
+            >
+              <span>{t("worklistActions.cancel.reasonLabel")}</span>
+              <input
+                value={cancelReason}
+                aria-invalid={cancelReasonError}
+                placeholder={t("worklistActions.cancel.reasonPlaceholder")}
+                onChange={(e) => {
+                  setCancelReason(e.target.value);
+                  if (cancelReasonError) setCancelReasonError(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void confirmCancelExam();
+                }}
+                style={{
+                  border: `1px solid ${cancelReasonError ? "var(--color-error-600)" : "var(--border-color)"}`,
+                  borderRadius: 6,
+                  padding: "6px 10px",
+                  width: "100%",
+                  fontSize: 12,
+                }}
+              />
+            </label>
+            {cancelReasonError && (
+              <div
+                role="alert"
+                style={{
+                  color: "var(--color-error-600)",
+                  fontSize: 12,
+                  marginTop: 6,
+                }}
+              >
+                {t("worklistActions.cancel.reasonRequired")}
+              </div>
+            )}
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                justifyContent: "flex-end",
+                marginTop: "var(--space-4, 16px)",
+              }}
+            >
+              <ActionButton
+                action="cancel"
+                size="compact"
+                onClick={() => setCancelTarget(null)}
+              >
+                {t("worklistPage.confirm.cancel")}
+              </ActionButton>
+              <ActionButton
+                action="delete"
+                size="compact"
+                loading={cancelBusy}
+                disabled={cancelBusy}
+                onClick={() => void confirmCancelExam()}
+              >
+                {t("worklistActions.cancel.confirm")}
+              </ActionButton>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* [v3.0.6.18-5A] 改约: 日期/时间/设备/检查室 → PATCH /worklist/:id */}
+      {rescheduleTarget && (
+        <div
+          ref={rescheduleModalFocusRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("worklistActions.reschedule.title")}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0,0,0,0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setRescheduleTarget(null);
+          }}
+          onClick={() => setRescheduleTarget(null)}
+        >
+          <Card
+            bordered={false}
+            style={{
+              background: "var(--bg-card)",
+              borderRadius: 12,
+              padding: "var(--space-6, 24px)",
+              width: 480,
+              maxHeight: "85vh",
+              overflow: "auto",
+            }}
+            onClick={(e) => e.stopPropagation()}
+            styles={{ body: { padding: 0 } }}
+          >
+            <h3
+              style={{
+                margin: "0 0 8px",
+                fontSize: 16,
+                fontWeight: 700,
+                color: "var(--color-primary-800)",
+              }}
+            >
+              {t("worklistActions.reschedule.title")}
+            </h3>
+            <p
+              style={{
+                margin: "0 0 12px",
+                fontSize: 12,
+                color: "var(--text-secondary)",
+              }}
+            >
+              {t("worklistActions.reschedule.message", {
+                patient: rescheduleTarget.patientName,
+              })}
+            </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              <label
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <span>{t("worklistActions.reschedule.date")}</span>
+                <input
+                  type="date"
+                  value={rescheduleForm.date}
+                  onChange={(e) =>
+                    setRescheduleForm((f) => ({ ...f, date: e.target.value }))
+                  }
+                  style={{
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 6,
+                    padding: "6px 10px",
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <span>{t("worklistActions.reschedule.time")}</span>
+                <input
+                  type="time"
+                  value={rescheduleForm.time}
+                  onChange={(e) =>
+                    setRescheduleForm((f) => ({ ...f, time: e.target.value }))
+                  }
+                  style={{
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 6,
+                    padding: "6px 10px",
+                    fontSize: 12,
+                  }}
+                />
+              </label>
+              <label
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <span>{t("worklistActions.reschedule.device")}</span>
+                <Select
+                  showSearch
+                  allowClear
+                  optionFilterProp="label"
+                  value={rescheduleForm.deviceId || undefined}
+                  placeholder={t("worklistActions.reschedule.unassigned")}
+                  onChange={(value) =>
+                    setRescheduleForm((f) => ({
+                      ...f,
+                      deviceId: value ?? "",
+                    }))
+                  }
+                  options={rescheduleDevices.map((d) => ({
+                    value: d.id,
+                    label: d.name,
+                  }))}
+                  style={{ width: "100%" }}
+                />
+              </label>
+              <label
+                style={{
+                  display: "grid",
+                  gap: 6,
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <span>{t("worklistActions.reschedule.room")}</span>
+                <Select
+                  showSearch
+                  allowClear
+                  optionFilterProp="label"
+                  value={rescheduleForm.roomId || undefined}
+                  placeholder={t("worklistActions.reschedule.unassigned")}
+                  onChange={(value) =>
+                    setRescheduleForm((f) => ({ ...f, roomId: value ?? "" }))
+                  }
+                  options={(roomOptions.length > 0
+                    ? roomOptions
+                    : initialExamRooms.map((r) => ({
+                        id: r.id,
+                        name: r.name,
+                        modality: r.modality.join(","),
+                      }))
+                  ).map((r) => ({
+                    value: r.id,
+                    label: `${r.name}${r.modality ? ` (${r.modality})` : ""}`,
+                  }))}
+                  style={{ width: "100%" }}
+                />
+              </label>
+            </div>
+            {rescheduleError && (
+              <div
+                role="alert"
+                style={{
+                  color: "var(--color-error-600)",
+                  fontSize: 12,
+                  marginTop: 10,
+                }}
+              >
+                {rescheduleError}
+              </div>
+            )}
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                justifyContent: "flex-end",
+                marginTop: "var(--space-4, 16px)",
+              }}
+            >
+              <ActionButton
+                action="cancel"
+                size="compact"
+                onClick={() => setRescheduleTarget(null)}
+              >
+                {t("worklistPage.confirm.cancel")}
+              </ActionButton>
+              <ActionButton
+                action="save"
+                size="compact"
+                loading={rescheduleBusy}
+                disabled={rescheduleBusy}
+                onClick={() => void saveReschedule()}
+              >
+                {t("worklistActions.reschedule.save")}
               </ActionButton>
             </div>
           </Card>

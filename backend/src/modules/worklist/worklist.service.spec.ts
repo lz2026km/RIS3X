@@ -178,6 +178,30 @@ describe("WorklistService", () => {
       );
     });
 
+    it("sets roomId when provided and validates the room belongs to tenant", async () => {
+      const update = jest.fn().mockResolvedValue({ ...exam, roomId: "R1" });
+      const roomFind = jest.fn().mockResolvedValue({ id: "R1" });
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue(exam),
+          findUnique: jest.fn().mockResolvedValue(exam),
+          update,
+        },
+        examRoom: { findFirst: roomFind },
+      });
+      const service = new WorklistService(prisma);
+      await service.update("E1", { roomId: "R1" });
+      expect(roomFind).toHaveBeenCalledWith({
+        where: { id: "R1", tenantId: "default" },
+      });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "E1", tenantId: "default" },
+          data: expect.objectContaining({ roomId: "R1" }),
+        }),
+      );
+    });
+
     it("throws 404 when exam missing", async () => {
       const prisma = makePrisma({
         exam: {
@@ -578,6 +602,35 @@ describe("WorklistService", () => {
           data: { deviceId: "D1" },
         }),
       );
+    });
+
+    it("assigns room via roomId and returns the real updated count", async () => {
+      const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+      const roomFind = jest.fn().mockResolvedValue({ id: "R1" });
+      const prisma = makePrisma({
+        exam: { updateMany },
+        examRoom: { findFirst: roomFind },
+      });
+      const service = new WorklistService(prisma);
+      const res = await service.batchAssign(["E1", "E2"], { roomId: "R1" });
+      expect(res).toEqual({ ok: true, updated: 2 });
+      expect(roomFind).toHaveBeenCalledWith({
+        where: { id: "R1", tenantId: "default" },
+      });
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["E1", "E2"] }, tenantId: "default" },
+        data: { roomId: "R1" },
+      });
+    });
+
+    it("rejects an unknown room", async () => {
+      const prisma = makePrisma({
+        examRoom: { findFirst: jest.fn().mockResolvedValue(null) },
+      });
+      const service = new WorklistService(prisma);
+      await expect(
+        service.batchAssign(["E1"], { roomId: "NOPE" }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it("assigns doctor to every exam report", async () => {

@@ -82,6 +82,7 @@ const UpdateWorklistSchema = z.object({
   qcNote: z.string().max(500).optional(),
   rating: z.string().max(16).optional(),
   deviceId: z.string().max(64).nullable().optional(),
+  roomId: z.string().max(64).nullable().optional(),
   bodyPart: z.string().max(128).optional(),
   modality: z.string().max(32).optional(),
   // [v3.0.6.21-3A] 侧别由技师在当前检查修正
@@ -100,6 +101,7 @@ const UpdateWorklistSchema = z.object({
 const AssignBodySchema = z.object({
   doctorId: z.string().max(64).optional(),
   deviceId: z.string().max(64).optional(),
+  roomId: z.string().max(64).optional(),
   reportExceptionReason: z.string().max(500).optional(),
 });
 
@@ -107,6 +109,7 @@ const BatchAssignBodySchema = z.object({
   ids: z.array(z.string().max(64)).min(1).max(500),
   doctorId: z.string().max(64).optional(),
   deviceId: z.string().max(64).optional(),
+  roomId: z.string().max(64).optional(),
   reportExceptionReason: z.string().max(500).optional(),
 });
 
@@ -289,6 +292,7 @@ export class WorklistController {
       qcNote: body.qcNote,
       rating: body.rating,
       deviceId: body.deviceId,
+      roomId: body.roomId,
       bodyPart: body.bodyPart,
       modality: body.modality,
       laterality: body.laterality,
@@ -321,6 +325,7 @@ export class WorklistController {
       ids: string[];
       doctorId?: string;
       deviceId?: string;
+      roomId?: string;
       reportExceptionReason?: string;
     },
     @Req() req: Request,
@@ -330,6 +335,7 @@ export class WorklistController {
       {
         doctorId: body.doctorId,
         deviceId: body.deviceId,
+        roomId: body.roomId,
         reportExceptionReason: body.reportExceptionReason,
       },
       currentUserId(req),

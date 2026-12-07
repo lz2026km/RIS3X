@@ -94,11 +94,11 @@ export interface WorklistStatsDto {
     avgDurationMin: number;
   }>;
 }
-// [W4] 对齐后端 AssignBodySchema (worklist.controller.ts): 仅接受 doctorId/deviceId
-//   (后端无 roomId 字段, 发送会被 zod 剥离并可能引发校验歧义 → 移除)
+// [W4] 对齐后端 AssignBodySchema (worklist.controller.ts): doctorId/deviceId/roomId
 export interface AssignWorklistDto {
   doctorId?: string;
   deviceId?: string;
+  roomId?: string;
 }
 export interface BatchTransitionResult {
   succeeded: Array<{ id: string; state: string }>;

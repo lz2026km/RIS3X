@@ -741,6 +741,8 @@ interface BatchToolbarProps {
   onClear: () => void;
   onExecute: () => void;
   totalSelected: number;
+  /** [v3.0.6.18-5A] 真实机房列表 (GET /appointments/rooms), 缺省回退静态机房 */
+  rooms?: Array<{ id: string; name: string; modality: string }>;
 }
 
 export function BatchToolbar({
@@ -749,11 +751,21 @@ export function BatchToolbar({
   onClear,
   onExecute,
   totalSelected,
+  rooms,
 }: BatchToolbarProps) {
   const [showPriorityDropdown, setShowPriorityDropdown] = useState(false);
   const [showRoomDropdown, setShowRoomDropdown] = useState(false);
 
   if (totalSelected === 0) return null;
+
+  const roomList =
+    rooms && rooms.length > 0
+      ? rooms
+      : initialExamRooms.map((r) => ({
+          id: r.id,
+          name: r.name,
+          modality: r.modality.join(","),
+        }));
 
   return (
     <div
@@ -831,13 +843,21 @@ export function BatchToolbar({
                 role="button"
                 tabIndex={0}
                 onClick={() => {
-                  onChange({ ...batch, priorityValue: p });
+                  onChange({
+                    ...batch,
+                    priorityValue: p,
+                    operation: "priority",
+                  });
                   setShowPriorityDropdown(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onChange({ ...batch, priorityValue: p });
+                    onChange({
+                      ...batch,
+                      priorityValue: p,
+                      operation: "priority",
+                    });
                     setShowPriorityDropdown(false);
                   }
                 }}
@@ -917,19 +937,23 @@ export function BatchToolbar({
               overflow: "hidden",
             }}
           >
-            {initialExamRooms.map((room) => (
+            {roomList.map((room) => (
               <div
                 key={room.id}
                 role="button"
                 tabIndex={0}
                 onClick={() => {
-                  onChange({ ...batch, roomValue: room.id });
+                  onChange({ ...batch, roomValue: room.id, operation: "room" });
                   setShowRoomDropdown(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onChange({ ...batch, roomValue: room.id });
+                    onChange({
+                      ...batch,
+                      roomValue: room.id,
+                      operation: "room",
+                    });
                     setShowRoomDropdown(false);
                   }
                 }}
@@ -960,7 +984,7 @@ export function BatchToolbar({
               >
                 <span>{room.name}</span>
                 <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                  {room.modality.join(",")}
+                  {room.modality}
                 </span>
               </div>
             ))}
