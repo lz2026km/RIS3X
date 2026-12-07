@@ -249,6 +249,12 @@ export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
         labelKey: "nav.examRecords",
         roles: ["医生", "技师", "护士", "管理员", "主任"],
       },
+      {
+        path: "/exam-orders",
+        icon: <FileText size={18} />,
+        labelKey: "nav.examOrders",
+        roles: ["医生", "技师", "护士", "管理员", "主任"],
+      },
     ],
   },
   {

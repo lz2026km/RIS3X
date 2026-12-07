@@ -37,7 +37,6 @@ import {
 } from "lucide-react";
 import {
   initialRadiologyExams,
-  initialPatients,
   initialModalityDevices,
 } from "../data/initialData";
 import { examApi } from "../services/api";
@@ -54,7 +53,7 @@ import { statsApi } from "../services/api/statsApi";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { useExamStore } from "../store/examStore";
 import type { RadiologyExam } from "../types";
-import { Modal, Form, Input, Select, Popconfirm, message } from "antd";
+import { Modal, Select, Popconfirm, message } from "antd";
 import type { TableColumnsType } from "antd";
 // [W6] 检查前核对 (Time-Out) 门禁弹窗
 import TimeoutVerifyModal from "../components/worklist/TimeoutVerifyModal";
@@ -1482,40 +1481,7 @@ export default function ExamPage() {
     },
   ]);
 
-  // [Wave1B P2] 新建检查: examApi.create → 刷新列表
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [creatingExam, setCreatingExam] = useState(false);
-  const [createExamForm] = Form.useForm();
-
-  const handleCreateExam = async () => {
-    const values = await createExamForm.validateFields().catch(() => null);
-    if (!values) return;
-    setCreatingExam(true);
-    try {
-      const res = await examApi.create({
-        patientId: values.patientId,
-        accessionNumber: values.accessionNumber || `EX-${Date.now()}`,
-        modality: values.modality,
-        bodyPart: values.bodyPart,
-        scheduledAt:
-          values.scheduledAt || new Date().toISOString().slice(0, 10),
-      });
-      if (!res.success)
-        throw new Error(res.error?.message ?? t("examPage.createFailed"));
-      message.success(
-        t("w9a.examPage.examCreated", { id: res.data.id ?? res.data.examId }),
-      );
-      setShowCreateModal(false);
-      createExamForm.resetFields();
-      await reloadExams();
-    } catch (e) {
-      message.error((e as Error)?.message ?? t("examPage.createFailed"));
-    } finally {
-      setCreatingExam(false);
-    }
-  };
-
-  // [Wave1B P2] 删除检查: examApi.delete → 刷新列表
+  // [Wave1B P2] 新建检查: 走申请单流程 (创建/选择申请单后排期)
   const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
   const handleDeleteExam = async (exam: RadiologyExam) => {
     setDeletingExamId(exam.id);
@@ -1781,16 +1747,12 @@ export default function ExamPage() {
           gap: "var(--space-2, 8px)",
         }}
       >
-        {/* [Wave1B P2] 新建检查: examApi.create */}
         <ActionButton
           action="create"
           size="compact"
-          onClick={() => {
-            createExamForm.resetFields();
-            setShowCreateModal(true);
-          }}
+          onClick={() => navigate("/exam-orders?create=1")}
         >
-          {t("examPage.newExam2")}
+          {t("examOrder.createTitle")}
         </ActionButton>
         <ActionButton
           action="import"
@@ -5331,71 +5293,6 @@ export default function ExamPage() {
           </div>
         </div>
       )}
-
-      {/* [Wave1B P2] 新建检查 Modal: examApi.create */}
-      <Modal
-        title={t("examPage.newExam2")}
-        open={showCreateModal}
-        onOk={() => void handleCreateExam()}
-        onCancel={() => setShowCreateModal(false)}
-        confirmLoading={creatingExam}
-        okText={t("examPage.create")}
-        cancelText={t("examPage.cancel")}
-        width={420}
-      >
-        <Form
-          form={createExamForm}
-          layout="vertical"
-          size="small"
-          style={{ marginTop: "var(--space-3, 12px)" }}
-          initialValues={{ modality: "CT", bodyPart: t("examPage.chest") }}
-        >
-          <Form.Item
-            name="patientId"
-            label={t("examPage.patient")}
-            rules={[
-              { required: true, message: t("examPage.selectPatientRequired") },
-            ]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder={t("examPage.selectPatient")}
-              options={initialPatients.slice(0, 100).map((p) => ({
-                value: p.id,
-                label: `${p.name} (${p.id})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="modality"
-            label={t("examPage.modality")}
-            rules={[{ required: true }]}
-          >
-            <Select
-              options={MODALITY_LIST.filter((m) => m !== "全部").map((m) => ({
-                value: m,
-                label: m,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="bodyPart"
-            label={t("examPage.bodyPart")}
-            rules={[
-              { required: true, message: t("examPage.bodyPartRequired") },
-            ]}
-          >
-            <Input placeholder={t("examPage.bodyPartPlaceholder")} />
-          </Form.Item>
-          <Form.Item
-            name="accessionNumber"
-            label={t("examPage.accessionOptional")}
-          >
-            <Input placeholder={t("examPage.accessionPlaceholder")} />
-          </Form.Item>
-        </Form>
-      </Modal>
 
       {/* [W6] 检查前核对 (Time-Out) 门禁弹窗 */}
       <TimeoutVerifyModal

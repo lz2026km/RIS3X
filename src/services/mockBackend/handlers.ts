@@ -164,6 +164,7 @@ import { w8ReportHandlers } from "./w8ReportHandlers";
 import { w7MockHandlers } from "./w7MockHandlers";
 // [W5 预约/排班深度] 机房/技师/容量/冲突/等候/提醒/失约/绿色通道/编号 — 最前置注册
 import { w5ApptHandlers } from "./w5ApptHandlers";
+import { examOrderHandlers } from "./examOrderHandlers";
 import { orchestratorHandlers } from "./orchestratorHandlers";
 import { aiDiagnosisHandlers } from "./aiDiagnosisHandlers";
 // [v3.0.6.11-61] 环境式 AI 报告草稿 (生成式草稿 + 医生确认: /ai/report-draft/*)
@@ -9260,6 +9261,7 @@ export const handlers = [
   // [W5 预约/排班深度] 最最最先注册: 机房/技师/容量/冲突/等候/提醒/失约/绿色通道/编号
   // (静态子路径必须先于既有 /appointments/:id 参数路由)
   ...w5ApptHandlers,
+  ...examOrderHandlers,
   // [G005 W7] 最最先注册: 演示数据补齐端点 (/contrast/quality-compliance)
   ...w7MockHandlers,
   // [G005 W8-Dose] 最最先注册: 剂量页面本 wave 新增端点 (/rdsr/staff|breast|device/:id/history|overview)

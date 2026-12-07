@@ -11,6 +11,9 @@ import { SIDEBAR_ITEMS, type Role } from "./sidebarConfig";
 const HomePage = lazy(() => import("../pages/HomePage"));
 const PatientPage = lazy(() => import("../pages/PatientPage"));
 const ExamPage = lazy(() => import("../pages/ExamPage"));
+const ExamOrdersPage = lazy(
+  () => import("../pages/appointments/ExamOrdersPage"),
+);
 // [v3.0.6.11-96 Wave 3A P1] 检查执行详情独立路由 (仅跳转可达, 侧边栏不加菜单)
 const ExamDetailPage = lazy(() => import("../pages/ExamDetailPage"));
 const ReportPage = lazy(() => import("../pages/ReportPage"));
@@ -1127,6 +1130,7 @@ export const routes: RouteObject[] = [
   wrapped("/patients/:id", React.createElement(PatientPage)),
   wrapped("/patients/:id/360", React.createElement(Patient360Page)),
   wrapped("/exams", React.createElement(ExamPage)),
+  wrapped("/exam-orders", React.createElement(ExamOrdersPage)),
   // [v3.0.6.11-96 Wave 3A P1] 检查执行详情独立页 (行"详情"按钮 /exam/:id 跳转可达)
   wrapped("/exam/:id", React.createElement(ExamDetailPage)),
   wrapped("/reports", React.createElement(ReportPage)),
