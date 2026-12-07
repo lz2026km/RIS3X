@@ -790,6 +790,22 @@ export class DicomDimseService implements OnModuleInit {
     return record;
   }
 
+  async maybeRequestStorageCommitment(
+    studyUids: string[],
+  ): Promise<StorageCommitmentRecord | null> {
+    const aeTitle = (
+      this.config.get<string>("STORAGE_COMMITMENT_AE", "") ?? ""
+    ).trim();
+    if (!aeTitle) return null;
+    const uids = Array.from(
+      new Set(
+        (studyUids ?? []).map((uid) => String(uid).trim()).filter(Boolean),
+      ),
+    );
+    if (uids.length === 0) return null;
+    return this.requestStorageCommitment({ studyUids: uids, aeTitle });
+  }
+
   async handleStorageCommitmentEventReport(dto: {
     transactionUid: string;
     success: boolean;
@@ -1636,7 +1652,16 @@ export class DicomDimseService implements OnModuleInit {
       rec.completedInstances = succeeded;
       rec.progress = Math.round((succeeded / instances.length) * 100);
     }
-    if (succeeded === instances.length) return { completed: true };
+    if (succeeded === instances.length) {
+      try {
+        await this.maybeRequestStorageCommitment([rec.studyUid]);
+      } catch (error) {
+        this.logger.warn(
+          `[DicomDimse] auto storage commitment failed: ${(error as Error).message}`,
+        );
+      }
+      return { completed: true };
+    }
     return {
       completed: false,
       error: `C-STORE ${succeeded}/${instances.length} 成功; ${errors.slice(0, 3).join("; ")}`,

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input } from "antd";
+import { useSearchParams } from "react-router-dom";
+import { Input, Select } from "antd";
 import type { TableColumnsType } from "antd";
 import {
   Upload,
@@ -29,9 +30,15 @@ import {
   type DoseAlert,
 } from "../../services/api/rdsrApi";
 import { t as tApp } from "../../i18n/appI18n";
+import { examApi } from "../../services/api/examApi";
+import {
+  worklistApi,
+  type WorklistItemDto,
+} from "../../services/api/worklistApi";
 
 export default function RdsrPage() {
   const { t } = useTranslation("rdsr");
+  const [searchParams] = useSearchParams();
   const [rdsrResult, setRdsrResult] = useState<RdsrResult | null>(null);
   const [dicomText, setDicomText] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
@@ -47,6 +54,73 @@ export default function RdsrPage() {
   const [patientsLoading, setPatientsLoading] = useState(false);
   const [alerts, setAlerts] = useState<DoseAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
+  const [examId, setExamId] = useState<string | undefined>(undefined);
+  const [examOptions, setExamOptions] = useState<
+    { value: string; label: string }[]
+  >([]);
+  const [examLoading, setExamLoading] = useState(false);
+
+  const loadExams = async (search?: string) => {
+    setExamLoading(true);
+    try {
+      const res = await worklistApi.list({
+        search: search?.trim() || undefined,
+        pageSize: 20,
+      });
+      const payload = res.success
+        ? (res.data as unknown as
+            WorklistItemDto[] | { items: WorklistItemDto[] } | undefined)
+        : undefined;
+      const items = payload
+        ? Array.isArray(payload)
+          ? payload
+          : payload.items
+        : [];
+      setExamOptions(
+        items.map((exam) => ({
+          value: exam.id,
+          label: `${exam.patient?.name ?? exam.patientName ?? exam.patientId ?? ""} · ${exam.modality ?? ""} ${exam.bodyPart ?? ""} · ${exam.accessionNumber ?? exam.id}`,
+        })),
+      );
+    } catch {
+      setExamOptions([]);
+    } finally {
+      setExamLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadExams();
+  }, []);
+
+  useEffect(() => {
+    const fromUrl =
+      searchParams.get("examId") ?? searchParams.get("exam") ?? undefined;
+    if (!fromUrl) return;
+    setExamId(fromUrl);
+    let cancelled = false;
+    examApi
+      .getById(fromUrl)
+      .then((res) => {
+        if (cancelled || !res.success || !res.data) return;
+        const exam = res.data;
+        setExamOptions((prev) =>
+          prev.some((option) => option.value === exam.id)
+            ? prev
+            : [
+                {
+                  value: exam.id,
+                  label: `${exam.patientName ?? exam.patientId ?? ""} · ${exam.modality ?? ""} ${exam.bodyPart ?? ""} · ${exam.examId ?? exam.id}`,
+                },
+                ...prev,
+              ],
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   const handleParse = async () => {
     setParseError(null);
@@ -75,7 +149,11 @@ export default function RdsrPage() {
     }
     setLoading(true);
     try {
-      const res = await rdsrApi.parse(parsed);
+      const res = await rdsrApi.parse(
+        parsed,
+        undefined,
+        examId ? { examId } : undefined,
+      );
       if (res.success && res.data) {
         setRdsrResult(res.data);
       } else {
@@ -532,6 +610,48 @@ export default function RdsrPage() {
               <Upload size={14} color="var(--color-primary-500)" />
               {tApp("doseTruth.dicomInput")}
             </div>
+            <div
+              style={{
+                marginBottom: "var(--space-3, 12px)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-1, 4px)",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "var(--text-primary, #1e293b)",
+                }}
+              >
+                {tApp("doseSafety.examSelect")}
+              </div>
+              <Select
+                showSearch
+                allowClear
+                value={examId}
+                loading={examLoading}
+                placeholder={tApp("doseSafety.examSearchPlaceholder")}
+                filterOption={false}
+                onSearch={(value) => void loadExams(value)}
+                onChange={(value) => setExamId(value)}
+                options={examOptions}
+                style={{ width: "100%", maxWidth: 560 }}
+              />
+              <div
+                style={{
+                  fontSize: 12,
+                  color: examId
+                    ? "var(--color-success-600)"
+                    : "var(--color-warning-600)",
+                }}
+              >
+                {examId
+                  ? tApp("doseSafety.examLinked", { examId })
+                  : tApp("doseSafety.examUnlinked")}
+              </div>
+            </div>
             <Input.TextArea
               value={dicomText}
               onChange={(e) => setDicomText(e.target.value)}
@@ -732,6 +852,10 @@ export default function RdsrPage() {
                 >
                   <div>
                     <strong>{t("modality")}:</strong> {rdsrResult.modality}
+                  </div>
+                  <div>
+                    <strong>{tApp("doseSafety.examSelect")}:</strong>{" "}
+                    {rdsrResult.examId ?? "—"}
                   </div>
                   <div>
                     <strong>{t("bodyPart")}:</strong> {rdsrResult.bodyPart}

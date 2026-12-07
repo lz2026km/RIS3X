@@ -11,6 +11,13 @@ import {
   NotificationsGateway,
 } from "../../notifications/notifications.gateway";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
+import {
+  DRL_OVERRIDES_KEY,
+  evaluateDrl,
+  resolveDrlEntry,
+  type DrlEntry,
+  type DrlEvaluation,
+} from "../rdsr/rdsr.service";
 
 export const WORKLIST_STATES = [
   "SCHEDULED",
@@ -771,6 +778,7 @@ export class WorklistService {
   ) {
     const exam = await this.getExam(id);
     const data: any = {};
+    let completionDrl: DrlEvaluation | null = null;
     if (dto.state !== undefined) {
       // [v3.0.6.11-103 Wave 13] 流程质量门禁: PATCH state 走合法流转表, 非法跳转 (如 ARRIVED→COMPLETED 跳过 IN_PROGRESS) 拒绝
       this.assertExamTransition(exam.state, dto.state, id);
@@ -796,7 +804,7 @@ export class WorklistService {
         );
       // [v3.0.6.21-3A] 完成门禁: PATCH state=COMPLETED 与 complete() 共用 (不可绕过)
       if (dto.state === "COMPLETED") {
-        await this.assertCompletionGates(exam, id, {
+        completionDrl = await this.assertCompletionGates(exam, id, {
           noImageReason: dto.noImageReason,
           doseExceptionReason: dto.doseExceptionReason,
         });
@@ -870,6 +878,9 @@ export class WorklistService {
     }
     if (dto.state !== undefined)
       this.notifyWorklistChanged(`state=${dto.state}`, id);
+    if (completionDrl?.exceeded) {
+      return { ...result, drlExceeded: true, drlEvaluation: completionDrl };
+    }
     return result;
   }
 
@@ -1075,7 +1086,7 @@ export class WorklistService {
     const exam = await this.getExam(id);
     if (exam.state !== "IN_PROGRESS")
       throw new BadRequestException(`Exam ${id} is not in IN_PROGRESS state`);
-    await this.assertCompletionGates(exam, id, opts);
+    const drl = await this.assertCompletionGates(exam, id, opts);
     const data: Record<string, unknown> = {
       state: "COMPLETED",
       completedAt: new Date(),
@@ -1100,6 +1111,9 @@ export class WorklistService {
       actorId,
     );
     this.notifyWorklistChanged("complete", id);
+    if (drl?.exceeded) {
+      return { ...result, drlExceeded: true, drlEvaluation: drl };
+    }
     return result;
   }
 
@@ -1108,7 +1122,7 @@ export class WorklistService {
     exam: Record<string, unknown>,
     id: string,
     opts?: { noImageReason?: string; doseExceptionReason?: string },
-  ): Promise<void> {
+  ): Promise<DrlEvaluation | null> {
     const imageCount = await this.countExamImages(
       id,
       exam.studyInstanceUid as string | null | undefined,
@@ -1136,6 +1150,78 @@ export class WorklistService {
     ) {
       throw new BadRequestException(
         `COMPLETION_BLOCKED: Exam ${id} 为增强检查, 需记录剂量 (DLP/CTDIvol) 或填写剂量豁免原因`,
+      );
+    }
+    const drl = await this.evaluateCompletionDrl(exam);
+    if (drl?.exceeded) {
+      await this.recordDrlExceededAudit(id, drl, doseException);
+    }
+    return drl;
+  }
+
+  private async evaluateCompletionDrl(
+    exam: Record<string, unknown>,
+  ): Promise<DrlEvaluation | null> {
+    const ctdivol =
+      typeof exam.doseCtdivol === "number" ? exam.doseCtdivol : null;
+    const dlp = typeof exam.doseDlp === "number" ? exam.doseDlp : null;
+    if (ctdivol === null && dlp === null) return null;
+    const modality = String(exam.modality ?? "")
+      .trim()
+      .toUpperCase();
+    if (!modality) return null;
+    const bodyPart = String(exam.bodyPart ?? "").trim();
+    let ageGroup: "adult" | "child" = "adult";
+    const patient = exam.patient as Record<string, unknown> | null | undefined;
+    const age = this.ageOf(
+      patient?.birthDate as Date | string | null | undefined,
+    );
+    if (age !== null && age < 15) ageGroup = "child";
+    let overrides: Record<string, DrlEntry> | undefined;
+    try {
+      const model = (this.prisma as any).systemConfig;
+      const row = await model?.findUnique?.({
+        where: { key: DRL_OVERRIDES_KEY },
+      });
+      if (row?.value && typeof row.value === "object") {
+        overrides = row.value as Record<string, DrlEntry>;
+      }
+    } catch {}
+    const drl = resolveDrlEntry(modality, bodyPart, ageGroup, overrides, true);
+    if (!drl) return null;
+    return evaluateDrl({
+      modality,
+      bodyPart,
+      ageGroup,
+      ctdivol,
+      dlp,
+      drl,
+    });
+  }
+
+  private async recordDrlExceededAudit(
+    examId: string,
+    drl: DrlEvaluation,
+    exceptionReason?: string,
+  ): Promise<void> {
+    try {
+      const model = (this.prisma as any).auditLog;
+      if (!model?.create) return;
+      await model.create({
+        data: {
+          tenantId: currentTenantId(),
+          action: "DRL_EXCEEDED",
+          resource: "exam",
+          resourceId: examId,
+          detail: {
+            ...drl,
+            exceptionReason: exceptionReason?.trim() || null,
+          },
+        },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] DRL audit write failed: ${(err as Error)?.message}`,
       );
     }
   }

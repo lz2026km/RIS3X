@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -823,41 +824,89 @@ export class DeviceMgmtService {
     return { items, total: items.length };
   }
 
-  /** [W1-B] 注射指令下发: 落 auditLog (resource: injection-command) 供追溯 */
+  /** [W1-B] 注射指令下发: examId 必须为真实检查, 注射记录落 contrast_injections + 审计 */
   async sendInjectionCommand(body: Record<string, unknown>) {
-    try {
-      if (this.prisma?.contrastInjection?.create) {
-        await this.prisma.contrastInjection.create({
-          data: {
-            tenantId: getCurrentTenantId(),
-            examId: (body["examId"] as string | undefined) ?? null,
-            patientId: (body["patientId"] as string | undefined) ?? "UNKNOWN",
-            patientName: (body["patientName"] as string | undefined) ?? "",
-            contrastType:
-              (body["contrastType"] as string | undefined) ?? "未指定对比剂",
-            batchNo: (body["batchNo"] as string | undefined) ?? null,
-            route: (body["route"] as string | undefined) ?? null,
-            totalVolumeMl:
-              (body["totalVolumeMl"] as number | undefined) ?? null,
-            flowRateMls: (body["flowRateMls"] as number | undefined) ?? null,
-            weightKg: (body["weightKg"] as number | undefined) ?? null,
-            egfr: (body["eGFR"] as number | undefined) ?? null,
-            consentSigned: false,
-            injectedBy: (body["operator"] as string | undefined) ?? null,
-          },
-        });
-      }
-    } catch (err) {
-      this.logger.warn(
-        `[DeviceMgmt] contrast injection persistence skipped: ${(err as Error)?.message}`,
-      );
+    const tenantId = getCurrentTenantId();
+    const examId = String(body["examId"] ?? "").trim();
+    if (!examId) {
+      throw new BadRequestException({
+        code: "EXAM_ID_REQUIRED",
+        message: "注射指令必须关联真实检查 (examId)",
+      });
     }
+    const exam = await this.prisma.exam.findFirst({
+      where: { id: examId, tenantId },
+      include: { patient: true },
+    });
+    if (!exam) {
+      throw new BadRequestException({
+        code: "EXAM_NOT_FOUND",
+        message: `检查 ${examId} 不存在`,
+      });
+    }
+    const inputPatientId = String(body["patientId"] ?? "").trim();
+    if (inputPatientId && inputPatientId !== exam.patientId) {
+      throw new BadRequestException({
+        code: "EXAM_PATIENT_MISMATCH",
+        message: `患者 ${inputPatientId} 与检查 ${examId} 所属患者 ${exam.patientId} 不一致`,
+      });
+    }
+    const batchNo = String(body["batchNo"] ?? "").trim();
+    const batchMissingReason = String(body["batchMissingReason"] ?? "").trim();
+    if (!batchNo && !batchMissingReason) {
+      throw new BadRequestException({
+        code: "BATCH_NO_REQUIRED",
+        message: "对比剂批号缺失时必须填写缺失原因",
+      });
+    }
+    const route = String(body["route"] ?? "").trim();
+    if (!["IV", "IA", "PO"].includes(route)) {
+      throw new BadRequestException({
+        code: "ROUTE_REQUIRED",
+        message: "给药途径必填 (IV/IA/PO)",
+      });
+    }
+    const patient = exam.patient;
+    const egfr = typeof patient?.egfr === "number" ? patient.egfr : null;
+    await this.prisma.contrastInjection.create({
+      data: {
+        tenantId,
+        examId,
+        patientId: exam.patientId,
+        patientName: patient?.name ?? "",
+        contrastType:
+          (body["contrastType"] as string | undefined) ?? "未指定对比剂",
+        batchNo: batchNo || null,
+        route,
+        totalVolumeMl: (body["totalVolumeMl"] as number | undefined) ?? null,
+        flowRateMls: (body["flowRateMls"] as number | undefined) ?? null,
+        weightKg: (body["weightKg"] as number | undefined) ?? null,
+        egfr,
+        consentSigned:
+          String(exam.consentStatus ?? "")
+            .trim()
+            .toLowerCase() === "signed",
+        injectedBy: (body["operator"] as string | undefined) ?? null,
+      },
+    });
     return this.prisma.auditLog.create({
       data: {
         action: "SEND",
         resource: "injection-command",
-        detail: body as Prisma.InputJsonValue,
-        tenantId: getCurrentTenantId(),
+        detail: {
+          examId,
+          patientId: exam.patientId,
+          protocolId: body["protocolId"] ?? null,
+          protocolName: body["protocolName"] ?? null,
+          contrastType: body["contrastType"] ?? null,
+          batchNo: batchNo || null,
+          batchMissingReason: batchMissingReason || null,
+          route,
+          totalVolumeMl: body["totalVolumeMl"] ?? null,
+          flowRateMls: body["flowRateMls"] ?? null,
+          operator: body["operator"] ?? null,
+        } as Prisma.InputJsonValue,
+        tenantId,
       },
     });
   }

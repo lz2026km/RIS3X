@@ -42,6 +42,8 @@ import {
   type PreInjectionCheckInput,
   type PreInjectionCheckItem,
   type PreInjectionCheckResult,
+  type PreInjectionOverride,
+  type PreInjectionSource,
 } from "./contrast-safety.types";
 
 interface ObservationDischargeInput {
@@ -169,70 +171,309 @@ export class ContrastSafetyService {
   // 注射前核查 (同意书 / 过敏 / eGFR / 妊娠)
   // ────────────────────────────────────────────────────────────────────────────
 
-  /** POST /contrast/pre-injection-check — 返回 { passed, blockers, checks } */
-  preInjectionCheck(input: PreInjectionCheckInput): PreInjectionCheckResult {
+  private async findExamForContrast(
+    examId?: string,
+  ): Promise<Record<string, any> | null> {
+    if (!examId || !this.prisma?.exam?.findFirst) return null;
+    try {
+      const exam = await this.prisma.exam.findFirst({
+        where: { id: examId, tenantId: currentTenantId() },
+        include: { patient: true },
+      });
+      return (exam as Record<string, any> | null) ?? null;
+    } catch (err) {
+      this.logger.debug(
+        `[ContrastSafety] exam lookup skipped: ${(err as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  private async findPatientForContrast(
+    patientId?: string,
+    exam?: Record<string, any> | null,
+  ): Promise<Record<string, any> | null> {
+    if (exam?.patient) return exam.patient as Record<string, any>;
+    if (!patientId || !this.prisma?.patient?.findFirst) return null;
+    try {
+      const patient = await this.prisma.patient.findFirst({
+        where: { id: patientId, tenantId: currentTenantId() },
+      });
+      return (patient as Record<string, any> | null) ?? null;
+    } catch (err) {
+      this.logger.debug(
+        `[ContrastSafety] patient lookup skipped: ${(err as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  private latestStoredAllergy(patientId?: string): AllergyTestRecord | null {
+    if (!patientId) return null;
+    return (
+      [...this.allergyTests.values()]
+        .filter((test) => test.patientId === patientId)
+        .sort((a, b) => b.testedAt.localeCompare(a.testedAt))[0] ?? null
+    );
+  }
+
+  /** POST /contrast/pre-injection-check — 服务端按 examId 读取同意书/患者数据, 返回 { passed, blockers, checks } */
+  async preInjectionCheck(
+    input: PreInjectionCheckInput,
+  ): Promise<PreInjectionCheckResult> {
     const threshold =
       input.threshold && input.threshold > 0
         ? input.threshold
         : DEFAULT_EGFR_THRESHOLD;
-    const egfr = input.egfr;
-    const egfrValue =
-      typeof egfr === "number" && Number.isFinite(egfr) ? egfr : null;
-    const allergyResult = this.latestAllergyResult(
-      input.patientId,
-      input.allergyResult,
-    );
+    const examId = input.examId?.trim() || undefined;
+    const exam = await this.findExamForContrast(examId);
+    const patientId =
+      (exam?.patientId as string | undefined) ?? input.patientId?.trim();
+    const patient = await this.findPatientForContrast(patientId, exam);
+    const override = input.override?.reason?.trim()
+      ? input.override
+      : undefined;
     const blockers: string[] = [];
     const checks: PreInjectionCheckItem[] = [];
+    const addCheck = (
+      item: PreInjectionCheckItem,
+      blocker?: string,
+      overridable = false,
+    ) => {
+      if (!item.passed && blocker) {
+        if (override && overridable && item.source !== "db") {
+          checks.push({
+            ...item,
+            passed: true,
+            overridden: true,
+            detail: `${item.detail} (授权覆盖: ${override.reason})`,
+          });
+          return;
+        }
+        blockers.push(blocker);
+      }
+      checks.push(item);
+    };
 
-    const consentPassed = input.consentSigned === true;
-    if (!consentPassed) blockers.push("NO_CONSENT");
-    checks.push({
-      key: "consent",
-      passed: consentPassed,
-      detail: consentPassed ? "知情同意书已签署" : "缺少知情同意书",
-    });
+    const consentStatus = exam
+      ? String(exam.consentStatus ?? "")
+          .trim()
+          .toLowerCase()
+      : "";
+    const consentDb =
+      consentStatus === "signed"
+        ? true
+        : consentStatus === "refused" || consentStatus === "declined"
+          ? false
+          : null;
+    const clientConsent = input.consentSigned;
+    const consentSource: PreInjectionSource =
+      consentDb !== null
+        ? "db"
+        : clientConsent !== undefined
+          ? "client"
+          : "missing";
+    addCheck(
+      {
+        key: "consent",
+        passed: consentDb === true,
+        source: consentSource,
+        value: consentDb ?? clientConsent ?? null,
+        detail:
+          consentDb === true
+            ? "知情同意书已签署 (服务端)"
+            : consentDb === false
+              ? "知情同意书未签署/已拒绝 (服务端)"
+              : clientConsent !== undefined
+                ? "仅客户端声明已签署, 服务端无记录, 不予放行"
+                : "缺少知情同意书",
+      },
+      "NO_CONSENT",
+      true,
+    );
 
-    const allergyPassed = allergyResult !== "positive";
-    if (!allergyPassed) blockers.push("ALLERGY_POSITIVE");
-    checks.push({
-      key: "allergy",
-      passed: allergyPassed,
-      detail:
-        allergyResult === "positive"
-          ? "过敏试验阳性, 禁用对比剂"
-          : allergyResult === "unknown"
-            ? "无过敏试验记录, 建议先行试验"
-            : "过敏试验阴性",
-    });
+    const storedAllergy = this.latestStoredAllergy(patientId);
+    const historyText =
+      typeof patient?.allergyHistory === "string"
+        ? patient.allergyHistory.trim()
+        : "";
+    let allergyResult: AllergyResult = "unknown";
+    if (storedAllergy) {
+      allergyResult = storedAllergy.result;
+      addCheck(
+        {
+          key: "allergy",
+          passed: storedAllergy.result !== "positive",
+          source: "db",
+          value: storedAllergy.result,
+          detail:
+            storedAllergy.result === "positive"
+              ? "过敏试验阳性, 禁用对比剂 (服务端记录)"
+              : storedAllergy.result === "negative"
+                ? "过敏试验阴性 (服务端记录)"
+                : "过敏试验结果未知 (服务端记录)",
+        },
+        storedAllergy.result === "positive"
+          ? "ALLERGY_POSITIVE"
+          : "ALLERGY_HISTORY_UNVERIFIED",
+        storedAllergy.result !== "positive",
+      );
+    } else if (patient) {
+      allergyResult = historyText === "" ? "negative" : "unknown";
+      addCheck(
+        {
+          key: "allergy",
+          passed: historyText === "",
+          source: "db",
+          value: historyText || null,
+          detail:
+            historyText === ""
+              ? "无已知过敏史 (服务端患者记录)"
+              : `存在过敏史「${historyText}」, 需核实是否碘对比剂过敏`,
+        },
+        "ALLERGY_HISTORY_UNVERIFIED",
+        true,
+      );
+    } else {
+      const clientAllergy = input.allergyResult;
+      allergyResult = "unknown";
+      addCheck(
+        {
+          key: "allergy",
+          passed: false,
+          source: clientAllergy ? "client" : "missing",
+          value: clientAllergy ?? null,
+          detail:
+            clientAllergy === "positive"
+              ? "客户端自述过敏阳性, 服务端无记录"
+              : clientAllergy
+                ? "仅客户端自述过敏结果, 服务端无记录, 不予放行"
+                : "无过敏史记录, 无法评估",
+        },
+        clientAllergy === "positive"
+          ? "ALLERGY_POSITIVE"
+          : "ALLERGY_HISTORY_UNVERIFIED",
+        clientAllergy !== "positive",
+      );
+    }
 
-    const egfrPassed = egfrValue !== null && egfrValue >= threshold;
-    if (egfrValue === null) blockers.push("EGFR_MISSING");
-    else if (!egfrPassed) blockers.push("EGFR_BELOW_THRESHOLD");
-    checks.push({
-      key: "egfr",
-      passed: egfrPassed,
-      detail:
-        egfrValue === null
-          ? "未提供 eGFR, 无法评估肾功能, 需人工录入"
-          : `eGFR ${egfrValue} mL/min/1.73m² (阈值 ${threshold})`,
-    });
+    const egfrDb =
+      typeof patient?.egfr === "number" && Number.isFinite(patient.egfr)
+        ? (patient.egfr as number)
+        : null;
+    const egfrClient =
+      typeof input.egfr === "number" && Number.isFinite(input.egfr)
+        ? input.egfr
+        : undefined;
+    const egfrValue = egfrDb ?? egfrClient ?? null;
+    const egfrSource: PreInjectionSource =
+      egfrDb !== null ? "db" : egfrClient !== undefined ? "client" : "missing";
+    addCheck(
+      {
+        key: "egfr",
+        passed: egfrDb !== null && egfrDb >= threshold,
+        source: egfrSource,
+        value: egfrValue,
+        detail:
+          egfrDb !== null
+            ? `eGFR ${egfrDb} mL/min/1.73m² (服务端, 阈值 ${threshold})`
+            : egfrClient !== undefined
+              ? `仅客户端录入 eGFR ${egfrClient}, 服务端无记录, 不予放行`
+              : "未提供 eGFR, 无法评估肾功能, 需人工录入",
+      },
+      egfrDb === null ? "EGFR_MISSING" : "EGFR_BELOW_THRESHOLD",
+      true,
+    );
 
-    const pregnancyPassed = input.pregnant !== true;
-    if (!pregnancyPassed) blockers.push("PREGNANCY");
-    checks.push({
-      key: "pregnancy",
-      passed: pregnancyPassed,
-      detail: pregnancyPassed ? "非妊娠状态" : "妊娠期禁用碘对比剂",
-    });
+    const gender = String(patient?.gender ?? "").toUpperCase();
+    const pregnancyStatus = String(patient?.pregnancyStatus ?? "")
+      .trim()
+      .toLowerCase();
+    if (patient && gender === "MALE") {
+      addCheck({
+        key: "pregnancy",
+        passed: true,
+        source: "db",
+        value: "not_applicable",
+        detail: "男性患者, 妊娠状态不适用",
+      });
+    } else if (pregnancyStatus === "pregnant") {
+      addCheck(
+        {
+          key: "pregnancy",
+          passed: false,
+          source: "db",
+          value: pregnancyStatus,
+          detail: "妊娠期禁用碘对比剂 (服务端患者记录)",
+        },
+        "PREGNANCY",
+      );
+    } else if (
+      pregnancyStatus === "none" ||
+      pregnancyStatus === "not_applicable"
+    ) {
+      addCheck({
+        key: "pregnancy",
+        passed: true,
+        source: "db",
+        value: pregnancyStatus,
+        detail: "非妊娠状态 (服务端患者记录)",
+      });
+    } else if (input.pregnant === true) {
+      addCheck(
+        {
+          key: "pregnancy",
+          passed: false,
+          source: patient ? "missing" : "client",
+          value: true,
+          detail: patient
+            ? "服务端妊娠状态未知, 客户端自述妊娠"
+            : "仅客户端自述妊娠, 服务端无记录",
+        },
+        "PREGNANCY",
+      );
+    } else {
+      addCheck(
+        {
+          key: "pregnancy",
+          passed: false,
+          source: patient
+            ? "missing"
+            : input.pregnant !== undefined
+              ? "client"
+              : "missing",
+          value:
+            pregnancyStatus ||
+            (input.pregnant === undefined ? null : input.pregnant),
+          detail: "妊娠状态未知, 需核实或授权覆盖",
+        },
+        "PREGNANCY_UNKNOWN",
+        true,
+      );
+    }
+
+    if (checks.some((check) => check.overridden)) {
+      await this.recordAudit(
+        "pre-injection-override",
+        examId ?? patientId ?? "unknown",
+        {
+          examId: examId ?? null,
+          patientId: patientId ?? null,
+          override,
+          items: checks.filter((check) => check.overridden),
+        },
+      );
+    }
 
     return {
       passed: blockers.length === 0,
-      blockers,
+      blockers: Array.from(new Set(blockers)),
       checks,
       threshold,
       allergyResult,
       evaluatedAt: new Date().toISOString(),
+      examId: examId ?? null,
+      override,
     };
   }
 
@@ -240,10 +481,63 @@ export class ContrastSafetyService {
   // 增强注射 (前置核查门禁)
   // ────────────────────────────────────────────────────────────────────────────
 
-  /** POST /contrast/injection — 前置核查通过才下发注射指令, 未通过 400 PRE_INJECTION_CHECK_FAILED */
+  /** POST /contrast/injection — 服务端核查通过才下发注射指令, 未通过 400 PRE_INJECTION_CHECK_FAILED */
   async runInjection(input: Record<string, unknown>) {
-    const patientId = String(input["patientId"] ?? "");
-    const check = this.preInjectionCheck({
+    const examId = String(input["examId"] ?? "").trim();
+    if (!examId) {
+      throw new BadRequestException({
+        ok: false,
+        code: "EXAM_ID_REQUIRED",
+        message: "增强注射必须关联真实检查 (examId), 禁止伪造检查号",
+      });
+    }
+    const inputPatientId = String(input["patientId"] ?? "").trim();
+    const exam = await this.findExamForContrast(examId);
+    if (this.prisma?.exam?.findFirst && !exam) {
+      throw new BadRequestException({
+        ok: false,
+        code: "EXAM_NOT_FOUND",
+        message: `检查 ${examId} 不存在`,
+      });
+    }
+    const patientId = (exam?.patientId as string | undefined) ?? inputPatientId;
+    if (!patientId) {
+      throw new BadRequestException({
+        ok: false,
+        code: "PATIENT_ID_REQUIRED",
+        message: "缺少患者标识",
+      });
+    }
+    if (exam && inputPatientId && inputPatientId !== exam.patientId) {
+      throw new BadRequestException({
+        ok: false,
+        code: "EXAM_PATIENT_MISMATCH",
+        message: `患者 ${inputPatientId} 与检查 ${examId} 所属患者 ${String(exam.patientId)} 不一致`,
+      });
+    }
+    const batchNo = String(input["batchNo"] ?? "").trim();
+    const batchMissingReason = String(input["batchMissingReason"] ?? "").trim();
+    if (!batchNo && !batchMissingReason) {
+      throw new BadRequestException({
+        ok: false,
+        code: "BATCH_NO_REQUIRED",
+        message: "对比剂批号缺失时必须填写缺失原因",
+      });
+    }
+    const route = String(input["route"] ?? "").trim();
+    if (!["IV", "IA", "PO"].includes(route)) {
+      throw new BadRequestException({
+        ok: false,
+        code: "ROUTE_REQUIRED",
+        message: "给药途径必填 (IV/IA/PO)",
+      });
+    }
+    const override =
+      input["override"] && typeof input["override"] === "object"
+        ? (input["override"] as PreInjectionOverride)
+        : undefined;
+    const check = await this.preInjectionCheck({
+      examId,
       patientId,
       contrastType: input["contrastType"] as string | undefined,
       consentSigned: input["consentSigned"] as boolean | undefined,
@@ -253,6 +547,7 @@ export class ContrastSafetyService {
         (input["eGFR"] as number | undefined),
       pregnant: input["pregnant"] as boolean | undefined,
       threshold: input["threshold"] as number | undefined,
+      override,
     });
     if (!check.passed) {
       throw new BadRequestException({
@@ -266,18 +561,25 @@ export class ContrastSafetyService {
 
     this.injectionSeq += 1;
     let persistedId: string | null = null;
-    try {
-      if (this.prisma?.contrastInjection?.create) {
+    if (this.prisma?.contrastInjection?.create) {
+      try {
+        const egfrCheck = check.checks.find((item) => item.key === "egfr");
+        const consentCheck = check.checks.find(
+          (item) => item.key === "consent",
+        );
         const row = await this.prisma.contrastInjection.create({
           data: {
             tenantId: currentTenantId(),
-            examId: (input["examId"] as string | undefined) ?? null,
+            examId,
             patientId,
-            patientName: (input["patientName"] as string | undefined) ?? "",
+            patientName:
+              (exam?.patient?.name as string | undefined) ??
+              (input["patientName"] as string | undefined) ??
+              "",
             contrastType:
               (input["contrastType"] as string | undefined) ?? "未指定对比剂",
-            batchNo: (input["batchNo"] as string | undefined) ?? null,
-            route: (input["route"] as string | undefined) ?? null,
+            batchNo: batchNo || null,
+            route,
             totalVolumeMl:
               (input["totalVolumeMl"] as number | undefined) ?? null,
             flowRateMls: (input["flowRateMls"] as number | undefined) ?? null,
@@ -285,21 +587,38 @@ export class ContrastSafetyService {
               (input["concentration"] as string | undefined) ?? null,
             weightKg: (input["weightKg"] as number | undefined) ?? null,
             egfr:
-              (input["egfr"] as number | undefined) ??
-              (input["eGFR"] as number | undefined) ??
-              null,
-            consentSigned: input["consentSigned"] === true,
+              egfrCheck?.source === "db" && typeof egfrCheck.value === "number"
+                ? egfrCheck.value
+                : null,
+            consentSigned:
+              consentCheck?.source === "db" && consentCheck.passed === true,
             injectedBy: (input["operator"] as string | undefined) ?? null,
           },
         });
         persistedId = row.id;
+      } catch (err) {
+        throw new BadRequestException({
+          ok: false,
+          code: "INJECTION_PERSIST_FAILED",
+          message: `注射记录写入失败, 已阻止下发: ${(err as Error).message}`,
+        });
       }
-    } catch (err) {
-      this.logger.debug(
-        `[ContrastSafety] injection persistence skipped: ${(err as Error).message}`,
-      );
     }
-    const detail = { ...input, preCheck: check, injectionId: persistedId };
+    const detail = {
+      examId,
+      patientId,
+      protocolId: input["protocolId"] ?? null,
+      protocolName: input["protocolName"] ?? null,
+      contrastType: input["contrastType"] ?? null,
+      batchNo: batchNo || null,
+      batchMissingReason: batchMissingReason || null,
+      route,
+      totalVolumeMl: input["totalVolumeMl"] ?? null,
+      flowRateMls: input["flowRateMls"] ?? null,
+      operator: input["operator"] ?? null,
+      preCheck: check,
+      injectionId: persistedId,
+    };
     const audit = await this.recordAudit(
       "injection-command",
       persistedId ?? `inj-${this.injectionSeq}`,
@@ -312,7 +631,8 @@ export class ContrastSafetyService {
       passed: true,
       blockers: [] as string[],
       preCheck: check,
-      detail: input,
+      examId,
+      detail,
     };
   }
 

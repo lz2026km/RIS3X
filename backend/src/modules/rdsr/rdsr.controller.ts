@@ -10,6 +10,7 @@ const ParseSchema = z.object({
   modality: z.string().min(1).optional(),
   patientId: z.string().optional(),
   patientName: z.string().optional(),
+  examId: z.string().min(1).optional(),
   examDate: z.string().optional(),
   age: z.number().nonnegative().optional(),
   ageGroup: z.enum(["adult", "child"]).optional(),
@@ -69,6 +70,7 @@ export class RdsrController {
       modality?: string;
       patientId?: string;
       patientName?: string;
+      examId?: string;
       examDate?: string;
       age?: number;
       ageGroup?: "adult" | "child";

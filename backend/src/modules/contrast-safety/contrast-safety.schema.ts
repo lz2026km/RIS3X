@@ -18,41 +18,65 @@ export const RecordAllergyTestSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const PreInjectionCheckSchema = z.object({
-  patientId: z.string().min(1),
-  contrastType: z.string().optional(),
-  consentSigned: z.boolean().optional(),
-  allergyResult: AllergyResultSchema.optional(),
-  egfr: z.number().optional(),
-  eGFR: z.number().optional(),
-  pregnant: z.boolean().optional(),
-  threshold: z.number().positive().optional(),
-});
+export const PreInjectionCheckSchema = z
+  .object({
+    examId: z.string().min(1).optional(),
+    patientId: z.string().min(1).optional(),
+    contrastType: z.string().optional(),
+    consentSigned: z.boolean().optional(),
+    allergyResult: AllergyResultSchema.optional(),
+    egfr: z.number().optional(),
+    eGFR: z.number().optional(),
+    pregnant: z.boolean().optional(),
+    threshold: z.number().positive().optional(),
+    override: z
+      .object({
+        reason: z.string().min(1),
+        authorizedBy: z.string().optional(),
+      })
+      .optional(),
+  })
+  .refine((value) => Boolean(value.examId || value.patientId), {
+    message: "examId or patientId is required",
+  });
 
-export const ContrastInjectionSchema = z.object({
-  examId: z.string().min(1).optional(),
-  patientId: z.string().min(1),
-  patientName: z.string().optional(),
-  protocolId: z.string().min(1).optional(),
-  protocolName: z.string().optional(),
-  contrastType: z.string().optional(),
-  batchNo: z.string().max(64).optional(),
-  route: z.enum(["IV", "IA", "PO"]).optional(),
-  totalVolumeMl: z.number().positive().optional(),
-  flowRateMls: z.number().positive().optional(),
-  operator: z.string().optional(),
-  weightKg: z.number().positive().optional(),
-  weightSource: z.enum(["patient", "manual"]).optional(),
-  egfr: z.number().optional(),
-  eGFR: z.number().optional(),
-  egfrSource: z.enum(["patient", "manual"]).optional(),
-  implantHistory: z.string().max(500).optional(),
-  adjustedVolumeMl: z.number().positive().optional(),
-  consentSigned: z.boolean().optional(),
-  allergyResult: AllergyResultSchema.optional(),
-  pregnant: z.boolean().optional(),
-  threshold: z.number().positive().optional(),
-});
+export const ContrastInjectionSchema = z
+  .object({
+    examId: z.string().min(1),
+    patientId: z.string().min(1).optional(),
+    patientName: z.string().optional(),
+    protocolId: z.string().min(1).optional(),
+    protocolName: z.string().optional(),
+    contrastType: z.string().optional(),
+    batchNo: z.string().max(64).optional(),
+    batchMissingReason: z.string().min(1).max(500).optional(),
+    route: z.enum(["IV", "IA", "PO"]),
+    totalVolumeMl: z.number().positive().optional(),
+    flowRateMls: z.number().positive().optional(),
+    operator: z.string().optional(),
+    weightKg: z.number().positive().optional(),
+    weightSource: z.enum(["patient", "manual"]).optional(),
+    egfr: z.number().optional(),
+    eGFR: z.number().optional(),
+    egfrSource: z.enum(["patient", "manual"]).optional(),
+    implantHistory: z.string().max(500).optional(),
+    adjustedVolumeMl: z.number().positive().optional(),
+    consentSigned: z.boolean().optional(),
+    allergyResult: AllergyResultSchema.optional(),
+    pregnant: z.boolean().optional(),
+    threshold: z.number().positive().optional(),
+    override: z
+      .object({
+        reason: z.string().min(1),
+        authorizedBy: z.string().optional(),
+      })
+      .optional(),
+  })
+  .refine(
+    (value) =>
+      Boolean(value.batchNo?.trim() || value.batchMissingReason?.trim()),
+    { message: "batchNo or batchMissingReason is required", path: ["batchNo"] },
+  );
 
 export const ObservationStartSchema = z.object({
   patientId: z.string().min(1),

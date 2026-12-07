@@ -43,7 +43,8 @@ export interface ContrastAllergyTestList {
 }
 
 export interface PreInjectionCheckDto {
-  patientId: string;
+  examId?: string;
+  patientId?: string;
   contrastType?: string;
   consentSigned?: boolean;
   allergyResult?: ContrastAllergyResult;
@@ -51,12 +52,18 @@ export interface PreInjectionCheckDto {
   eGFR?: number;
   pregnant?: boolean;
   threshold?: number;
+  override?: { reason: string; authorizedBy?: string };
 }
+
+export type PreInjectionSource = "db" | "client" | "missing";
 
 export interface PreInjectionCheckItem {
   key: "consent" | "allergy" | "egfr" | "pregnancy" | "weight" | "implant";
   passed: boolean;
   detail: string;
+  source?: PreInjectionSource;
+  value?: string | number | boolean | null;
+  overridden?: boolean;
 }
 
 export interface PreInjectionCheckResult {
@@ -66,17 +73,20 @@ export interface PreInjectionCheckResult {
   threshold: number;
   allergyResult: ContrastAllergyResult;
   evaluatedAt: string;
+  examId?: string | null;
+  override?: { reason: string; authorizedBy?: string };
 }
 
 export interface ContrastInjectionDto {
-  examId?: string;
-  patientId: string;
+  examId: string;
+  patientId?: string;
   patientName?: string;
   protocolId?: string;
   protocolName?: string;
   contrastType?: string;
   batchNo?: string;
-  route?: "IV" | "IA" | "PO";
+  batchMissingReason?: string;
+  route: "IV" | "IA" | "PO";
   totalVolumeMl?: number;
   flowRateMls?: number;
   operator?: string;
@@ -91,6 +101,7 @@ export interface ContrastInjectionDto {
   allergyResult?: ContrastAllergyResult;
   pregnant?: boolean;
   threshold?: number;
+  override?: { reason: string; authorizedBy?: string };
 }
 
 export interface ContrastInjectionResult {
@@ -100,6 +111,7 @@ export interface ContrastInjectionResult {
   passed: boolean;
   blockers: string[];
   preCheck: PreInjectionCheckResult;
+  examId?: string;
 }
 
 export interface ObservationRecordEntry {

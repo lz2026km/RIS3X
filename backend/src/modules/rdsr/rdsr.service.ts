@@ -16,6 +16,7 @@ export interface RdsrParseRequest {
   modality?: string;
   patientId?: string;
   patientName?: string;
+  examId?: string;
   examDate?: string;
   age?: number;
   ageGroup?: "adult" | "child";
@@ -23,6 +24,7 @@ export interface RdsrParseRequest {
 
 export interface RdsrResult {
   id: string;
+  examId?: string | null;
   studyInstanceUid: string;
   modality: string;
   bodyPart: string;
@@ -586,7 +588,7 @@ const CHILD_DRL_DATA: DrlEntry[] = [
 
 const ANNUAL_DLP_LIMIT = 5000;
 
-const DRL_OVERRIDES_KEY = "rdsr.drl.overrides";
+export const DRL_OVERRIDES_KEY = "rdsr.drl.overrides";
 
 function toNumber(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -672,6 +674,131 @@ function metricOf(modality: string): DoseMetric {
   if (m === "MG") return "AGD";
   if (m === "DR" || m === "RF" || m === "DSA") return "DAP";
   return "CTDIvol";
+}
+
+export interface DrlEvaluation {
+  exceeded: boolean;
+  level: "normal" | "warning" | "critical";
+  metric: DoseMetric;
+  value: number;
+  limit: number;
+  dlpValue?: number;
+  dlpLimit?: number;
+  drlSource?: string;
+  modality: string;
+  bodyPart: string;
+  ageGroup: "adult" | "child";
+}
+
+export function resolveDrlEntry(
+  modality: string,
+  bodyPart: string,
+  ageGroup: "adult" | "child" = "adult",
+  overrides?: Map<string, DrlEntry> | Record<string, DrlEntry>,
+  fuzzy = false,
+): DrlEntry | undefined {
+  const upperModality = modality.toUpperCase();
+  const overrideMap =
+    overrides instanceof Map
+      ? overrides
+      : overrides
+        ? new Map(Object.entries(overrides))
+        : undefined;
+  const key =
+    ageGroup === "child"
+      ? `${upperModality}:${bodyPart}:child`
+      : `${upperModality}:${bodyPart}`;
+  const override = overrideMap?.get(key);
+  if (override) return override;
+  const base = ageGroup === "child" ? CHILD_DRL_DATA : DRL_DATA;
+  const exact = base.find(
+    (d) => d.modality === upperModality && d.bodyPart === bodyPart,
+  );
+  if (exact || !fuzzy) return exact;
+  const normalized = bodyPart.replace(/\s+/g, "").toUpperCase();
+  if (!normalized) return undefined;
+  return base
+    .filter((d) => d.modality === upperModality)
+    .filter((d) => {
+      const part = d.bodyPart.replace(/\s+/g, "").toUpperCase();
+      return normalized.includes(part) || part.includes(normalized);
+    })
+    .sort((a, b) => b.bodyPart.length - a.bodyPart.length)[0];
+}
+
+export function evaluateDrl(input: {
+  modality: string;
+  bodyPart: string;
+  ageGroup?: "adult" | "child";
+  ctdivol?: number | null;
+  dlp?: number | null;
+  agd?: number | null;
+  dap?: number | null;
+  drl?: DrlEntry;
+}): DrlEvaluation | null {
+  const ageGroup = input.ageGroup ?? "adult";
+  const drl =
+    input.drl ?? resolveDrlEntry(input.modality, input.bodyPart, ageGroup);
+  if (!drl) return null;
+  const modality = input.modality.toUpperCase();
+  const metric = metricOf(modality);
+  const base = {
+    metric,
+    modality,
+    bodyPart: input.bodyPart,
+    ageGroup,
+    drlSource: drl.source,
+  };
+  if (metric === "CTDIvol") {
+    const value = input.ctdivol ?? 0;
+    const dlpValue = input.dlp ?? 0;
+    const ctOver = drl.ctdivolDrl > 0 && value > drl.ctdivolDrl;
+    const dlpOver = drl.dlpDrl > 0 && dlpValue > drl.dlpDrl;
+    if (!ctOver && !dlpOver) {
+      return {
+        ...base,
+        exceeded: false,
+        level: "normal",
+        value,
+        limit: drl.ctdivolDrl,
+        dlpValue,
+        dlpLimit: drl.dlpDrl,
+      };
+    }
+    const critical =
+      (drl.ctdivolDrl > 0 && value > drl.ctdivolDrl * 1.5) ||
+      (drl.dlpDrl > 0 && dlpValue > drl.dlpDrl * 1.5);
+    return {
+      ...base,
+      exceeded: true,
+      level: critical ? "critical" : "warning",
+      value,
+      limit: drl.ctdivolDrl,
+      dlpValue,
+      dlpLimit: drl.dlpDrl,
+    };
+  }
+  const limit = metric === "AGD" ? (drl.agdDrl ?? 0) : (drl.dapDrl ?? 0);
+  const value =
+    metric === "AGD"
+      ? (input.agd ?? input.ctdivol ?? 0)
+      : (input.dap ?? input.dlp ?? 0);
+  if (limit <= 0 || value <= limit) {
+    return {
+      ...base,
+      exceeded: false,
+      level: "normal",
+      value,
+      limit,
+    };
+  }
+  return {
+    ...base,
+    exceeded: true,
+    level: value > limit * 1.5 ? "critical" : "warning",
+    value,
+    limit,
+  };
 }
 
 function addDays(d: Date, days: number): Date {
@@ -835,19 +962,7 @@ export class RdsrService {
     ageGroup: "adult" | "child" = "adult",
   ): Promise<DrlEntry | undefined> {
     await this.ensureDrlOverrides();
-    const key =
-      ageGroup === "child"
-        ? `${modality}:${bodyPart}:child`
-        : `${modality}:${bodyPart}`;
-    const override = this.drlOverrideMap.get(key);
-    if (override) return override;
-    if (ageGroup === "child")
-      return CHILD_DRL_DATA.find(
-        (d) => d.modality === modality && d.bodyPart === bodyPart,
-      );
-    return DRL_DATA.find(
-      (d) => d.modality === modality && d.bodyPart === bodyPart,
-    );
+    return resolveDrlEntry(modality, bodyPart, ageGroup, this.drlOverrideMap);
   }
 
   private metricValue(record: StoredDoseRecord, metric: DoseMetric): number {
@@ -871,23 +986,17 @@ export class RdsrService {
       record.ageGroup,
     );
     if (!drl) return "normal";
-    const metric = metricOf(record.modality);
-    if (metric === "CTDIvol") {
-      const checks: Array<[number, number]> = [];
-      if (drl.ctdivolDrl > 0) checks.push([record.ctdiVol, drl.ctdivolDrl]);
-      if (drl.dlpDrl > 0) checks.push([record.dlp, drl.dlpDrl]);
-      if (checks.length === 0) return "normal";
-      if (checks.some(([value, limit]) => value > limit * 1.5))
-        return "critical";
-      if (checks.some(([value, limit]) => value > limit)) return "warning";
-      return "normal";
-    }
-    const limit = this.metricLimit(drl, metric);
-    if (limit <= 0) return "normal";
-    const value = this.metricValue(record, metric);
-    if (value > limit * 1.5) return "critical";
-    if (value > limit) return "warning";
-    return "normal";
+    const evaluation = evaluateDrl({
+      modality: record.modality,
+      bodyPart: record.bodyPart,
+      ageGroup: record.ageGroup,
+      ctdivol: record.ctdiVol,
+      dlp: record.dlp,
+      agd: record.agd,
+      dap: record.dap,
+      drl,
+    });
+    return evaluation?.level ?? "normal";
   }
 
   private async saveRecord(record: StoredDoseRecord): Promise<void> {
@@ -919,6 +1028,7 @@ export class RdsrService {
               detail: {
                 source: record.source,
                 ageGroup: record.ageGroup,
+                examId: record.examId ?? null,
                 warnings: record.warnings,
               },
             },
@@ -1001,6 +1111,7 @@ export class RdsrService {
     const metric = metricOf(record.modality);
     return {
       id: record.id,
+      examId: record.examId ?? null,
       studyInstanceUid: record.studyUid,
       modality: record.modality,
       bodyPart: record.bodyPart,
@@ -1068,6 +1179,39 @@ export class RdsrService {
         code: "RDSR_INVALID_INPUT",
         message: "未提供 DICOM JSON, 拒绝生成剂量记录",
       });
+    }
+    const examId = req.examId?.trim() || undefined;
+    type LinkedExam = {
+      id: string;
+      patientId: string;
+      patient?: { name?: string | null } | null;
+    };
+    let linkedExam: LinkedExam | null = null;
+    if (examId) {
+      if (!this.prisma?.exam?.findFirst) {
+        throw new BadRequestException({
+          code: "RDSR_EXAM_LINK_UNAVAILABLE",
+          message: "检查关联不可用 (数据库未就绪)",
+        });
+      }
+      const loaded = (await this.prisma.exam.findFirst({
+        where: { id: examId, tenantId: currentTenantId() },
+        select: {
+          id: true,
+          patientId: true,
+          patient: { select: { name: true } },
+        },
+      })) as LinkedExam | null;
+      if (!loaded) {
+        throw new NotFoundException(`检查 ${examId} 不存在`);
+      }
+      if (req.patientId && req.patientId !== loaded.patientId) {
+        throw new BadRequestException({
+          code: "RDSR_PATIENT_EXAM_MISMATCH",
+          message: `患者 ${req.patientId} 与检查 ${examId} 所属患者 ${loaded.patientId} 不一致`,
+        });
+      }
+      linkedExam = loaded;
     }
     const rawModality =
       req.modality ??
@@ -1172,13 +1316,16 @@ export class RdsrService {
 
     const record: StoredDoseRecord = {
       id: uuid(),
+      examId: examId ?? null,
       patientId:
+        linkedExam?.patientId ??
         req.patientId ??
         (typeof json["PatientID"] === "string"
           ? (json["PatientID"] as string)
           : undefined),
       patientName:
         req.patientName ??
+        linkedExam?.patient?.name ??
         (dicomPatientName !== "" ? dicomPatientName : undefined),
       studyUid,
       modality,
@@ -1198,6 +1345,19 @@ export class RdsrService {
 
     const level = await this.levelFor(record);
     await this.saveRecord(record);
+    if (linkedExam && metric === "CTDIvol") {
+      const doseUpdate: Record<string, number> = {};
+      if (ctdiVol !== undefined) doseUpdate.doseCtdivol = ctdiVol;
+      if (dlp !== undefined) doseUpdate.doseDlp = dlp;
+      if (Object.keys(doseUpdate).length > 0) {
+        try {
+          await this.prisma!.exam.updateMany({
+            where: { id: linkedExam.id, tenantId: currentTenantId() },
+            data: doseUpdate,
+          });
+        } catch {}
+      }
+    }
     if (level !== "normal") await this.notifyDoseAlert(record, level);
     return this.toResult(record, level);
   }

@@ -26,6 +26,17 @@ describe("DeviceMgmtController (W1-B: dose-tracking + contrast injection)", () =
           useValue: {
             auditLog: { create: auditLogCreate, findMany: auditLogFindMany },
             adverseEvent: { create: adverseEventCreate },
+            exam: {
+              findFirst: jest.fn().mockResolvedValue({
+                id: "E1",
+                patientId: "P001",
+                consentStatus: "signed",
+                patient: { name: "张三", egfr: 80 },
+              }),
+            },
+            contrastInjection: {
+              create: jest.fn().mockResolvedValue({ id: "ci-1" }),
+            },
           },
         },
       ],
@@ -79,9 +90,13 @@ describe("DeviceMgmtController (W1-B: dose-tracking + contrast injection)", () =
       resource: "injection-command",
     });
     const body = {
+      examId: "E1",
+      patientId: "P001",
       protocolId: "ip-001",
       protocolName: "胸部CT增强标准方案",
       contrastType: "碘海醇",
+      batchNo: "B-001",
+      route: "IV",
       totalVolumeMl: 80,
       flowRateMls: 3.5,
     };
@@ -91,7 +106,7 @@ describe("DeviceMgmtController (W1-B: dose-tracking + contrast injection)", () =
         data: expect.objectContaining({
           action: "SEND",
           resource: "injection-command",
-          detail: body,
+          detail: expect.objectContaining(body),
         }),
       }),
     );

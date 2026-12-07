@@ -16,14 +16,39 @@ describe("ContrastSafetyService (Wave 3B 对比剂安全闭环)", () => {
     svc = new ContrastSafetyService(undefined);
   });
 
-  describe("注射前核查阻断规则", () => {
-    it("全部满足 → passed=true, blockers 空", () => {
-      const r = svc.preInjectionCheck({
-        patientId: "P1",
-        consentSigned: true,
-        egfr: 60,
-        pregnant: false,
-      });
+  const patientRow = (overrides: Record<string, unknown> = {}) => ({
+    id: "P1",
+    name: "张三",
+    gender: "MALE",
+    allergyHistory: null,
+    pregnancyStatus: "none",
+    egfr: 90,
+    ...overrides,
+  });
+  const examRow = (patient: any, overrides: Record<string, unknown> = {}) => ({
+    id: "E1",
+    patientId: patient.id,
+    consentStatus: "signed",
+    patient,
+    ...overrides,
+  });
+  const fakeCheckPrisma = (exam: any, patient: any) =>
+    ({
+      exam: { findFirst: jest.fn().mockResolvedValue(exam) },
+      patient: { findFirst: jest.fn().mockResolvedValue(patient) },
+      auditLog: { create: jest.fn().mockResolvedValue({ id: "audit-1" }) },
+      contrastInjection: {
+        create: jest.fn().mockResolvedValue({ id: "inj-1" }),
+      },
+    }) as any;
+
+  describe("注射前核查阻断规则 (服务端权威)", () => {
+    it("同意书/患者数据齐全 → passed=true, 各项来源 db", async () => {
+      const patient = patientRow();
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient), patient),
+      );
+      const r = await service.preInjectionCheck({ examId: "E1" });
       expect(r.passed).toBe(true);
       expect(r.blockers).toEqual([]);
       expect(r.checks.map((c) => c.key)).toEqual([
@@ -32,54 +57,61 @@ describe("ContrastSafetyService (Wave 3B 对比剂安全闭环)", () => {
         "egfr",
         "pregnancy",
       ]);
+      expect(r.checks.every((c) => c.source === "db")).toBe(true);
     });
 
-    it("无同意书 → NO_CONSENT", () => {
-      const r = svc.preInjectionCheck({ patientId: "P1", egfr: 60 });
+    it("服务端无同意书 → NO_CONSENT", async () => {
+      const patient = patientRow();
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient, { consentStatus: null }), patient),
+      );
+      const r = await service.preInjectionCheck({ examId: "E1" });
       expect(r.passed).toBe(false);
       expect(r.blockers).toContain("NO_CONSENT");
     });
 
-    it("eGFR 低于阈值 (默认 30) → EGFR_BELOW_THRESHOLD; 可覆盖阈值", () => {
-      const r1 = svc.preInjectionCheck({
-        patientId: "P1",
-        consentSigned: true,
-        egfr: 29.9,
-      });
+    it("eGFR 低于阈值 (默认 30) → EGFR_BELOW_THRESHOLD; 可覆盖阈值", async () => {
+      const low = patientRow({ egfr: 29.9 });
+      const s1 = new ContrastSafetyService(fakeCheckPrisma(examRow(low), low));
+      const r1 = await s1.preInjectionCheck({ examId: "E1" });
       expect(r1.blockers).toContain("EGFR_BELOW_THRESHOLD");
-      const r2 = svc.preInjectionCheck({
-        patientId: "P1",
-        consentSigned: true,
-        egfr: 45,
-        threshold: 50,
-      });
+      const mid = patientRow({ egfr: 45 });
+      const s2 = new ContrastSafetyService(fakeCheckPrisma(examRow(mid), mid));
+      const r2 = await s2.preInjectionCheck({ examId: "E1", threshold: 50 });
       expect(r2.blockers).toContain("EGFR_BELOW_THRESHOLD");
       expect(r2.threshold).toBe(50);
     });
 
-    it("妊娠 → PREGNANCY", () => {
-      const r = svc.preInjectionCheck({
-        patientId: "P1",
-        consentSigned: true,
+    it("服务端妊娠状态 → PREGNANCY", async () => {
+      const patient = patientRow({
+        gender: "FEMALE",
+        pregnancyStatus: "pregnant",
         egfr: 90,
-        pregnant: true,
       });
-      expect(r.blockers).toEqual(["PREGNANCY"]);
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient), patient),
+      );
+      const r = await service.preInjectionCheck({ examId: "E1" });
+      expect(r.blockers).toContain("PREGNANCY");
     });
 
-    it("多项命中 → blockers 含 4 项", () => {
-      svc.recordAllergyTest({
+    it("多项命中 → blockers 含同意书/过敏/肾功能/妊娠", async () => {
+      const patient = patientRow({
+        id: "P2",
+        gender: "FEMALE",
+        pregnancyStatus: "pregnant",
+        egfr: 10,
+      });
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient, { consentStatus: null }), patient),
+      );
+      await service.recordAllergyTest({
         patientId: "P2",
         contrastType: "碘海醇",
         result: "positive",
         testedBy: "张技师",
       });
-      const r = svc.preInjectionCheck({
-        patientId: "P2",
-        consentSigned: false,
-        egfr: 10,
-        pregnant: true,
-      });
+      const r = await service.preInjectionCheck({ examId: "E1" });
       expect(r.passed).toBe(false);
       expect(r.blockers).toEqual(
         expect.arrayContaining([
@@ -89,6 +121,54 @@ describe("ContrastSafetyService (Wave 3B 对比剂安全闭环)", () => {
           "PREGNANCY",
         ]),
       );
+    });
+
+    it("客户端字段只作展示: 无服务端数据仍阻断, 来源标 client/missing", async () => {
+      const r = await svc.preInjectionCheck({
+        patientId: "P1",
+        consentSigned: true,
+        egfr: 90,
+        pregnant: false,
+        allergyResult: "negative",
+      });
+      expect(r.passed).toBe(false);
+      expect(r.blockers).toEqual(
+        expect.arrayContaining([
+          "NO_CONSENT",
+          "ALLERGY_HISTORY_UNVERIFIED",
+          "EGFR_MISSING",
+          "PREGNANCY_UNKNOWN",
+        ]),
+      );
+      const consent = r.checks.find((c) => c.key === "consent");
+      expect(consent?.source).toBe("client");
+      expect(consent?.passed).toBe(false);
+    });
+
+    it("授权覆盖仅对缺失/客户端项生效并记录原因", async () => {
+      const r = await svc.preInjectionCheck({
+        patientId: "P1",
+        override: { reason: "急诊抢救, 主任授权", authorizedBy: "D1" },
+      });
+      expect(r.passed).toBe(true);
+      expect(r.override?.reason).toBe("急诊抢救, 主任授权");
+      expect(r.checks.every((c) => c.overridden === true)).toBe(true);
+    });
+
+    it("授权覆盖不能放行服务端明确的妊娠/过敏阳性", async () => {
+      const patient = patientRow({
+        gender: "FEMALE",
+        pregnancyStatus: "pregnant",
+      });
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient), patient),
+      );
+      const r = await service.preInjectionCheck({
+        examId: "E1",
+        override: { reason: "试图覆盖" },
+      });
+      expect(r.passed).toBe(false);
+      expect(r.blockers).toContain("PREGNANCY");
     });
   });
 
@@ -128,11 +208,18 @@ describe("ContrastSafetyService (Wave 3B 对比剂安全闭环)", () => {
 
   describe("增强注射门禁", () => {
     it("未通过核查 → BadRequestException(code=PRE_INJECTION_CHECK_FAILED)", async () => {
-      await expect(
-        svc.runInjection({ patientId: "P5", contrastType: "碘海醇" }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const input = {
+        examId: "E1",
+        patientId: "P5",
+        contrastType: "碘海醇",
+        batchNo: "B1",
+        route: "IV" as const,
+      };
+      await expect(svc.runInjection(input)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       try {
-        await svc.runInjection({ patientId: "P5", contrastType: "碘海醇" });
+        await svc.runInjection(input);
       } catch (e) {
         const body = (e as BadRequestException).getResponse() as {
           code: string;
@@ -143,17 +230,72 @@ describe("ContrastSafetyService (Wave 3B 对比剂安全闭环)", () => {
       }
     });
 
-    it("通过核查 → 返回 injection-command 指令", async () => {
-      const res = await svc.runInjection({
-        patientId: "P6",
+    it("缺少 examId → EXAM_ID_REQUIRED (禁止伪造检查号)", async () => {
+      await expect(
+        svc.runInjection({
+          patientId: "P6",
+          batchNo: "B1",
+          route: "IV",
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: "EXAM_ID_REQUIRED" }),
+      });
+    });
+
+    it("缺少批号且无缺失原因 → BATCH_NO_REQUIRED", async () => {
+      const patient = patientRow();
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient), patient),
+      );
+      await expect(
+        service.runInjection({ examId: "E1", route: "IV" }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: "BATCH_NO_REQUIRED" }),
+      });
+    });
+
+    it("通过服务端核查 → 落库并返回 injection-command 指令", async () => {
+      const patient = patientRow();
+      const prisma = fakeCheckPrisma(examRow(patient), patient);
+      const service = new ContrastSafetyService(prisma);
+      const res = await service.runInjection({
+        examId: "E1",
+        patientId: "P1",
         contrastType: "碘海醇",
-        consentSigned: true,
-        eGFR: 80,
+        batchNo: "B1",
+        route: "IV",
       });
       expect(res.passed).toBe(true);
       expect(res.resource).toBe("injection-command");
       expect(res.preCheck.passed).toBe(true);
-      expect(res.id).toBeTruthy();
+      expect(res.id).toBe("inj-1");
+      expect(prisma.contrastInjection.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            examId: "E1",
+            patientId: "P1",
+            batchNo: "B1",
+            route: "IV",
+          }),
+        }),
+      );
+    });
+
+    it("患者与检查不一致 → EXAM_PATIENT_MISMATCH", async () => {
+      const patient = patientRow();
+      const service = new ContrastSafetyService(
+        fakeCheckPrisma(examRow(patient), patient),
+      );
+      await expect(
+        service.runInjection({
+          examId: "E1",
+          patientId: "P-OTHER",
+          batchNo: "B1",
+          route: "IV",
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: "EXAM_PATIENT_MISMATCH" }),
+      });
     });
   });
 

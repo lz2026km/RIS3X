@@ -7,7 +7,21 @@ export type AllergyResult = "negative" | "positive" | "unknown";
 
 /** 阻断码 (稳定标识, 前端负责 i18n 文案) */
 export type PreInjectionBlocker =
-  "NO_CONSENT" | "ALLERGY_POSITIVE" | "EGFR_BELOW_THRESHOLD" | "PREGNANCY";
+  | "NO_CONSENT"
+  | "ALLERGY_POSITIVE"
+  | "ALLERGY_HISTORY_UNVERIFIED"
+  | "EGFR_BELOW_THRESHOLD"
+  | "EGFR_MISSING"
+  | "PREGNANCY"
+  | "PREGNANCY_UNKNOWN";
+
+/** 核查数据来源: 服务端数据库 / 客户端自述 (仅展示) / 缺失 */
+export type PreInjectionSource = "db" | "client" | "missing";
+
+export interface PreInjectionOverride {
+  reason: string;
+  authorizedBy?: string;
+}
 
 export interface AllergyTestRecord {
   id: string;
@@ -21,19 +35,24 @@ export interface AllergyTestRecord {
 }
 
 export interface PreInjectionCheckInput {
-  patientId: string;
+  examId?: string;
+  patientId?: string;
   contrastType?: string;
   consentSigned?: boolean;
   allergyResult?: AllergyResult;
   egfr?: number;
   pregnant?: boolean;
   threshold?: number;
+  override?: PreInjectionOverride;
 }
 
 export interface PreInjectionCheckItem {
   key: "consent" | "allergy" | "egfr" | "pregnancy";
   passed: boolean;
   detail: string;
+  source: PreInjectionSource;
+  value?: string | number | boolean | null;
+  overridden?: boolean;
 }
 
 export interface PreInjectionCheckResult {
@@ -43,6 +62,8 @@ export interface PreInjectionCheckResult {
   threshold: number;
   allergyResult: AllergyResult;
   evaluatedAt: string;
+  examId?: string | null;
+  override?: PreInjectionOverride;
 }
 
 export interface ObservationRecordEntry {

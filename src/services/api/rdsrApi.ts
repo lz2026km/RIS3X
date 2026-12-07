@@ -4,6 +4,7 @@ export type DoseMetric = "CTDIvol" | "AGD" | "DAP";
 
 export interface RdsrResult {
   id: string;
+  examId?: string | null;
   studyInstanceUid: string;
   modality: string;
   bodyPart: string;
@@ -292,6 +293,7 @@ export const rdsrApi = {
     extra?: {
       patientId?: string;
       patientName?: string;
+      examId?: string;
       examDate?: string;
       age?: number;
       ageGroup?: "adult" | "child";

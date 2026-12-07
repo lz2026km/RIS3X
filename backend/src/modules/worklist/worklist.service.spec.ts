@@ -2189,6 +2189,52 @@ describe("WorklistService", () => {
       });
     });
 
+    // [v3.0.6.22-3B] 完成检查时 DRL 评估: 超阈值不阻断但回传 drlExceeded 并写审计
+    it("complete: 剂量超 DRL → 响应带 drlExceeded 且写审计", async () => {
+      const row = {
+        ...inProgress,
+        modality: "CT",
+        bodyPart: "胸部",
+        doseCtdivol: 70,
+        doseDlp: 900,
+      };
+      const auditCreate = jest.fn().mockResolvedValue({});
+      const { service } = makeRowService(row, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(2) },
+        auditLog: { create: auditCreate },
+      });
+      const result = (await service.complete("E1")) as unknown as {
+        drlExceeded?: boolean;
+      };
+      expect(result.drlExceeded).toBe(true);
+      expect(auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: "DRL_EXCEEDED",
+            resource: "exam",
+            resourceId: "E1",
+          }),
+        }),
+      );
+    });
+
+    it("complete: 剂量未超 DRL → 不返回 drlExceeded", async () => {
+      const row = {
+        ...inProgress,
+        modality: "CT",
+        bodyPart: "胸部",
+        doseCtdivol: 8,
+        doseDlp: 200,
+      };
+      const { service } = makeRowService(row, {
+        dicomInstance: { count: jest.fn().mockResolvedValue(2) },
+      });
+      const result = (await service.complete("E1")) as unknown as {
+        drlExceeded?: boolean;
+      };
+      expect(result.drlExceeded).toBeUndefined();
+    });
+
     it("timeout-override: 技师无权限 (FORBIDDEN), 医师可覆盖并写审计", async () => {
       const row = {
         ...exam,

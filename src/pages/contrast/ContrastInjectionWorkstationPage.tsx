@@ -32,7 +32,6 @@ import type {
   ExtravasationEvent,
 } from "../../services/api/contrastSafetyApi";
 import { t } from "../../i18n/appI18n";
-import { uniqueId } from "../../utils/uniqueId";
 // [v3.0.6.11-105 Wave 2C] 国标指标联动: RQI-ICME-05 对比剂外渗发生率
 import { RqiIndicatorLink } from "../../components/qc/RqiIndicatorLink";
 import ExtravasationHandleModal from "../../components/contrast/ExtravasationHandleModal";
@@ -46,15 +45,17 @@ import { examApi } from "../../services/api/examApi";
 const svc = getInjectionWorkstationService();
 
 const DEFAULT_PATIENT_ID = "P-DEMO";
-const DEFAULT_EGFR_THRESHOLD = 30;
 const BLOCKER_CODES: string[] = [
   "NO_CONSENT",
   "ALLERGY_POSITIVE",
+  "ALLERGY_HISTORY_UNVERIFIED",
   "EGFR_BELOW_THRESHOLD",
   "EGFR_MISSING",
   "WEIGHT_MISSING",
   "PREGNANCY",
+  "PREGNANCY_UNKNOWN",
   "IMPLANT_RISK",
+  "CHECK_REQUIRED",
 ];
 
 const panelStyle: CSSProperties = {
@@ -113,6 +114,7 @@ export default function ContrastInjectionWorkstationPage() {
     null,
   );
   const [checking, setChecking] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
 
   // [Wave 3B] 过敏试验
   const [allergyHistory, setAllergyHistory] = useState<
@@ -149,98 +151,15 @@ export default function ContrastInjectionWorkstationPage() {
     useState<ExtravasationEvent | null>(null);
 
   const selectedProto = protocols.find((p) => p.id === selectedProtocol);
-  const allergyResult: ContrastAllergyResult =
-    allergyHistory[0]?.result ?? "unknown";
   const canInject = preCheck?.passed === true;
   const isMrExam =
     String(examModality ?? "").toUpperCase() === "MR" ||
     (selectedProto?.defaultForModality ?? []).includes("MR");
   const hasImplantRisk = isMrExam && Boolean(implantHistory?.trim());
   const weightMissing = weight === null || weight <= 0;
-  const egfrMissing = egfr === null;
 
   const blockerLabel = (code: string): string =>
     BLOCKER_CODES.includes(code) ? t(`contrastSafety.blocker.${code}`) : code;
-
-  const buildLocalCheck = (): PreInjectionCheckResult => {
-    const blockers: string[] = [];
-    if (!consentSigned) blockers.push("NO_CONSENT");
-    if (allergyResult === "positive") blockers.push("ALLERGY_POSITIVE");
-    if (weightMissing) blockers.push("WEIGHT_MISSING");
-    if (egfrMissing) blockers.push("EGFR_MISSING");
-    else if ((egfr as number) < DEFAULT_EGFR_THRESHOLD)
-      blockers.push("EGFR_BELOW_THRESHOLD");
-    if (pregnant) blockers.push("PREGNANCY");
-    if (hasImplantRisk) blockers.push("IMPLANT_RISK");
-    return {
-      passed: blockers.length === 0,
-      blockers,
-      checks: [
-        {
-          key: "consent",
-          passed: consentSigned,
-          detail: consentSigned
-            ? t("contrastSafety.consentSigned")
-            : t("contrastSafety.blocker.NO_CONSENT"),
-        },
-        {
-          key: "allergy",
-          passed: allergyResult !== "positive",
-          detail: t(`contrastSafety.result.${allergyResult}`),
-        },
-        {
-          key: "weight",
-          passed: !weightMissing,
-          detail: weightMissing
-            ? t("contrastWs.weightMissing")
-            : `${weight} kg${weightSource === "manual" ? ` · ${t("contrastWs.manualEntry")}` : ""}`,
-        },
-        {
-          key: "egfr",
-          passed: !egfrMissing && (egfr as number) >= DEFAULT_EGFR_THRESHOLD,
-          detail: egfrMissing
-            ? t("contrastWs.egfrMissing")
-            : `eGFR ${egfr} mL/min/1.73m² (≥${DEFAULT_EGFR_THRESHOLD})`,
-        },
-        {
-          key: "pregnancy",
-          passed: !pregnant,
-          detail: pregnant ? t("contrastSafety.pregnant") : "—",
-        },
-        {
-          key: "implant",
-          passed: !hasImplantRisk,
-          detail: !isMrExam
-            ? "—"
-            : hasImplantRisk
-              ? `${t("contrastWs.implantWarning")}: ${implantHistory}`
-              : t("w6Workflow.timeout.implantNone"),
-        },
-      ],
-      threshold: DEFAULT_EGFR_THRESHOLD,
-      allergyResult,
-      evaluatedAt: new Date().toISOString(),
-    };
-  };
-
-  const mergeWithLocalCheck = (
-    result: PreInjectionCheckResult | null,
-  ): PreInjectionCheckResult => {
-    const local = buildLocalCheck();
-    if (!result) return local;
-    const blockers = Array.from(
-      new Set([...(result.blockers ?? []), ...local.blockers]),
-    );
-    const checks = local.checks.map(
-      (item) => result.checks?.find((c) => c.key === item.key) ?? item,
-    );
-    return {
-      ...result,
-      passed: result.passed && local.passed,
-      blockers,
-      checks,
-    };
-  };
 
   const loadExtraOpenEvents = async () => {
     setExtraOpenLoading(true);
@@ -410,17 +329,25 @@ export default function ContrastInjectionWorkstationPage() {
     setChecking(true);
     try {
       const res = await contrastSafetyApi.preInjectionCheck({
+        examId: examId ?? undefined,
         patientId,
         contrastType: selectedProto?.contrastName,
         consentSigned,
         egfr: egfr ?? undefined,
         pregnant,
+        override: overrideReason.trim()
+          ? { reason: overrideReason.trim() }
+          : undefined,
       });
-      setPreCheck(
-        mergeWithLocalCheck(res.success && res.data ? res.data : null),
-      );
+      if (res.success && res.data) {
+        setPreCheck(res.data);
+      } else {
+        setPreCheck(null);
+        message.error(res.error?.message ?? t("contrastSafety.checkFailed"));
+      }
     } catch {
-      setPreCheck(buildLocalCheck());
+      setPreCheck(null);
+      message.error(t("contrastSafety.checkFailed"));
     } finally {
       setChecking(false);
     }
@@ -464,38 +391,40 @@ export default function ContrastInjectionWorkstationPage() {
     message.success(t("contrastSafety.allergyRecorded"));
   };
 
-  // [Wave 3B] 开始注射: 前置核查 → POST /contrast/injection; 失败回退本地演示
+  // [Wave 3B] 开始注射: 服务端前置核查 → POST /contrast/injection; 后端不可达时禁止注射
   const handleStartInjection = async () => {
     const proto = selectedProto;
     if (!proto) return;
+    if (!examId) {
+      message.error(t("contrastSafety.examRequired"));
+      return;
+    }
     if (weight === null || egfr === null) {
-      setPreCheck(buildLocalCheck());
       message.error(
         `${t("contrastSafety.injectionBlocked")}: ${weight === null ? t("contrastWs.weightMissing") : t("contrastWs.egfrMissing")}`,
       );
       return;
     }
-    const check = mergeWithLocalCheck(preCheck);
-    if (!check.passed) {
-      setPreCheck(check);
+    if (!preCheck?.passed) {
       message.error(
-        `${t("contrastSafety.injectionBlocked")}: ${check.blockers.map(blockerLabel).join("、")}`,
+        `${t("contrastSafety.injectionBlocked")}: ${(preCheck?.blockers ?? ["CHECK_REQUIRED"]).map(blockerLabel).join("、")}`,
       );
       return;
     }
     if (!batchNo.trim()) {
-      message.warning(t("contrastWs.batchNoMissing"));
+      message.error(t("contrastWs.batchNoMissing"));
+      return;
     }
     setInjecting(true);
     try {
       const res = await contrastSafetyApi.inject({
-        examId: examId ?? uniqueId("E"),
+        examId,
         patientId,
-        patientName: patientName || t("contrastWs.demoPatient"),
+        patientName: patientName || undefined,
         protocolId: proto.id,
         protocolName: proto.name,
         contrastType: proto.contrastName,
-        batchNo: batchNo.trim() || t("contrastWs.notFilled"),
+        batchNo: batchNo.trim(),
         route,
         totalVolumeMl: proto.totalVolumeMl,
         flowRateMls: proto.phases[0]?.flowRateMls ?? 3,
@@ -508,6 +437,9 @@ export default function ContrastInjectionWorkstationPage() {
         consentSigned,
         pregnant,
         adjustedVolumeMl: calculatedParams?.volumeMl ?? proto.totalVolumeMl,
+        override: overrideReason.trim()
+          ? { reason: overrideReason.trim() }
+          : undefined,
       });
       if (res.success && res.data) {
         setPreCheck(res.data.preCheck);
@@ -517,21 +449,9 @@ export default function ContrastInjectionWorkstationPage() {
       }
       message.error(res.error?.message ?? t("contrastSafety.injectionBlocked"));
     } catch (e) {
-      // 后端不可达: 基于本地核查回退演示 (本地核查已通过)
-      try {
-        await svc.startInjection(examId ?? uniqueId("E"), proto.id, {
-          weightKg: weight,
-          eGFR: egfr,
-          adjustedVolumeMl: calculatedParams?.volumeMl ?? proto.totalVolumeMl,
-        });
-        setRecords(await svc.getInjectionHistory());
-        setInjectionDone(true);
-        message.warning(
-          `后端不可用, 已回退本地演示: ${e instanceof Error ? e.message : "未知错误"}`,
-        );
-      } catch {
-        message.error(t("contrastWs.injectionFailed"));
-      }
+      message.error(
+        `${t("contrastSafety.injectionBlocked")}: ${e instanceof Error ? e.message : "未知错误"}`,
+      );
     } finally {
       setInjecting(false);
     }
@@ -561,7 +481,7 @@ export default function ContrastInjectionWorkstationPage() {
     const payload = {
       patientId,
       patientName: patientName || undefined,
-      examId: examId ?? uniqueId("E"),
+      examId: examId ?? undefined,
       contrastType: selectedProto?.contrastName,
       operator: "current-user",
     };
@@ -1217,6 +1137,38 @@ export default function ContrastInjectionWorkstationPage() {
               </label>
             </div>
 
+            {!examId && (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--color-warning-500)",
+                  marginBottom: "var(--space-2, 8px)",
+                }}
+              >
+                {t("contrastSafety.examRequired")}
+              </div>
+            )}
+
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                color: "var(--text-muted, #8b949e)",
+                marginBottom: "var(--space-3, 12px)",
+              }}
+            >
+              {t("contrastSafety.overrideReason")}
+              <input
+                value={overrideReason}
+                onChange={(e) => {
+                  setOverrideReason(e.target.value);
+                  setPreCheck(null);
+                }}
+                placeholder={t("contrastSafety.overridePlaceholder")}
+                style={inputStyle}
+              />
+            </label>
+
             <div
               style={{
                 fontSize: 12,
@@ -1247,20 +1199,16 @@ export default function ContrastInjectionWorkstationPage() {
                 ] as const
               ).map((item) => {
                 const check = preCheck?.checks?.find((c) => c.key === item.key);
-                const localPassed =
-                  item.key === "consent"
-                    ? consentSigned
-                    : item.key === "allergy"
-                      ? allergyResult !== "positive"
-                      : item.key === "weight"
-                        ? !weightMissing
-                        : item.key === "egfr"
-                          ? !egfrMissing &&
-                            (egfr as number) >= DEFAULT_EGFR_THRESHOLD
-                          : item.key === "implant"
-                            ? !hasImplantRisk
-                            : !pregnant;
-                const passed = check ? check.passed : localPassed;
+                const passed = check
+                  ? check.passed
+                  : item.key === "weight"
+                    ? !weightMissing
+                    : item.key === "implant"
+                      ? !hasImplantRisk
+                      : false;
+                const sourceLabel = check?.source
+                  ? t(`contrastSafety.source.${check.source}`)
+                  : undefined;
                 return (
                   <div
                     key={item.key}
@@ -1289,6 +1237,16 @@ export default function ContrastInjectionWorkstationPage() {
                         <XCircle size={13} color="var(--color-error-500)" />
                       )}
                       {item.label}
+                      {sourceLabel && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: "var(--text-muted, #8b949e)",
+                          }}
+                        >
+                          [{sourceLabel}]
+                        </span>
+                      )}
                     </div>
                     <div
                       style={{

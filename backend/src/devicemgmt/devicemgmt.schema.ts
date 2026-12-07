@@ -76,22 +76,29 @@ export const UpdateContrastInventorySchema = z.object({
 });
 
 // [W1-B] 对比剂注射指令下发 (ContrastInjectionWorkstationPage 开始注射)
-export const SendInjectionCommandSchema = z.object({
-  examId: z.string().min(1).optional(),
-  patientId: z.string().min(1).optional(),
-  patientName: z.string().optional(),
-  protocolId: z.string().min(1),
-  protocolName: z.string().optional(),
-  contrastType: z.string().min(1).optional(),
-  batchNo: z.string().max(64).optional(),
-  route: z.enum(["IV", "IA", "PO"]).optional(),
-  totalVolumeMl: z.number().positive().optional(),
-  flowRateMls: z.number().positive().optional(),
-  operator: z.string().min(1).optional(),
-  weightKg: z.number().positive().optional(),
-  eGFR: z.number().optional(),
-  adjustedVolumeMl: z.number().positive().optional(),
-});
+export const SendInjectionCommandSchema = z
+  .object({
+    examId: z.string().min(1),
+    patientId: z.string().min(1).optional(),
+    patientName: z.string().optional(),
+    protocolId: z.string().min(1),
+    protocolName: z.string().optional(),
+    contrastType: z.string().min(1).optional(),
+    batchNo: z.string().max(64).optional(),
+    batchMissingReason: z.string().min(1).max(500).optional(),
+    route: z.enum(["IV", "IA", "PO"]),
+    totalVolumeMl: z.number().positive().optional(),
+    flowRateMls: z.number().positive().optional(),
+    operator: z.string().min(1).optional(),
+    weightKg: z.number().positive().optional(),
+    eGFR: z.number().optional(),
+    adjustedVolumeMl: z.number().positive().optional(),
+  })
+  .refine(
+    (value) =>
+      Boolean(value.batchNo?.trim() || value.batchMissingReason?.trim()),
+    { message: "batchNo or batchMissingReason is required", path: ["batchNo"] },
+  );
 
 // [W4-B] 设备保养计划
 export const CreateMaintenancePlanSchema = z.object({

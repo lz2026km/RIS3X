@@ -22,6 +22,7 @@ import {
 } from "../common/utils/safe-path";
 import { currentTenantId } from "../common/tenant/tenant-utils";
 import type { StorageDriver } from "../common/storage/storage.interface";
+import { DicomDimseService } from "../dicom-dimse/dicom-dimse.service";
 
 export type PrefetchStudyStatus = "queued" | "fetching" | "cached" | "failed";
 
@@ -54,6 +55,7 @@ export class DicomWebService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     @Optional() @Inject(STORAGE_DRIVER) storageDriver?: StorageDriver,
+    @Optional() private readonly dicomDimse?: DicomDimseService,
   ) {
     const root =
       this.config.get<string>("DICOM_STORAGE_DIR", "dicom") || "dicom";
@@ -234,9 +236,7 @@ export class DicomWebService {
    * GET /dicom-web/studies/{study}/series/{series}/instances/{sop}
    * 优先读取 StorageDriver 中的真实 DICOM 文件; 无文件时回退构建 Part 10 占位 buffer
    */
-  async retrieveInstance(
-    sopInstanceUid: string,
-  ): Promise<{
+  async retrieveInstance(sopInstanceUid: string): Promise<{
     id: string;
     storagePath: string;
     size: number;
@@ -415,7 +415,7 @@ export class DicomWebService {
       }
       throw e;
     }
-    return model.create({
+    const created = await model.create({
       data: {
         tenantId: currentTenantId(),
         studyInstanceUid,
@@ -429,6 +429,10 @@ export class DicomWebService {
         transferSyntax,
       },
     });
+    try {
+      await this.dicomDimse?.maybeRequestStorageCommitment([studyInstanceUid]);
+    } catch {}
+    return created;
   }
 
   /**
