@@ -1,6 +1,7 @@
 export interface PatientDoseRecord {
   id: string;
   patientId: string;
+  examId?: string;
   patientName: string;
   gender: string;
   age: number;

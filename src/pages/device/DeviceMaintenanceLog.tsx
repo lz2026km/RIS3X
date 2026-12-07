@@ -1,10 +1,26 @@
-import { useMemo, useState } from "react";
-import { FileText, CalendarDays } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { FileText, CalendarDays, Download } from "lucide-react";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
+import {
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Space,
+  message,
+} from "antd";
 import { DataTable } from "../../components/common";
 import { FilterBar } from "../../components/common/FilterBar";
 import { C } from "./DeviceStatusBadge";
+import {
+  deviceMgmtApi,
+  type UpdateMaintenancePlanDto,
+} from "../../services/api/deviceMgmtApi";
+import { exportRowsToCsv } from "../../utils/exportRowsToCsv";
+import { t } from "../../i18n/appI18n";
 
 interface MaintRecord {
   id: string;
@@ -243,13 +259,117 @@ export function MaintenancePlanTable({
   onAddPlan,
   onDeletePlan,
   onCompletePlan,
+  onPlanUpdated,
 }: {
   plans: MaintPlan[];
   onAddPlan?: () => void;
   onDeletePlan?: (plan: MaintPlan) => void;
   onCompletePlan?: (plan: MaintPlan) => void;
+  onPlanUpdated?: () => void;
 }) {
-  const hasActions = Boolean(onDeletePlan || onCompletePlan);
+  const [rows, setRows] = useState<MaintPlan[]>(plans);
+  useEffect(() => setRows(plans), [plans]);
+  const [editTarget, setEditTarget] = useState<MaintPlan | null>(null);
+  const [editMode, setEditMode] = useState<"edit" | "reschedule" | "assign">(
+    "edit",
+  );
+  const [editForm] = Form.useForm();
+  const [saving, setSaving] = useState(false);
+
+  const openPlanModal = (
+    plan: MaintPlan,
+    mode: "edit" | "reschedule" | "assign",
+  ) => {
+    setEditTarget(plan);
+    setEditMode(mode);
+    editForm.setFieldsValue({
+      maintenanceDate: plan.planDate ? dayjs(plan.planDate) : null,
+      type: plan.type,
+      content: plan.content,
+      estimatedCost: Number(plan.estimatedCost) || undefined,
+      assignee: plan.assignee,
+    });
+  };
+
+  const handlePlanSave = async () => {
+    if (!editTarget) return;
+    let values: {
+      maintenanceDate?: Dayjs;
+      type?: string;
+      content?: string;
+      estimatedCost?: number;
+      assignee?: string;
+    };
+    try {
+      values = await editForm.validateFields();
+    } catch {
+      return;
+    }
+    const dto: UpdateMaintenancePlanDto = {};
+    if (editMode === "reschedule") {
+      dto.maintenanceDate = values.maintenanceDate?.format("YYYY-MM-DD");
+    } else if (editMode === "assign") {
+      dto.assignee = values.assignee;
+    } else {
+      dto.maintenanceDate = values.maintenanceDate?.format("YYYY-MM-DD");
+      dto.type = values.type;
+      dto.content = values.content;
+      dto.estimatedCost = values.estimatedCost;
+      dto.assignee = values.assignee;
+    }
+    setSaving(true);
+    try {
+      const res = await deviceMgmtApi.updateMaintenancePlan(editTarget.id, dto);
+      if (res.success && res.data) {
+        const saved = res.data;
+        setRows((prev) =>
+          prev.map((p) =>
+            p.id === editTarget.id
+              ? {
+                  ...p,
+                  planDate:
+                    (saved.maintenanceDate ?? "").slice(0, 10) || p.planDate,
+                  type: saved.type ?? p.type,
+                  content: saved.content ?? p.content,
+                  estimatedCost: saved.estimatedCost ?? p.estimatedCost,
+                  assignee: saved.assignee ?? p.assignee,
+                }
+              : p,
+          ),
+        );
+        message.success(t("tableActions.maint.saveSuccess"));
+        setEditTarget(null);
+        onPlanUpdated?.();
+      } else {
+        message.error(res.error?.message ?? t("tableActions.maint.saveFailed"));
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("tableActions.maint.saveFailed"),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportPlans = () => {
+    if (filteredPlans.length === 0) {
+      message.info(t("tableActions.maint.exportEmpty"));
+      return;
+    }
+    exportRowsToCsv(
+      filteredPlans.map((p) => ({
+        deviceName: p.deviceName,
+        planDate: p.planDate,
+        type: p.type,
+        content: p.content,
+        estimatedCost: p.estimatedCost,
+        assignee: p.assignee,
+      })),
+      "maintenance-plans",
+    );
+  };
+
   // [v3.0.6.16-6] 保养计划筛选 (关键词/时间范围/类型/人员)
   const [keyword, setKeyword] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
@@ -259,7 +379,7 @@ export function MaintenancePlanTable({
 
   const filteredPlans = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return plans.filter((p) => {
+    return rows.filter((p) => {
       const matchKw =
         !kw ||
         [p.deviceName, p.assignee, p.content].some((v) =>
@@ -283,21 +403,21 @@ export function MaintenancePlanTable({
       }
       return matchKw && matchType && matchAssignee && matchDate;
     });
-  }, [plans, keyword, filterValues, dateRange]);
+  }, [rows, keyword, filterValues, dateRange]);
 
   const planTypeOptions = useMemo(
     () =>
-      Array.from(new Set(plans.map((p) => p.type)))
+      Array.from(new Set(rows.map((p) => p.type)))
         .filter(Boolean)
         .map((v) => ({ value: v, label: v })),
-    [plans],
+    [rows],
   );
   const assigneeOptions = useMemo(
     () =>
-      Array.from(new Set(plans.map((p) => p.assignee)))
+      Array.from(new Set(rows.map((p) => p.assignee)))
         .filter(Boolean)
         .map((v) => ({ value: v, label: v })),
-    [plans],
+    [rows],
   );
 
   return (
@@ -331,26 +451,20 @@ export function MaintenancePlanTable({
           <CalendarDays size={14} style={{ color: C.warning }} />{" "}
           保养计划列表（季度/半年/年度）
         </div>
-        {onAddPlan && (
-          <button
-            onClick={onAddPlan}
-            style={{
-              padding: "6px 14px",
-              borderRadius: 8,
-              border: `1px solid ${C.accent}40`,
-              background: `${C.accent}10`,
-              color: C.accent,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-1, 4px)",
-            }}
+        <Space>
+          <Button
+            size="small"
+            icon={<Download size={12} />}
+            onClick={exportPlans}
           >
-            + 添加计划
-          </button>
-        )}
+            {t("tableActions.maint.export")}
+          </Button>
+          {onAddPlan && (
+            <Button size="small" type="primary" onClick={onAddPlan}>
+              + {t("devicePage.addMaintPlan")}
+            </Button>
+          )}
+        </Space>
       </div>
       <FilterBar
         searchPlaceholder="搜索设备/负责人/内容..."
@@ -465,56 +579,101 @@ export function MaintenancePlanTable({
               <span style={{ color: C.textMid }}>{v}</span>
             ),
           },
-          ...(hasActions
-            ? [
-                {
-                  title: "操作",
-                  key: "actions",
-                  align: "center" as const,
-                  render: (_: unknown, plan: MaintPlan) => (
-                    <span>
-                      {onCompletePlan && (
-                        <button
-                          onClick={() => onCompletePlan(plan)}
-                          style={{
-                            padding: "3px 10px",
-                            borderRadius: 6,
-                            border: "none",
-                            background: `${C.success}15`,
-                            color: C.success,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            marginRight: 6,
-                          }}
-                        >
-                          完成
-                        </button>
-                      )}
-                      {onDeletePlan && (
-                        <button
-                          onClick={() => onDeletePlan(plan)}
-                          style={{
-                            padding: "3px 10px",
-                            borderRadius: 6,
-                            border: "none",
-                            background: `${C.danger}15`,
-                            color: C.danger,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
-                        >
-                          删除
-                        </button>
-                      )}
-                    </span>
-                  ),
-                },
-              ]
-            : []),
+          {
+            title: "操作",
+            key: "actions",
+            align: "center" as const,
+            render: (_: unknown, plan: MaintPlan) => (
+              <Space size={4} wrap>
+                <Button
+                  size="small"
+                  onClick={() => openPlanModal(plan, "edit")}
+                >
+                  {t("tableActions.maint.edit")}
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => openPlanModal(plan, "reschedule")}
+                >
+                  {t("tableActions.maint.reschedule")}
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => openPlanModal(plan, "assign")}
+                >
+                  {t("tableActions.maint.assign")}
+                </Button>
+                {onCompletePlan && (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => onCompletePlan(plan)}
+                  >
+                    完成
+                  </Button>
+                )}
+                {onDeletePlan && (
+                  <Button
+                    size="small"
+                    danger
+                    onClick={() => onDeletePlan(plan)}
+                  >
+                    删除
+                  </Button>
+                )}
+              </Space>
+            ),
+          },
         ]}
       />
+
+      <Modal
+        title={`${editMode === "reschedule" ? t("tableActions.maint.rescheduleTitle") : editMode === "assign" ? t("tableActions.maint.assignTitle") : t("tableActions.maint.editTitle")} · ${editTarget?.deviceName ?? ""}`}
+        open={!!editTarget}
+        onCancel={() => setEditTarget(null)}
+        onOk={() => void handlePlanSave()}
+        confirmLoading={saving}
+        okText={t("tableActions.common.save")}
+        cancelText={t("tableActions.common.cancel")}
+        destroyOnHidden
+      >
+        <Form form={editForm} layout="vertical" size="small">
+          {editMode !== "assign" && (
+            <Form.Item
+              name="maintenanceDate"
+              label={t("tableActions.maint.planDate")}
+              rules={[{ required: true }]}
+            >
+              <DatePicker style={{ width: "100%" }} />
+            </Form.Item>
+          )}
+          {editMode === "edit" && (
+            <>
+              <Form.Item name="type" label={t("tableActions.maint.type")}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="content" label={t("tableActions.maint.content")}>
+                <Input.TextArea rows={2} />
+              </Form.Item>
+              <Form.Item
+                name="estimatedCost"
+                label={t("tableActions.maint.estimatedCost")}
+              >
+                <InputNumber min={0} style={{ width: "100%" }} />
+              </Form.Item>
+            </>
+          )}
+          {editMode !== "reschedule" && (
+            <Form.Item
+              name="assignee"
+              label={t("tableActions.maint.assignee")}
+              rules={[{ required: editMode === "assign" }]}
+            >
+              <Input />
+            </Form.Item>
+          )}
+        </Form>
+      </Modal>
     </div>
   );
 }

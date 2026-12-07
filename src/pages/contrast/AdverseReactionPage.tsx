@@ -7,18 +7,22 @@ import {
   ChevronDown,
   ChevronRight,
   X,
+  Eye,
+  Printer,
 } from "lucide-react";
 import {
   Alert,
   Button,
   Card,
   Col,
+  Descriptions,
   Form,
   Input,
   InputNumber,
   Modal,
   Row,
   Select,
+  Space,
   Tag,
   message,
 } from "antd";
@@ -155,6 +159,40 @@ const EXTRA_CONTRAST_OPTIONS = [
   "其他",
 ].map((v) => ({ value: v, label: v }));
 
+const extraTime = (v?: string) =>
+  v ? new Date(v).toLocaleString("zh-CN", { hour12: false }) : "";
+
+const printExtravasation = (event: ExtravasationEvent): void => {
+  const win = window.open("", "_blank", "width=820,height=640");
+  if (!win) return;
+  win.document.title = t("tableActions.extra.printTitle");
+  const pre = win.document.createElement("pre");
+  pre.style.whiteSpace = "pre-wrap";
+  pre.style.fontFamily = "monospace";
+  pre.textContent = [
+    t("tableActions.extra.printTitle"),
+    "",
+    `${t("tableActions.extra.eventId")}: ${event.id}`,
+    `${t("tableActions.extra.patientId")}: ${event.patientId}`,
+    `${t("tableActions.extra.examId")}: ${event.examId || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.severity")}: ${EXTRA_SEV_LABELS[event.severity] ?? event.severity}`,
+    `${t("tableActions.extra.site")}: ${event.site}`,
+    `${t("tableActions.extra.volume")}: ${event.estimatedVolumeMl} ml`,
+    `${t("tableActions.extra.management")}: ${event.management || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.recordedBy")}: ${event.recordedBy || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.occurredAt")}: ${extraTime(event.occurredAt) || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.status")}: ${event.status === "resolved" ? t("tableActions.extra.statusResolved") : t("tableActions.extra.statusOpen")}`,
+    `${t("tableActions.extra.handledBy")}: ${event.handledBy || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.handledAt")}: ${extraTime(event.handledAt) || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.followUp")}: ${event.followUp || t("tableActions.common.notRecorded")}`,
+    `${t("tableActions.extra.handleNote")}: ${event.handleNote || t("tableActions.common.notRecorded")}`,
+  ].join("\n");
+  win.document.body.appendChild(pre);
+  win.document.close();
+  win.focus();
+  win.print();
+};
+
 export default function AdverseReactionPage() {
   const [reactions, setReactions] = useState<AdverseReaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,6 +233,9 @@ export default function AdverseReactionPage() {
     ExtravasationEvent["status"] | ""
   >("");
   const [handleTarget, setHandleTarget] = useState<ExtravasationEvent | null>(
+    null,
+  );
+  const [detailTarget, setDetailTarget] = useState<ExtravasationEvent | null>(
     null,
   );
 
@@ -1439,35 +1480,59 @@ export default function AdverseReactionPage() {
                   title: t("contrast.extravasation.handledBy"),
                   dataIndex: "handledBy",
                   width: 110,
-                  render: (v: string) => v || "--",
+                  render: (v: string) =>
+                    v || t("tableActions.common.notRecorded"),
                 },
                 {
                   title: t("contrast.extravasation.handledAt"),
                   dataIndex: "handledAt",
                   width: 160,
                   render: (v: string) =>
-                    v
-                      ? new Date(v).toLocaleString("zh-CN", { hour12: false })
-                      : "--",
+                    extraTime(v) || t("tableActions.common.notRecorded"),
+                },
+                {
+                  title: t("tableActions.extra.followUp"),
+                  dataIndex: "followUp",
+                  width: 110,
+                  render: (v: string) =>
+                    v || t("tableActions.common.notRecorded"),
                 },
                 {
                   title: t("contrast.extravasation.actions"),
                   key: "actions",
-                  width: 120,
-                  render: (_: unknown, r: ExtravasationEvent) =>
-                    r.status !== "resolved" ? (
+                  width: 280,
+                  render: (_: unknown, r: ExtravasationEvent) => (
+                    <Space size={4} wrap>
+                      {r.status !== "resolved" && (
+                        <Button
+                          type="primary"
+                          size="small"
+                          onClick={() => setHandleTarget(r)}
+                        >
+                          {t("contrast.extravasation.handle")}
+                        </Button>
+                      )}
+                      {r.status === "resolved" && (
+                        <Button size="small" onClick={() => setHandleTarget(r)}>
+                          {t("tableActions.extra.followUpUpdate")}
+                        </Button>
+                      )}
                       <Button
-                        type="primary"
                         size="small"
-                        onClick={() => setHandleTarget(r)}
+                        icon={<Eye size={12} />}
+                        onClick={() => setDetailTarget(r)}
                       >
-                        {t("contrast.extravasation.handle")}
+                        {t("tableActions.common.detail")}
                       </Button>
-                    ) : (
-                      <span style={{ color: "var(--text-muted, #8b949e)" }}>
-                        --
-                      </span>
-                    ),
+                      <Button
+                        size="small"
+                        icon={<Printer size={12} />}
+                        onClick={() => printExtravasation(r)}
+                      >
+                        {t("tableActions.common.print")}
+                      </Button>
+                    </Space>
+                  ),
                 },
               ]}
               scroll={{ x: "max-content" }}
@@ -1564,6 +1629,90 @@ export default function AdverseReactionPage() {
             void reloadExtraStats();
           }}
         />
+
+        <Modal
+          open={!!detailTarget}
+          title={t("tableActions.extra.detailTitle")}
+          onCancel={() => setDetailTarget(null)}
+          width={720}
+          footer={[
+            <Button
+              key="print"
+              icon={<Printer size={12} />}
+              onClick={() => detailTarget && printExtravasation(detailTarget)}
+            >
+              {t("tableActions.common.print")}
+            </Button>,
+            <Button key="close" onClick={() => setDetailTarget(null)}>
+              {t("tableActions.common.close")}
+            </Button>,
+          ]}
+        >
+          {detailTarget && (
+            <Descriptions size="small" bordered column={2}>
+              <Descriptions.Item label={t("tableActions.extra.eventId")}>
+                {detailTarget.id}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.status")}>
+                <Tag color={toneToAntd(detailTarget.status)}>
+                  {detailTarget.status === "resolved"
+                    ? t("tableActions.extra.statusResolved")
+                    : t("tableActions.extra.statusOpen")}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.patientId")}>
+                {detailTarget.patientId}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.examId")}>
+                {detailTarget.examId || t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.severity")}>
+                <Tag color={severityToAntd(detailTarget.severity)}>
+                  {EXTRA_SEV_LABELS[detailTarget.severity] ??
+                    detailTarget.severity}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.site")}>
+                {detailTarget.site}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.volume")}>
+                {detailTarget.estimatedVolumeMl} ml
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.recordedBy")}>
+                {detailTarget.recordedBy ||
+                  t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item
+                label={t("tableActions.extra.occurredAt")}
+                span={2}
+              >
+                {extraTime(detailTarget.occurredAt) ||
+                  t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item
+                label={t("tableActions.extra.management")}
+                span={2}
+              >
+                {detailTarget.management ||
+                  t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.handledBy")}>
+                {detailTarget.handledBy || t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.handledAt")}>
+                {extraTime(detailTarget.handledAt) ||
+                  t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.followUp")}>
+                {detailTarget.followUp || t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.extra.handleNote")}>
+                {detailTarget.handleNote ||
+                  t("tableActions.common.notRecorded")}
+              </Descriptions.Item>
+            </Descriptions>
+          )}
+        </Modal>
 
         {showStats && stats && (
           <div

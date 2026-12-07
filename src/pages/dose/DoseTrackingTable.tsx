@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import { t } from "../../i18n/appI18n";
@@ -7,6 +8,31 @@ import type { PatientDoseRecord } from "./types";
 import { getAlertBadge } from "./utils";
 import { DataTable } from "../../components/common";
 import { FilterBar } from "../../components/common/FilterBar";
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Descriptions,
+  Dropdown,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Space,
+  Spin,
+  Switch,
+  Tag,
+  message,
+} from "antd";
+import type { MenuProps } from "antd";
+import {
+  rdsrApi,
+  type CumulativeDose,
+  type DeviceHistoryPointDto,
+  type DoseAlert as RdsrDoseAlert,
+} from "../../services/api/rdsrApi";
+import { followupApi } from "../../services/api/followupApi";
+import { exportRowsToCsv } from "../../utils/exportRowsToCsv";
 
 interface DoseTrackingTableProps {
   filteredPatientRecords: PatientDoseRecord[];
@@ -26,6 +52,222 @@ export default function DoseTrackingTable({
   const [dateRange, setDateRange] = useState<
     [Dayjs | null, Dayjs | null] | null
   >(null);
+
+  const navigate = useNavigate();
+  const [cumulativeTarget, setCumulativeTarget] =
+    useState<PatientDoseRecord | null>(null);
+  const [cumulative, setCumulative] = useState<CumulativeDose | null>(null);
+  const [cumulativeLoading, setCumulativeLoading] = useState(false);
+  const [cumulativeError, setCumulativeError] = useState("");
+
+  const [alertsTarget, setAlertsTarget] = useState<PatientDoseRecord | null>(
+    null,
+  );
+  const [patientAlerts, setPatientAlerts] = useState<RdsrDoseAlert[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alertsError, setAlertsError] = useState("");
+  const [ackBusyId, setAckBusyId] = useState<string | null>(null);
+
+  const [historyTarget, setHistoryTarget] = useState<PatientDoseRecord | null>(
+    null,
+  );
+  const [deviceHistory, setDeviceHistory] = useState<DeviceHistoryPointDto[]>(
+    [],
+  );
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+
+  const [followTarget, setFollowTarget] = useState<PatientDoseRecord | null>(
+    null,
+  );
+  const [followForm] = Form.useForm();
+  const [followSubmitting, setFollowSubmitting] = useState(false);
+
+  const openCumulative = async (r: PatientDoseRecord) => {
+    if (!r.patientId) {
+      message.warning(t("tableActions.dose.noPatientId"));
+      return;
+    }
+    setCumulativeTarget(r);
+    setCumulative(null);
+    setCumulativeError("");
+    setCumulativeLoading(true);
+    try {
+      const res = await rdsrApi.getPatientCumulative(r.patientId);
+      if (res.success && res.data) setCumulative(res.data);
+      else
+        setCumulativeError(
+          res.error?.message ?? t("tableActions.common.loadFailed"),
+        );
+    } catch (e) {
+      setCumulativeError(
+        e instanceof Error ? e.message : t("tableActions.common.loadFailed"),
+      );
+    } finally {
+      setCumulativeLoading(false);
+    }
+  };
+
+  const openAlerts = async (r: PatientDoseRecord) => {
+    setAlertsTarget(r);
+    setPatientAlerts([]);
+    setAlertsError("");
+    setAlertsLoading(true);
+    try {
+      const res = await rdsrApi.getAlerts("pending");
+      if (res.success && Array.isArray(res.data)) {
+        const mine = res.data.filter(
+          (a) =>
+            (a.patientId && a.patientId === r.patientId) ||
+            (!a.patientId && a.patientName === r.patientName),
+        );
+        setPatientAlerts(mine);
+        if (mine.length === 0)
+          setAlertsError(t("tableActions.dose.noPendingAlert"));
+      } else {
+        setAlertsError(
+          res.error?.message ?? t("tableActions.common.loadFailed"),
+        );
+      }
+    } catch (e) {
+      setAlertsError(
+        e instanceof Error ? e.message : t("tableActions.common.loadFailed"),
+      );
+    } finally {
+      setAlertsLoading(false);
+    }
+  };
+
+  const handleAckAlert = async (alert: RdsrDoseAlert) => {
+    setAckBusyId(alert.id);
+    try {
+      const res = await rdsrApi.ackAlert(alert.id);
+      if (res.success) {
+        message.success(t("tableActions.dose.ackSuccess"));
+        setPatientAlerts((prev) =>
+          prev.map((a) =>
+            a.id === alert.id
+              ? { ...a, acknowledged: true, ackedAt: new Date().toISOString() }
+              : a,
+          ),
+        );
+      } else {
+        message.error(res.error?.message ?? t("tableActions.dose.ackFailed"));
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("tableActions.dose.ackFailed"),
+      );
+    } finally {
+      setAckBusyId(null);
+    }
+  };
+
+  const openDeviceHistory = async (r: PatientDoseRecord) => {
+    if (!r.device || r.device === "-") {
+      message.warning(t("tableActions.dose.noDevice"));
+      return;
+    }
+    setHistoryTarget(r);
+    setDeviceHistory([]);
+    setHistoryError("");
+    setHistoryLoading(true);
+    try {
+      const res = await rdsrApi.getDeviceHistory(r.device);
+      if (res.success && Array.isArray(res.data)) setDeviceHistory(res.data);
+      else
+        setHistoryError(
+          res.error?.message ?? t("tableActions.common.loadFailed"),
+        );
+    } catch (e) {
+      setHistoryError(
+        e instanceof Error ? e.message : t("tableActions.common.loadFailed"),
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const openFollowUp = (r: PatientDoseRecord) => {
+    setFollowTarget(r);
+    followForm.setFieldsValue({
+      planDate: dayjs(),
+      intervalDays: 30,
+      note: "",
+      reminderEnabled: true,
+    });
+  };
+
+  const handleFollowSubmit = async () => {
+    if (!followTarget) return;
+    let values: {
+      planDate: Dayjs;
+      intervalDays?: number;
+      note?: string;
+      reminderEnabled?: boolean;
+    };
+    try {
+      values = await followForm.validateFields();
+    } catch {
+      return;
+    }
+    setFollowSubmitting(true);
+    try {
+      const res = await followupApi.create({
+        patientId: followTarget.patientId,
+        patientName: followTarget.patientName,
+        planDate: values.planDate.format("YYYY-MM-DD"),
+        intervalDays: values.intervalDays ?? 30,
+        note: values.note?.trim() || undefined,
+        reminderEnabled: values.reminderEnabled ?? true,
+      });
+      if (res.success) {
+        message.success(t("tableActions.dose.followUpSuccess"));
+        setFollowTarget(null);
+        followForm.resetFields();
+      } else {
+        message.error(
+          res.error?.message ?? t("tableActions.dose.followUpFailed"),
+        );
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("tableActions.dose.followUpFailed"),
+      );
+    } finally {
+      setFollowSubmitting(false);
+    }
+  };
+
+  const handleRowAction = (key: string, r: PatientDoseRecord) => {
+    if (key === "detail") setSelectedPatient(r);
+    else if (key === "cumulative") void openCumulative(r);
+    else if (key === "alerts") void openAlerts(r);
+    else if (key === "history") void openDeviceHistory(r);
+    else if (key === "critical") {
+      if (!r.patientId) {
+        message.warning(t("tableActions.dose.noPatientId"));
+        return;
+      }
+      navigate(
+        `/critical-value?patientId=${encodeURIComponent(r.patientId)}${r.examId ? `&examId=${encodeURIComponent(r.examId)}` : ""}&search=${encodeURIComponent(r.patientName)}`,
+      );
+    } else if (key === "followup") openFollowUp(r);
+  };
+
+  const rowActionItems = (r: PatientDoseRecord): MenuProps["items"] => [
+    { key: "detail", label: t("tableActions.common.detail") },
+    { key: "cumulative", label: t("tableActions.dose.cumulative") },
+    { key: "alerts", label: t("tableActions.dose.ackAlert") },
+    {
+      key: "history",
+      label: t("tableActions.dose.deviceHistory"),
+      disabled: !r.device || r.device === "-",
+    },
+    { type: "divider" },
+    { key: "critical", label: t("tableActions.dose.reportCritical") },
+    { key: "followup", label: t("tableActions.dose.followUp") },
+  ];
 
   const visibleRecords = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -147,6 +389,34 @@ export default function DoseTrackingTable({
             dataSource={visibleRecords}
             showPagination={false}
             fixedHeader="min(60vh,500px)"
+            selectable
+            bulkActions={(_keys, rows) => (
+              <Button
+                size="small"
+                onClick={() =>
+                  exportRowsToCsv(
+                    rows.map((r) => ({
+                      patientId: r.patientId,
+                      patientName: r.patientName,
+                      gender: r.gender,
+                      age: r.age,
+                      modality: r.modality,
+                      examItem: r.examItem,
+                      examDate: r.examDate,
+                      doseValue: r.doseValue,
+                      doseUnit: r.doseUnit,
+                      alertLevel: r.alertLevel,
+                      device: r.device,
+                      examCount: r.examCount,
+                      cumulativeDLP: r.cumulativeDLP,
+                    })),
+                    "dose-patients",
+                  )
+                }
+              >
+                {t("tableActions.common.exportSelected", { n: rows.length })}
+              </Button>
+            )}
             onRow={(r) => ({
               onClick: () => setSelectedPatient(r),
               style: { cursor: "pointer" },
@@ -274,23 +544,20 @@ export default function DoseTrackingTable({
                 title: t("doseTrack.table.actions"),
                 key: "actions",
                 render: (_: unknown, r: PatientDoseRecord) => (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedPatient(r);
-                    }}
-                    style={{
-                      padding: "4px 10px",
-                      background: "#eff6ff",
-                      color: "var(--color-primary-600)",
-                      border: "none",
-                      borderRadius: 4,
-                      fontSize: 12,
-                      cursor: "pointer",
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      items: rowActionItems(r),
+                      onClick: ({ key, domEvent }) => {
+                        domEvent.stopPropagation();
+                        handleRowAction(key, r);
+                      },
                     }}
                   >
-                    {t("doseTrack.table.details")}
-                  </button>
+                    <Button size="small" onClick={(e) => e.stopPropagation()}>
+                      {t("tableActions.common.actions")}
+                    </Button>
+                  </Dropdown>
                 ),
               },
             ]}
@@ -322,6 +589,281 @@ export default function DoseTrackingTable({
           </div>
         )}
       </div>
+
+      <Modal
+        open={!!cumulativeTarget}
+        title={`${t("tableActions.dose.cumulativeTitle")} · ${cumulativeTarget?.patientName ?? ""}`}
+        onCancel={() => setCumulativeTarget(null)}
+        footer={
+          <Button onClick={() => setCumulativeTarget(null)}>
+            {t("tableActions.common.close")}
+          </Button>
+        }
+        width={760}
+      >
+        {cumulativeLoading ? (
+          <div style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}>
+            <Spin />
+          </div>
+        ) : cumulativeError ? (
+          <Alert type="error" showIcon message={cumulativeError} />
+        ) : cumulative ? (
+          <>
+            <Descriptions size="small" bordered column={2}>
+              <Descriptions.Item label={t("tableActions.dose.patientId")}>
+                {cumulative.patientId}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.patientName")}>
+                {cumulative.patientName}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.totalExams")}>
+                {cumulative.totalExams}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.oneYear")}>
+                {cumulative.totalDlp1y} mGy·cm
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.thirtyDay")}>
+                {cumulative.totalDlp30d} mGy·cm
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.oneYearCtdi")}>
+                {cumulative.totalCtdiVol1y} mGy
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.annualLimit")}>
+                {cumulative.annualLimit} mGy·cm
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.percent1y")}>
+                {cumulative.percentOfLimit1y}%
+              </Descriptions.Item>
+              <Descriptions.Item label={t("tableActions.dose.percent30d")}>
+                {cumulative.percentOfLimit30d}%
+              </Descriptions.Item>
+            </Descriptions>
+            {(cumulative.monthlyTrend?.length ?? 0) > 0 && (
+              <div style={{ marginTop: "var(--space-4, 16px)" }}>
+                <div
+                  style={{
+                    fontWeight: 600,
+                    marginBottom: "var(--space-2, 8px)",
+                  }}
+                >
+                  {t("tableActions.dose.monthlyTrend")}
+                </div>
+                <Space wrap size={[8, 8]}>
+                  {cumulative.monthlyTrend.map((p) => (
+                    <Tag key={p.month}>
+                      {p.month}: {p.totalDlp} mGy·cm
+                    </Tag>
+                  ))}
+                </Space>
+              </div>
+            )}
+            {(cumulative.exams?.length ?? 0) > 0 && (
+              <div style={{ marginTop: "var(--space-4, 16px)" }}>
+                <div
+                  style={{
+                    fontWeight: 600,
+                    marginBottom: "var(--space-2, 8px)",
+                  }}
+                >
+                  {t("tableActions.dose.examList")}
+                </div>
+                <DataTable
+                  rowKey="id"
+                  dataSource={cumulative.exams}
+                  hideToolbar
+                  pagination={{ pageSize: 5, showSizeChanger: false }}
+                  columns={[
+                    {
+                      title: t("tableActions.dose.examDate"),
+                      dataIndex: "examDate",
+                      key: "examDate",
+                      width: 120,
+                    },
+                    {
+                      title: t("tableActions.dose.modality"),
+                      dataIndex: "modality",
+                      key: "modality",
+                      width: 80,
+                    },
+                    {
+                      title: t("tableActions.dose.bodyPart"),
+                      dataIndex: "bodyPart",
+                      key: "bodyPart",
+                    },
+                    {
+                      title: "CTDIvol",
+                      dataIndex: "ctdivol",
+                      key: "ctdivol",
+                      width: 90,
+                    },
+                    {
+                      title: "DLP",
+                      dataIndex: "dlp",
+                      key: "dlp",
+                      width: 90,
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={!!alertsTarget}
+        title={`${t("tableActions.dose.ackTitle")} · ${alertsTarget?.patientName ?? ""}`}
+        onCancel={() => setAlertsTarget(null)}
+        footer={
+          <Button onClick={() => setAlertsTarget(null)}>
+            {t("tableActions.common.close")}
+          </Button>
+        }
+        width={720}
+      >
+        {alertsLoading ? (
+          <div style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}>
+            <Spin />
+          </div>
+        ) : (
+          <>
+            {alertsError && (
+              <Alert
+                type={patientAlerts.length === 0 ? "info" : "error"}
+                showIcon
+                message={alertsError}
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+              />
+            )}
+            <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+              {patientAlerts.map((a) => (
+                <div
+                  key={a.id}
+                  style={{
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 8,
+                    padding: "var(--space-3, 12px)",
+                  }}
+                >
+                  <Space wrap size={[8, 4]}>
+                    <Tag color={a.level === "critical" ? "red" : "orange"}>
+                      {a.level}
+                    </Tag>
+                    <span>{a.bodyPart}</span>
+                    <span>CTDIvol {a.ctdivol}</span>
+                    <span>DLP {a.dlp}</span>
+                    <span>{a.date}</span>
+                    {a.acknowledged ? (
+                      <Tag color="green">{t("tableActions.dose.acked")}</Tag>
+                    ) : (
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={ackBusyId === a.id}
+                        onClick={() => void handleAckAlert(a)}
+                      >
+                        {t("tableActions.dose.ackAlert")}
+                      </Button>
+                    )}
+                  </Space>
+                </div>
+              ))}
+            </Space>
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={!!historyTarget}
+        title={`${t("tableActions.dose.deviceHistoryTitle")} · ${historyTarget?.device ?? ""}`}
+        onCancel={() => setHistoryTarget(null)}
+        footer={
+          <Button onClick={() => setHistoryTarget(null)}>
+            {t("tableActions.common.close")}
+          </Button>
+        }
+        width={720}
+      >
+        {historyLoading ? (
+          <div style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}>
+            <Spin />
+          </div>
+        ) : historyError ? (
+          <Alert type="error" showIcon message={historyError} />
+        ) : deviceHistory.length === 0 ? (
+          <Alert
+            type="info"
+            showIcon
+            message={t("tableActions.dose.historyEmpty")}
+          />
+        ) : (
+          <DataTable
+            rowKey="date"
+            dataSource={deviceHistory}
+            hideToolbar
+            pagination={false}
+            columns={[
+              {
+                title: t("tableActions.dose.examDate"),
+                dataIndex: "date",
+                key: "date",
+                width: 120,
+              },
+              { title: "DLP", dataIndex: "DLP", key: "DLP", width: 100 },
+              {
+                title: "CTDIvol",
+                dataIndex: "CTDIvol",
+                key: "CTDIvol",
+                width: 100,
+              },
+              { title: "DAP", dataIndex: "DAP", key: "DAP", width: 100 },
+              {
+                title: t("tableActions.dose.examCount"),
+                dataIndex: "examCount",
+                key: "examCount",
+                width: 100,
+              },
+            ]}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={!!followTarget}
+        title={`${t("tableActions.dose.followUpTitle")} · ${followTarget?.patientName ?? ""}`}
+        onCancel={() => setFollowTarget(null)}
+        onOk={() => void handleFollowSubmit()}
+        confirmLoading={followSubmitting}
+        okText={t("tableActions.dose.followUpSubmit")}
+        cancelText={t("tableActions.common.cancel")}
+        destroyOnHidden
+      >
+        <Form form={followForm} layout="vertical">
+          <Form.Item
+            name="planDate"
+            label={t("tableActions.dose.followUpDate")}
+            rules={[{ required: true }]}
+          >
+            <DatePicker style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item
+            name="intervalDays"
+            label={t("tableActions.dose.followUpInterval")}
+          >
+            <InputNumber min={1} max={3650} style={{ width: "100%" }} />
+          </Form.Item>
+          <Form.Item name="note" label={t("tableActions.dose.followUpNote")}>
+            <Input.TextArea rows={3} />
+          </Form.Item>
+          <Form.Item
+            name="reminderEnabled"
+            label={t("tableActions.dose.followUpReminder")}
+            valuePropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 }

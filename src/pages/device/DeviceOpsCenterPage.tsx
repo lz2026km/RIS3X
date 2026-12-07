@@ -4,11 +4,13 @@
  * 数据源: /device-ops/* (后端内存模块; MSW 确定性兜底)
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dayjs from "dayjs";
 import {
   Alert,
   Button,
   Card,
   Col,
+  DatePicker,
   Descriptions,
   Drawer,
   Form,
@@ -277,6 +279,12 @@ export default function DeviceOpsCenterPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm] = Form.useForm();
+  const [calCreateOpen, setCalCreateOpen] = useState(false);
+  const [calForm] = Form.useForm();
+  const [calSaving, setCalSaving] = useState(false);
+  const [calViewTarget, setCalViewTarget] = useState<CalibrationRecord | null>(
+    null,
+  );
   const [advanceWo, setAdvanceWo] = useState<WorkOrder | null>(null);
   const [advanceTo, setAdvanceTo] = useState<string>("");
   const [scheduleAsset, setScheduleAsset] = useState<Asset | null>(null);
@@ -379,6 +387,57 @@ export default function DeviceOpsCenterPage() {
       void loadAll();
     } else {
       message.error(res.error?.message ?? t("w11Device.wo.advanceFailed"));
+    }
+  };
+
+  const handleCreateCalibration = async () => {
+    let values: {
+      deviceId: string;
+      kind: "calibration" | "certification";
+      standard: string;
+      lastDate?: dayjs.Dayjs;
+      nextDue?: dayjs.Dayjs;
+      result?: "pass" | "fail" | "pending";
+      certNo?: string;
+      lab?: string;
+      operator?: string;
+      notes?: string;
+    };
+    try {
+      values = await calForm.validateFields();
+    } catch {
+      return;
+    }
+    const device = deviceOptions.find((d) => d.value === values.deviceId);
+    setCalSaving(true);
+    try {
+      const res = await deviceOpsApi.createCalibration({
+        deviceId: values.deviceId,
+        deviceName: device?.label,
+        kind: values.kind,
+        standard: values.standard,
+        lastDate: values.lastDate?.format("YYYY-MM-DD"),
+        nextDue: values.nextDue?.format("YYYY-MM-DD"),
+        result: values.result,
+        certNo: values.certNo,
+        lab: values.lab,
+        operator: values.operator,
+        notes: values.notes,
+      });
+      if (res.success) {
+        message.success(t("tableActions.cal.createSuccess"));
+        setCalCreateOpen(false);
+        calForm.resetFields();
+        void loadAll();
+      } else {
+        message.error(res.error?.message ?? t("tableActions.cal.createFailed"));
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("tableActions.cal.createFailed"),
+      );
+    } finally {
+      setCalSaving(false);
     }
   };
 
@@ -648,6 +707,16 @@ export default function DeviceOpsCenterPage() {
       width: 150,
     },
     { title: t("w11Device.cal.lab"), dataIndex: "lab", key: "lab", width: 120 },
+    {
+      title: t("w11Device.wo.actions"),
+      key: "actions",
+      width: 90,
+      render: (_: unknown, r: CalibrationRecord) => (
+        <Button size="small" type="link" onClick={() => setCalViewTarget(r)}>
+          {t("tableActions.cal.detail")}
+        </Button>
+      ),
+    },
   ];
 
   const assetColumns = [
@@ -1125,6 +1194,30 @@ export default function DeviceOpsCenterPage() {
             .join("；")}
         />
       )}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          marginBottom: "var(--space-3, 12px)",
+        }}
+      >
+        <Button
+          type="primary"
+          size="small"
+          icon={<ShieldCheck size={12} />}
+          onClick={() => {
+            calForm.resetFields();
+            calForm.setFieldsValue({
+              kind: "calibration",
+              result: "pending",
+              lastDate: dayjs(),
+            });
+            setCalCreateOpen(true);
+          }}
+        >
+          {t("tableActions.cal.register")}
+        </Button>
+      </div>
       <DataTable
         rowKey="id"
         loading={loading}
@@ -1884,6 +1977,174 @@ export default function DeviceOpsCenterPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <Modal
+        title={t("tableActions.cal.registerTitle")}
+        open={calCreateOpen}
+        onOk={() => void handleCreateCalibration()}
+        onCancel={() => setCalCreateOpen(false)}
+        okText={t("tableActions.common.save")}
+        cancelText={t("tableActions.common.cancel")}
+        confirmLoading={calSaving}
+        forceRender
+        width={560}
+      >
+        <Form
+          form={calForm}
+          layout="vertical"
+          initialValues={{ kind: "calibration", result: "pending" }}
+        >
+          <Form.Item
+            name="deviceId"
+            label={t("tableActions.cal.device")}
+            rules={[
+              { required: true, message: t("tableActions.cal.deviceRequired") },
+            ]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              loading={deviceOptions.length === 0}
+              options={deviceOptions}
+            />
+          </Form.Item>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="kind" label={t("tableActions.cal.kind")}>
+                <Select
+                  options={[
+                    {
+                      value: "calibration",
+                      label: t("tableActions.cal.kindCalibration"),
+                    },
+                    {
+                      value: "certification",
+                      label: t("tableActions.cal.kindCertification"),
+                    },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="result" label={t("tableActions.cal.result")}>
+                <Select
+                  options={[
+                    { value: "pass", label: t("tableActions.cal.pass") },
+                    { value: "fail", label: t("tableActions.cal.fail") },
+                    { value: "pending", label: t("tableActions.cal.pending") },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item
+            name="standard"
+            label={t("tableActions.cal.standard")}
+            rules={[
+              {
+                required: true,
+                message: t("tableActions.cal.standardRequired"),
+              },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="lastDate" label={t("tableActions.cal.lastDate")}>
+                <DatePicker style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="nextDue" label={t("tableActions.cal.nextDue")}>
+                <DatePicker style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="certNo" label={t("tableActions.cal.certNo")}>
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="lab" label={t("tableActions.cal.lab")}>
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="operator" label={t("tableActions.cal.operator")}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="notes" label={t("tableActions.cal.notes")}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Drawer
+        title={t("tableActions.cal.viewTitle")}
+        open={!!calViewTarget}
+        onClose={() => setCalViewTarget(null)}
+        width={560}
+      >
+        {calViewTarget && (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label={t("tableActions.cal.device")}>
+              {calViewTarget.deviceName} ({calViewTarget.deviceId})
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.kind")}>
+              {calViewTarget.kind === "certification"
+                ? t("tableActions.cal.kindCertification")
+                : t("tableActions.cal.kindCalibration")}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.standard")}>
+              {calViewTarget.standard}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.lastDate")}>
+              {calViewTarget.lastDate}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.nextDue")}>
+              {calViewTarget.nextDue}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.result")}>
+              <Tag
+                color={
+                  calViewTarget.result === "fail"
+                    ? "red"
+                    : calViewTarget.result === "pass"
+                      ? "green"
+                      : "orange"
+                }
+              >
+                {calViewTarget.result === "fail"
+                  ? t("tableActions.cal.fail")
+                  : calViewTarget.result === "pass"
+                    ? t("tableActions.cal.pass")
+                    : t("tableActions.cal.pending")}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.dueState")}>
+              {t(CAL_DUE_LABEL[calViewTarget.dueState] ?? "w11Device.dash")}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.daysRemaining")}>
+              {calViewTarget.daysRemaining}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.certNo")}>
+              {calViewTarget.certNo}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.lab")}>
+              {calViewTarget.lab}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.operator")}>
+              {calViewTarget.operator}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("tableActions.cal.notes")}>
+              {calViewTarget.notes || t("tableActions.common.notRecorded")}
+            </Descriptions.Item>
+          </Descriptions>
+        )}
+      </Drawer>
 
       <div
         style={{
