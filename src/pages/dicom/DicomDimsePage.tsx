@@ -2373,7 +2373,7 @@ export const DicomDimsePage: React.FC = () => {
                     </span>
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted, #94a3b8)",
                       }}
                     >
