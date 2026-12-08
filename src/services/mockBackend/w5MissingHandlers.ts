@@ -380,20 +380,25 @@ function hashString(text: string): number {
 }
 
 // [W6] 演示后端身份: 前端不再传核对人, 由"服务端"从本地会话取 (对齐 JWT 身份)
-function timeoutActorName(): string {
+function timeoutActor(): { name: string; role: string } {
   try {
     if (typeof window !== "undefined") {
       const raw = window.localStorage.getItem("ris_current_user");
       if (raw) {
         const user = JSON.parse(raw) as Record<string, unknown>;
         const name = user.name ?? user.username ?? user.fullName;
-        if (typeof name === "string" && name.trim()) return name;
+        if (typeof name === "string" && name.trim())
+          return { name, role: String(user.role ?? "") };
       }
     }
   } catch {
     /* 本地存储不可用时回退演示技师 */
   }
-  return "王技师";
+  return { name: "王技师", role: "TECHNICIAN" };
+}
+
+function timeoutActorName(): string {
+  return timeoutActor().name;
 }
 
 function buildTimeoutChecklist(w: Record<string, unknown>, id: string) {
@@ -526,6 +531,25 @@ function buildTimeoutChecklist(w: Record<string, unknown>, id: string) {
     checklist:
       (w.timeoutChecklist as Record<string, unknown> | null | undefined) ??
       null,
+    // [v3.0.6.23-P0-2] 双人核对/见证 (演示记录持久化在同一 exam 记录)
+    cosignedBy:
+      typeof w.timeoutCosignedBy === "string" ? w.timeoutCosignedBy : null,
+    cosignedAt:
+      typeof w.timeoutCosignedAt === "string" ? w.timeoutCosignedAt : null,
+    cosignNote:
+      typeof w.timeoutCosignNote === "string" ? w.timeoutCosignNote : null,
+    singlePersonReason:
+      typeof w.timeoutSinglePersonReason === "string"
+        ? w.timeoutSinglePersonReason
+        : null,
+    singlePersonBy:
+      typeof w.timeoutSinglePersonBy === "string"
+        ? w.timeoutSinglePersonBy
+        : null,
+    singlePersonAt:
+      typeof w.timeoutSinglePersonAt === "string"
+        ? w.timeoutSinglePersonAt
+        : null,
   };
 }
 
@@ -916,6 +940,13 @@ const worklistHandlers = [
         timeoutVerifiedBy: by,
         timeoutVerifiedAt: at,
         timeoutChecklist: checklistRecord,
+        // [v3.0.6.23-P0-2] 重新核对作废旧 cosign / 单人例外
+        timeoutCosignedBy: null,
+        timeoutCosignedAt: null,
+        timeoutCosignNote: null,
+        timeoutSinglePersonReason: null,
+        timeoutSinglePersonBy: null,
+        timeoutSinglePersonAt: null,
       });
       return HttpResponse.json({
         success: true,
@@ -925,6 +956,186 @@ const worklistHandlers = [
         timeoutVerifiedBy: by,
         timeoutVerifiedAt: at,
         checklist: checklistRecord,
+      });
+    },
+  ),
+
+  // [v3.0.6.23-P0-2] 第二人核对: 当前模拟身份 ≠ 主核对人
+  http.post(
+    `${API_BASE}/worklist/:id/timeout-cosign`,
+    async ({ params, request }) => {
+      const id = String(params.id);
+      const body = (await request.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      const rec = readExamRecord(id);
+      if (!rec)
+        return HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: "Exam not found" },
+          },
+          { status: 404 },
+        );
+      if (rec.timeoutVerified !== true) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_COSIGN_NOT_VERIFIED",
+              message: `TIMEOUT_COSIGN_NOT_VERIFIED: Exam ${id} 主核对尚未完成, 不能进行第二人核对`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const actor = timeoutActor();
+      const primary =
+        typeof rec.timeoutVerifiedBy === "string" ? rec.timeoutVerifiedBy : "";
+      if (primary && primary === actor.name) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_COSIGN_SAME_USER",
+              message: `TIMEOUT_COSIGN_SAME_USER: Exam ${id} 第二核对人不得与主核对人相同 (${actor.name})`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      if (typeof rec.timeoutCosignedBy === "string" && rec.timeoutCosignedBy) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_COSIGN_ALREADY_DONE",
+              message: `TIMEOUT_COSIGN_ALREADY_DONE: Exam ${id} 已完成第二人核对`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      if (
+        typeof rec.timeoutSinglePersonReason === "string" &&
+        rec.timeoutSinglePersonReason
+      ) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_COSIGN_ALREADY_EXCEPTED",
+              message: `TIMEOUT_COSIGN_ALREADY_EXCEPTED: Exam ${id} 已记录单人紧急例外, 无需第二人核对`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const at = nowIso();
+      const note =
+        typeof body.note === "string" && body.note.trim()
+          ? body.note.trim()
+          : null;
+      patchExamRecord(id, {
+        timeoutCosignedBy: actor.name,
+        timeoutCosignedAt: at,
+        timeoutCosignNote: note,
+      });
+      return HttpResponse.json({
+        success: true,
+        ok: true,
+        examId: id,
+        cosignedBy: actor.name,
+        cosignedAt: at,
+        cosignNote: note,
+      });
+    },
+  ),
+
+  // [v3.0.6.23-P0-2] 单人紧急例外: 仅 ADMIN/DIRECTOR, 必填原因
+  http.post(
+    `${API_BASE}/worklist/:id/timeout-single-person`,
+    async ({ params, request }) => {
+      const id = String(params.id);
+      const body = (await request.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      const actor = timeoutActor();
+      const role = actor.role.toUpperCase();
+      if (!["ADMIN", "DIRECTOR", "管理员", "主任"].includes(role)) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_SINGLE_PERSON_FORBIDDEN",
+              message: `TIMEOUT_SINGLE_PERSON_FORBIDDEN: 仅 ADMIN/DIRECTOR 可记录单人紧急例外 (role=${actor.role || "unknown"})`,
+            },
+          },
+          { status: 403 },
+        );
+      }
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!reason) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_SINGLE_PERSON_REASON_REQUIRED",
+              message:
+                "TIMEOUT_SINGLE_PERSON_REASON_REQUIRED: 单人紧急例外必须填写原因",
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const rec = readExamRecord(id);
+      if (!rec)
+        return HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: "Exam not found" },
+          },
+          { status: 404 },
+        );
+      if (rec.timeoutVerified !== true) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_SINGLE_PERSON_NOT_VERIFIED",
+              message: `TIMEOUT_SINGLE_PERSON_NOT_VERIFIED: Exam ${id} 主核对尚未完成`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      if (typeof rec.timeoutCosignedBy === "string" && rec.timeoutCosignedBy) {
+        return HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TIMEOUT_SINGLE_PERSON_NOT_NEEDED",
+              message: `TIMEOUT_SINGLE_PERSON_NOT_NEEDED: Exam ${id} 已完成第二人核对, 无需单人例外`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const at = nowIso();
+      patchExamRecord(id, {
+        timeoutSinglePersonReason: reason,
+        timeoutSinglePersonBy: actor.name,
+        timeoutSinglePersonAt: at,
+      });
+      return HttpResponse.json({
+        success: true,
+        ok: true,
+        examId: id,
+        singlePersonReason: reason,
+        singlePersonBy: actor.name,
+        singlePersonAt: at,
       });
     },
   ),

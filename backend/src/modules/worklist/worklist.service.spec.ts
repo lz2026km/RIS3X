@@ -1674,6 +1674,11 @@ describe("WorklistService", () => {
           }),
         }),
       );
+      // [v3.0.6.23-P0-2] 主核对后仍需第二人确认, 未 cosign 不得开始
+      await expect(service.start("E1")).rejects.toThrow(
+        "TIMEOUT_COSIGN_REQUIRED",
+      );
+      await service.cosignTimeout("E1", {}, "tech-jwt-2");
       const started = await service.start("E1");
       expect(started.state).toBe("IN_PROGRESS");
     });
@@ -1965,6 +1970,320 @@ describe("WorklistService", () => {
           }).success,
         ).toBe(false);
       });
+    });
+  });
+
+  // [v3.0.6.23-P0-2] Time-Out 双人核对/见证签名 + 单人紧急例外
+  describe("timeout two-person cosign (双人核对/见证)", () => {
+    const baseChecklist = {
+      verifiedBy: "u-1",
+      verifiedAt: "2026-09-21T08:00:00.000Z",
+      responses: {},
+    };
+    const makeWitnessService = (
+      rowOverrides: Record<string, unknown> = {},
+      extra: Record<string, unknown> = {},
+    ) => {
+      let current: Record<string, unknown> = {
+        ...exam,
+        state: "ARRIVED",
+        timeoutVerified: true,
+        timeoutVerifiedBy: "u-1",
+        timeoutVerifiedAt: new Date("2026-09-21T08:00:00.000Z"),
+        timeoutChecklist: { ...baseChecklist },
+        ...rowOverrides,
+      };
+      const update = jest
+        .fn()
+        .mockImplementation(
+          async ({ data }: { data: Record<string, unknown> }) => {
+            current = { ...current, ...data };
+            return current;
+          },
+        );
+      const auditCreate = jest.fn().mockResolvedValue({});
+      const auditFindFirst = jest.fn().mockResolvedValue(null);
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn(async () => current),
+          findUnique: jest.fn(async () => current),
+          update,
+        },
+        auditLog: { create: auditCreate, findFirst: auditFindFirst },
+        worklistOp: { create: jest.fn().mockResolvedValue({}) },
+        ...extra,
+      });
+      return {
+        service: new WorklistService(prisma),
+        update,
+        auditCreate,
+        auditFindFirst,
+        current: () => current,
+      };
+    };
+
+    it("同一人 cosign → 400 TIMEOUT_COSIGN_SAME_USER", async () => {
+      const { service } = makeWitnessService();
+      await expect(
+        service.cosignTimeout("E1", { note: "自签" }, "u-1"),
+      ).rejects.toThrow("TIMEOUT_COSIGN_SAME_USER");
+    });
+
+    it("第二人 cosign 写 AuditLog(TIMEOUT_COSIGN) 后 start 放行", async () => {
+      const { service, auditCreate } = makeWitnessService(
+        {},
+        {
+          user: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({
+                id: "u-2",
+                fullName: "李技师",
+                role: "TECHNICIAN",
+              }),
+          },
+        },
+      );
+      const res = await service.cosignTimeout("E1", { note: "已复核" }, "u-2");
+      expect(res.cosignedBy).toBe("李技师");
+      expect(auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: "default",
+            action: "TIMEOUT_COSIGN",
+            resource: "exam",
+            resourceId: "E1",
+            userId: "u-2",
+            detail: expect.objectContaining({
+              cosignerId: "u-2",
+              cosignerName: "李技师",
+              note: "已复核",
+            }),
+          }),
+        }),
+      );
+      const started = await service.start("E1", "u-2");
+      expect(started.state).toBe("IN_PROGRESS");
+    });
+
+    it("未 cosign → start 拒绝 TIMEOUT_COSIGN_REQUIRED", async () => {
+      const { service } = makeWitnessService();
+      await expect(service.start("E1")).rejects.toThrow(
+        "TIMEOUT_COSIGN_REQUIRED",
+      );
+    });
+
+    it("重复 cosign → 400 TIMEOUT_COSIGN_ALREADY_DONE", async () => {
+      const { service } = makeWitnessService({
+        timeoutChecklist: {
+          ...baseChecklist,
+          cosign: {
+            cosignerId: "u-2",
+            cosignerName: "李技师",
+            at: "2026-09-21T08:05:00.000Z",
+            note: null,
+          },
+        },
+      });
+      await expect(service.cosignTimeout("E1", {}, "u-3")).rejects.toThrow(
+        "TIMEOUT_COSIGN_ALREADY_DONE",
+      );
+    });
+
+    it("重新核对作废旧 cosign 并写 TIMEOUT_COSIGN_INVALIDATED 审计", async () => {
+      const { service, auditCreate } = makeWitnessService({
+        patient: {
+          id: "P1",
+          name: "张三",
+          gender: "MALE",
+          birthDate: new Date("1980-01-01"),
+          idCard: "110101198001010011",
+          allergyHistory: "青霉素过敏",
+          pregnancyStatus: "not_applicable",
+          isolationFlag: false,
+        },
+        timeoutChecklist: {
+          ...baseChecklist,
+          cosign: {
+            cosignerId: "u-2",
+            cosignerName: "李技师",
+            at: "2026-09-21T08:05:00.000Z",
+            note: null,
+          },
+        },
+      });
+      await service.verifyTimeout(
+        "E1",
+        {
+          checklist: {
+            identity: true,
+            bodyPart: true,
+            allergy: true,
+            pregnancy: true,
+            isolation: true,
+          },
+        },
+        "u-1",
+      );
+      expect(auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: "TIMEOUT_COSIGN_INVALIDATED",
+            resourceId: "E1",
+            detail: expect.objectContaining({ reason: "reverify" }),
+          }),
+        }),
+      );
+    });
+
+    it("GET timeout-checklist 从 AuditLog 最新记录回放 cosignedBy/At/Note", async () => {
+      const auditFindFirst = jest.fn().mockResolvedValue({
+        action: "TIMEOUT_COSIGN",
+        detail: {
+          cosignerId: "u-2",
+          cosignerName: "李技师",
+          at: "2026-09-21T08:05:00.000Z",
+          note: "双人复核通过",
+        },
+      });
+      const row = {
+        ...exam,
+        state: "ARRIVED",
+        timeoutVerified: true,
+        timeoutVerifiedBy: "u-1",
+        timeoutVerifiedAt: new Date("2026-09-21T08:00:00.000Z"),
+        timeoutChecklist: { ...baseChecklist },
+        patient: {
+          id: "P1",
+          name: "张三",
+          gender: "MALE",
+          birthDate: new Date("1980-01-01"),
+        },
+      };
+      const prisma = makePrisma({
+        exam: {
+          findFirst: jest.fn().mockResolvedValue(row),
+          findUnique: jest.fn().mockResolvedValue(row),
+        },
+        auditLog: { findFirst: auditFindFirst },
+      });
+      const service = new WorklistService(prisma);
+      const res = await service.getTimeoutChecklist("E1");
+      expect(res.cosignedBy).toBe("李技师");
+      expect(res.cosignedAt).toBe("2026-09-21T08:05:00.000Z");
+      expect(res.cosignNote).toBe("双人复核通过");
+      expect(res.singlePersonReason).toBeNull();
+      expect(auditFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "default",
+            resource: "exam",
+            resourceId: "E1",
+          }),
+        }),
+      );
+    });
+
+    it("单人例外: 技师禁止 / 管理员无原因拒绝 / 管理员有原因放行并写审计", async () => {
+      const technician = makeWitnessService(
+        {},
+        {
+          user: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({
+                id: "t1",
+                fullName: "王技师",
+                role: "TECHNICIAN",
+              }),
+          },
+        },
+      );
+      await expect(
+        technician.service.singlePersonTimeout(
+          "E1",
+          { reason: "夜班仅一人" },
+          "t1",
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      const adminNoReason = makeWitnessService(
+        {},
+        {
+          user: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({
+                id: "a1",
+                fullName: "管理员",
+                role: "ADMIN",
+              }),
+          },
+        },
+      );
+      await expect(
+        adminNoReason.service.singlePersonTimeout("E1", { reason: "  " }, "a1"),
+      ).rejects.toThrow("TIMEOUT_SINGLE_PERSON_REASON_REQUIRED");
+
+      const admin = makeWitnessService(
+        {},
+        {
+          user: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({
+                id: "a1",
+                fullName: "管理员",
+                role: "ADMIN",
+              }),
+          },
+        },
+      );
+      const res = await admin.service.singlePersonTimeout(
+        "E1",
+        { reason: "夜班仅一人, 紧急检查" },
+        "a1",
+      );
+      expect(res.singlePersonReason).toBe("夜班仅一人, 紧急检查");
+      expect(res.singlePersonBy).toBe("管理员");
+      expect(admin.auditCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: "TIMEOUT_SINGLE_PERSON",
+            tenantId: "default",
+            detail: expect.objectContaining({
+              actorId: "a1",
+              reason: "夜班仅一人, 紧急检查",
+            }),
+          }),
+        }),
+      );
+      const started = await admin.service.start("E1", "a1");
+      expect(started.state).toBe("IN_PROGRESS");
+    });
+
+    it("DIRECTOR 单人例外同样可放行门禁", async () => {
+      const director = makeWitnessService(
+        {},
+        {
+          user: {
+            findFirst: jest.fn().mockResolvedValue({
+              id: "d1",
+              fullName: "赵主任",
+              role: "DIRECTOR",
+            }),
+          },
+        },
+      );
+      await director.service.singlePersonTimeout(
+        "E1",
+        { reason: "急诊介入, 第二人不可用" },
+        "d1",
+      );
+      const checklist = await director.service.getTimeoutChecklist("E1");
+      expect(checklist.singlePersonReason).toBe("急诊介入, 第二人不可用");
+      const started = await director.service.start("E1", "d1");
+      expect(started.state).toBe("IN_PROGRESS");
     });
   });
 

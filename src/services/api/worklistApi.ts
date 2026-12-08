@@ -329,6 +329,13 @@ export interface TimeoutChecklistDto {
     at: string | null;
   } | null;
   attestation?: { mrSafety: boolean };
+  // [v3.0.6.23-P0-2] 双人核对/见证 (第二核对人与单人紧急例外)
+  cosignedBy?: string | null;
+  cosignedAt?: string | null;
+  cosignNote?: string | null;
+  singlePersonReason?: string | null;
+  singlePersonBy?: string | null;
+  singlePersonAt?: string | null;
 }
 export interface TimeoutVerifyDto {
   /** 兼容旧调用方; 后端以 JWT 身份为准, 不再信任该字段 */
@@ -611,6 +618,32 @@ export const worklistApi = {
         at: string;
       };
     }>(`/worklist/${id}/timeout-override`, dto);
+    await invalidateWorklist();
+    return res;
+  },
+
+  // [v3.0.6.23-P0-2] 第二人核对: POST /worklist/:id/timeout-cosign { note? }
+  cosignTimeout: async (id: string, dto?: { note?: string }) => {
+    const res = await api.post<{
+      ok: boolean;
+      examId: string;
+      cosignedBy: string;
+      cosignedAt: string;
+      cosignNote: string | null;
+    }>(`/worklist/${id}/timeout-cosign`, dto ?? {});
+    await invalidateWorklist();
+    return res;
+  },
+
+  // [v3.0.6.23-P0-2] 单人紧急例外: POST /worklist/:id/timeout-single-person { reason }
+  singlePersonTimeout: async (id: string, dto: { reason: string }) => {
+    const res = await api.post<{
+      ok: boolean;
+      examId: string;
+      singlePersonReason: string;
+      singlePersonBy: string;
+      singlePersonAt: string;
+    }>(`/worklist/${id}/timeout-single-person`, dto);
     await invalidateWorklist();
     return res;
   },

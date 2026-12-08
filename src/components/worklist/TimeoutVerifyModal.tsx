@@ -122,6 +122,22 @@ export default function TimeoutVerifyModal({
   const [overrideReason, setOverrideReason] = useState("");
   const [overrideItems, setOverrideItems] = useState<string[]>([]);
   const [overrideSubmitting, setOverrideSubmitting] = useState(false);
+  // [v3.0.6.23-P0-2] 第二人核对 / 单人紧急例外
+  const [cosignNote, setCosignNote] = useState("");
+  const [cosignSubmitting, setCosignSubmitting] = useState(false);
+  const [singlePersonReason, setSinglePersonReason] = useState("");
+  const [singlePersonSubmitting, setSinglePersonSubmitting] = useState(false);
+  const roleKey = String(user?.role ?? "").toUpperCase();
+  const canSinglePerson = ["ADMIN", "DIRECTOR", "管理员", "主任"].includes(
+    roleKey,
+  );
+  const sameAsPrimary = Boolean(
+    data?.verifiedBy &&
+    user &&
+    (user.id === data.verifiedBy || user.name === data.verifiedBy),
+  );
+  const witnessDone = Boolean(data?.cosignedBy || data?.singlePersonReason);
+  const waitingCosign = Boolean(data?.verified && !witnessDone);
 
   const canCheck = useCallback(
     (item: TimeoutCheckItemDto): boolean =>
@@ -167,6 +183,8 @@ export default function TimeoutVerifyModal({
       setOverrideOpen(false);
       setOverrideReason("");
       setOverrideItems([]);
+      setCosignNote("");
+      setSinglePersonReason("");
       void load(examId);
     }
   }, [open, examId, load]);
@@ -210,7 +228,8 @@ export default function TimeoutVerifyModal({
         return;
       }
       message.success(t("w6Workflow.timeout.success"));
-      onVerified();
+      // [v3.0.6.23-P0-2] 主核对提交后不直接开始检查: 留在弹窗等待第二人核对
+      await load(examId);
     } catch (err) {
       message.error(
         err instanceof Error ? err.message : t("w6Workflow.timeout.failed"),
@@ -218,7 +237,63 @@ export default function TimeoutVerifyModal({
     } finally {
       setSubmitting(false);
     }
-  }, [data, examId, checks, attestation, canCheck, onVerified]);
+  }, [data, examId, checks, attestation, canCheck, load]);
+
+  const submitCosign = useCallback(async () => {
+    if (!examId) return;
+    setCosignSubmitting(true);
+    try {
+      const res = await worklistApi.cosignTimeout(examId, {
+        note: cosignNote.trim() || undefined,
+      });
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("w6Workflow.timeout.cosignFailed"),
+        );
+        return;
+      }
+      message.success(t("w6Workflow.timeout.cosignDone"));
+      onVerified();
+    } catch (err) {
+      message.error(
+        err instanceof Error
+          ? err.message
+          : t("w6Workflow.timeout.cosignFailed"),
+      );
+    } finally {
+      setCosignSubmitting(false);
+    }
+  }, [examId, cosignNote, onVerified]);
+
+  const submitSinglePerson = useCallback(async () => {
+    if (!examId) return;
+    if (!singlePersonReason.trim()) {
+      message.warning(t("w6Workflow.timeout.singlePersonReason"));
+      return;
+    }
+    setSinglePersonSubmitting(true);
+    try {
+      const res = await worklistApi.singlePersonTimeout(examId, {
+        reason: singlePersonReason.trim(),
+      });
+      if (!res.success) {
+        message.error(
+          res.error?.message ?? t("w6Workflow.timeout.singlePersonFailed"),
+        );
+        return;
+      }
+      message.success(t("w6Workflow.timeout.singlePersonDone"));
+      onVerified();
+    } catch (err) {
+      message.error(
+        err instanceof Error
+          ? err.message
+          : t("w6Workflow.timeout.singlePersonFailed"),
+      );
+    } finally {
+      setSinglePersonSubmitting(false);
+    }
+  }, [examId, singlePersonReason, onVerified]);
 
   const submitOverride = useCallback(async () => {
     if (!examId) return;
@@ -294,23 +369,40 @@ export default function TimeoutVerifyModal({
   const overridableItems = data
     ? data.items.filter((i) => i.required && i.passed !== true && !i.overridden)
     : [];
+  // [v3.0.6.23-P0-2] 主核对未完成 → 提交核对; 已核对未双人确认 → 等待; 已完成 → 可开始
+  const okText = !data
+    ? t("w6Workflow.timeout.submit")
+    : data.verified
+      ? witnessDone
+        ? t("w6Workflow.timeout.cosignDone")
+        : t("w6Workflow.timeout.cosignTitle")
+      : remaining > 0
+        ? t("w6Workflow.timeout.remaining", { count: remaining })
+        : t("w6Workflow.timeout.submit");
+  const okDisabled =
+    loading ||
+    submitting ||
+    !data ||
+    (data.verified ? !witnessDone : remaining > 0);
+  const handleOk = () => {
+    if (!data) return;
+    if (data.verified) {
+      if (witnessDone) onVerified();
+      return;
+    }
+    void submit();
+  };
 
   return (
     <Modal
       open={open}
       title={t("w6Workflow.timeout.title")}
       onCancel={onCancel}
-      onOk={() => void submit()}
-      okText={
-        remaining > 0
-          ? t("w6Workflow.timeout.remaining", { count: remaining })
-          : t("w6Workflow.timeout.submit")
-      }
+      onOk={handleOk}
+      okText={okText}
       cancelText={t("w6Workflow.timeout.cancel")}
-      okButtonProps={{
-        disabled: loading || submitting || !data || remaining > 0,
-      }}
-      confirmLoading={submitting}
+      okButtonProps={{ disabled: okDisabled }}
+      confirmLoading={submitting || cosignSubmitting || singlePersonSubmitting}
     >
       {loading ? (
         <div style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}>
@@ -377,154 +469,288 @@ export default function TimeoutVerifyModal({
               </div>
             )}
           </div>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "var(--space-2, 8px)",
-            }}
-          >
-            {data.items.map((item) => {
-              const passed = item.passed === true;
-              const allowed = canCheck(item);
-              const highlighted =
-                (!allowed || blockedKeys.includes(item.key)) &&
-                !item.overridden;
-              const serverDetail = item.detail?.trim();
-              const detailText = serverDetail
-                ? localizeDetail(item.key, serverDetail)
-                : itemDetail(item.key);
-              const fixKey = ITEM_FIX[item.key];
-              return (
+          {data.verified && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-2, 8px)",
+                border: "1px solid var(--border-color)",
+                borderRadius: 8,
+                padding: "var(--space-3, 12px)",
+              }}
+            >
+              <Alert
+                type={witnessDone ? "success" : "warning"}
+                showIcon
+                message={
+                  witnessDone
+                    ? t("w6Workflow.timeout.cosignDone")
+                    : t("w6Workflow.timeout.cosignWaitingStart")
+                }
+                description={
+                  witnessDone ? undefined : t("w6Workflow.timeout.cosignHint")
+                }
+              />
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                <div>
+                  <b>{t("w6Workflow.timeout.currentIdentity")}</b>:{" "}
+                  {user?.name ?? user?.username ?? "--"} (
+                  {String(user?.role ?? "--")})
+                </div>
+                <div>
+                  <b>{t("w6Workflow.timeout.primaryVerifier")}</b>:{" "}
+                  {data.verifiedBy ?? "--"} ·{" "}
+                  {t("w6Workflow.timeout.primaryVerifiedAt")}:{" "}
+                  {formatTime(data.verifiedAt)}
+                </div>
+                {data.cosignedBy && (
+                  <div style={{ color: "var(--color-success-600)" }}>
+                    <b>{t("w6Workflow.timeout.cosignBy")}</b>: {data.cosignedBy}{" "}
+                    · {t("w6Workflow.timeout.cosignAt")}:{" "}
+                    {formatTime(data.cosignedAt)}
+                    {data.cosignNote
+                      ? ` · ${t("w6Workflow.timeout.cosignNoteLabel")}: ${data.cosignNote}`
+                      : ""}
+                  </div>
+                )}
+                {data.singlePersonReason && (
+                  <div style={{ color: "var(--color-warning-600)" }}>
+                    <b>{t("w6Workflow.timeout.singlePersonTitle")}</b>:{" "}
+                    {data.singlePersonReason} ·{" "}
+                    {t("w6Workflow.timeout.singlePersonBy")}:{" "}
+                    {data.singlePersonBy ?? "--"} ·{" "}
+                    {t("w6Workflow.timeout.singlePersonAt")}:{" "}
+                    {formatTime(data.singlePersonAt)}
+                  </div>
+                )}
+              </div>
+              {waitingCosign && (
                 <div
-                  key={item.key}
-                  data-testid={`timeout-item-${item.key}`}
                   style={{
-                    border: `1px solid ${
-                      highlighted
-                        ? "var(--color-error-500, #ef4444)"
-                        : "var(--border-color, #e2e8f0)"
-                    }`,
-                    background: highlighted
-                      ? "var(--color-error-bg, #fef2f2)"
-                      : "transparent",
-                    borderRadius: 8,
-                    padding: "8px 10px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "var(--space-2, 8px)",
                   }}
                 >
-                  <Checkbox
-                    checked={allowed && checks[item.key] === true}
-                    disabled={!allowed}
-                    onChange={(e) =>
-                      setChecks((prev) => ({
-                        ...prev,
-                        [item.key]: e.target.checked,
-                      }))
-                    }
-                    style={{ alignItems: "flex-start" }}
-                  >
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        gap: 6,
-                      }}
+                  <Input.TextArea
+                    rows={2}
+                    value={cosignNote}
+                    onChange={(e) => setCosignNote(e.target.value)}
+                    placeholder={t("w6Workflow.timeout.cosignNote")}
+                    data-testid="timeout-cosign-note"
+                  />
+                  <div>
+                    <Button
+                      type="primary"
+                      loading={cosignSubmitting}
+                      disabled={sameAsPrimary || !user}
+                      onClick={() => void submitCosign()}
+                      data-testid="timeout-cosign-confirm"
                     >
-                      <span style={{ fontWeight: 600 }}>
-                        {t(ITEM_LABEL[item.key] ?? item.key)}
-                      </span>
-                      <Tag
-                        color={item.required ? "red" : "default"}
-                        style={{ marginInlineEnd: 0 }}
+                      {t("w6Workflow.timeout.cosignConfirm")}
+                    </Button>
+                    {sameAsPrimary && (
+                      <span
+                        style={{
+                          marginLeft: "var(--space-2, 8px)",
+                          fontSize: 12,
+                          color: "var(--color-warning-600)",
+                        }}
                       >
-                        {item.required
-                          ? t("w6Workflow.timeout.required")
-                          : t("w6Workflow.timeout.optional")}
-                      </Tag>
-                      {passed ? (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 2,
-                            fontSize: 12,
-                            color: "var(--color-success-600, #16a34a)",
-                          }}
-                        >
-                          <CheckCircle2 size={12} />{" "}
-                          {t("w6Workflow.timeout.passed")}
-                        </span>
-                      ) : item.overridden ? (
-                        <Tag color="orange" style={{ marginInlineEnd: 0 }}>
-                          <ShieldAlert size={12} /> 已风险获益覆盖
-                        </Tag>
-                      ) : (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 2,
-                            fontSize: 12,
-                            color: "var(--color-error-600, #dc2626)",
-                          }}
-                        >
-                          <AlertTriangle size={12} />{" "}
-                          {t("w6Workflow.timeout.notPassed")}
-                        </span>
-                      )}
-                    </span>
+                        {t("w6Workflow.timeout.cosignSameUser")}
+                      </span>
+                    )}
+                  </div>
+                  {canSinglePerson && (
                     <div
                       style={{
-                        marginTop: "var(--space-1, 4px)",
-                        fontSize: 12,
-                        color: "var(--text-secondary)",
+                        borderTop: "1px solid var(--border-color)",
+                        paddingTop: "var(--space-2, 8px)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "var(--space-2, 8px)",
                       }}
                     >
-                      {detailText}
+                      <Alert
+                        type="info"
+                        showIcon
+                        message={t("w6Workflow.timeout.singlePersonTitle")}
+                        description={t("w6Workflow.timeout.singlePersonHint")}
+                      />
+                      <Input.TextArea
+                        rows={2}
+                        value={singlePersonReason}
+                        onChange={(e) => setSinglePersonReason(e.target.value)}
+                        placeholder={t("w6Workflow.timeout.singlePersonReason")}
+                        data-testid="timeout-single-person-reason"
+                      />
+                      <div>
+                        <Button
+                          danger
+                          loading={singlePersonSubmitting}
+                          onClick={() => void submitSinglePerson()}
+                          data-testid="timeout-single-person-confirm"
+                        >
+                          {t("w6Workflow.timeout.singlePersonConfirm")}
+                        </Button>
+                      </div>
                     </div>
-                    {item.overridden && item.overrideReason && (
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {!data.verified && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-2, 8px)",
+              }}
+            >
+              {data.items.map((item) => {
+                const passed = item.passed === true;
+                const allowed = canCheck(item);
+                const highlighted =
+                  (!allowed || blockedKeys.includes(item.key)) &&
+                  !item.overridden;
+                const serverDetail = item.detail?.trim();
+                const detailText = serverDetail
+                  ? localizeDetail(item.key, serverDetail)
+                  : itemDetail(item.key);
+                const fixKey = ITEM_FIX[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    data-testid={`timeout-item-${item.key}`}
+                    style={{
+                      border: `1px solid ${
+                        highlighted
+                          ? "var(--color-error-500, #ef4444)"
+                          : "var(--border-color, #e2e8f0)"
+                      }`,
+                      background: highlighted
+                        ? "var(--color-error-bg, #fef2f2)"
+                        : "transparent",
+                      borderRadius: 8,
+                      padding: "8px 10px",
+                    }}
+                  >
+                    <Checkbox
+                      checked={allowed && checks[item.key] === true}
+                      disabled={!allowed}
+                      onChange={(e) =>
+                        setChecks((prev) => ({
+                          ...prev,
+                          [item.key]: e.target.checked,
+                        }))
+                      }
+                      style={{ alignItems: "flex-start" }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: 6,
+                        }}
+                      >
+                        <span style={{ fontWeight: 600 }}>
+                          {t(ITEM_LABEL[item.key] ?? item.key)}
+                        </span>
+                        <Tag
+                          color={item.required ? "red" : "default"}
+                          style={{ marginInlineEnd: 0 }}
+                        >
+                          {item.required
+                            ? t("w6Workflow.timeout.required")
+                            : t("w6Workflow.timeout.optional")}
+                        </Tag>
+                        {passed ? (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 2,
+                              fontSize: 12,
+                              color: "var(--color-success-600, #16a34a)",
+                            }}
+                          >
+                            <CheckCircle2 size={12} />{" "}
+                            {t("w6Workflow.timeout.passed")}
+                          </span>
+                        ) : item.overridden ? (
+                          <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                            <ShieldAlert size={12} /> 已风险获益覆盖
+                          </Tag>
+                        ) : (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 2,
+                              fontSize: 12,
+                              color: "var(--color-error-600, #dc2626)",
+                            }}
+                          >
+                            <AlertTriangle size={12} />{" "}
+                            {t("w6Workflow.timeout.notPassed")}
+                          </span>
+                        )}
+                      </span>
                       <div
                         style={{
                           marginTop: "var(--space-1, 4px)",
                           fontSize: 12,
-                          color: "var(--color-warning-600, #d97706)",
+                          color: "var(--text-secondary)",
                         }}
                       >
-                        覆盖原因: {item.overrideReason}
+                        {detailText}
                       </div>
-                    )}
-                    {item.key === "implant" &&
-                      String(data.exam.modality).toUpperCase() === "MR" && (
-                        <Checkbox
-                          checked={attestation}
-                          onChange={(e) => setAttestation(e.target.checked)}
-                          onClick={(e) => e.stopPropagation()}
+                      {item.overridden && item.overrideReason && (
+                        <div
                           style={{
                             marginTop: "var(--space-1, 4px)",
                             fontSize: 12,
+                            color: "var(--color-warning-600, #d97706)",
                           }}
-                          data-testid="timeout-mr-attestation"
                         >
-                          MR 安全确认 (植入物/金属已按 MR 安全筛查流程确认)
-                        </Checkbox>
+                          覆盖原因: {item.overrideReason}
+                        </div>
                       )}
-                    {!allowed && fixKey && (
-                      <div
-                        style={{
-                          marginTop: 2,
-                          fontSize: 12,
-                          color: "var(--color-warning-600, #d97706)",
-                        }}
-                      >
-                        {t("w6Workflow.timeout.fixHint")}: {t(fixKey)}
-                      </div>
-                    )}
-                  </Checkbox>
-                </div>
-              );
-            })}
-          </div>
+                      {item.key === "implant" &&
+                        String(data.exam.modality).toUpperCase() === "MR" && (
+                          <Checkbox
+                            checked={attestation}
+                            onChange={(e) => setAttestation(e.target.checked)}
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              marginTop: "var(--space-1, 4px)",
+                              fontSize: 12,
+                            }}
+                            data-testid="timeout-mr-attestation"
+                          >
+                            MR 安全确认 (植入物/金属已按 MR 安全筛查流程确认)
+                          </Checkbox>
+                        )}
+                      {!allowed && fixKey && (
+                        <div
+                          style={{
+                            marginTop: 2,
+                            fontSize: 12,
+                            color: "var(--color-warning-600, #d97706)",
+                          }}
+                        >
+                          {t("w6Workflow.timeout.fixHint")}: {t(fixKey)}
+                        </div>
+                      )}
+                    </Checkbox>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : null}
       <Modal

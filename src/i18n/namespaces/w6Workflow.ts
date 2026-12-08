@@ -63,6 +63,32 @@ export default {
     "w6Workflow.timeout.fix.protocol": "请核对增强扫描协议与对比剂方案",
     "w6Workflow.timeout.fix.implant": "MR 植入物需评估",
     "w6Workflow.timeout.fix.egfr": "请补录 eGFR",
+    // [v3.0.6.23-P0-2] 双人核对/见证签名
+    "w6Workflow.timeout.currentIdentity": "当前登录身份",
+    "w6Workflow.timeout.primaryVerifier": "主核对人",
+    "w6Workflow.timeout.primaryVerifiedAt": "主核对时间",
+    "w6Workflow.timeout.cosignTitle": "等待第二人核对",
+    "w6Workflow.timeout.cosignHint":
+      "主核对人已提交。请第二核对人使用自己的账号登录后点击「确认核对」, 双人确认后才能开始检查。",
+    "w6Workflow.timeout.cosignConfirm": "确认核对",
+    "w6Workflow.timeout.cosignNote": "第二核对备注 (选填)",
+    "w6Workflow.timeout.cosignBy": "第二核对人",
+    "w6Workflow.timeout.cosignAt": "第二核对时间",
+    "w6Workflow.timeout.cosignNoteLabel": "第二核对备注",
+    "w6Workflow.timeout.cosignDone": "双人核对已完成",
+    "w6Workflow.timeout.cosignSameUser": "第二核对人不能与主核对人相同",
+    "w6Workflow.timeout.cosignFailed": "第二人确认失败",
+    "w6Workflow.timeout.cosignWaitingStart":
+      "尚未完成第二人核对, 暂不能开始检查",
+    "w6Workflow.timeout.singlePersonTitle": "单人紧急例外",
+    "w6Workflow.timeout.singlePersonHint":
+      "仅 ADMIN/DIRECTOR 可用, 必须填写原因并写入审计。",
+    "w6Workflow.timeout.singlePersonReason": "例外原因",
+    "w6Workflow.timeout.singlePersonConfirm": "记录例外并继续",
+    "w6Workflow.timeout.singlePersonDone": "已记录单人紧急例外",
+    "w6Workflow.timeout.singlePersonFailed": "单人例外记录失败",
+    "w6Workflow.timeout.singlePersonBy": "例外批准人",
+    "w6Workflow.timeout.singlePersonAt": "例外时间",
 
     // 重拍审批
     "w6Workflow.retake.requested": "重拍申请已提交, 等待审批通过后执行重拍",
@@ -159,6 +185,35 @@ export default {
       "Check the contrast protocol and agent plan",
     "w6Workflow.timeout.fix.implant": "Evaluate the MR implant",
     "w6Workflow.timeout.fix.egfr": "Record the eGFR first",
+    // [v3.0.6.23-P0-2] two-person verification / witness
+    "w6Workflow.timeout.currentIdentity": "Signed-in identity",
+    "w6Workflow.timeout.primaryVerifier": "Primary verifier",
+    "w6Workflow.timeout.primaryVerifiedAt": "Primary verified at",
+    "w6Workflow.timeout.cosignTitle": "Waiting for second verifier",
+    "w6Workflow.timeout.cosignHint":
+      "The primary verifier has submitted. Log in as the second verifier and confirm; the exam cannot start until both have signed.",
+    "w6Workflow.timeout.cosignConfirm": "Confirm verification",
+    "w6Workflow.timeout.cosignNote": "Second verifier note (optional)",
+    "w6Workflow.timeout.cosignBy": "Second verifier",
+    "w6Workflow.timeout.cosignAt": "Second verified at",
+    "w6Workflow.timeout.cosignNoteLabel": "Second verifier note",
+    "w6Workflow.timeout.cosignDone": "Two-person verification complete",
+    "w6Workflow.timeout.cosignSameUser":
+      "The second verifier must differ from the primary verifier",
+    "w6Workflow.timeout.cosignFailed": "Second verifier confirmation failed",
+    "w6Workflow.timeout.cosignWaitingStart":
+      "Second verifier has not confirmed; the exam cannot start yet",
+    "w6Workflow.timeout.singlePersonTitle": "Single-person emergency exception",
+    "w6Workflow.timeout.singlePersonHint":
+      "ADMIN/DIRECTOR only; a reason is required and will be audited.",
+    "w6Workflow.timeout.singlePersonReason": "Exception reason",
+    "w6Workflow.timeout.singlePersonConfirm": "Record exception & continue",
+    "w6Workflow.timeout.singlePersonDone":
+      "Single-person emergency exception recorded",
+    "w6Workflow.timeout.singlePersonFailed":
+      "Failed to record the single-person exception",
+    "w6Workflow.timeout.singlePersonBy": "Exception approved by",
+    "w6Workflow.timeout.singlePersonAt": "Exception at",
 
     // Retake approval
     "w6Workflow.retake.requested":

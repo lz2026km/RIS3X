@@ -187,6 +187,15 @@ export const TimeoutOverrideBodySchema = z.object({
   approver: z.string().max(64).optional(),
 });
 
+// [v3.0.6.23-P0-2] 第二人核对 / 单人紧急例外
+export const TimeoutCosignBodySchema = z.object({
+  note: z.string().max(500).optional(),
+});
+
+export const TimeoutSinglePersonBodySchema = z.object({
+  reason: z.string().min(1).max(500),
+});
+
 @ApiTags("worklist")
 @ApiBearerAuth()
 @Roles("ADMIN", "DIRECTOR", "DOCTOR", "TECHNICIAN", "NURSE")
@@ -449,6 +458,37 @@ export class WorklistController {
         checklist: body.checklist,
         attestations: body.attestations,
       },
+      currentUserId(req),
+    );
+  }
+
+  // [v3.0.6.23-P0-2] 第二人核对: 当前 JWT 用户 ≠ 主核对人, 写审计; 门禁通过后才可开始检查
+  @Post(":id/timeout-cosign")
+  cosignTimeout(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(TimeoutCosignBodySchema))
+    body: z.infer<typeof TimeoutCosignBodySchema>,
+    @Req() req: Request,
+  ) {
+    return this.service.cosignTimeout(
+      id,
+      { note: body.note },
+      currentUserId(req),
+    );
+  }
+
+  // [v3.0.6.23-P0-2] 单人紧急例外 (仅 ADMIN/DIRECTOR, 必填原因, 写审计)
+  @Post(":id/timeout-single-person")
+  @Roles("ADMIN", "DIRECTOR")
+  singlePersonTimeout(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(TimeoutSinglePersonBodySchema))
+    body: z.infer<typeof TimeoutSinglePersonBodySchema>,
+    @Req() req: Request,
+  ) {
+    return this.service.singlePersonTimeout(
+      id,
+      { reason: body.reason },
       currentUserId(req),
     );
   }

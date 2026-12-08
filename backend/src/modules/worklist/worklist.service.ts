@@ -143,7 +143,48 @@ export interface TimeoutChecklistResponse {
     at: string | null;
   } | null;
   attestation?: { mrSafety: boolean };
+  // [v3.0.6.23-P0-2] 双人核对/见证: 第二核对人与单人紧急例外 (AuditLog 最新记录回放)
+  cosignedBy: string | null;
+  cosignedAt: string | null;
+  cosignNote: string | null;
+  singlePersonReason: string | null;
+  singlePersonBy?: string | null;
+  singlePersonAt?: string | null;
 }
+
+// [v3.0.6.23-P0-2] Time-Out 第二人核对 / 单人紧急例外
+export interface TimeoutCosignDto {
+  note?: string;
+}
+
+export interface TimeoutSinglePersonDto {
+  reason: string;
+}
+
+export interface TimeoutWitnessState {
+  cosignedBy: string | null;
+  cosignedAt: string | null;
+  cosignNote: string | null;
+  singlePersonReason: string | null;
+  singlePersonBy: string | null;
+  singlePersonAt: string | null;
+}
+
+const EMPTY_TIMEOUT_WITNESS: TimeoutWitnessState = {
+  cosignedBy: null,
+  cosignedAt: null,
+  cosignNote: null,
+  singlePersonReason: null,
+  singlePersonBy: null,
+  singlePersonAt: null,
+};
+
+// [v3.0.6.23-P0-2] 见证类审计动作 (回放时取最新一条判定当前有效状态)
+const TIMEOUT_WITNESS_AUDIT_ACTIONS = [
+  "TIMEOUT_COSIGN",
+  "TIMEOUT_COSIGN_INVALIDATED",
+  "TIMEOUT_SINGLE_PERSON",
+];
 
 export interface TimeoutVerifyDto {
   /** 兼容旧调用方; 服务端核对人一律取 JWT 身份, 忽略该字段 */
@@ -213,6 +254,8 @@ const normalizePriority = (p?: string | null): string | undefined =>
     : undefined;
 
 // [v3.0.6.21-3A] Time-Out 统一门禁 (worklist start/PATCH/batch + DICOM MPPS IN_PROGRESS 共用)
+// [v3.0.6.23-P0-2] 增加双人核对门禁: 已提交核对记录但无第二人 cosign / 单人紧急例外时拒绝。
+//   未携带 timeoutChecklist 的旧调用方 (未 select 该列) 保持原行为, 兼容未迁移库与历史集成。
 export function assertTimeoutVerified(
   exam: Record<string, unknown> | null | undefined,
   id: string,
@@ -220,6 +263,20 @@ export function assertTimeoutVerified(
   if (!exam?.timeoutVerified) {
     throw new BadRequestException(
       `TIMEOUT_NOT_VERIFIED: Exam ${id} 检查前核对 (Time-Out) 未完成, 请先完成患者身份/部位/过敏史/妊娠/隔离核对`,
+    );
+  }
+  const rawChecklist = exam.timeoutChecklist;
+  // 未 select 该列的旧调用方保持原行为 (等价于未迁移库的兼容路径)
+  if (rawChecklist === undefined) return;
+  const checklist =
+    rawChecklist && typeof rawChecklist === "object"
+      ? (rawChecklist as Record<string, unknown>)
+      : null;
+  const cosigned = Boolean(checklist?.cosign);
+  const singlePerson = Boolean(checklist?.singlePerson);
+  if (!cosigned && !singlePerson) {
+    throw new BadRequestException(
+      `TIMEOUT_COSIGN_REQUIRED: Exam ${id} 检查前核对已提交, 但尚未完成第二人核对确认 (或单人紧急例外), 不允许开始检查`,
     );
   }
 }
@@ -1460,6 +1517,7 @@ export class WorklistService {
     exam: Record<string, unknown> | null,
     patient: Record<string, unknown> | null,
     attestations?: { mrSafety?: boolean },
+    witness: TimeoutWitnessState = EMPTY_TIMEOUT_WITNESS,
   ): TimeoutChecklistResponse {
     const fertile = this.isFertileFemale(patient);
     const contrastExam = this.isContrastExam(exam);
@@ -1631,6 +1689,12 @@ export class WorklistService {
         (exam?.timeoutChecklist as Record<string, unknown> | null) ?? null,
       override,
       attestation: { mrSafety: mrSafetyAttested },
+      cosignedBy: witness.cosignedBy,
+      cosignedAt: witness.cosignedAt,
+      cosignNote: witness.cosignNote,
+      singlePersonReason: witness.singlePersonReason,
+      singlePersonBy: witness.singlePersonBy,
+      singlePersonAt: witness.singlePersonAt,
     };
   }
 
@@ -1659,7 +1723,135 @@ export class WorklistService {
     const ctx = await this.loadTimeoutContext(id);
     if (ctx.fromDb && !ctx.exam)
       throw new NotFoundException(`Exam ${id} not found`);
-    return this.buildTimeoutChecklist(ctx.exam, ctx.patient);
+    const witness = await this.loadTimeoutWitness(
+      id,
+      (ctx.exam?.timeoutChecklist ?? null) as Record<string, unknown> | null,
+    );
+    return this.buildTimeoutChecklist(
+      ctx.exam,
+      ctx.patient,
+      undefined,
+      witness,
+    );
+  }
+
+  // [v3.0.6.23-P0-2] 读取最新见证审计 (TIMEOUT_COSIGN / TIMEOUT_COSIGN_INVALIDATED / TIMEOUT_SINGLE_PERSON)
+  private async latestTimeoutWitnessAudit(
+    examId: string,
+  ): Promise<{ action: string; detail: Record<string, unknown> } | null> {
+    try {
+      const audit = (this.prisma as any).auditLog;
+      if (!audit?.findFirst) return null;
+      const row = await audit.findFirst({
+        where: {
+          tenantId: currentTenantId(),
+          resource: "exam",
+          resourceId: examId,
+          action: { in: TIMEOUT_WITNESS_AUDIT_ACTIONS },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!row) return null;
+      const detail =
+        row.detail &&
+        typeof row.detail === "object" &&
+        !Array.isArray(row.detail)
+          ? (row.detail as Record<string, unknown>)
+          : {};
+      return { action: String(row.action ?? ""), detail };
+    } catch {
+      return null;
+    }
+  }
+
+  // [v3.0.6.23-P0-2] 见证状态回放: 优先 AuditLog 最新记录, 审计不可用时回退核对记录内的 cosign/singlePerson
+  private async loadTimeoutWitness(
+    examId: string,
+    checklist: Record<string, unknown> | null,
+  ): Promise<TimeoutWitnessState> {
+    const audit = await this.latestTimeoutWitnessAudit(examId);
+    if (audit) {
+      const text = (key: string): string | null => {
+        const value = audit.detail[key];
+        return typeof value === "string" && value.trim() ? value : null;
+      };
+      if (audit.action === "TIMEOUT_COSIGN") {
+        return {
+          ...EMPTY_TIMEOUT_WITNESS,
+          cosignedBy: text("cosignerName") ?? text("cosignerId"),
+          cosignedAt: text("at"),
+          cosignNote: text("note"),
+        };
+      }
+      if (audit.action === "TIMEOUT_SINGLE_PERSON") {
+        return {
+          ...EMPTY_TIMEOUT_WITNESS,
+          singlePersonReason: text("reason"),
+          singlePersonBy: text("actorName") ?? text("actorId"),
+          singlePersonAt: text("at"),
+        };
+      }
+      return EMPTY_TIMEOUT_WITNESS;
+    }
+    const cosign =
+      checklist?.cosign && typeof checklist.cosign === "object"
+        ? (checklist.cosign as Record<string, unknown>)
+        : null;
+    const single =
+      checklist?.singlePerson && typeof checklist.singlePerson === "object"
+        ? (checklist.singlePerson as Record<string, unknown>)
+        : null;
+    const str = (value: unknown): string | null =>
+      typeof value === "string" && value.trim() ? value : null;
+    return {
+      cosignedBy: str(cosign?.cosignerName) ?? str(cosign?.cosignerId),
+      cosignedAt: str(cosign?.at),
+      cosignNote: str(cosign?.note),
+      singlePersonReason: str(single?.reason),
+      singlePersonBy: str(single?.actorName) ?? str(single?.actorId),
+      singlePersonAt: str(single?.at),
+    };
+  }
+
+  private async resolveUserName(userId: string): Promise<string> {
+    if (!userId || userId === "unknown") return userId || "unknown";
+    try {
+      const user = await this.prisma.user.findFirst({
+        where: { id: userId, tenantId: currentTenantId() },
+        select: { fullName: true },
+      });
+      const name = String(user?.fullName ?? "").trim();
+      return name || userId;
+    } catch {
+      return userId;
+    }
+  }
+
+  private async recordTimeoutWitnessAudit(
+    action: string,
+    examId: string,
+    detail: Record<string, unknown>,
+    actorId?: string,
+  ): Promise<void> {
+    try {
+      const audit = (this.prisma as any).auditLog;
+      if (!audit?.create) return;
+      await audit.create({
+        data: {
+          tenantId: currentTenantId(),
+          userId: actorId?.trim() || null,
+          action,
+          resource: "exam",
+          resourceId: examId,
+          detail,
+          success: true,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(
+        `[Worklist] timeout witness audit failed: ${(err as Error)?.message}`,
+      );
+    }
   }
 
   /**
@@ -1710,6 +1902,25 @@ export class WorklistService {
     }
 
     const now = new Date();
+    // [v3.0.6.23-P0-2] 重新核对会作废旧 cosign / 单人例外, 并写审计留痕
+    const priorChecklist = (ctx.exam?.timeoutChecklist ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    const priorWitness = await this.loadTimeoutWitness(id, priorChecklist);
+    if (priorWitness.cosignedBy || priorWitness.singlePersonReason) {
+      await this.recordTimeoutWitnessAudit(
+        "TIMEOUT_COSIGN_INVALIDATED",
+        id,
+        {
+          at: now.toISOString(),
+          reason: "reverify",
+          cosigner: priorWitness.cosignedBy,
+          singlePerson: Boolean(priorWitness.singlePersonReason),
+        },
+        verifiedBy,
+      );
+    }
     const checklistRecord: Record<string, unknown> = {
       verifiedBy,
       verifiedAt: now.toISOString(),
@@ -1754,6 +1965,172 @@ export class WorklistService {
       timeoutVerifiedBy: verifiedBy,
       timeoutVerifiedAt: now.toISOString(),
       checklist: checklistRecord,
+    };
+  }
+
+  /**
+   * [v3.0.6.23-P0-2] POST /worklist/:id/timeout-cosign
+   * 第二核对人确认: 当前 JWT 用户必须 ≠ 主核对人 (timeoutVerifiedBy);
+   * 成功后写入核对记录 + AuditLog(TIMEOUT_COSIGN), 开始检查门禁才放行。
+   */
+  async cosignTimeout(id: string, dto: TimeoutCosignDto, actorId?: string) {
+    const cosignerId = actorId?.trim() || "unknown";
+    const ctx = await this.loadTimeoutContext(id);
+    if (ctx.fromDb && !ctx.exam)
+      throw new NotFoundException(`Exam ${id} not found`);
+    const exam = ctx.exam ?? {};
+    if (!exam.timeoutVerified) {
+      throw new BadRequestException(
+        `TIMEOUT_COSIGN_NOT_VERIFIED: Exam ${id} 主核对尚未完成, 不能进行第二人核对`,
+      );
+    }
+    const primary = String(exam.timeoutVerifiedBy ?? "").trim();
+    if (primary && primary === cosignerId) {
+      throw new BadRequestException(
+        `TIMEOUT_COSIGN_SAME_USER: Exam ${id} 第二核对人不得与主核对人相同 (${cosignerId})`,
+      );
+    }
+    const checklist = (exam.timeoutChecklist ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    const witness = await this.loadTimeoutWitness(id, checklist);
+    if (witness.cosignedBy) {
+      throw new BadRequestException(
+        `TIMEOUT_COSIGN_ALREADY_DONE: Exam ${id} 已完成第二人核对 (${witness.cosignedBy}), 如需重新核对请先重新提交主核对`,
+      );
+    }
+    if (witness.singlePersonReason) {
+      throw new BadRequestException(
+        `TIMEOUT_COSIGN_ALREADY_EXCEPTED: Exam ${id} 已记录单人紧急例外, 无需第二人核对`,
+      );
+    }
+    const cosignerName = await this.resolveUserName(cosignerId);
+    const at = new Date().toISOString();
+    const note = dto.note?.trim() || null;
+    const cosign = { cosignerId, cosignerName, at, note };
+    const nextChecklist: Record<string, unknown> = {
+      ...(checklist ?? {}),
+      cosign,
+    };
+    delete nextChecklist.singlePerson;
+    if (ctx.fromDb) {
+      await this.updateExam(id, { timeoutChecklist: nextChecklist });
+    } else {
+      this.examExtras.set(id, {
+        ...(this.examExtras.get(id) ?? {}),
+        timeoutChecklist: nextChecklist,
+      });
+    }
+    await this.recordTimeoutWitnessAudit(
+      "TIMEOUT_COSIGN",
+      id,
+      {
+        cosignerId,
+        cosignerName,
+        at,
+        note,
+        primaryVerifier: primary || null,
+        primaryVerifiedAt: exam.timeoutVerifiedAt ?? null,
+      },
+      cosignerId,
+    );
+    this.notifyWorklistChanged("timeout-cosigned", id);
+    return {
+      ok: true,
+      examId: id,
+      cosignedBy: cosignerName,
+      cosignedAt: at,
+      cosignNote: note,
+    };
+  }
+
+  /**
+   * [v3.0.6.23-P0-2] POST /worklist/:id/timeout-single-person
+   * 单人紧急例外: 仅 ADMIN/DIRECTOR 可用, 必填原因并写 AuditLog(TIMEOUT_SINGLE_PERSON);
+   * 门禁接受该例外并在核对清单标记 singlePersonReason。
+   */
+  async singlePersonTimeout(
+    id: string,
+    dto: TimeoutSinglePersonDto,
+    actorId?: string,
+  ) {
+    const actor = actorId?.trim() || "unknown";
+    const reason = String(dto.reason ?? "").trim();
+    if (!reason) {
+      throw new BadRequestException(
+        "TIMEOUT_SINGLE_PERSON_REASON_REQUIRED: 单人紧急例外必须填写原因",
+      );
+    }
+    const user = await (async () => {
+      try {
+        return await this.prisma.user.findFirst({
+          where: { id: actor, tenantId: currentTenantId() },
+          select: { id: true, fullName: true, role: true },
+        });
+      } catch {
+        return null;
+      }
+    })();
+    const role = String(user?.role ?? "").toUpperCase();
+    if (!["ADMIN", "DIRECTOR"].includes(role)) {
+      throw new ForbiddenException(
+        `TIMEOUT_SINGLE_PERSON_FORBIDDEN: 仅 ADMIN/DIRECTOR 可记录单人紧急例外 (actor=${actor}, role=${role || "unknown"})`,
+      );
+    }
+    const ctx = await this.loadTimeoutContext(id);
+    if (ctx.fromDb && !ctx.exam)
+      throw new NotFoundException(`Exam ${id} not found`);
+    const exam = ctx.exam ?? {};
+    if (!exam.timeoutVerified) {
+      throw new BadRequestException(
+        `TIMEOUT_SINGLE_PERSON_NOT_VERIFIED: Exam ${id} 主核对尚未完成, 不能记录单人紧急例外`,
+      );
+    }
+    const checklist = (exam.timeoutChecklist ?? null) as Record<
+      string,
+      unknown
+    > | null;
+    const witness = await this.loadTimeoutWitness(id, checklist);
+    if (witness.cosignedBy) {
+      throw new BadRequestException(
+        `TIMEOUT_SINGLE_PERSON_NOT_NEEDED: Exam ${id} 已完成第二人核对, 无需单人例外`,
+      );
+    }
+    if (witness.singlePersonReason) {
+      throw new BadRequestException(
+        `TIMEOUT_SINGLE_PERSON_ALREADY_RECORDED: Exam ${id} 已记录单人紧急例外`,
+      );
+    }
+    const actorName = String(user?.fullName ?? "").trim() || actor;
+    const at = new Date().toISOString();
+    const singlePerson = { reason, actorId: actor, actorName, at };
+    const nextChecklist: Record<string, unknown> = {
+      ...(checklist ?? {}),
+      singlePerson,
+    };
+    delete nextChecklist.cosign;
+    if (ctx.fromDb) {
+      await this.updateExam(id, { timeoutChecklist: nextChecklist });
+    } else {
+      this.examExtras.set(id, {
+        ...(this.examExtras.get(id) ?? {}),
+        timeoutChecklist: nextChecklist,
+      });
+    }
+    await this.recordTimeoutWitnessAudit(
+      "TIMEOUT_SINGLE_PERSON",
+      id,
+      { actorId: actor, actorName, reason, at },
+      actor,
+    );
+    this.notifyWorklistChanged("timeout-single-person", id);
+    return {
+      ok: true,
+      examId: id,
+      singlePersonReason: reason,
+      singlePersonBy: actorName,
+      singlePersonAt: at,
     };
   }
 
@@ -2082,6 +2459,7 @@ export class WorklistService {
           patientId: true,
           tenantId: true,
           timeoutVerified: true,
+          timeoutChecklist: true,
           studyInstanceUid: true,
           modality: true,
           bodyPart: true,
