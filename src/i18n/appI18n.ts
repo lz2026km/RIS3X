@@ -2664,7 +2664,7 @@ export const translations: Translations = {
     "demoFallback.detailLabel": "查看受影响的接口",
     "demoFallback.more": "… 另有 {count} 个接口",
     "app.version":
-      "v3.0.6.19-1 · 三甲全流程: 开单/登记/检查/报告/签名/分发闭环",
+      "v3.0.6.20-1 · 互操作深化: DICOM SCP/双人核对/结构化字段/渠道配置",
     "app.loading": "放射RIS系统加载中...",
     "app.hospital": "汉东省人民医院 · 放射科信息系统",
     "app.systemStatus": "系统正常",
@@ -32447,7 +32447,7 @@ export const translations: Translations = {
     "demoFallback.detailLabel": "Show affected endpoints",
     "demoFallback.more": "… and {count} more",
     "app.version":
-      "v3.0.6.19-1 · full radiology workflow: order/registration/exam/report/sign/distribution",
+      "v3.0.6.20-1 · interop: DICOM SCP / dual verification / structured fields / channel configs",
     "app.loading": "Loading RIS...",
     "app.hospital": "Handong Provincial Hospital · Radiology",
     "app.systemStatus": "System Normal",
