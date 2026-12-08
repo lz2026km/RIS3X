@@ -14,12 +14,24 @@ import { z } from "zod";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { UsersService } from "./users.service";
 
+// [G005 P1-4] 医师职称/资历 (User.title / User.seniority, migration 37):
+// seniority 枚举必须与分级审核规则 (reports/cosign normalizeSeniority) 保持一致
+const UserTitleSchema = z.string().trim().min(1).max(64);
+const UserSenioritySchema = z.enum([
+  "resident",
+  "attending",
+  "senior",
+  "chief",
+]);
+
 const CreateUserSchema = z.object({
   username: z.string().min(2).max(64),
   password: z.string().min(6).max(128),
   fullName: z.string().min(1).max(64),
   role: z.enum(["DOCTOR", "TECHNICIAN", "NURSE", "ADMIN", "DIRECTOR"]),
   department: z.string().max(128).optional(),
+  title: UserTitleSchema.optional(),
+  seniority: UserSenioritySchema.optional(),
 });
 
 const UpdateUserSchema = z.object({
@@ -29,6 +41,8 @@ const UpdateUserSchema = z.object({
     .optional(),
   department: z.string().max(128).optional(),
   active: z.boolean().optional(),
+  title: UserTitleSchema.nullable().optional(),
+  seniority: UserSenioritySchema.nullable().optional(),
 });
 
 // 分页参数解析: 非法值 (NaN / Infinity) 回退默认值, 避免把 NaN 传给 Prisma

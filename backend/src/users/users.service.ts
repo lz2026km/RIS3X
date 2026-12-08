@@ -11,12 +11,17 @@ const publicUserSelect = {
   username: true,
   fullName: true,
   role: true,
+  title: true,
+  seniority: true,
   department: true,
   active: true,
   totpEnabled: true,
   createdAt: true,
   updatedAt: true,
 } as const;
+
+type UserRoleValue = "DOCTOR" | "TECHNICIAN" | "NURSE" | "ADMIN" | "DIRECTOR";
+type UserSeniorityValue = "resident" | "attending" | "senior" | "chief";
 
 @Injectable()
 export class UsersService {
@@ -37,6 +42,8 @@ export class UsersService {
         username: true,
         fullName: true,
         role: true,
+        title: true,
+        seniority: true,
         department: true,
         active: true,
         createdAt: true,
@@ -53,6 +60,8 @@ export class UsersService {
         username: true,
         fullName: true,
         role: true,
+        title: true,
+        seniority: true,
         department: true,
         active: true,
         createdAt: true,
@@ -69,8 +78,10 @@ export class UsersService {
     username: string;
     password: string;
     fullName: string;
-    role: string;
+    role: UserRoleValue;
     department?: string;
+    title?: string;
+    seniority?: UserSeniorityValue;
   }) {
     const passwordHash = await hash(input.password, 10);
     return this.prisma.user.create({
@@ -78,8 +89,10 @@ export class UsersService {
         username: input.username,
         passwordHash,
         fullName: input.fullName,
-        role: input.role as any,
+        role: input.role,
         department: input.department,
+        title: input.title,
+        seniority: input.seniority,
         tenantId: currentTenantId(),
       },
       select: publicUserSelect,
@@ -90,9 +103,11 @@ export class UsersService {
     id: string,
     data: {
       fullName?: string;
-      role?: string;
+      role?: UserRoleValue;
       department?: string;
       active?: boolean;
+      title?: string | null;
+      seniority?: UserSeniorityValue | null;
     },
   ) {
     const tenantId = currentTenantId();
@@ -100,9 +115,25 @@ export class UsersService {
       where: { id, tenantId },
     });
     if (!existing) throw new NotFoundException(`User ${id} not found`);
+    // [G005 P1-4] 显式白名单: 只有下列字段可写, 不把请求体整体透传给 Prisma
+    const updateData: {
+      fullName?: string;
+      role?: UserRoleValue;
+      department?: string;
+      active?: boolean;
+      title?: string | null;
+      seniority?: UserSeniorityValue | null;
+    } = {};
+    if (data.fullName !== undefined) updateData.fullName = data.fullName;
+    if (data.role !== undefined) updateData.role = data.role;
+    if (data.department !== undefined) updateData.department = data.department;
+    if (data.active !== undefined) updateData.active = data.active;
+    if (data.title !== undefined)
+      updateData.title = data.title === "" ? null : data.title;
+    if (data.seniority !== undefined) updateData.seniority = data.seniority;
     return this.prisma.user.update({
       where: { id, tenantId },
-      data: data as any,
+      data: updateData,
       select: publicUserSelect,
     });
   }

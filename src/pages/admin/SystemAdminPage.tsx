@@ -15,6 +15,7 @@ import {
   List,
   Badge,
   Spin,
+  Alert,
 } from "antd";
 import { Plus, Edit3, Trash2, Settings, Save } from "lucide-react";
 import {
@@ -23,8 +24,14 @@ import {
   type SystemRoleDto,
   type SystemConfigDto,
 } from "../../services/api/systemAdminApi";
-import { userApi } from "../../services/api/userApi";
+import {
+  userApi,
+  type UserCredentialsDto,
+  type UserSeniority,
+} from "../../services/api/userApi";
 import { usePagination } from "../../hooks/usePagination";
+import { useAuth } from "../../hooks/useAuth";
+import { normalizeRole } from "../../services/auth/roleUtils";
 import { t } from "../../i18n/appI18n";
 import {
   DataTable,
@@ -47,9 +54,69 @@ const ROLE_TO_ENUM: Record<
   管理员: "ADMIN",
 };
 
+// [G005 P1-4] 职称/资历 (User.title / User.seniority): seniority 与后端分级审核枚举一致
+type SystemUserRow = SystemUserDto & UserCredentialsDto;
+
+const TITLE_VALUES = [
+  "主任医师",
+  "副主任医师",
+  "主治医师",
+  "住院医师",
+  "技师",
+  "护士",
+] as const;
+
+const TITLE_LABEL_KEYS: Record<string, string> = {
+  主任医师: "userCredentials.title.chief",
+  副主任医师: "userCredentials.title.associateChief",
+  主治医师: "userCredentials.title.attending",
+  住院医师: "userCredentials.title.resident",
+  技师: "userCredentials.title.technician",
+  护士: "userCredentials.title.nurse",
+};
+
+const SENIORITY_VALUES: UserSeniority[] = [
+  "chief",
+  "senior",
+  "attending",
+  "resident",
+];
+
+const SENIORITY_LABEL_KEYS: Record<string, string> = {
+  chief: "userCredentials.seniority.chief",
+  senior: "userCredentials.seniority.senior",
+  attending: "userCredentials.seniority.attending",
+  resident: "userCredentials.seniority.resident",
+};
+
+function titleLabel(value?: string | null): string {
+  if (!value) return t("userCredentials.notSet");
+  const key = TITLE_LABEL_KEYS[value];
+  return key ? t(key) : value;
+}
+
+function seniorityLabel(value?: string | null): string {
+  if (!value) return t("userCredentials.notSet");
+  const key = SENIORITY_LABEL_KEYS[value];
+  return key ? t(key) : value;
+}
+
+function toSeniority(value?: string | null): UserSeniority | undefined {
+  return SENIORITY_VALUES.find((s) => s === value);
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    const m = (err as { message?: unknown }).message;
+    if (typeof m === "string" && m) return m;
+  }
+  return fallback;
+}
+
 export const SystemAdminPage: React.FC = () => {
   const [tab, setTab] = useState("users");
-  const [users, setUsers] = useState<SystemUserDto[]>([]);
+  const [users, setUsers] = useState<SystemUserRow[]>([]);
   const [roles, setRoles] = useState<SystemRoleDto[]>([]);
   const [configs, setConfigs] = useState<SystemConfigDto[]>([]);
   const [configValues, setConfigValues] = useState<Record<string, string>>({});
@@ -60,24 +127,37 @@ export const SystemAdminPage: React.FC = () => {
   const [userModal, setUserModal] = useState(false);
   const [newUserName, setNewUserName] = useState("");
   const [newUserRole, setNewUserRole] = useState("技师");
+  const [newUserTitle, setNewUserTitle] = useState<string | undefined>();
+  const [newUserSeniority, setNewUserSeniority] = useState<
+    UserSeniority | undefined
+  >();
   const [roleModal, setRoleModal] = useState(false);
   const [_configEditKey, _setConfigEditKey] = useState<string | null>(null);
-  const [editUser, setEditUser] = useState<SystemUserDto | null>(null);
+  const [editUser, setEditUser] = useState<SystemUserRow | null>(null);
   const [editUserName, setEditUserName] = useState("");
   const [editUserRole, setEditUserRole] = useState("");
   const [editUserDept, setEditUserDept] = useState("");
+  const [editUserTitle, setEditUserTitle] = useState<string | undefined>();
+  const [editUserSeniority, setEditUserSeniority] = useState<
+    UserSeniority | undefined
+  >();
   const [editRole, setEditRole] = useState<SystemRoleDto | null>(null);
   const [editRolePerms, setEditRolePerms] = useState("");
+  const { user: currentUser } = useAuth();
+  const currentRole = normalizeRole(currentUser?.role);
+  const canManageUsers = currentRole === "ADMIN" || currentRole === "DIRECTOR";
   const { pageData: pagedUsers, pagination: usersPagination } =
     usePagination(users);
   const { pageData: pagedRoles, pagination: rolesPagination } =
     usePagination(roles);
 
-  const openEditUser = (record: SystemUserDto) => {
+  const openEditUser = (record: SystemUserRow) => {
     setEditUser(record);
     setEditUserName(record.name);
     setEditUserRole(record.role);
     setEditUserDept(record.dept || "");
+    setEditUserTitle(record.title ?? undefined);
+    setEditUserSeniority(toSeniority(record.seniority));
     setUserModal(true);
   };
 
@@ -85,14 +165,20 @@ export const SystemAdminPage: React.FC = () => {
   const handleSaveEditUser = async () => {
     if (!editUser) return;
     const roleEnum = ROLE_TO_ENUM[editUserRole];
+    const selfEdited =
+      editUser.id === currentUser?.id &&
+      ((editUser.title ?? "") !== (editUserTitle ?? "") ||
+        (editUser.seniority ?? "") !== (editUserSeniority ?? ""));
     try {
       const res = await userApi.update(editUser.id, {
         fullName: editUserName,
         department: editUserDept,
         ...(roleEnum ? { role: roleEnum } : {}),
+        title: editUserTitle ?? null,
+        seniority: editUserSeniority ?? null,
       });
       if (!res.success) {
-        message.error(res.error?.message || t("sysAdmin.saveFailed"));
+        message.error(res.error?.message || t("userCredentials.updateFailed"));
         return;
       }
       setUsers((prev) =>
@@ -103,16 +189,19 @@ export const SystemAdminPage: React.FC = () => {
                 name: res.data?.fullName ?? editUserName,
                 role: editUserRole,
                 dept: res.data?.department ?? editUserDept,
+                title: editUserTitle ?? null,
+                seniority: editUserSeniority ?? null,
               }
             : u,
         ),
       );
       setUserModal(false);
       setEditUser(null);
-      message.success(t("sysAdmin.userUpdated"));
+      if (selfEdited) message.warning(t("userCredentials.selfEditSaved"));
+      else message.success(t("sysAdmin.userUpdated"));
     } catch (err) {
       console.error("[SystemAdmin] updateUser failed:", err);
-      message.error(t("sysAdmin.saveFailed"));
+      message.error(errorMessage(err, t("userCredentials.updateFailed")));
     }
   };
 
@@ -238,6 +327,8 @@ export const SystemAdminPage: React.FC = () => {
         password: "Passw0rd!",
         fullName: newUserName || "新用户",
         role: ROLE_TO_ENUM[newUserRole] ?? "TECHNICIAN",
+        title: newUserTitle,
+        seniority: newUserSeniority,
       });
       if (res.success && res.data) {
         setUsers((prev) => [
@@ -249,21 +340,25 @@ export const SystemAdminPage: React.FC = () => {
             dept: res.data.department ?? "",
             status: res.data.active === false ? "inactive" : "active",
             lastLogin: "",
+            title: newUserTitle ?? null,
+            seniority: newUserSeniority ?? null,
           },
         ]);
         setNewUserName("");
+        setNewUserTitle(undefined);
+        setNewUserSeniority(undefined);
         setUserModal(false);
         message.success(t("sysAdmin.userCreated"));
       } else {
-        message.error(res.error?.message || t("sysAdmin.createFailed"));
+        message.error(res.error?.message || t("userCredentials.createFailed"));
       }
     } catch (err) {
       console.error("[SystemAdmin] createUser failed:", err);
-      message.error(t("sysAdmin.createUserFailed"));
+      message.error(errorMessage(err, t("userCredentials.createFailed")));
     }
   };
 
-  const handleDeleteUser = async (record: SystemUserDto) => {
+  const handleDeleteUser = async (record: SystemUserRow) => {
     try {
       const res = await userApi.delete(record.id);
       if (res.success) {
@@ -274,7 +369,7 @@ export const SystemAdminPage: React.FC = () => {
       }
     } catch (err) {
       console.error("[SystemAdmin] deleteUser failed:", err);
-      message.error(t("sysAdmin.deleteUserFailed"));
+      message.error(errorMessage(err, t("sysAdmin.deleteUserFailed")));
     }
   };
 
@@ -323,19 +418,29 @@ export const SystemAdminPage: React.FC = () => {
                 <Card
                   size="small"
                   extra={
-                    <Button
-                      type="primary"
-                      icon={<Plus size={12} />}
-                      onClick={() => {
-                        setEditUser(null);
-                        setUserModal(true);
-                      }}
-                    >
-                      {t("sysAdmin.addUser")}
-                    </Button>
+                    canManageUsers ? (
+                      <Button
+                        type="primary"
+                        icon={<Plus size={12} />}
+                        onClick={() => {
+                          setEditUser(null);
+                          setUserModal(true);
+                        }}
+                      >
+                        {t("sysAdmin.addUser")}
+                      </Button>
+                    ) : undefined
                   }
                   title={`${users.length} 用户`}
                 >
+                  {!canManageUsers && (
+                    <Alert
+                      type="info"
+                      showIcon
+                      style={{ marginBottom: "var(--space-3, 12px)" }}
+                      message={t("userCredentials.readOnly")}
+                    />
+                  )}
                   <DataTable
                     dataSource={pagedUsers}
                     rowKey="id"
@@ -347,6 +452,21 @@ export const SystemAdminPage: React.FC = () => {
                         title: t("sysAdmin.colRole"),
                         dataIndex: "role",
                         render: (r) => <Tag color="blue">{r}</Tag>,
+                      },
+                      {
+                        title: t("userCredentials.colTitle"),
+                        dataIndex: "title",
+                        render: (v) => <Tag>{titleLabel(v)}</Tag>,
+                      },
+                      {
+                        title: t("userCredentials.colSeniority"),
+                        dataIndex: "seniority",
+                        render: (v) =>
+                          v ? (
+                            <Tag color="gold">{seniorityLabel(v)}</Tag>
+                          ) : (
+                            <Tag>{t("userCredentials.notSet")}</Tag>
+                          ),
                       },
                       { title: t("sysAdmin.colDept"), dataIndex: "dept" },
                       {
@@ -369,6 +489,7 @@ export const SystemAdminPage: React.FC = () => {
                             <Button
                               size="small"
                               icon={<Edit3 size={10} />}
+                              disabled={!canManageUsers}
                               onClick={() => openEditUser(record)}
                               title={t("sysAdmin.editUser")}
                             />
@@ -376,6 +497,7 @@ export const SystemAdminPage: React.FC = () => {
                               aria-label="删除"
                               size="small"
                               danger
+                              disabled={!canManageUsers}
                               icon={<Trash2 size={10} />}
                               onClick={() => handleDeleteUser(record)}
                             />
@@ -518,6 +640,7 @@ export const SystemAdminPage: React.FC = () => {
         title={t("sysAdmin.addUser")}
         open={userModal}
         onOk={handleCreateUser}
+        okButtonProps={{ disabled: !canManageUsers }}
         onCancel={() => setUserModal(false)}
       >
         <Form layout="vertical">
@@ -526,12 +649,14 @@ export const SystemAdminPage: React.FC = () => {
               value={newUserName}
               onChange={(e) => setNewUserName(e.target.value)}
               placeholder={t("sysAdmin.namePlaceholder")}
+              disabled={!canManageUsers}
             />
           </Form.Item>
           <Form.Item label={t("sysAdmin.formRole")}>
             <Select
               value={newUserRole}
               onChange={setNewUserRole}
+              disabled={!canManageUsers}
               options={[
                 { value: "主任医师", label: t("sysAdmin.role.chief") },
                 { value: "主治医师", label: t("sysAdmin.role.attending") },
@@ -541,6 +666,34 @@ export const SystemAdminPage: React.FC = () => {
               ]}
             />
           </Form.Item>
+          <Form.Item label={t("userCredentials.formTitle")}>
+            <Select
+              allowClear
+              value={newUserTitle}
+              onChange={setNewUserTitle}
+              disabled={!canManageUsers}
+              placeholder={t("userCredentials.titlePlaceholder")}
+              options={TITLE_VALUES.map((v) => ({
+                value: v,
+                label: titleLabel(v),
+              }))}
+            />
+          </Form.Item>
+          <Form.Item label={t("userCredentials.formSeniority")}>
+            <Select
+              allowClear
+              value={newUserSeniority}
+              onChange={(v) =>
+                setNewUserSeniority(v as UserSeniority | undefined)
+              }
+              disabled={!canManageUsers}
+              placeholder={t("userCredentials.seniorityPlaceholder")}
+              options={SENIORITY_VALUES.map((v) => ({
+                value: v,
+                label: seniorityLabel(v),
+              }))}
+            />
+          </Form.Item>
         </Form>
       </Modal>
       {editUser && (
@@ -548,22 +701,33 @@ export const SystemAdminPage: React.FC = () => {
           title={`编辑用户 - ${editUser.id}`}
           open={userModal}
           onOk={handleSaveEditUser}
+          okButtonProps={{ disabled: !canManageUsers }}
           onCancel={() => {
             setUserModal(false);
             setEditUser(null);
           }}
         >
           <Form layout="vertical">
+            {editUser.id === currentUser?.id && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+                message={t("userCredentials.selfEditWarning")}
+              />
+            )}
             <Form.Item label={t("sysAdmin.formName")}>
               <Input
                 value={editUserName}
                 onChange={(e) => setEditUserName(e.target.value)}
+                disabled={!canManageUsers}
               />
             </Form.Item>
             <Form.Item label={t("sysAdmin.formRole")}>
               <Select
                 value={editUserRole}
                 onChange={setEditUserRole}
+                disabled={!canManageUsers}
                 options={[
                   { value: "主任医师", label: t("sysAdmin.role.chief") },
                   { value: "主治医师", label: t("sysAdmin.role.attending") },
@@ -573,10 +737,39 @@ export const SystemAdminPage: React.FC = () => {
                 ]}
               />
             </Form.Item>
+            <Form.Item label={t("userCredentials.formTitle")}>
+              <Select
+                allowClear
+                value={editUserTitle}
+                onChange={setEditUserTitle}
+                disabled={!canManageUsers}
+                placeholder={t("userCredentials.titlePlaceholder")}
+                options={TITLE_VALUES.map((v) => ({
+                  value: v,
+                  label: titleLabel(v),
+                }))}
+              />
+            </Form.Item>
+            <Form.Item label={t("userCredentials.formSeniority")}>
+              <Select
+                allowClear
+                value={editUserSeniority}
+                onChange={(v) =>
+                  setEditUserSeniority(v as UserSeniority | undefined)
+                }
+                disabled={!canManageUsers}
+                placeholder={t("userCredentials.seniorityPlaceholder")}
+                options={SENIORITY_VALUES.map((v) => ({
+                  value: v,
+                  label: seniorityLabel(v),
+                }))}
+              />
+            </Form.Item>
             <Form.Item label={t("sysAdmin.formDept")}>
               <Input
                 value={editUserDept}
                 onChange={(e) => setEditUserDept(e.target.value)}
+                disabled={!canManageUsers}
               />
             </Form.Item>
           </Form>
