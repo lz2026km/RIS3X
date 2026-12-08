@@ -40,6 +40,38 @@ export interface DistChannelConfigDto {
   source?: "db" | "default";
 }
 
+// [v3.0.6.16-7] 投递回执 (GET /dist/tasks/:id/receipt; 无回执来源 -> UNKNOWN)
+export interface DistReceiptDto {
+  taskId: string;
+  status: string;
+  attempts: number;
+  sentAt: string | null;
+  provider: string | null;
+  providerMessageId: string | null;
+  receiptStatus: string;
+  failureReason: string | null;
+  updatedAt: string;
+}
+
+// [v3.0.6.16-7] 手动处理队列结果 (POST /dist/process)
+export interface DistProcessResult {
+  processed: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  items: Array<{
+    id: string;
+    channel: string;
+    status: string;
+    attempts?: number;
+    provider?: string;
+    providerMessageId?: string;
+    receiptStatus?: string;
+    error?: string;
+    nextAttemptAt?: string;
+  }>;
+}
+
 export const distApi = {
   listTasks: (params?: {
     status?: string;
@@ -63,6 +95,11 @@ export const distApi = {
   }) => api.post<DistTaskDto>("/dist/tasks", data),
   retryTask: (id: string) =>
     api.post<DistTaskDto>(`/dist/tasks/${encodeURIComponent(id)}/retry`),
+  // [v3.0.6.16-7] 真实投递回执 + 手动处理队列
+  getReceipt: (id: string) =>
+    api.get<DistReceiptDto>(`/dist/tasks/${encodeURIComponent(id)}/receipt`),
+  processTasks: (body?: { limit?: number; taskId?: string }) =>
+    api.post<DistProcessResult>("/dist/process", body),
   listChannels: () => api.get<DistChannelDto[]>("/dist/channels"),
   // [v3.0.6.21-4A] 渠道配置真实读写
   listChannelConfigs: () =>

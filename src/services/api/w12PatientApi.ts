@@ -402,6 +402,12 @@ export const notificationChannelApi = {
   }) =>
     api.post<NotificationTemplateDto>("/notification-channel/templates", body),
 
+  // [v3.0.6.16] 模板详情 (GET /notification-channel/templates/:id)
+  getTemplate: (id: string) =>
+    api.get<NotificationTemplateDto>(
+      `/notification-channel/templates/${encodeURIComponent(id)}`,
+    ),
+
   updateTemplate: (
     id: string,
     body: Partial<{

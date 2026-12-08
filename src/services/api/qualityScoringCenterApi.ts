@@ -476,6 +476,12 @@ export const qualityScoringCenterApi = {
   evaluate: (input: { reportId?: string; submission?: RubricSubmission }) =>
     api.post<RubricEvaluationResult>("/quality/rubric/evaluate", input),
 
+  // [v3.0.6.16-7] 按报告 ID 快速评估 (GET 便捷版, 与 POST 同语义)
+  evaluateByReportId: (reportId: string) =>
+    api.get<RubricEvaluationResult>(
+      `/quality/rubric/evaluate?reportId=${encodeURIComponent(reportId)}`,
+    ),
+
   // --- 40 指标计算引擎 ---
   computeIndicators: (period?: string) =>
     api.get<ComputedSnapshot>(

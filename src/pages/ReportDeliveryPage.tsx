@@ -15,6 +15,7 @@ import {
   Typography,
   Button,
   Alert,
+  Spin,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Layers, FileText, Receipt, Smartphone } from "lucide-react";
@@ -34,6 +35,7 @@ import {
   Filter,
   Undo2,
   RotateCcw,
+  Play,
 } from "lucide-react";
 import MultiChannelSender from "@components/report/v3/R3.DIST/MultiChannelSender";
 import DeliveryReceiptComponent from "@components/report/v3/R3.DIST/DeliveryReceipt";
@@ -48,7 +50,11 @@ import type {
   ReportRecallAckDto,
   ReportRecallLedgerDto,
 } from "../services/api/reportApi";
-import { distApi, type DistTaskDto } from "../services/api/distApi";
+import {
+  distApi,
+  type DistTaskDto,
+  type DistReceiptDto,
+} from "../services/api/distApi";
 import type { ReportDto } from "../types/dto";
 import { LoadingBanner } from "../components/feedback";
 import { DataTable } from "../components/common/DataTable";
@@ -354,6 +360,14 @@ export default function ReportDeliveryPage() {
   const [detailTarget, setDetailTarget] = useState<DeliveryRowRecord | null>(
     null,
   );
+  // [v3.0.6.16-7] 分发队列手动处理 + 单任务真实回执
+  const [processingQueue, setProcessingQueue] = useState(false);
+  const [receiptTarget, setReceiptTarget] = useState<DeliveryRowRecord | null>(
+    null,
+  );
+  const [receipt, setReceipt] = useState<DistReceiptDto | null>(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
 
   // [v3.0.6.16-4b] V3 子面板跟随选中行 (详情行优先, 其次勾选行, 最后首行),
   //   不再写死 rpt-038 / p-038
@@ -465,6 +479,56 @@ export default function ReportDeliveryPage() {
       );
     } finally {
       setResendingId(null);
+    }
+  };
+
+  // [v3.0.6.16-7] 立即处理分发队列 (POST /dist/process)
+  const handleProcessQueue = async () => {
+    setProcessingQueue(true);
+    try {
+      const res = await distApi.processTasks({ limit: 20 });
+      const result = (res.data as { data?: unknown })?.data ?? res.data;
+      if (res.success && result) {
+        const r = result as {
+          processed: number;
+          sent: number;
+          failed: number;
+          skipped: number;
+        };
+        message.success(
+          t("om2.dist.processed", {
+            processed: r.processed,
+            sent: r.sent,
+            failed: r.failed,
+            skipped: r.skipped,
+          }),
+        );
+        setRecordsTick((n) => n + 1);
+      } else {
+        message.error(res.error?.message ?? t("om2.dist.processFailed"));
+      }
+    } catch (err) {
+      message.error((err as Error)?.message ?? t("om2.dist.processFailed"));
+    } finally {
+      setProcessingQueue(false);
+    }
+  };
+
+  // [v3.0.6.16-7] 单任务真实回执 (GET /dist/tasks/:id/receipt)
+  const openReceipt = async (r: DeliveryRowRecord) => {
+    setReceiptTarget(r);
+    setReceipt(null);
+    setReceiptError(null);
+    setReceiptLoading(true);
+    try {
+      const res = await distApi.getReceipt(r.id);
+      const dto = (res.data as { data?: unknown })?.data ?? res.data;
+      if (res.success && dto) setReceipt(dto as DistReceiptDto);
+      else setReceiptError(res.error?.message ?? t("om2.dist.receiptFailed"));
+    } catch (err) {
+      setReceiptError((err as Error)?.message ?? t("om2.dist.receiptFailed"));
+    } finally {
+      setReceiptLoading(false);
     }
   };
 
@@ -870,6 +934,13 @@ export default function ReportDeliveryPage() {
             >
               <Eye size={10} /> {t("reportDelivery.detail")}
             </button>
+            <Button
+              size="small"
+              icon={<Receipt size={12} />}
+              onClick={() => void openReceipt(r)}
+            >
+              {t("om2.dist.receipt")}
+            </Button>
           </div>
         );
       },
@@ -1415,6 +1486,14 @@ export default function ReportDeliveryPage() {
               / {filteredRecords.length} {t("reportDelivery.items")}
             </span>
             <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              <Button
+                size="small"
+                icon={<Play size={12} />}
+                loading={processingQueue}
+                onClick={() => void handleProcessQueue()}
+              >
+                {t("om2.dist.process")}
+              </Button>
               {sending && (
                 <div
                   style={{
@@ -1672,6 +1751,107 @@ export default function ReportDeliveryPage() {
                   })()}
               </div>
             )}
+          </Modal>
+
+          {/* [v3.0.6.16-7] 单任务真实投递回执 (GET /dist/tasks/:id/receipt) */}
+          <Modal
+            title={t("om2.dist.receiptTitle", { id: receiptTarget?.id ?? "" })}
+            open={receiptTarget != null}
+            onCancel={() => setReceiptTarget(null)}
+            onOk={() => setReceiptTarget(null)}
+            okText={t("reportDelivery.close")}
+            cancelButtonProps={{ style: { display: "none" } }}
+            destroyOnHidden
+          >
+            {receiptLoading ? (
+              <div
+                style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}
+              >
+                <Spin />
+              </div>
+            ) : receiptError ? (
+              <Alert type="error" showIcon message={receiptError} />
+            ) : receipt ? (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 10,
+                }}
+              >
+                {[
+                  {
+                    label: t("om2.dist.receiptTaskStatus"),
+                    value: receipt.status,
+                  },
+                  {
+                    label: t("om2.dist.receiptStatus"),
+                    value:
+                      receipt.receiptStatus === "UNKNOWN"
+                        ? t("om2.dist.receiptUnknown")
+                        : receipt.receiptStatus,
+                  },
+                  {
+                    label: t("om2.dist.receiptProvider"),
+                    value: receipt.provider ?? "-",
+                  },
+                  {
+                    label: t("om2.dist.receiptProviderMsgId"),
+                    value: receipt.providerMessageId ?? "-",
+                  },
+                  {
+                    label: t("om2.dist.receiptAttempts"),
+                    value: String(receipt.attempts ?? "-"),
+                  },
+                  {
+                    label: t("om2.dist.receiptSentAt"),
+                    value: receipt.sentAt
+                      ? String(receipt.sentAt).replace("T", " ").slice(0, 19)
+                      : "-",
+                  },
+                  {
+                    label: t("om2.dist.receiptUpdatedAt"),
+                    value: receipt.updatedAt
+                      ? String(receipt.updatedAt).replace("T", " ").slice(0, 19)
+                      : "-",
+                  },
+                  {
+                    label: t("om2.dist.receiptFailure"),
+                    value: receipt.failureReason ?? "-",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    style={{
+                      padding: "8px 10px",
+                      background: "var(--bg-card)",
+                      border: "1px solid var(--border-color)",
+                      borderRadius: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text-secondary)",
+                        marginBottom: 2,
+                      }}
+                    >
+                      {item.label}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "var(--text-primary)",
+                        wordBreak: "break-all",
+                      }}
+                    >
+                      {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </Modal>
         </>
       )}

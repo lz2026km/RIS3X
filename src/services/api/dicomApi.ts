@@ -399,6 +399,32 @@ export interface EnqueueTransferRequest {
   accessionNumber?: string;
 }
 
+// [v3.0.6.16-7] Storage Commitment 事务 (AuditLog 持久化; 无对端时如实为 PENDING/UNKNOWN)
+export interface StorageCommitmentRecord {
+  transactionUid: string;
+  studyUids: string[];
+  status: "PENDING" | "COMMITTED" | "FAILED" | "UNKNOWN";
+  requestedAt: string;
+  updatedAt: string;
+  remoteAe?: string;
+  source: "n-action" | "manual" | "seed";
+  failureReason?: string;
+  eventReportReceivedAt?: string;
+  referencedCount?: number;
+}
+
+export interface StorageCommitmentEventRequest {
+  transactionUid: string;
+  success: boolean;
+  referencedSopSequence?: Array<{
+    sopClassUid: string;
+    sopInstanceUid: string;
+  }>;
+  failureReason?: string;
+  remoteAe?: string;
+  rawDataset?: string;
+}
+
 export const dicomDimseApi = {
   cEcho: (body: CEchoRequest) =>
     api.post<DimseResponse>("/dicom-dimse/echo", body),
@@ -487,6 +513,26 @@ export const dicomDimseApi = {
   cancelTransfer: (id: string) =>
     api.post<TransferRecord>(
       `/dicom-dimse/transfers/${encodeURIComponent(id)}/cancel`,
+    ),
+
+  // [v3.0.6.16-7] Storage Commitment (N-ACTION / N-EVENT-REPORT)
+  listStorageCommitments: () =>
+    api.get<StorageCommitmentRecord[]>("/dicom-dimse/storage-commitment"),
+
+  requestStorageCommitment: (body: {
+    studyUids: string[];
+    aeTitle?: string;
+    transactionUid?: string;
+  }) =>
+    api.post<StorageCommitmentRecord>(
+      "/dicom-dimse/storage-commitment/request",
+      body,
+    ),
+
+  reportStorageCommitmentEvent: (body: StorageCommitmentEventRequest) =>
+    api.post<StorageCommitmentRecord>(
+      "/dicom-dimse/storage-commitment/event-report",
+      body,
     ),
 };
 

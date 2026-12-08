@@ -2082,6 +2082,17 @@ export const w9QcHandlers = [
     });
   }),
 
+  // [v3.0.6.16-7] GET 便捷版: 按 reportId 评估 (与 POST 同语义)
+  http.get(`${API}/quality/rubric/evaluate`, async ({ request }) => {
+    await delay(delayMs());
+    const url = new URL(request.url);
+    const reportId = url.searchParams.get("reportId") ?? "RPT-QC-DEMO";
+    return HttpResponse.json({
+      success: true,
+      data: evaluateSubmission({ ...SEED_SUBMISSION, reportId }),
+    });
+  }),
+
   // -------- 40 指标计算引擎 --------
   http.get(`${API}/quality-indicators/compute`, async ({ request }) => {
     await delay(delayMs());

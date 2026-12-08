@@ -752,6 +752,19 @@ export const interopApi = {
     );
   },
 
+  // [v3.0.6.16] 手动记录消息 (POST /interface-monitor/messages)
+  recordMessage: (data: {
+    interfaceType: InterfaceType;
+    direction: "INBOUND" | "OUTBOUND";
+    messageType: string;
+    status: "success" | "fail" | "retry" | "pending";
+    ackStatus?: string;
+    retryCount?: number;
+    patientId?: string;
+    endpoint?: string;
+    summary?: string;
+  }) => api.post<InterfaceMessageRecord>("/interface-monitor/messages", data),
+
   getStats: () => api.get<InterfaceStatsResponse>("/interface-monitor/stats"),
 
   getQueue: (params?: {
@@ -812,6 +825,16 @@ export interface CdsCard {
   }>;
 }
 
+export interface CdsFeedbackRecord {
+  id: string;
+  serviceId: string;
+  hook?: string;
+  cardUuid?: string;
+  outcome: string;
+  overrideReason?: { code?: string; display?: string } | string;
+  createdAt: string;
+}
+
 export const cdsHooksApi = {
   discovery: () =>
     api.get<{
@@ -844,6 +867,12 @@ export const cdsHooksApi = {
     outcome: string;
     overrideReason?: unknown;
   }) => api.post<{ id: string }>("/cds-services/feedback", body),
+
+  // [v3.0.6.16-7] 反馈记录 (GET /cds-services/feedback)
+  listFeedback: () =>
+    api.get<{ total: number; entries: CdsFeedbackRecord[] }>(
+      "/cds-services/feedback",
+    ),
 };
 
 // ─── HL7 ORU publish → HIS 扩展 [v3.0.6.13] ─────────────────────────────────

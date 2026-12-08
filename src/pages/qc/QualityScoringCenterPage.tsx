@@ -332,6 +332,23 @@ function RubricTab({
     setEvaluating(false);
   };
 
+  const evaluateByReport = async () => {
+    const reportId = String(form.getFieldValue("reportId") ?? "").trim();
+    if (!reportId) {
+      message.warning(t("om2.quality.reportIdRequired"));
+      return;
+    }
+    setEvaluating(true);
+    const res = await api.evaluateByReportId(reportId).catch(() => null);
+    if (res?.success && res.data) {
+      setResult(res.data);
+      message.success(t("om2.quality.evaluated"));
+    } else {
+      message.error(res?.error?.message ?? t("om2.quality.evaluateFailed"));
+    }
+    setEvaluating(false);
+  };
+
   const fillDemo = () => {
     form.setFieldsValue({
       reportId: "RPT-QC-DEMO",
@@ -475,6 +492,13 @@ function RubricTab({
             onClick={runEvaluate}
           >
             {t("w9Qc.rubric.runEvaluate")}
+          </Button>
+          <Button
+            icon={<Search size={14} />}
+            loading={evaluating}
+            onClick={() => void evaluateByReport()}
+          >
+            {t("om2.quality.evaluateByReport")}
           </Button>
         </Space>
         <Form form={form} layout="vertical" size="small">

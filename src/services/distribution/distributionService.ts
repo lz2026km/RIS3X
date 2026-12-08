@@ -39,7 +39,11 @@ import {
   PATIENT_REPORT_VIEWS_MOCK,
   DELIVERY_ERROR_CODES,
 } from "../../data/reportDistributionMock";
-import { distApi, type DistChannelConfigDto } from "../api/distApi";
+import {
+  distApi,
+  type DistChannelConfigDto,
+  type DistReceiptDto,
+} from "../api/distApi";
 import { hl7Api, type Hl7Report } from "../api/integrationApi";
 import { reportApi } from "../api/reportApi";
 import type { ApiResponse } from "../api/types";
@@ -420,11 +424,39 @@ export async function listDeliveryReceipts(
   return list.map((r) => ({ ...r, source: "demo" as const }));
 }
 
+// [v3.0.6.16-7] 真实回执: GET /dist/tasks/:id/receipt (后端无回执来源时 receiptStatus=UNKNOWN)
+function mapDistReceipt(taskId: string, dto: DistReceiptDto): DeliveryReceipt {
+  const status = normalizeStatus(dto.status);
+  return {
+    id: `RCPT-${taskId}`,
+    taskId,
+    reportId: "",
+    channel: "inApp",
+    recipient: dto.provider ?? "",
+    status,
+    statusLabel: dto.receiptStatus,
+    statusLabelEn: dto.receiptStatus,
+    events: [],
+    retryCount: dto.attempts ?? 0,
+    finalAt: dto.sentAt ?? dto.updatedAt,
+    cost: 0,
+    throughputKb: 0,
+    verified: false,
+    source: "live",
+  };
+}
+
 export async function getDeliveryReceipt(
   taskId: string,
 ): Promise<DeliveryReceipt | null> {
-  const demo = DELIVERY_RECEIPTS_MOCK.find((r) => r.taskId === taskId) ?? null;
-  return demo ? { ...demo, source: "demo" } : null;
+  try {
+    const res = await distApi.getReceipt(taskId);
+    if (!res.success) return null;
+    const dto = unwrapObject<DistReceiptDto>(res);
+    return dto ? mapDistReceipt(taskId, dto) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function addDeliveryEvent(

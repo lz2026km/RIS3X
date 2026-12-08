@@ -7,7 +7,7 @@
  *   GET  /files/download/:id/:name   下载 (blob)
  * 后端无文件列表端点 → 列表由本次会话上传记录维护 (sessionStorage)
  */
-import { API_BASE } from "./client";
+import { API_BASE, api } from "./client";
 import { getToken } from "../../utils/auth";
 
 export interface UploadUrlDto {
@@ -53,7 +53,14 @@ const SESSION_KEY = "ris_files_session";
 
 /** 后端 upload-url 允许的 MIME/扩展名 (与 files.service.ts 保持一致) */
 const ALLOWED_EXTENSIONS = new Set([
-  ".jpg", ".jpeg", ".png", ".gif", ".webp", ".dcm", ".pdf", ".zip",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".gif",
+  ".webp",
+  ".dcm",
+  ".pdf",
+  ".zip",
 ]);
 
 export function isSupportedFile(file: { name: string; type: string }): boolean {
@@ -62,8 +69,13 @@ export function isSupportedFile(file: { name: string; type: string }): boolean {
   const mime = file.type.toLowerCase();
   if (!mime || mime === "application/octet-stream") return true;
   return [
-    "image/jpeg", "image/png", "image/gif", "image/webp", "image/dicom",
-    "application/pdf", "application/octet-stream",
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+    "image/dicom",
+    "application/pdf",
+    "application/octet-stream",
   ].includes(mime);
 }
 
@@ -110,11 +122,15 @@ export const filesApi = {
       method: "GET",
       headers: authHeaders(),
     }).then(async (res) => {
-      const body = (await res.json().catch(() => null)) as
-        | { success?: boolean; data?: UploadUrlDto; error?: { message?: string } }
-        | null;
+      const body = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        data?: UploadUrlDto;
+        error?: { message?: string };
+      } | null;
       if (!res.ok || !body?.success) {
-        throw new Error(body?.error?.message ?? `获取上传地址失败 (${res.status})`);
+        throw new Error(
+          body?.error?.message ?? `获取上传地址失败 (${res.status})`,
+        );
       }
       return body.data as UploadUrlDto;
     });
@@ -146,9 +162,11 @@ export const filesApi = {
         }
       };
       xhr.onload = () => {
-        const body = xhr.response as
-          | { success?: boolean; data?: UploadResultDto; error?: { message?: string } }
-          | null;
+        const body = xhr.response as {
+          success?: boolean;
+          data?: UploadResultDto;
+          error?: { message?: string };
+        } | null;
         if (xhr.status >= 200 && xhr.status < 300 && body?.success) {
           resolve(body.data as UploadResultDto);
           return;
@@ -163,20 +181,16 @@ export const filesApi = {
   /**
    * 3/3 上传完成确认 (校验和)
    */
-  completeUpload: (payload: UploadCompletePayload) =>
-    fetch(`${API_BASE}/files/upload-complete`, {
-      method: "POST",
-      headers: { ...authHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).then(async (res) => {
-      const body = (await res.json().catch(() => null)) as
-        | { success?: boolean; data?: UploadResultDto; error?: { message?: string } }
-        | null;
-      if (!res.ok || !body?.success) {
-        throw new Error(body?.error?.message ?? `上传确认失败 (${res.status})`);
-      }
-      return body.data as UploadResultDto;
-    }),
+  completeUpload: async (payload: UploadCompletePayload) => {
+    const res = await api.post<UploadResultDto>(
+      "/files/upload-complete",
+      payload,
+    );
+    if (!res.success || !res.data) {
+      throw new Error(res.error?.message ?? "上传确认失败");
+    }
+    return res.data;
+  },
 
   /**
    * 下载文件本体 (blob)
@@ -188,7 +202,9 @@ export const filesApi = {
       if (!res.ok) return null;
       const blob = await res.blob();
       const cd = res.headers.get("Content-Disposition") ?? "";
-      const m = cd.match(/filename\*?=UTF-8''([^;]+)/i) ?? cd.match(/filename="?([^";]+)"?/i);
+      const m =
+        cd.match(/filename\*?=UTF-8''([^;]+)/i) ??
+        cd.match(/filename="?([^";]+)"?/i);
       let filename = name;
       if (m?.[1]) {
         try {

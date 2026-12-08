@@ -35,11 +35,13 @@ import {
   Play,
   RotateCcw,
   Ban,
+  Archive,
 } from "lucide-react";
 import {
   dicomDimseApi,
   type DicomTlsConfig,
   type MppsRecord,
+  type StorageCommitmentRecord,
   type TransferRecord,
   type TransferStats,
 } from "../../services/api/dicomApi";
@@ -464,6 +466,16 @@ export const DicomDimsePage: React.FC = () => {
   const [transferForm] = Form.useForm();
   const [transferSubmitting, setTransferSubmitting] = useState(false);
   const transferPagination = usePagination(transfers, 10);
+  // [v3.0.6.16-7] Storage Commitment (N-ACTION / N-EVENT-REPORT)
+  const [scRecords, setScRecords] = useState<StorageCommitmentRecord[]>([]);
+  const [scLoading, setScLoading] = useState(false);
+  const [scSubmitting, setScSubmitting] = useState(false);
+  const [scForm] = Form.useForm();
+  const [scEventTarget, setScEventTarget] =
+    useState<StorageCommitmentRecord | null>(null);
+  const [scEventForm] = Form.useForm();
+  const [scEventSubmitting, setScEventSubmitting] = useState(false);
+  const scPagination = usePagination(scRecords, 10);
   // [G005 v3.0.6.11-90 Wave 4B (G-10)] 在线状态轮询
   const [autoPoll, setAutoPoll] = useState(true);
   const [pollRunning, setPollRunning] = useState(false);
@@ -771,6 +783,92 @@ export const DicomDimsePage: React.FC = () => {
       /* 校验失败忽略 */
     }
     setTransferSubmitting(false);
+  };
+
+  // [v3.0.6.16-7] Storage Commitment: 列表 / 发起 N-ACTION / 登记 N-EVENT-REPORT
+  const loadStorageCommitments = useCallback(async () => {
+    setScLoading(true);
+    const res = await dicomDimseApi.listStorageCommitments();
+    if (res.success && Array.isArray(res.data)) setScRecords(res.data);
+    else message.error(res.error?.message ?? t("om2.dicom.scLoadFailed"));
+    setScLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadStorageCommitments();
+  }, [loadStorageCommitments]);
+
+  const handleStorageCommitmentRequest = async (values: {
+    studyUids?: string;
+    aeTitle?: string;
+    transactionUid?: string;
+  }) => {
+    const studyUids = String(values.studyUids ?? "")
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (studyUids.length === 0) {
+      message.warning(t("om2.dicom.scStudyRequired"));
+      return;
+    }
+    setScSubmitting(true);
+    const res = await dicomDimseApi.requestStorageCommitment({
+      studyUids,
+      aeTitle: values.aeTitle?.trim() || undefined,
+      transactionUid: values.transactionUid?.trim() || undefined,
+    });
+    if (res.success && res.data) {
+      message.success(t("om2.dicom.scRequested", { status: res.data.status }));
+      if (res.data.failureReason) message.warning(res.data.failureReason);
+      scForm.resetFields();
+      await loadStorageCommitments();
+    } else {
+      message.error(res.error?.message ?? t("om2.dicom.scRequestFailed"));
+    }
+    setScSubmitting(false);
+  };
+
+  const handleStorageCommitmentEvent = async () => {
+    if (!scEventTarget) return;
+    const values = await scEventForm.validateFields();
+    const referencedSopSequence = String(values.sopSequence ?? "")
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [sopClassUid, sopInstanceUid] = line.split(/[,;\s]+/);
+        return {
+          sopClassUid: sopClassUid ?? "",
+          sopInstanceUid: sopInstanceUid ?? "",
+        };
+      })
+      .filter((r) => r.sopClassUid && r.sopInstanceUid);
+    setScEventSubmitting(true);
+    const res = await dicomDimseApi.reportStorageCommitmentEvent({
+      transactionUid: scEventTarget.transactionUid,
+      success: Boolean(values.success),
+      failureReason: values.failureReason?.trim() || undefined,
+      referencedSopSequence:
+        referencedSopSequence.length > 0 ? referencedSopSequence : undefined,
+    });
+    if (res.success && res.data) {
+      message.success(
+        t("om2.dicom.scEventRecorded", { status: res.data.status }),
+      );
+      setScEventTarget(null);
+      scEventForm.resetFields();
+      await loadStorageCommitments();
+    } else {
+      message.error(res.error?.message ?? t("om2.dicom.scEventFailed"));
+    }
+    setScEventSubmitting(false);
+  };
+
+  const SC_STATUS_COLOR: Record<StorageCommitmentRecord["status"], string> = {
+    PENDING: "orange",
+    COMMITTED: "green",
+    FAILED: "red",
+    UNKNOWN: "default",
   };
 
   const handleEcho = async (device: DimseDevice) => {
@@ -1798,6 +1896,209 @@ export const DicomDimsePage: React.FC = () => {
         </>
       ),
     },
+    {
+      key: "storageCommitment",
+      label: (
+        <Space>
+          <Archive />
+          {t("om2.dicom.scTab")}
+        </Space>
+      ),
+      children: (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            message={t("om2.dicom.scHint")}
+            style={{ marginBottom: "var(--space-3, 12px)" }}
+          />
+          <Card
+            size="small"
+            title={t("om2.dicom.scRequestTitle")}
+            style={{ marginBottom: "var(--space-4, 16px)" }}
+          >
+            <Form
+              form={scForm}
+              layout="vertical"
+              size="small"
+              onFinish={(v) => void handleStorageCommitmentRequest(v)}
+            >
+              <Form.Item
+                name="studyUids"
+                label={t("om2.dicom.scStudyUids")}
+                rules={[
+                  {
+                    required: true,
+                    message: t("om2.dicom.scStudyRequired"),
+                  },
+                ]}
+              >
+                <Input.TextArea
+                  rows={2}
+                  placeholder="1.2.840.113619.2.55.3... (多个用空格/逗号分隔)"
+                />
+              </Form.Item>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "0 8px",
+                }}
+              >
+                <Form.Item name="aeTitle" label={t("om2.dicom.scAeTitle")}>
+                  <Input placeholder={t("om2.dicom.scAeTitlePlaceholder")} />
+                </Form.Item>
+                <Form.Item
+                  name="transactionUid"
+                  label={t("om2.dicom.scTransactionUid")}
+                >
+                  <Input
+                    placeholder={t("om2.dicom.scTransactionPlaceholder")}
+                  />
+                </Form.Item>
+              </div>
+              <Space>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<Send size={14} />}
+                  loading={scSubmitting}
+                >
+                  {t("om2.dicom.scRequest")}
+                </Button>
+                <Button
+                  icon={<RefreshCw size={14} />}
+                  onClick={() => void loadStorageCommitments()}
+                  loading={scLoading}
+                >
+                  {t("dicomDimse.refresh")}
+                </Button>
+              </Space>
+            </Form>
+          </Card>
+          <Card size="small" title={t("om2.dicom.scListTitle")}>
+            <DataTable
+              scroll={{ x: "max-content" }}
+              dataSource={scPagination.pageData}
+              rowKey="transactionUid"
+              loading={scLoading}
+              pagination={scPagination.pagination}
+              columns={[
+                {
+                  title: t("om2.dicom.scColTransaction"),
+                  dataIndex: "transactionUid",
+                  key: "transactionUid",
+                  width: 220,
+                  render: (v: string) => (
+                    <code style={{ fontSize: 11 }}>{v}</code>
+                  ),
+                },
+                {
+                  title: t("om2.dicom.scColStudies"),
+                  dataIndex: "studyUids",
+                  key: "studyUids",
+                  width: 100,
+                  render: (v: string[]) => (
+                    <Tag color="blue">{v?.length ?? 0}</Tag>
+                  ),
+                },
+                {
+                  title: t("om2.dicom.scColStatus"),
+                  dataIndex: "status",
+                  key: "status",
+                  width: 120,
+                  render: (v: StorageCommitmentRecord["status"]) => (
+                    <Tag color={SC_STATUS_COLOR[v] ?? "default"}>{v}</Tag>
+                  ),
+                },
+                {
+                  title: t("om2.dicom.scColRemoteAe"),
+                  dataIndex: "remoteAe",
+                  key: "remoteAe",
+                  width: 120,
+                  render: (v?: string) => v || "-",
+                },
+                {
+                  title: t("om2.dicom.scColSource"),
+                  dataIndex: "source",
+                  key: "source",
+                  width: 100,
+                },
+                {
+                  title: t("om2.dicom.scColReferenced"),
+                  dataIndex: "referencedCount",
+                  key: "referencedCount",
+                  width: 100,
+                  render: (v?: number) => v ?? "-",
+                },
+                {
+                  title: t("om2.dicom.scColRequestedAt"),
+                  dataIndex: "requestedAt",
+                  key: "requestedAt",
+                  width: 170,
+                  render: (v: string) => new Date(v).toLocaleString(),
+                },
+                {
+                  title: t("om2.dicom.scColUpdatedAt"),
+                  dataIndex: "updatedAt",
+                  key: "updatedAt",
+                  width: 170,
+                  render: (v: string) => new Date(v).toLocaleString(),
+                },
+                {
+                  title: t("om2.dicom.scColEventAt"),
+                  dataIndex: "eventReportReceivedAt",
+                  key: "eventReportReceivedAt",
+                  width: 170,
+                  render: (v?: string) =>
+                    v ? new Date(v).toLocaleString() : "-",
+                },
+                {
+                  title: t("om2.dicom.scColFailure"),
+                  dataIndex: "failureReason",
+                  key: "failureReason",
+                  ellipsis: true,
+                  render: (v?: string) =>
+                    v ? (
+                      <span
+                        style={{
+                          color: "var(--color-error-600)",
+                          fontSize: 12,
+                        }}
+                      >
+                        {v}
+                      </span>
+                    ) : (
+                      "-"
+                    ),
+                },
+                {
+                  title: t("dicomDimse.colAction"),
+                  key: "action",
+                  width: 150,
+                  render: (_: unknown, r: StorageCommitmentRecord) => (
+                    <Button
+                      size="small"
+                      icon={<FileKey size={12} />}
+                      onClick={() => {
+                        setScEventTarget(r);
+                        scEventForm.setFieldsValue({
+                          success: true,
+                          failureReason: "",
+                          sopSequence: "",
+                        });
+                      }}
+                    >
+                      {t("om2.dicom.scEventAction")}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+        </>
+      ),
+    },
   ];
 
   return (
@@ -1907,6 +2208,47 @@ export const DicomDimsePage: React.FC = () => {
               </Select>
             </Form.Item>
           </div>
+        </Form>
+      </Modal>
+
+      {/* [v3.0.6.16-7] Storage Commitment N-EVENT-REPORT 登记 */}
+      <Modal
+        title={t("om2.dicom.scEventTitle", {
+          uid: scEventTarget?.transactionUid ?? "",
+        })}
+        open={scEventTarget != null}
+        onCancel={() => setScEventTarget(null)}
+        onOk={() => void handleStorageCommitmentEvent()}
+        confirmLoading={scEventSubmitting}
+        okText={t("om2.dicom.scEventSubmit")}
+        destroyOnHidden
+      >
+        <Form
+          form={scEventForm}
+          layout="vertical"
+          size="small"
+          initialValues={{ success: true }}
+        >
+          <Form.Item
+            name="success"
+            label={t("om2.dicom.scEventSuccess")}
+            valuePropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item name="failureReason" label={t("om2.dicom.scEventFailure")}>
+            <Input placeholder={t("om2.dicom.scEventFailurePlaceholder")} />
+          </Form.Item>
+          <Form.Item
+            name="sopSequence"
+            label={t("om2.dicom.scEventSopSequence")}
+          >
+            <Input.TextArea
+              rows={3}
+              placeholder={"1.2.840.10008.5.1.4.1.1.2, 1.2.840.113619.2.55..."}
+            />
+          </Form.Item>
+          <Alert type="warning" showIcon message={t("om2.dicom.scEventWarn")} />
         </Form>
       </Modal>
 
