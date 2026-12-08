@@ -13,6 +13,7 @@ import { AuthGuard } from "@nestjs/passport";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { DicomDimseService } from "./dicom-dimse.service";
+import { DicomScpService } from "./dicom-scp.service";
 import { MwlService } from "./mwl.service";
 import { z } from "zod";
 import {
@@ -39,7 +40,16 @@ export class DicomDimseController {
   constructor(
     private readonly service: DicomDimseService,
     private readonly mwl: MwlService,
+    private readonly scp: DicomScpService,
   ) {}
+
+  @Get("scp-status")
+  @ApiOperation({
+    summary: "DIMSE SCP 监听状态 (地址/端口/AE/连接数)",
+  })
+  scpStatus() {
+    return this.scp.getStatus();
+  }
 
   @Post("echo")
   async cEcho(

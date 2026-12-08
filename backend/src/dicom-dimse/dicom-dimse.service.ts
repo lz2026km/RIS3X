@@ -435,6 +435,108 @@ export class DicomDimseService implements OnModuleInit {
     };
   }
 
+  getSupportedStorageSopClasses(): string[] {
+    return [...this.supportedStorageSopClasses];
+  }
+
+  supportsStorageSopClass(sopClassUid: string): boolean {
+    return this.supportedStorageSopClasses.has(sopClassUid);
+  }
+
+  async cStoreIncoming(params: {
+    sopClassUid: string;
+    sopInstanceUid: string;
+    studyInstanceUid: string;
+    seriesInstanceUid: string;
+    modality: string;
+    transferSyntax: string;
+    dataset: Buffer;
+    patientId?: string;
+    patientName?: string;
+    accessionNumber?: string;
+  }): Promise<{
+    sopInstanceUid: string;
+    storagePath: string;
+    sizeBytes: number;
+    examId: string | null;
+  }> {
+    if (!this.supportedStorageSopClasses.has(params.sopClassUid)) {
+      throw new BadRequestException(
+        `Unsupported SOP Class UID: ${params.sopClassUid}`,
+      );
+    }
+    const safeUid = (uid: string) => {
+      if (!/^[A-Za-z0-9._-]+$/.test(uid)) {
+        throw new BadRequestException(`Invalid UID: ${uid}`);
+      }
+      if (uid.includes("..")) {
+        throw new BadRequestException(`Path traversal detected: ${uid}`);
+      }
+      return uid;
+    };
+    const objectKey = `${safeUid(params.studyInstanceUid)}/${safeUid(params.seriesInstanceUid)}/${safeUid(params.sopInstanceUid)}.dcm`;
+    const part10 = Buffer.concat([
+      Buffer.alloc(128, 0),
+      Buffer.from("DICM", "ascii"),
+      this.buildFileMeta({
+        sopClassUid: params.sopClassUid,
+        sopInstanceUid: params.sopInstanceUid,
+        studyInstanceUid: params.studyInstanceUid,
+        seriesInstanceUid: params.seriesInstanceUid,
+        transferSyntax: params.transferSyntax,
+      }),
+      params.dataset,
+    ]);
+    await this.storage.put(objectKey, part10, {
+      contentType: "application/dicom",
+    });
+    const sizeBytes = part10.length;
+    const examId = await this.resolveExamIdForStudy(params.studyInstanceUid);
+    const model = (this.prisma as any).dicomInstance;
+    if (model?.create) {
+      try {
+        await model.create({
+          data: {
+            tenantId: currentTenantId(),
+            studyInstanceUid: params.studyInstanceUid,
+            seriesInstanceUid: params.seriesInstanceUid,
+            sopInstanceUid: params.sopInstanceUid,
+            sopClassUid: params.sopClassUid,
+            modality: params.modality,
+            sizeBytes,
+            storagePath: objectKey,
+            transferSyntax: params.transferSyntax,
+            ...(examId ? { examId } : {}),
+          },
+        });
+        if (examId && model.updateMany) {
+          await model.updateMany({
+            where: {
+              tenantId: currentTenantId(),
+              studyInstanceUid: params.studyInstanceUid,
+              examId: null,
+            },
+            data: { examId },
+          });
+        }
+      } catch (e) {
+        this.logger.error(
+          `Failed to persist incoming DICOM instance metadata: ${(e as Error).message}`,
+          (e as Error).stack,
+        );
+      }
+    }
+    this.logger.log(
+      `C-STORE SCP stored ${params.sopInstanceUid} (${sizeBytes} bytes) study=${params.studyInstanceUid}${examId ? ` exam=${examId}` : ""}`,
+    );
+    return {
+      sopInstanceUid: params.sopInstanceUid,
+      storagePath: objectKey,
+      sizeBytes,
+      examId,
+    };
+  }
+
   async cFindMwl(
     query: CFindMwlDto,
   ): Promise<{ matches: number; items: any[] }> {
@@ -1428,6 +1530,12 @@ export class DicomDimseService implements OnModuleInit {
   }
 
   // [v3.0.6.21-3A] StudyInstanceUID → Exam (study 列优先, 兼容 exam.id / 1.2.840.10008.<id>)
+  async resolveExamIdByStudyUid(
+    studyInstanceUid: string,
+  ): Promise<string | null> {
+    return this.resolveExamIdForStudy(studyInstanceUid);
+  }
+
   private async resolveExamIdForStudy(
     studyInstanceUid: string,
   ): Promise<string | null> {
@@ -1971,6 +2079,64 @@ export class DicomDimseService implements OnModuleInit {
     return null;
   }
 
+  private buildFileMeta(opts: {
+    sopClassUid: string;
+    sopInstanceUid: string;
+    studyInstanceUid: string;
+    seriesInstanceUid: string;
+    transferSyntax: string;
+  }): Buffer {
+    const u16le = (n: number): Buffer => {
+      const b = Buffer.alloc(2);
+      b.writeUInt16LE(n, 0);
+      return b;
+    };
+    const u32le = (n: number): Buffer => {
+      const b = Buffer.alloc(4);
+      b.writeUInt32LE(n, 0);
+      return b;
+    };
+    const encodeMeta = (hexTag: string, vr: string, value: Buffer): Buffer => {
+      const padded =
+        value.length % 2 === 0
+          ? value
+          : Buffer.concat([value, Buffer.from([0])]);
+      const g = parseInt(hexTag.slice(0, 4), 16);
+      const e = parseInt(hexTag.slice(4, 8), 16);
+      const head = Buffer.concat([
+        u16le(g),
+        u16le(e),
+        Buffer.from(vr, "ascii"),
+      ]);
+      const length =
+        vr === "OB" || vr === "SQ" || vr === "UN" || vr === "OW"
+          ? Buffer.concat([u16le(0), u32le(padded.length)])
+          : u16le(padded.length);
+      return Buffer.concat([head, length, padded]);
+    };
+    const metaElements: Buffer[] = [
+      encodeMeta("00020001", "OB", Buffer.from([0x01, 0x00])),
+      encodeMeta("00020002", "UI", Buffer.from(opts.sopClassUid, "ascii")),
+      encodeMeta("00020003", "UI", Buffer.from(opts.sopInstanceUid, "ascii")),
+      encodeMeta("0002000D", "UI", Buffer.from(opts.studyInstanceUid, "ascii")),
+      encodeMeta(
+        "0002000E",
+        "UI",
+        Buffer.from(opts.seriesInstanceUid, "ascii"),
+      ),
+      encodeMeta("00020010", "UI", Buffer.from(opts.transferSyntax, "ascii")),
+      encodeMeta(
+        "00020012",
+        "UI",
+        Buffer.from("1.2.840.10008.5.1.4.1.2.1.1", "ascii"),
+      ),
+      encodeMeta("00020013", "SH", Buffer.from("G005-RIS-DIMSE-3.0", "ascii")),
+    ];
+    const metaBody = Buffer.concat(metaElements);
+    const groupLen = encodeMeta("00020000", "UL", u32le(metaBody.length));
+    return Buffer.concat([groupLen, metaBody]);
+  }
+
   private buildPart10Buffer(opts: {
     sopClassUid: string;
     sopInstanceUid: string;
@@ -2023,36 +2189,7 @@ export class DicomDimseService implements OnModuleInit {
       if (value.length % 2 !== 0) parts.push(Buffer.from([0]));
       return Buffer.concat(parts);
     };
-    const encodeMeta = (hexTag: string, vr: string, value: Buffer): Buffer => {
-      const g = parseInt(hexTag.slice(0, 4), 16);
-      const e = parseInt(hexTag.slice(4, 8), 16);
-      return encodeElement(g, e, vr, value);
-    };
-    const metaElements: Buffer[] = [];
-    metaElements.push(encodeMeta("00020001", "OB", Buffer.from([0x01, 0x00])));
-    metaElements.push(encodeMeta("00020002", "UI", valBuf(opts.sopClassUid)));
-    metaElements.push(
-      encodeMeta("00020003", "UI", valBuf(opts.sopInstanceUid)),
-    );
-    metaElements.push(
-      encodeMeta("0002000D", "UI", valBuf(opts.studyInstanceUid)),
-    );
-    metaElements.push(
-      encodeMeta("0002000E", "UI", valBuf(opts.seriesInstanceUid)),
-    );
-    metaElements.push(
-      encodeMeta("00020010", "UI", valBuf(opts.transferSyntax)),
-    );
-    metaElements.push(
-      encodeMeta("00020012", "UI", valBuf("1.2.840.10008.5.1.4.1.2.1.1")),
-    );
-    metaElements.push(
-      encodeMeta("00020013", "SH", valBuf("G005-RIS-DIMSE-3.0")),
-    );
-    const metaBody = Buffer.concat(metaElements);
-    const glBuf = u32le(metaBody.length);
-    const groupLen = encodeMeta("00020000", "UL", glBuf);
-    const fileMeta = Buffer.concat([groupLen, metaBody]);
+    const fileMeta = this.buildFileMeta(opts);
     const preamble = Buffer.alloc(128, 0);
     const dicm = Buffer.from("DICM", "ascii");
     const datasetElements: Buffer[] = [];

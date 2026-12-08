@@ -43,6 +43,7 @@ import {
   type TransferRecord,
   type TransferStats,
 } from "../../services/api/dicomApi";
+import { api } from "../../services/api/client";
 import { usePagination } from "../../hooks/usePagination";
 import {
   DataTable,
@@ -358,6 +359,19 @@ interface DimseDevice {
   _echoing: boolean;
 }
 
+interface ScpStatus {
+  enabled: boolean;
+  listening: boolean;
+  host: string;
+  port: number;
+  aeTitle: string;
+  activeConnections: number;
+  maxConnections: number;
+  startedAt?: string;
+  lastError?: string;
+  supportedSopClasses: string[];
+}
+
 const INITIAL_DEVICES: DimseDevice[] = [
   {
     aeTitle: "CT_SCANNER_01",
@@ -453,6 +467,7 @@ export const DicomDimsePage: React.FC = () => {
   // [G005 v3.0.6.11-90 Wave 4B (G-10)] 在线状态轮询
   const [autoPoll, setAutoPoll] = useState(true);
   const [pollRunning, setPollRunning] = useState(false);
+  const [scpStatus, setScpStatus] = useState<ScpStatus | null>(null);
   const devicesRef = useRef(devices);
   const pollRunningRef = useRef(false);
 
@@ -508,6 +523,19 @@ export const DicomDimsePage: React.FC = () => {
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [autoPoll, pollDevices]);
+
+  const loadScpStatus = useCallback(async () => {
+    const res = await api
+      .get<ScpStatus>("/dicom-dimse/scp-status")
+      .catch(() => null);
+    if (res?.success && res.data) setScpStatus(res.data);
+  }, []);
+
+  useEffect(() => {
+    void loadScpStatus();
+    const timer = setInterval(() => void loadScpStatus(), POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [loadScpStatus]);
 
   const loadTransfers = useCallback(async () => {
     setTransferLoading(true);
@@ -1789,6 +1817,40 @@ export const DicomDimsePage: React.FC = () => {
         showIcon
         style={{ marginBottom: "var(--space-4, 16px)" }}
       />
+      <Card
+        size="small"
+        title="DIMSE SCP (MWL / MPPS / C-STORE)"
+        extra={
+          <Button
+            size="small"
+            icon={<RefreshCw size={14} />}
+            onClick={() => void loadScpStatus()}
+          >
+            {t("dicomDimse.refresh")}
+          </Button>
+        }
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
+        <Space wrap size={12}>
+          <Tag color={scpStatus?.listening ? "green" : "red"}>
+            {scpStatus?.listening ? "监听中" : "未监听"}
+          </Tag>
+          <span>
+            AE: <code>{scpStatus?.aeTitle ?? "-"}</code>
+          </span>
+          <span>
+            地址: {scpStatus?.host ?? "-"}:{scpStatus?.port ?? "-"}
+          </span>
+          <span>
+            连接: {scpStatus?.activeConnections ?? 0}/
+            {scpStatus?.maxConnections ?? 0}
+          </span>
+          <span>支持 SOP: {scpStatus?.supportedSopClasses?.length ?? 0}</span>
+          {scpStatus?.lastError ? (
+            <Tag color="red">{scpStatus.lastError}</Tag>
+          ) : null}
+        </Space>
+      </Card>
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
 
       <Modal

@@ -6,6 +6,7 @@ import {
   Empty,
   Input,
   Select,
+  Space,
   Spin,
   Tag,
   message,
@@ -29,8 +30,17 @@ import {
   type MwlWorklistItemDto,
 } from "../../services/api/execApi";
 import { pacsAdminApi } from "../../services/api/pacsAdminApi";
+import { api } from "../../services/api/client";
 import dayjs from "dayjs";
 import { MODALITY_OPTIONS } from "../../constants/modality";
+
+interface ScpStatus {
+  listening: boolean;
+  aeTitle: string;
+  port: number;
+  activeConnections: number;
+  maxConnections: number;
+}
 
 const STATE_COLOR: Record<string, string> = {
   SCHEDULED: "blue",
@@ -79,6 +89,24 @@ export default function MwlManagerPage() {
   const [stationOptions, setStationOptions] = useState<
     Array<{ value: string; label: string }>
   >([]);
+
+  const [scpStatus, setScpStatus] = useState<ScpStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const res = await api
+        .get<ScpStatus>("/dicom-dimse/scp-status")
+        .catch(() => null);
+      if (!cancelled && res?.success && res.data) setScpStatus(res.data);
+    };
+    void load();
+    const timer = setInterval(() => void load(), 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -200,13 +228,20 @@ export default function MwlManagerPage() {
             </span>
           }
         />
-        <Button
-          icon={<RefreshCw size={13} />}
-          loading={loading}
-          onClick={() => void fetchItems()}
-        >
-          {t("w7exec.refresh")}
-        </Button>
+        <Space size={8}>
+          <Tag color={scpStatus?.listening ? "green" : "red"}>
+            {scpStatus?.listening
+              ? `MWL SCP ${scpStatus.aeTitle}:${scpStatus.port} · ${scpStatus.activeConnections}/${scpStatus.maxConnections}`
+              : "MWL SCP 未监听"}
+          </Tag>
+          <Button
+            icon={<RefreshCw size={13} />}
+            loading={loading}
+            onClick={() => void fetchItems()}
+          >
+            {t("w7exec.refresh")}
+          </Button>
+        </Space>
       </div>
 
       <StatCardGrid

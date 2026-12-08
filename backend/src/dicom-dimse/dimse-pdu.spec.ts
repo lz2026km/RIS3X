@@ -2,16 +2,31 @@
  * [v3.0.6.17-3] DIMSE PDU / 命令集 / 数据集编解码 spec
  */
 import {
+  DatasetBuilder,
+  buildAssociateAc,
+  buildAssociateRq,
+  buildAssociateRj,
   buildCEchoRq,
+  buildCFindRq,
+  buildCFindRsp,
   buildCMoveRq,
   buildCStoreRq,
   buildMoveIdentifier,
   buildNActionRq,
+  buildNCreateRq,
+  buildNCreateRsp,
+  buildNSetRq,
+  buildNSetRsp,
   buildStorageCommitmentDataset,
   extractDatasetFromPart10,
+  parseAssociateAc,
+  parseAssociateRj,
+  parseAssociateRq,
   parseCommand,
+  parseDataset,
   parseImplicitDataset,
   parseStorageCommitmentEventReport,
+  readDatasetText,
   readDatasetUi,
   readUiField,
 } from "./dimse-pdu";
@@ -110,5 +125,202 @@ describe("dimse-pdu", () => {
   it("非 Part 10 buffer 原样返回", () => {
     const raw = Buffer.from([1, 2, 3, 4]);
     expect(extractDatasetFromPart10(raw).equals(raw)).toBe(true);
+  });
+});
+
+describe("dimse-pdu SCP 侧", () => {
+  it("A-ASSOCIATE-RQ 解析: AE Title / 上下文 / max PDU", () => {
+    const rq = buildAssociateRq({
+      host: "127.0.0.1",
+      port: 11112,
+      callingAe: "CT_SCANNER_01",
+      calledAe: "G005RIS_SCP",
+      presentationContexts: [
+        {
+          id: 1,
+          abstractSyntax: "1.2.840.10008.5.1.4.31",
+          transferSyntaxes: ["1.2.840.10008.1.2", "1.2.840.10008.1.2.1"],
+        },
+      ],
+    });
+    const parsed = parseAssociateRq(rq.subarray(6));
+    expect(parsed.calledAe).toBe("G005RIS_SCP");
+    expect(parsed.callingAe).toBe("CT_SCANNER_01");
+    expect(parsed.presentationContexts).toHaveLength(1);
+    expect(parsed.presentationContexts[0]!.abstractSyntax).toBe(
+      "1.2.840.10008.5.1.4.31",
+    );
+    expect(parsed.presentationContexts[0]!.transferSyntaxes).toEqual([
+      "1.2.840.10008.1.2",
+      "1.2.840.10008.1.2.1",
+    ]);
+    expect(parsed.maxPdu).toBe(16384 * 16);
+  });
+
+  it("A-ASSOCIATE-AC 构建后可解析 (accepted / rejected 上下文)", () => {
+    const ac = buildAssociateAc({
+      calledAe: "G005RIS_SCP",
+      callingAe: "CT_SCANNER_01",
+      contexts: [
+        { id: 1, result: 0, transferSyntax: "1.2.840.10008.1.2" },
+        { id: 3, result: 3 },
+        { id: 5, result: 4 },
+      ],
+      maxPdu: 65536,
+    });
+    const parsed = parseAssociateAc(ac.subarray(6));
+    expect(parsed.maxPdu).toBe(65536);
+    expect(parsed.contexts.get(1)).toEqual({
+      result: 0,
+      transferSyntax: "1.2.840.10008.1.2",
+    });
+    expect(parsed.contexts.get(3)?.result).toBe(3);
+    expect(parsed.contexts.get(5)?.result).toBe(4);
+  });
+
+  it("A-ASSOCIATE-RJ 编解码", () => {
+    const rj = buildAssociateRj({ result: 1, source: 1, reason: 3 });
+    expect(parseAssociateRj(rj.subarray(6))).toEqual({
+      result: 1,
+      source: 1,
+      reason: 3,
+    });
+  });
+
+  it("C-FIND-RQ/RSP 命令集", () => {
+    const rq = parseCommand(
+      buildCFindRq({
+        messageId: 9,
+        sopClassUid: "1.2.840.10008.5.1.4.31",
+      }),
+    );
+    expect(rq.commandField).toBe(0x0020);
+    expect(rq.hasDataset).toBe(true);
+    const pending = parseCommand(
+      buildCFindRsp({
+        messageIdRespondedTo: 9,
+        sopClassUid: "1.2.840.10008.5.1.4.31",
+        status: 0xff00,
+        hasDataset: true,
+      }),
+    );
+    expect(pending.commandField).toBe(0x8020);
+    expect(pending.status).toBe(0xff00);
+    expect(pending.hasDataset).toBe(true);
+    expect(pending.messageIdRespondedTo).toBe(9);
+    const final = parseCommand(
+      buildCFindRsp({
+        messageIdRespondedTo: 9,
+        sopClassUid: "1.2.840.10008.5.1.4.31",
+        status: 0x0000,
+      }),
+    );
+    expect(final.hasDataset).toBe(false);
+  });
+
+  it("N-CREATE / N-SET 命令集与响应", () => {
+    const create = parseCommand(
+      buildNCreateRq({
+        messageId: 1,
+        sopClassUid: "1.2.840.10008.3.1.2.3.3",
+      }),
+    );
+    expect(create.commandField).toBe(0x0140);
+    expect(create.hasDataset).toBe(true);
+    const createRsp = parseCommand(
+      buildNCreateRsp({
+        messageIdRespondedTo: 1,
+        sopClassUid: "1.2.840.10008.3.1.2.3.3",
+        sopInstanceUid: "2.25.123",
+        status: 0,
+      }),
+    );
+    expect(createRsp.commandField).toBe(0x8140);
+    expect(readUiField(createRsp, "00001000")).toBe("2.25.123");
+    const set = parseCommand(
+      buildNSetRq({
+        messageId: 2,
+        sopClassUid: "1.2.840.10008.3.1.2.3.3",
+        sopInstanceUid: "2.25.123",
+      }),
+    );
+    expect(set.commandField).toBe(0x0120);
+    expect(readUiField(set, "00001001")).toBe("2.25.123");
+    const setRsp = parseCommand(
+      buildNSetRsp({
+        messageIdRespondedTo: 2,
+        sopClassUid: "1.2.840.10008.3.1.2.3.3",
+        sopInstanceUid: "2.25.123",
+        status: 0,
+      }),
+    );
+    expect(setRsp.commandField).toBe(0x8120);
+    expect(setRsp.status).toBe(0);
+  });
+
+  it("DatasetBuilder 隐式 VR: 元素 + 序列往返", () => {
+    const item = new DatasetBuilder(false)
+      .text(0x0040, 0x0001, "AE", "CT_SCANNER_01")
+      .text(0x0040, 0x0002, "DA", "20261208")
+      .build();
+    const dataset = new DatasetBuilder(false)
+      .text(0x0010, 0x0010, "PN", "张明远")
+      .ui(0x0020, 0x000d, "1.2.3.4.5")
+      .sequence(0x0040, 0x0100, [item])
+      .build();
+    const parsed = parseImplicitDataset(dataset);
+    expect(readDatasetText(parsed, "00100010")).toBe("张明远");
+    expect(readDatasetUi(parsed, "0020000d")).toBe("1.2.3.4.5");
+    const sps = parseImplicitDataset(parsed.sequences.get("00400100")![0]!);
+    expect(readDatasetText(sps, "00400001")).toBe("CT_SCANNER_01");
+    expect(readDatasetText(sps, "00400002")).toBe("20261208");
+  });
+
+  it("DatasetBuilder 显式 VR: 元素 + 序列往返", () => {
+    const item = new DatasetBuilder(true)
+      .text(0x0008, 0x0060, "CS", "MR")
+      .build();
+    const dataset = new DatasetBuilder(true)
+      .text(0x0010, 0x0020, "LO", "P000002")
+      .sequence(0x0040, 0x0100, [item])
+      .build();
+    const parsed = parseDataset(dataset, "1.2.840.10008.1.2.1");
+    expect(readDatasetText(parsed, "00100020")).toBe("P000002");
+    const sps = parseDataset(
+      parsed.sequences.get("00400100")![0]!,
+      "1.2.840.10008.1.2.1",
+    );
+    expect(readDatasetText(sps, "00080060")).toBe("MR");
+  });
+
+  it("未定义长度序列解析后继续读取后续元素", () => {
+    const part = (group: number, element: number, value: Buffer): Buffer => {
+      const head = Buffer.alloc(8);
+      head.writeUInt16LE(group, 0);
+      head.writeUInt16LE(element, 2);
+      head.writeUInt32LE(value.length, 4);
+      return Buffer.concat([head, value]);
+    };
+    const itemHeader = Buffer.alloc(8);
+    itemHeader.writeUInt16LE(0xfffe, 0);
+    itemHeader.writeUInt16LE(0xe000, 2);
+    itemHeader.writeUInt32LE(0xffffffff, 4);
+    const itemDelimiter = Buffer.from([0xfe, 0xff, 0x0d, 0xe0, 0, 0, 0, 0]);
+    const seqDelimiter = Buffer.from([0xfe, 0xff, 0xdd, 0xe0, 0, 0, 0, 0]);
+    const sequenceHead = Buffer.from([
+      0x40, 0x00, 0x00, 0x01, 0xff, 0xff, 0xff, 0xff,
+    ]);
+    const dataset = Buffer.concat([
+      sequenceHead,
+      itemHeader,
+      part(0x0040, 0x0001, Buffer.from("CT01")),
+      itemDelimiter,
+      seqDelimiter,
+      part(0x0010, 0x0010, Buffer.from("TEST^PATIENT")),
+    ]);
+    const parsed = parseImplicitDataset(dataset);
+    expect(readDatasetText(parsed, "00100010")).toBe("TEST^PATIENT");
+    const sps = parseImplicitDataset(parsed.sequences.get("00400100")![0]!);
+    expect(readDatasetText(sps, "00400001")).toBe("CT01");
   });
 });
