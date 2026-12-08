@@ -583,6 +583,20 @@ export const qualityScoringCenterApi = {
   // --- 互评缺陷 / 缺陷库 ---
   listDefectCategories: () =>
     api.get<DefectCategory[]>("/defect-library/categories"),
+  // [v3.0.6.16] 缺陷分类新建 (POST /defect-library/categories)
+  createDefectCategory: async (data: {
+    code: string;
+    name: string;
+    nameEn?: string;
+    description?: string;
+  }) => {
+    const res = await api.post<DefectCategory>(
+      "/defect-library/categories",
+      data,
+    );
+    await invalidateApiCache("/defect-library/categories");
+    return res;
+  },
   listDefectItems: (
     params: { categoryCode?: string; severity?: string; keyword?: string } = {},
   ) => api.get<DefectItem[]>(`/defect-library/items${buildQuery(params)}`),

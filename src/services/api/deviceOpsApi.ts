@@ -104,6 +104,14 @@ export interface AdvanceWorkOrderDto {
   note?: string;
 }
 
+export interface UpdateWorkOrderDto {
+  title?: string;
+  description?: string;
+  priority?: WorkOrderPriority;
+  assignee?: string;
+  parts?: WorkOrderPart[];
+}
+
 // ── 校准 / 认证 ──
 
 export type CalibrationKind = "calibration" | "certification";
@@ -236,6 +244,8 @@ export interface CreateAssetDto {
   usefulLifeMonths?: number;
   status?: string;
 }
+
+export type UpdateAssetDto = Partial<Omit<CreateAssetDto, "deviceId">>;
 
 // ── OEE ──
 
@@ -437,6 +447,15 @@ export const deviceOpsApi = {
     await invalidateApiCacheByPrefix("/device-ops/work-orders");
     return res;
   },
+  // [v3.0.6.16] 工单编辑 (PUT /device-ops/work-orders/:id)
+  updateWorkOrder: async (id: string, dto: UpdateWorkOrderDto) => {
+    const res = await api.put<WorkOrder>(
+      `/device-ops/work-orders/${encodeURIComponent(id)}`,
+      dto,
+    );
+    await invalidateApiCacheByPrefix("/device-ops/work-orders");
+    return res;
+  },
   getWorkOrderStats: () =>
     api.get<WorkOrderStats>("/device-ops/work-orders/stats"),
 
@@ -487,6 +506,15 @@ export const deviceOpsApi = {
     ),
   createAsset: async (dto: CreateAssetDto) => {
     const res = await api.post<Asset>("/device-ops/assets", dto);
+    await invalidateApiCacheByPrefix("/device-ops/assets");
+    return res;
+  },
+  // [v3.0.6.16] 资产编辑 (PUT /device-ops/assets/:id)
+  updateAsset: async (id: string, dto: UpdateAssetDto) => {
+    const res = await api.put<Asset>(
+      `/device-ops/assets/${encodeURIComponent(id)}`,
+      dto,
+    );
     await invalidateApiCacheByPrefix("/device-ops/assets");
     return res;
   },

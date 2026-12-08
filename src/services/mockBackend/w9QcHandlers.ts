@@ -2542,6 +2542,49 @@ export const w9QcHandlers = [
     return HttpResponse.json({ success: true, data: DEFECT_CATEGORIES });
   }),
 
+  // [v3.0.6.16] 新建缺陷分类 (POST /defect-library/categories)
+  http.post(`${API}/defect-library/categories`, async ({ request }) => {
+    await delay(delayMs());
+    const body = (await request.json().catch(() => ({}))) as {
+      code?: string;
+      name?: string;
+      nameEn?: string;
+      description?: string;
+    };
+    const code = body.code?.trim().toUpperCase();
+    const name = body.name?.trim();
+    if (!code || !name) {
+      return HttpResponse.json(
+        {
+          success: false,
+          error: { code: "BAD_REQUEST", message: "code/name 不能为空" },
+        },
+        { status: 400 },
+      );
+    }
+    if (DEFECT_CATEGORIES.some((c) => c.code === code)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          error: { code: "DUPLICATE", message: `分类编码 ${code} 已存在` },
+        },
+        { status: 400 },
+      );
+    }
+    const category = {
+      id: `dc-${Date.now()}`,
+      code,
+      name,
+      nameEn: body.nameEn ?? "",
+      description: body.description ?? "",
+    };
+    DEFECT_CATEGORIES.push(category);
+    return HttpResponse.json(
+      { success: true, data: category },
+      { status: 201 },
+    );
+  }),
+
   http.get(`${API}/defect-library/aggregation`, async () => {
     await delay(delayMs());
     return HttpResponse.json({

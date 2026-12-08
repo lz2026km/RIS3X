@@ -199,6 +199,10 @@ export default function PatientServiceCenterPage() {
   const [ncTplEditing, setNcTplEditing] =
     useState<NotificationTemplateDto | null>(null);
   const [ncTplBusy, setNcTplBusy] = useState(false);
+  const [ncTplDetail, setNcTplDetail] =
+    useState<NotificationTemplateDto | null>(null);
+  const [ncTplDetailOpen, setNcTplDetailOpen] = useState(false);
+  const [ncTplDetailLoading, setNcTplDetailLoading] = useState(false);
   const [ncTriggerOpen, setNcTriggerOpen] = useState(false);
   const [ncTriggerKind, setNcTriggerKind] = useState<
     "appointment" | "report" | "critical"
@@ -571,6 +575,24 @@ export default function PatientServiceCenterPage() {
       status: tpl.status,
     });
     setNcTplModal(true);
+  };
+
+  const openTplDetail = async (tpl: NotificationTemplateDto) => {
+    setNcTplDetailOpen(true);
+    setNcTplDetailLoading(true);
+    setNcTplDetail(null);
+    try {
+      const res = await notificationChannelApi.getTemplate(tpl.id);
+      if (res.success && res.data) setNcTplDetail(res.data);
+      else
+        message.error(res.error?.message ?? t("orphanEp.notify.detailFailed"));
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("orphanEp.notify.detailFailed"),
+      );
+    } finally {
+      setNcTplDetailLoading(false);
+    }
   };
 
   const doSubmitTpl = async () => {
@@ -1639,15 +1661,24 @@ export default function PatientServiceCenterPage() {
                   {
                     title: t("w12Patient.actions"),
                     key: "actions",
-                    width: 80,
+                    width: 150,
                     render: (_: unknown, r: NotificationTemplateDto) => (
-                      <Button
-                        size="small"
-                        type="link"
-                        onClick={() => openTplEdit(r)}
-                      >
-                        编辑
-                      </Button>
+                      <Space size={0}>
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => void openTplDetail(r)}
+                        >
+                          {t("orphanEp.notify.detail")}
+                        </Button>
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => openTplEdit(r)}
+                        >
+                          编辑
+                        </Button>
+                      </Space>
                     ),
                   },
                 ]}
@@ -1804,6 +1835,65 @@ export default function PatientServiceCenterPage() {
             </Form.Item>
           </Form>
         </Modal>
+
+        <Drawer
+          title={t("orphanEp.notify.detailTitle")}
+          open={ncTplDetailOpen}
+          onClose={() => setNcTplDetailOpen(false)}
+          width={520}
+        >
+          {ncTplDetailLoading ? (
+            <div
+              style={{ textAlign: "center", padding: "var(--space-6, 24px)" }}
+            >
+              <Typography.Text type="secondary">
+                {t("orphanEp.loading")}
+              </Typography.Text>
+            </div>
+          ) : ncTplDetail ? (
+            <Descriptions column={1} size="small" bordered>
+              <Descriptions.Item label={t("orphanEp.notify.code")}>
+                {ncTplDetail.code}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.name")}>
+                {ncTplDetail.name}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.channel")}>
+                {t(`w12Patient.nc.channel.${ncTplDetail.channel}`)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.title")}>
+                {ncTplDetail.title || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.content")}>
+                {ncTplDetail.content}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.variables")}>
+                <Space wrap>
+                  {(ncTplDetail.variables ?? []).length > 0
+                    ? ncTplDetail.variables.map((v) => <Tag key={v}>{v}</Tag>)
+                    : "-"}
+                </Space>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.status")}>
+                <Tag
+                  color={ncTplDetail.status === "active" ? "green" : "default"}
+                >
+                  {ncTplDetail.status === "active"
+                    ? t("orphanEp.notify.active")
+                    : t("orphanEp.notify.inactive")}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.createdAt")}>
+                {ncTplDetail.createdAt}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("orphanEp.notify.updatedAt")}>
+                {ncTplDetail.updatedAt}
+              </Descriptions.Item>
+            </Descriptions>
+          ) : (
+            <Empty description={t("orphanEp.notify.detailFailed")} />
+          )}
+        </Drawer>
 
         {/* [W-D5] 手动触发通知 (appointment-reminder / report-ready / critical-alert) */}
         <Modal

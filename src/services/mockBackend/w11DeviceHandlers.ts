@@ -466,6 +466,24 @@ export const w11DeviceHandlers = [
     });
     return wrap(toWoDto(wo, NOW));
   }),
+  // [v3.0.6.16] 工单编辑 (PUT /device-ops/work-orders/:id)
+  http.put(`${API}/work-orders/:id`, async ({ params, request }) => {
+    await delay(delayMs());
+    const body = (await request.json().catch(() => ({}))) as Partial<Wo>;
+    const wo = workOrders.find((w) => w.id === params.id);
+    if (!wo)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "工单不存在" } },
+        { status: 404 },
+      );
+    if (body.title !== undefined) wo.title = body.title;
+    if (body.description !== undefined) wo.description = body.description;
+    if (body.priority !== undefined) wo.priority = body.priority;
+    if (body.assignee !== undefined) wo.assignee = body.assignee;
+    if (body.parts !== undefined) wo.parts = body.parts;
+    wo.updatedAt = NOW;
+    return wrap(toWoDto(wo, NOW));
+  }),
 
   // ── 校准 / 认证 ──
   http.get(`${API}/calibrations/due`, async ({ request }) => {
@@ -669,6 +687,29 @@ export const w11DeviceHandlers = [
       { success: true, data: toAssetDto(asset) },
       { status: 201 },
     );
+  }),
+  // [v3.0.6.16] 资产编辑 (PUT /device-ops/assets/:id)
+  http.put(`${API}/assets/:id`, async ({ params, request }) => {
+    await delay(delayMs());
+    const body = (await request.json().catch(() => ({}))) as Partial<Asset>;
+    const asset = ASSETS.find((a) => a.id === params.id);
+    if (!asset)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "资产不存在" } },
+        { status: 404 },
+      );
+    if (body.category !== undefined) asset.category = body.category;
+    if (body.vendor !== undefined) asset.vendor = body.vendor;
+    if (body.procurementCost !== undefined)
+      asset.procurementCost = body.procurementCost;
+    if (body.installDate !== undefined) asset.installDate = body.installDate;
+    if (body.warrantyEnd !== undefined) asset.warrantyEnd = body.warrantyEnd;
+    if (body.method !== undefined) asset.method = body.method;
+    if (body.salvageRate !== undefined) asset.salvageRate = body.salvageRate;
+    if (body.usefulLifeMonths !== undefined)
+      asset.usefulLifeMonths = body.usefulLifeMonths;
+    if (body.status !== undefined) asset.status = body.status;
+    return wrap(toAssetDto(asset));
   }),
   http.post(`${API}/assets/:id/retire`, async ({ params, request }) => {
     await delay(delayMs());

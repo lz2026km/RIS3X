@@ -15,6 +15,7 @@ import {
   Drawer,
   Form,
   Input,
+  InputNumber,
   message,
   Modal,
   Progress,
@@ -291,6 +292,12 @@ export default function DeviceOpsCenterPage() {
   const [schedule, setSchedule] = useState<DepreciationResult | null>(null);
   const [retireAsset, setRetireAsset] = useState<Asset | null>(null);
   const [retireForm] = Form.useForm();
+  const [editWo, setEditWo] = useState<WorkOrder | null>(null);
+  const [woForm] = Form.useForm();
+  const [woSaving, setWoSaving] = useState(false);
+  const [editAsset, setEditAsset] = useState<Asset | null>(null);
+  const [assetForm] = Form.useForm();
+  const [assetSaving, setAssetSaving] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -469,6 +476,85 @@ export default function DeviceOpsCenterPage() {
     }
   };
 
+  const openEditWo = (r: WorkOrder) => {
+    setEditWo(r);
+    woForm.setFieldsValue({
+      title: r.title,
+      description: r.description,
+      priority: r.priority,
+      assignee: r.assignee,
+    });
+  };
+
+  const handleUpdateWo = async () => {
+    if (!editWo) return;
+    const values = await woForm.validateFields().catch(() => null);
+    if (!values) return;
+    setWoSaving(true);
+    try {
+      const res = await deviceOpsApi.updateWorkOrder(editWo.id, values);
+      if (res.success) {
+        message.success(t("orphanEp.device.woUpdated"));
+        setEditWo(null);
+        void loadAll();
+      } else {
+        message.error(
+          res.error?.message ?? t("orphanEp.device.woUpdateFailed"),
+        );
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("orphanEp.device.woUpdateFailed"),
+      );
+    } finally {
+      setWoSaving(false);
+    }
+  };
+
+  const openEditAsset = (r: Asset) => {
+    setEditAsset(r);
+    assetForm.setFieldsValue({
+      category: r.category,
+      vendor: r.vendor,
+      procurementCost: r.procurementCost,
+      warrantyEnd: r.warrantyEnd ? dayjs(r.warrantyEnd) : undefined,
+      method: r.method,
+      salvageRate: r.salvageRate,
+      usefulLifeMonths: r.usefulLifeMonths,
+      status: r.status,
+    });
+  };
+
+  const handleUpdateAsset = async () => {
+    if (!editAsset) return;
+    const values = await assetForm.validateFields().catch(() => null);
+    if (!values) return;
+    setAssetSaving(true);
+    try {
+      const res = await deviceOpsApi.updateAsset(editAsset.id, {
+        ...values,
+        warrantyEnd: values.warrantyEnd
+          ? values.warrantyEnd.format("YYYY-MM-DD")
+          : undefined,
+      });
+      if (res.success) {
+        message.success(t("orphanEp.device.assetUpdated"));
+        setEditAsset(null);
+        void loadAll();
+      } else {
+        message.error(
+          res.error?.message ?? t("orphanEp.device.assetUpdateFailed"),
+        );
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("orphanEp.device.assetUpdateFailed"),
+      );
+    } finally {
+      setAssetSaving(false);
+    }
+  };
+
   // [v3.0.6.16-7] 设备台账写操作改走 deviceApi; 失败时抛错且不修改本地行
   const handleDeviceCreate = async (
     d: Omit<DeviceAccount, "id" | "totalExams" | "todayExams">,
@@ -601,19 +687,24 @@ export default function DeviceOpsCenterPage() {
     {
       title: t("w11Device.wo.actions"),
       key: "actions",
-      width: 100,
+      width: 160,
       render: (_: unknown, r: WorkOrder) => (
-        <Button
-          size="small"
-          type="link"
-          disabled={r.nextStatuses.length === 0}
-          onClick={() => {
-            setAdvanceWo(r);
-            setAdvanceTo(r.nextStatuses[0] ?? "");
-          }}
-        >
-          {t("w11Device.wo.advance")}
-        </Button>
+        <Space size={4}>
+          <Button size="small" type="link" onClick={() => openEditWo(r)}>
+            {t("orphanEp.device.editWo")}
+          </Button>
+          <Button
+            size="small"
+            type="link"
+            disabled={r.nextStatuses.length === 0}
+            onClick={() => {
+              setAdvanceWo(r);
+              setAdvanceTo(r.nextStatuses[0] ?? "");
+            }}
+          >
+            {t("w11Device.wo.advance")}
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -804,9 +895,12 @@ export default function DeviceOpsCenterPage() {
     {
       title: t("w11Device.asset.actions"),
       key: "actions",
-      width: 160,
+      width: 220,
       render: (_: unknown, r: Asset) => (
         <Space size={4}>
+          <Button size="small" type="link" onClick={() => openEditAsset(r)}>
+            {t("orphanEp.device.editAsset")}
+          </Button>
           <Button size="small" type="link" onClick={() => void openSchedule(r)}>
             {t("w11Device.asset.viewSchedule")}
           </Button>
@@ -2145,6 +2239,147 @@ export default function DeviceOpsCenterPage() {
           </Descriptions>
         )}
       </Drawer>
+
+      <Modal
+        title={`${t("orphanEp.device.editWoTitle")} · ${editWo?.id ?? ""}`}
+        open={!!editWo}
+        onOk={() => void handleUpdateWo()}
+        onCancel={() => setEditWo(null)}
+        okText={t("tableActions.common.save")}
+        cancelText={t("tableActions.common.cancel")}
+        confirmLoading={woSaving}
+        destroyOnHidden
+      >
+        <Form form={woForm} layout="vertical">
+          <Form.Item
+            name="title"
+            label={t("orphanEp.device.title")}
+            rules={[
+              { required: true, message: t("orphanEp.device.titleRequired") },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item name="priority" label={t("orphanEp.device.priority")}>
+            <Select
+              options={["critical", "high", "medium", "low"].map((v) => ({
+                value: v,
+                label: t(WO_PRI_LABEL[v] ?? v),
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="assignee" label={t("orphanEp.device.assignee")}>
+            <Input placeholder={t("w11Device.wo.assigneePlaceholder")} />
+          </Form.Item>
+          <Form.Item
+            name="description"
+            label={t("orphanEp.device.description")}
+          >
+            <Input.TextArea
+              rows={3}
+              placeholder={t("w11Device.wo.descPlaceholder")}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`${t("orphanEp.device.editAssetTitle")} · ${editAsset?.deviceName ?? ""}`}
+        open={!!editAsset}
+        onOk={() => void handleUpdateAsset()}
+        onCancel={() => setEditAsset(null)}
+        okText={t("tableActions.common.save")}
+        cancelText={t("tableActions.common.cancel")}
+        confirmLoading={assetSaving}
+        destroyOnHidden
+        width={560}
+      >
+        <Form form={assetForm} layout="vertical">
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="category" label={t("orphanEp.device.category")}>
+                <Input />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="vendor" label={t("orphanEp.device.vendor")}>
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="procurementCost"
+                label={t("orphanEp.device.procurementCost")}
+              >
+                <InputNumber min={0} style={{ width: "100%" }} prefix="¥" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="warrantyEnd"
+                label={t("orphanEp.device.warrantyEnd")}
+              >
+                <DatePicker style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="method" label={t("orphanEp.device.method")}>
+                <Select
+                  options={[
+                    {
+                      value: "straight-line",
+                      label: t("w11Device.asset.straightLine"),
+                    },
+                    {
+                      value: "declining",
+                      label: t("w11Device.asset.declining"),
+                    },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="status" label={t("orphanEp.device.status")}>
+                <Select
+                  options={["in_use", "maintenance", "retired", "scrapped"].map(
+                    (v) => ({
+                      value: v,
+                      label: t(ASSET_STATUS_LABEL[v] ?? v),
+                    }),
+                  )}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="salvageRate"
+                label={t("orphanEp.device.salvageRate")}
+              >
+                <InputNumber
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  style={{ width: "100%" }}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="usefulLifeMonths"
+                label={t("orphanEp.device.usefulLifeMonths")}
+              >
+                <InputNumber min={1} style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </Modal>
 
       <div
         style={{

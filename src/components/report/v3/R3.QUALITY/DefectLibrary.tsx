@@ -6,6 +6,7 @@
 import { DEFECT_CATEGORIES } from "../../../../data/defectLibraryMock";
 import { defectService } from "../../../../services/quality/defectService";
 import { qualityScoringCenterApi } from "../../../../services/api/qualityScoringCenterApi";
+import type { DefectCategory } from "../../../../services/api/qualityScoringCenterApi";
 import type {
   DefectDetail,
   DefectSeverityLevel,
@@ -123,6 +124,16 @@ export const DefectLibrary: React.FC<{ onSelect?: (code: string) => void }> = ({
   );
   const [draft, setDraft] = useState<DefectDraft>(createDraft);
   const [saving, setSaving] = useState(false);
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [catLoading, setCatLoading] = useState(false);
+  const [catList, setCatList] = useState<DefectCategory[]>([]);
+  const [catSaving, setCatSaving] = useState(false);
+  const [catDraft, setCatDraft] = useState({
+    code: "",
+    name: "",
+    nameEn: "",
+    description: "",
+  });
 
   const load = async () => {
     setLoading(true);
@@ -217,6 +228,65 @@ export const DefectLibrary: React.FC<{ onSelect?: (code: string) => void }> = ({
       .split("；")
       .map((s) => s.trim())
       .filter(Boolean);
+
+  const loadCategories = async () => {
+    setCatLoading(true);
+    try {
+      const res = await qualityScoringCenterApi.listDefectCategories();
+      if (res.success) {
+        setCatList(res.data ?? []);
+      } else {
+        message.error(res.error?.message ?? t("orphanEp.defectCat.loadFailed"));
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("orphanEp.defectCat.loadFailed"),
+      );
+    } finally {
+      setCatLoading(false);
+    }
+  };
+
+  const openCategoryManager = () => {
+    setCatDraft({ code: "", name: "", nameEn: "", description: "" });
+    setCatModalOpen(true);
+    void loadCategories();
+  };
+
+  const handleCreateCategory = async () => {
+    if (!catDraft.code.trim()) {
+      message.warning(t("orphanEp.defectCat.codeRequired"));
+      return;
+    }
+    if (!catDraft.name.trim()) {
+      message.warning(t("orphanEp.defectCat.nameRequired"));
+      return;
+    }
+    setCatSaving(true);
+    try {
+      const res = await qualityScoringCenterApi.createDefectCategory({
+        code: catDraft.code.trim(),
+        name: catDraft.name.trim(),
+        nameEn: catDraft.nameEn.trim() || undefined,
+        description: catDraft.description.trim() || undefined,
+      });
+      if (res.success) {
+        message.success(t("orphanEp.defectCat.created"));
+        setCatDraft({ code: "", name: "", nameEn: "", description: "" });
+        await loadCategories();
+      } else {
+        message.error(
+          res.error?.message ?? t("orphanEp.defectCat.createFailed"),
+        );
+      }
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("orphanEp.defectCat.createFailed"),
+      );
+    } finally {
+      setCatSaving(false);
+    }
+  };
 
   // [G005] 保存缺陷: 编辑走真实接口 PATCH /defect-library/items/:id (后端 defect-library 模块);
   //   接口成功 → 同步本地列表; 接口不可用 → 保留本地修改并如实提示 (不谎称已写入后端)。
@@ -321,6 +391,13 @@ export const DefectLibrary: React.FC<{ onSelect?: (code: string) => void }> = ({
             </Tag>
           </Space>
           <Space>
+            <Button
+              size="small"
+              icon={<TagIcon size={12} />}
+              onClick={openCategoryManager}
+            >
+              {t("orphanEp.defectCat.manage")}
+            </Button>
             <Button size="small" icon={<Plus size={12} />} onClick={openCreate}>
               {t("defectLibrary.addDefect")}
             </Button>
@@ -1107,6 +1184,108 @@ export const DefectLibrary: React.FC<{ onSelect?: (code: string) => void }> = ({
           </Space>
         )}
       </Drawer>
+
+      <Modal
+        title={t("orphanEp.defectCat.title")}
+        open={catModalOpen}
+        onCancel={() => setCatModalOpen(false)}
+        footer={
+          <Button onClick={() => setCatModalOpen(false)}>
+            {t("orphanEp.close")}
+          </Button>
+        }
+        width={640}
+      >
+        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+          <Card
+            size="small"
+            title={t("orphanEp.defectCat.list")}
+            loading={catLoading}
+          >
+            {catList.length === 0 ? (
+              <Empty
+                image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                description={t("orphanEp.defectCat.empty")}
+              />
+            ) : (
+              <List
+                size="small"
+                dataSource={catList}
+                renderItem={(c) => (
+                  <List.Item>
+                    <Space wrap>
+                      <Tag color="blue">{c.code}</Tag>
+                      <strong>{c.name}</strong>
+                      {c.nameEn && (
+                        <span
+                          style={{ fontSize: 12, color: "var(--text-muted)" }}
+                        >
+                          {c.nameEn}
+                        </span>
+                      )}
+                      {c.description && (
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {c.description}
+                        </span>
+                      )}
+                    </Space>
+                  </List.Item>
+                )}
+              />
+            )}
+          </Card>
+          <Card size="small" title={t("orphanEp.defectCat.create")}>
+            <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+              <Input
+                value={catDraft.code}
+                onChange={(e) =>
+                  setCatDraft({ ...catDraft, code: e.target.value })
+                }
+                placeholder={`${t("orphanEp.defectCat.code")} · ${t("orphanEp.defectCat.codePlaceholder")}`}
+                aria-label={t("orphanEp.defectCat.code")}
+              />
+              <Input
+                value={catDraft.name}
+                onChange={(e) =>
+                  setCatDraft({ ...catDraft, name: e.target.value })
+                }
+                placeholder={`${t("orphanEp.defectCat.name")} · ${t("orphanEp.defectCat.namePlaceholder")}`}
+                aria-label={t("orphanEp.defectCat.name")}
+              />
+              <Input
+                value={catDraft.nameEn}
+                onChange={(e) =>
+                  setCatDraft({ ...catDraft, nameEn: e.target.value })
+                }
+                placeholder={t("orphanEp.defectCat.nameEn")}
+                aria-label={t("orphanEp.defectCat.nameEn")}
+              />
+              <Input.TextArea
+                value={catDraft.description}
+                onChange={(e) =>
+                  setCatDraft({ ...catDraft, description: e.target.value })
+                }
+                rows={2}
+                placeholder={t("orphanEp.defectCat.description")}
+                aria-label={t("orphanEp.defectCat.description")}
+              />
+              <Button
+                type="primary"
+                icon={<Plus size={12} />}
+                loading={catSaving}
+                onClick={() => void handleCreateCategory()}
+              >
+                {t("orphanEp.defectCat.create")}
+              </Button>
+            </Space>
+          </Card>
+        </Space>
+      </Modal>
     </div>
   );
 };
