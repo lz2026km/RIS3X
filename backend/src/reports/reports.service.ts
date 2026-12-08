@@ -50,6 +50,7 @@ import type {
   ReviewTierResolution,
 } from "../modules/report-rules/review-tier.types";
 import type { Prisma, ReportState, Report } from "@prisma/client";
+import { Prisma as PrismaRuntime } from "@prisma/client";
 
 // [v3.0.6.11-100 Wave 2B (报告-MIP/3D + 影像标注)] 报告关联影像标注
 export type ReportImageAnnotationType = "arrow" | "circle" | "ruler" | "box";
@@ -1033,7 +1034,16 @@ export class ReportsService {
       entity.isCritical || (await this.hasLinkedCritical(entity));
     // [v3.0.6.19] 提交/签署前必填字段强校验
     if (to === "SUBMITTED" || to === "SIGNED") {
+      // [v3.0.6.21-4A] 独立存储的结构化字段同样参与 field-specs 必填校验
+      const storedFields =
+        (await this.prisma.reportStructuredField?.findMany({
+          where: { reportId: id, tenantId },
+        })) ?? [];
+      const structuredValues: Record<string, unknown> = {};
+      for (const row of storedFields)
+        structuredValues[row.fieldKey] = row.value;
       this.assertFieldsForSubmit({
+        ...structuredValues,
         findings: entity.findings ?? "",
         conclusion: entity.conclusion ?? "",
         impression: entity.impression ?? "",
@@ -1792,17 +1802,25 @@ export class ReportsService {
       where: { id, tenantId: currentTenantId() },
     });
     if (!report) throw new NotFoundException(`Report ${id} not found`);
-    const source =
-      values && Object.keys(values).length > 0
-        ? values
-        : {
-            findings: (report as Report).findings ?? "",
-            conclusion: (report as Report).conclusion ?? "",
-            impression: (report as Report).impression ?? "",
-            diagnosis: (report as Report).diagnosis ?? "",
-            recommendations: (report as Report).recommendations ?? "",
-            qualityScore: (report as Report).qualityScore ?? undefined,
-          };
+    let source: Record<string, unknown>;
+    if (values && Object.keys(values).length > 0) {
+      source = values;
+    } else {
+      const stored = await this.prisma.reportStructuredField.findMany({
+        where: { reportId: id, tenantId: currentTenantId() },
+      });
+      const persisted: Record<string, unknown> = {};
+      for (const row of stored) persisted[row.fieldKey] = row.value;
+      source = {
+        ...persisted,
+        findings: (report as Report).findings ?? "",
+        conclusion: (report as Report).conclusion ?? "",
+        impression: (report as Report).impression ?? "",
+        diagnosis: (report as Report).diagnosis ?? "",
+        recommendations: (report as Report).recommendations ?? "",
+        qualityScore: (report as Report).qualityScore ?? undefined,
+      };
+    }
     return { reportId: id, ...validateReportFields(source) };
   }
 
@@ -2718,5 +2736,217 @@ export class ReportsService {
       throw new NotFoundException(`Key image ${imageId} not found`);
     await this.prisma.reportKeyImage.delete({ where: { id: imageId } });
     return { deleted: true, id: imageId };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // [v3.0.6.21-4A] 结构化字段独立持久化 + 审核评论
+  // ══════════════════════════════════════════════════════════════════════
+
+  private async assertReportTenant(id: string): Promise<void> {
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId: currentTenantId() },
+      select: { id: true },
+    });
+    if (!report) throw new NotFoundException(`Report ${id} not found`);
+  }
+
+  private toStructuredFieldsView(
+    rows: Array<{
+      fieldKey: string;
+      value: Prisma.JsonValue;
+      updatedAt: Date;
+    }>,
+  ): { fields: Record<string, unknown>; updatedAt: string | null } {
+    const fields: Record<string, unknown> = {};
+    let updatedAt: Date | null = null;
+    for (const row of rows) {
+      fields[row.fieldKey] = row.value;
+      if (!updatedAt || row.updatedAt > updatedAt) updatedAt = row.updatedAt;
+    }
+    return { fields, updatedAt: updatedAt?.toISOString() ?? null };
+  }
+
+  /** GET /reports/:id/structured-fields */
+  async getStructuredFields(id: string) {
+    const tenantId = currentTenantId();
+    await this.assertReportTenant(id);
+    const rows = await this.prisma.reportStructuredField.findMany({
+      where: { reportId: id, tenantId },
+      orderBy: { fieldKey: "asc" },
+    });
+    return {
+      reportId: id,
+      ...this.toStructuredFieldsView(rows),
+    };
+  }
+
+  /** PUT /reports/:id/structured-fields — 整体替换 + 审计 */
+  async saveStructuredFields(
+    id: string,
+    fields: Record<string, unknown>,
+    actorId: string,
+  ) {
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+      throw new BadRequestException("fields 必须是对象");
+    }
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException(
+        "actorId is required for structured fields update (JWT)",
+      );
+    }
+    const tenantId = currentTenantId();
+    await this.assertReportTenant(id);
+    const entries = Object.entries(fields).filter(
+      ([, value]) => value !== undefined,
+    );
+    if (entries.length > 200) {
+      throw new BadRequestException("fields 最多 200 项");
+    }
+    for (const [fieldKey, value] of entries) {
+      if (!/^[A-Za-z0-9_.-]{1,64}$/.test(fieldKey)) {
+        throw new BadRequestException(`非法字段名: ${fieldKey}`);
+      }
+      try {
+        JSON.stringify(value);
+      } catch {
+        throw new BadRequestException(`字段 ${fieldKey} 的值不可序列化`);
+      }
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.reportStructuredField.deleteMany({
+        where: { reportId: id, tenantId },
+      });
+      for (const [fieldKey, value] of entries) {
+        await tx.reportStructuredField.create({
+          data: {
+            tenantId,
+            reportId: id,
+            fieldKey,
+            value:
+              value === null
+                ? PrismaRuntime.JsonNull
+                : (value as Prisma.InputJsonValue),
+            updatedBy: actorId,
+          },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: actorId,
+          action: "REPORT_STRUCTURED_FIELDS_UPDATED",
+          resource: "report",
+          resourceId: id,
+          detail: {
+            fieldKeys: entries.map(([key]) => key),
+          } as Prisma.InputJsonValue,
+          success: true,
+        },
+      });
+    });
+    this.gateway.emitWorklistRefresh();
+    return this.getStructuredFields(id);
+  }
+
+  private toCommentView(row: {
+    id: string;
+    reportId: string;
+    authorId: string;
+    authorName: string;
+    content: string;
+    parentId: string | null;
+    createdAt: Date;
+    deletedAt: Date | null;
+  }) {
+    return {
+      id: row.id,
+      reportId: row.reportId,
+      authorId: row.authorId,
+      authorName: row.authorName,
+      content: row.content,
+      parentId: row.parentId,
+      createdAt: row.createdAt.toISOString(),
+      deletedAt: row.deletedAt?.toISOString() ?? null,
+    };
+  }
+
+  /** GET /reports/:id/comments */
+  async listComments(id: string) {
+    const tenantId = currentTenantId();
+    await this.assertReportTenant(id);
+    const rows = await this.prisma.reviewComment.findMany({
+      where: { reportId: id, tenantId, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+    });
+    return {
+      reportId: id,
+      total: rows.length,
+      data: rows.map((row) => this.toCommentView(row)),
+    };
+  }
+
+  /** POST /reports/:id/comments */
+  async addComment(
+    id: string,
+    body: { content?: string; parentId?: string },
+    actorId: string,
+  ) {
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException("actorId is required for comment (JWT)");
+    }
+    const content = String(body?.content ?? "").trim();
+    if (content.length < 1 || content.length > 2000) {
+      throw new BadRequestException("评论内容长度必须为 1-2000");
+    }
+    const tenantId = currentTenantId();
+    await this.assertReportTenant(id);
+    const parentId = body?.parentId?.trim() || null;
+    if (parentId) {
+      const parent = await this.prisma.reviewComment.findFirst({
+        where: { id: parentId, reportId: id, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!parent) {
+        throw new BadRequestException(`父评论 ${parentId} 不存在`);
+      }
+    }
+    const actor = await this.loadActor(actorId);
+    const row = await this.prisma.reviewComment.create({
+      data: {
+        tenantId,
+        reportId: id,
+        authorId: actorId,
+        authorName: actor?.fullName ?? actorId,
+        content,
+        parentId,
+      },
+    });
+    return this.toCommentView(row);
+  }
+
+  /** DELETE /reports/:id/comments/:commentId — 作者本人或 ADMIN/DIRECTOR */
+  async deleteComment(
+    id: string,
+    commentId: string,
+    actorId: string,
+    actorRole?: string,
+  ) {
+    const tenantId = currentTenantId();
+    await this.assertReportTenant(id);
+    const row = await this.prisma.reviewComment.findFirst({
+      where: { id: commentId, reportId: id, tenantId },
+    });
+    if (!row || row.deletedAt) {
+      throw new NotFoundException(`Comment ${commentId} not found`);
+    }
+    const role = String(actorRole ?? "").toUpperCase();
+    if (row.authorId !== actorId && role !== "ADMIN" && role !== "DIRECTOR") {
+      throw new ForbiddenException("无权删除他人评论 (仅作者/管理员/主任)");
+    }
+    await this.prisma.reviewComment.update({
+      where: { id: row.id },
+      data: { deletedAt: new Date() },
+    });
+    return { reportId: id, commentId, deleted: true };
   }
 }

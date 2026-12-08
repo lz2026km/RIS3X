@@ -113,6 +113,7 @@ function makePrisma(initial: Row[]) {
 function makeProviders(provider: DeliveryProvider | null): DeliveryProviders {
   return {
     resolve: jest.fn(() => provider),
+    resolveForTenant: jest.fn(async () => provider),
     isConfigured: jest.fn(() => Boolean(provider)),
   } as unknown as DeliveryProviders;
 }
@@ -374,5 +375,96 @@ describe("DistService delivery worker", () => {
     expect(after.data.receiptStatus).toBe("DELIVERED");
     expect(after.data.providerMessageId).toBe("sms-9");
     expect(after.data.provider).toBe("http:SMS");
+  });
+});
+
+// [v3.0.6.21-4A] 渠道配置真实读写
+describe("DistService channel configs", () => {
+  function makeConfigPrisma() {
+    const rows: any[] = [];
+    const prisma: any = {
+      distributionChannelConfig: {
+        findMany: jest.fn(async ({ where }: any) =>
+          rows.filter((r) => r.tenantId === where.tenantId),
+        ),
+        upsert: jest.fn(async ({ where, create, update }: any) => {
+          const key = where.tenantId_channel;
+          const existing = rows.find(
+            (r) => r.tenantId === key.tenantId && r.channel === key.channel,
+          );
+          if (existing) {
+            Object.assign(existing, update, { updatedAt: new Date() });
+            return existing;
+          }
+          const row = {
+            id: `cfg-${rows.length + 1}`,
+            updatedAt: new Date(),
+            ...create,
+          };
+          rows.push(row);
+          return row;
+        }),
+      },
+      distTask: { groupBy: jest.fn(async () => []) },
+    };
+    return { prisma, rows };
+  }
+
+  it("默认返回六个渠道: source=default 且未启用", async () => {
+    const { prisma } = makeConfigPrisma();
+    const svc = new DistService(prisma, makeProviders(null));
+
+    const res = await svc.listChannelConfigs();
+
+    expect(res.data.map((c) => c.channel)).toEqual([
+      "PRINT",
+      "EMAIL",
+      "SMS",
+      "HIS",
+      "PORTAL",
+      "WECHAT",
+    ]);
+    expect(res.data.every((c) => c.enabled === false)).toBe(true);
+    expect(res.data.every((c) => c.source === "default")).toBe(true);
+  });
+
+  it("更新渠道配置: 按 tenantId+channel upsert 并返回真实值", async () => {
+    const { prisma, rows } = makeConfigPrisma();
+    const svc = new DistService(prisma, makeProviders(null));
+
+    const res = await svc.updateChannelConfig(
+      "email",
+      {
+        enabled: true,
+        endpoint: "https://mail.example/send",
+        config: { token: "t-1", timeoutMs: 3000 },
+      },
+      "u-admin",
+    );
+
+    expect(res.data.channel).toBe("EMAIL");
+    expect(res.data.enabled).toBe(true);
+    expect(res.data.endpoint).toBe("https://mail.example/send");
+    expect(res.data.config).toEqual({ token: "t-1", timeoutMs: 3000 });
+    expect(res.data.source).toBe("db");
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        tenantId: "default",
+        channel: "EMAIL",
+        updatedBy: "u-admin",
+      }),
+    );
+
+    const listed = await svc.listChannelConfigs();
+    expect(listed.data.find((c) => c.channel === "EMAIL")?.enabled).toBe(true);
+  });
+
+  it("非法渠道 → BadRequest", async () => {
+    const { prisma } = makeConfigPrisma();
+    const svc = new DistService(prisma, makeProviders(null));
+
+    await expect(
+      svc.updateChannelConfig("FAX", { enabled: true }, "u-admin"),
+    ).rejects.toThrow("不支持的渠道");
   });
 });

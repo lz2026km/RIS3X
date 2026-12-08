@@ -146,6 +146,8 @@ import { reportAnnotationHandlers } from "./reportAnnotationHandlers";
 // [v3.0.6.11-100 Wave 2B (报告-影像标注双向同步)] 报告关联影像标注 (GET/POST /reports/:id/image-annotations)
 import { imageAnnotationHandlers } from "./imageAnnotationHandlers";
 import { reportKeyImageHandlers } from "./reportKeyImageHandlers";
+// [v3.0.6.21-4A] P0-3 报告结构化字段 / 审核评论 / 分发渠道配置
+import { p0ReportDataConfigHandlers } from "./p0ReportDataConfigHandlers";
 import { rqi105Handlers } from "./rqi105Handlers";
 import { miscMissingHandlers } from "./miscMissingHandlers";
 // [v3.0.6.11-106] W3 缺失端点 (临床反馈流转/对比剂留观注射/叫号扩展/通知趋势) — 前置注册
@@ -9232,6 +9234,8 @@ const advancedHandlers: any[] = [
 // ============= 总 handlers =============
 // v3.0.6.11-7: 107 new endpoints from 14 modules
 export const handlers = [
+  // [v3.0.6.21-4A] 最最先注册: 报告结构化字段 / 审核评论 / 分发渠道配置
+  ...p0ReportDataConfigHandlers,
   // [G005 W4B] 最最最最最最最先注册: 临床/集成域孤儿端点 (检查号解析/改期历史/XDS 文档调阅/传输队列处理/DR 演练详情/字段加密自检)
   ...w4bOrphansHandlers,
   // [G005 W4A] 最最最最最最先注册: 报告/审计域孤儿端点 (审计链/分级审核规则/互评缺陷/缺陷库单项/报告补发/预签校验)

@@ -1,11 +1,18 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { currentTenantId } from "../common/tenant/tenant-utils";
 import {
   DeliveryProviders,
   DeliveryResult,
   ReceiptStatus,
+  normalizeDistChannel,
 } from "./delivery.providers";
 
 export interface CreateDistTaskDto {
@@ -60,6 +67,33 @@ const FAILED_STATUSES = ["failed", "FAILED"];
 const SENDING_STATUSES = ["sending", "SENDING"];
 const STALE_SENDING_MS = 15 * 60 * 1000;
 const MAX_BACKOFF_MS = 30 * 60 * 1000;
+
+// [v3.0.6.21-4A] 分发渠道配置: 与投递 worker 的网关渠道一一对应
+export const DIST_CHANNELS = [
+  "PRINT",
+  "EMAIL",
+  "SMS",
+  "HIS",
+  "PORTAL",
+  "WECHAT",
+] as const;
+export type DistChannel = (typeof DIST_CHANNELS)[number];
+
+export interface DistChannelConfigView {
+  channel: DistChannel;
+  enabled: boolean;
+  endpoint: string | null;
+  config: Record<string, unknown> | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  source: "db" | "default";
+}
+
+export interface UpdateDistChannelConfigDto {
+  enabled: boolean;
+  endpoint?: string | null;
+  config?: Record<string, unknown> | null;
+}
 
 /**
  * 报告分发任务服务 — 真实持久化 (Prisma DistTask) + 投递 worker。
@@ -160,6 +194,97 @@ export class DistService {
         taskCount: counts.get(c.id) ?? 0,
       })),
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // [v3.0.6.21-4A] 渠道配置 (GET/PUT /dist/channel-configs) + worker 读取
+  // ══════════════════════════════════════════════════════════════════════
+
+  private toChannelConfigView(
+    channel: DistChannel,
+    row?: {
+      enabled: boolean;
+      endpoint: string | null;
+      config: Prisma.JsonValue | null;
+      updatedBy: string;
+      updatedAt: Date;
+    } | null,
+  ): DistChannelConfigView {
+    const config =
+      row?.config &&
+      typeof row.config === "object" &&
+      !Array.isArray(row.config)
+        ? (row.config as Record<string, unknown>)
+        : null;
+    return {
+      channel,
+      enabled: row?.enabled ?? false,
+      endpoint: row?.endpoint ?? null,
+      config,
+      updatedBy: row?.updatedBy ?? null,
+      updatedAt: row?.updatedAt?.toISOString() ?? null,
+      source: row ? "db" : "default",
+    };
+  }
+
+  async listChannelConfigs(): Promise<{ data: DistChannelConfigView[] }> {
+    const tenantId = currentTenantId();
+    const rows = await this.prisma.distributionChannelConfig.findMany({
+      where: { tenantId },
+    });
+    const byChannel = new Map(rows.map((row) => [row.channel, row]));
+    return {
+      data: DIST_CHANNELS.map((channel) =>
+        this.toChannelConfigView(channel, byChannel.get(channel)),
+      ),
+    };
+  }
+
+  async updateChannelConfig(
+    channelRaw: string,
+    body: UpdateDistChannelConfigDto,
+    actorId: string,
+  ): Promise<{ data: DistChannelConfigView }> {
+    const channel = normalizeDistChannel(channelRaw);
+    if (!DIST_CHANNELS.includes(channel as DistChannel)) {
+      throw new BadRequestException(`不支持的渠道: ${channelRaw}`);
+    }
+    if (!actorId?.trim() || actorId === "unknown") {
+      throw new BadRequestException(
+        "actorId is required for channel config update (JWT)",
+      );
+    }
+    const tenantId = currentTenantId();
+    const endpoint =
+      body.endpoint === undefined
+        ? undefined
+        : body.endpoint?.trim()
+          ? body.endpoint.trim()
+          : null;
+    const configValue =
+      body.config === undefined
+        ? undefined
+        : body.config === null
+          ? Prisma.DbNull
+          : (body.config as Prisma.InputJsonValue);
+    const row = await this.prisma.distributionChannelConfig.upsert({
+      where: { tenantId_channel: { tenantId, channel } },
+      create: {
+        tenantId,
+        channel,
+        enabled: body.enabled === true,
+        endpoint: endpoint ?? null,
+        ...(configValue !== undefined ? { config: configValue } : {}),
+        updatedBy: actorId,
+      },
+      update: {
+        enabled: body.enabled === true,
+        ...(endpoint !== undefined ? { endpoint } : {}),
+        ...(configValue !== undefined ? { config: configValue } : {}),
+        updatedBy: actorId,
+      },
+    });
+    return { data: this.toChannelConfigView(channel as DistChannel, row) };
   }
 
   // [v3.0.6.20-4C] 定时 worker: 每分钟跨租户消费一批任务 (每条写入使用任务自身 tenantId)
@@ -324,7 +449,10 @@ export class DistService {
       ok: false,
       error: "NO_GATEWAY_CONFIGURED",
     };
-    const provider = this.providers.resolve(task.channel);
+    const provider = await this.providers.resolveForTenant(
+      task.channel,
+      task.tenantId,
+    );
     if (provider) {
       try {
         outcome = await provider.send({

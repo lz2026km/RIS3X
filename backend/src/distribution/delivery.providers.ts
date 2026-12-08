@@ -1,5 +1,6 @@
 // [v3.0.6.20-4C] 报告分发投递提供方: 仅使用真实网关配置, 未配置即失败, 绝不伪造 SENT。
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
 
 export type ReceiptStatus =
   "UNKNOWN" | "ACCEPTED" | "DELIVERED" | "READ" | "FAILED";
@@ -193,6 +194,56 @@ export class HttpDeliveryProvider implements DeliveryProvider {
 
 @Injectable()
 export class DeliveryProviders {
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
+
+  /**
+   * [v3.0.6.21-4A] 投递 worker 用: 优先读租户渠道配置 (distribution_channel_configs),
+   * 未配置或 DB 不可用时回退环境变量。enabled=false 显式停用。
+   */
+  async resolveForTenant(
+    channel: string,
+    tenantId: string,
+    env: NodeJS.ProcessEnv = process.env,
+  ): Promise<DeliveryProvider | null> {
+    const normalized = normalizeDistChannel(channel);
+    if (this.prisma && tenantId) {
+      try {
+        const row = await this.prisma.distributionChannelConfig.findFirst({
+          where: { tenantId, channel: normalized },
+        });
+        if (row) {
+          if (!row.enabled) return null;
+          const endpoint = row.endpoint?.trim();
+          if (endpoint) {
+            const cfg =
+              row.config &&
+              typeof row.config === "object" &&
+              !Array.isArray(row.config)
+                ? (row.config as Record<string, unknown>)
+                : {};
+            const rawToken = cfg["token"] ?? cfg["apiKey"];
+            const token =
+              typeof rawToken === "string" ? rawToken.trim() : undefined;
+            const timeoutMs =
+              Number(
+                cfg["timeoutMs"] ?? env["DIST_GATEWAY_TIMEOUT_MS"] ?? "",
+              ) || 10_000;
+            return new HttpDeliveryProvider(normalized, {
+              url: endpoint,
+              token: token || undefined,
+              timeoutMs,
+            });
+          }
+        }
+      } catch {
+        // [v3.0.6.21-4A] DB 不可用 → 环境变量回退
+      }
+    }
+    const config = resolveGatewayConfig(channel, env);
+    if (!config) return null;
+    return new HttpDeliveryProvider(normalized, config);
+  }
+
   resolve(
     channel: string,
     env: NodeJS.ProcessEnv = process.env,

@@ -154,6 +154,16 @@ const ValidateFieldsSchema = z.object({
   values: z.record(z.unknown()).optional(),
 });
 
+// [v3.0.6.21-4A] 结构化字段整体替换 / 审核评论
+const StructuredFieldsSchema = z.object({
+  fields: z.record(z.unknown()),
+});
+
+const CreateCommentSchema = z.object({
+  content: z.string().min(1).max(2000),
+  parentId: z.string().max(64).optional(),
+});
+
 @ApiTags("reports")
 @ApiBearerAuth()
 @Roles("DOCTOR", "DIRECTOR", "ADMIN", "TECHNICIAN")
@@ -623,6 +633,59 @@ export class ReportsController {
       body.templateId,
       body.mode ?? "append",
       currentUserId(req),
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // [v3.0.6.21-4A] 结构化字段独立持久化 + 审核评论
+  // ══════════════════════════════════════════════════════════════════════
+
+  @Get(":id/structured-fields")
+  getStructuredFields(@Param("id") id: string) {
+    return this.reports.getStructuredFields(id);
+  }
+
+  @Put(":id/structured-fields")
+  @Roles("DOCTOR", "DIRECTOR", "ADMIN")
+  saveStructuredFields(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(StructuredFieldsSchema))
+    body: z.infer<typeof StructuredFieldsSchema>,
+    @Req() req: Request,
+  ) {
+    return this.reports.saveStructuredFields(
+      id,
+      body.fields,
+      currentUserId(req),
+    );
+  }
+
+  @Get(":id/comments")
+  listComments(@Param("id") id: string) {
+    return this.reports.listComments(id);
+  }
+
+  @Post(":id/comments")
+  addComment(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(CreateCommentSchema))
+    body: z.infer<typeof CreateCommentSchema>,
+    @Req() req: Request,
+  ) {
+    return this.reports.addComment(id, body, currentUserId(req));
+  }
+
+  @Delete(":id/comments/:commentId")
+  deleteComment(
+    @Param("id") id: string,
+    @Param("commentId") commentId: string,
+    @Req() req: { user?: { sub?: string; username?: string; role?: string } },
+  ) {
+    return this.reports.deleteComment(
+      id,
+      commentId,
+      currentUserId(req),
+      req.user?.role,
     );
   }
 }

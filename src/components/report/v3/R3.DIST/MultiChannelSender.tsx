@@ -13,10 +13,13 @@ import {
   retryDeliveryTask,
   cancelDeliveryTask,
   listChannels,
+  listChannelConfigs,
+  updateChannelConfig,
   listDeliveryTasks,
   getDeliveryQueue,
   getDeliveryTask,
 } from "@services/distribution/distributionService";
+import type { DistChannelConfigDto } from "@services/api/distApi";
 import type {
   DeliveryChannel,
   DeliveryChannelConfig,
@@ -36,6 +39,7 @@ import {
   Form,
   Select,
   Switch,
+  Input,
   Empty,
   Statistic,
   Row,
@@ -147,6 +151,17 @@ export const MultiChannelSender: React.FC<Props> = ({
     "all",
   );
   const [showConfig, setShowConfig] = useState(false);
+  // [v3.0.6.21-4A] 渠道配置 (GET/PUT /dist/channel-configs) 真实读写
+  const [channelConfigs, setChannelConfigs] = useState<DistChannelConfigDto[]>(
+    [],
+  );
+  const [configLoading, setConfigLoading] = useState(false);
+  const [configSaving, setConfigSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [editingChannel, setEditingChannel] =
+    useState<DistChannelConfigDto | null>(null);
+  const [editEndpoint, setEditEndpoint] = useState("");
+  const [editToken, setEditToken] = useState("");
   const [template, setTemplate] = useState("standard-v1");
   const [priority, setPriority] = useState<
     "low" | "normal" | "high" | "urgent"
@@ -182,6 +197,75 @@ export const MultiChannelSender: React.FC<Props> = ({
       cancelled = true;
     };
   }, [reportId]);
+
+  // [v3.0.6.21-4A] 渠道配置: 打开配置弹窗时读取真实 DB 配置
+  const loadChannelConfigs = useCallback(async () => {
+    setConfigLoading(true);
+    setConfigError(null);
+    try {
+      const rows = await listChannelConfigs();
+      setChannelConfigs(rows);
+    } catch (e) {
+      setConfigError((e as Error).message);
+    } finally {
+      setConfigLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showConfig) void loadChannelConfigs();
+  }, [showConfig, loadChannelConfigs]);
+
+  const persistChannelConfig = useCallback(
+    async (
+      channel: string,
+      patch: {
+        enabled: boolean;
+        endpoint?: string | null;
+        config?: Record<string, unknown> | null;
+      },
+    ) => {
+      setConfigSaving(true);
+      setConfigError(null);
+      try {
+        const updated = await updateChannelConfig(channel, patch);
+        setChannelConfigs((prev) =>
+          prev.map((c) => (c.channel === updated.channel ? updated : c)),
+        );
+        setChannels(await listChannels());
+        message.success(t("reportDataConfigs.saved"));
+      } catch (e) {
+        const msg = (e as Error).message;
+        setConfigError(msg);
+        message.error(msg);
+      } finally {
+        setConfigSaving(false);
+      }
+    },
+    [],
+  );
+
+  const startEditChannel = (c: DistChannelConfigDto) => {
+    setEditingChannel(c);
+    setEditEndpoint(c.endpoint ?? "");
+    const token = c.config?.["token"] ?? c.config?.["apiKey"];
+    setEditToken(typeof token === "string" ? token : "");
+  };
+
+  const saveEditedChannel = async () => {
+    if (!editingChannel) return;
+    const nextConfig: Record<string, unknown> = {
+      ...(editingChannel.config ?? {}),
+    };
+    if (editToken.trim()) nextConfig.token = editToken.trim();
+    else delete nextConfig.token;
+    await persistChannelConfig(editingChannel.channel, {
+      enabled: editingChannel.enabled,
+      endpoint: editEndpoint.trim() ? editEndpoint.trim() : null,
+      config: Object.keys(nextConfig).length > 0 ? nextConfig : null,
+    });
+    setEditingChannel(null);
+  };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
@@ -904,90 +988,124 @@ export const MultiChannelSender: React.FC<Props> = ({
           </Space>
         }
         open={showConfig}
-        onCancel={() => setShowConfig(false)}
+        onCancel={() => {
+          setShowConfig(false);
+          setEditingChannel(null);
+        }}
         footer={null}
         width={720}
       >
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 10 }}
-          title={t("reportDist.channelConfigReadOnly")}
-        />
-        <List
-          dataSource={channels}
-          renderItem={(c) => {
-            const Icon = CHANNEL_ICON_MAP[c.channel];
-            return (
+        {configError && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 10 }}
+            title={configError}
+            action={
+              <Button size="small" onClick={() => void loadChannelConfigs()}>
+                {t("reportDataConfigs.retry")}
+              </Button>
+            }
+          />
+        )}
+        {editingChannel ? (
+          <Form layout="vertical">
+            <Form.Item label={t("reportDataConfigs.endpoint")}>
+              <Input
+                value={editEndpoint}
+                onChange={(e) => setEditEndpoint(e.target.value)}
+                placeholder="https://gateway.example/send"
+              />
+            </Form.Item>
+            <Form.Item label={t("reportDataConfigs.token")}>
+              <Input.Password
+                value={editToken}
+                onChange={(e) => setEditToken(e.target.value)}
+                placeholder={t("reportDataConfigs.tokenPlaceholder")}
+              />
+            </Form.Item>
+            <Space>
+              <Button onClick={() => setEditingChannel(null)}>
+                {t("reportDist.cancel")}
+              </Button>
+              <Button
+                type="primary"
+                loading={configSaving}
+                onClick={() => void saveEditedChannel()}
+              >
+                {t("reportDataConfigs.save")}
+              </Button>
+            </Space>
+          </Form>
+        ) : (
+          <List
+            loading={configLoading}
+            dataSource={channelConfigs}
+            locale={{ emptyText: t("reportDataConfigs.empty") }}
+            renderItem={(c) => (
               <List.Item
                 actions={[
                   <Switch
                     key="enabled"
                     size="small"
                     checked={c.enabled}
-                    disabled
+                    loading={configSaving}
+                    onChange={(checked) =>
+                      void persistChannelConfig(c.channel, { enabled: checked })
+                    }
                   />,
                   <Button
                     key="edit"
                     size="small"
                     icon={<Settings className="w-3 h-3" />}
-                    disabled
+                    onClick={() => startEditChannel(c)}
                   >
                     {t("reportDist.edit")}
                   </Button>,
                 ]}
               >
                 <List.Item.Meta
-                  avatar={
-                    Icon ? (
-                      <div
-                        className="w-10 h-10 rounded flex items-center justify-center"
-                        style={{ background: c.bg }}
-                      >
-                        <Icon className="w-5 h-5" style={{ color: c.color }} />
-                      </div>
-                    ) : null
-                  }
                   title={
                     <Space>
-                      <span className="font-semibold">{c.displayName}</span>
-                      <Tag>{c.template}</Tag>
-                      {c.credentialConfigured ? (
-                        <Tag
-                          color="green"
-                          icon={<CheckCircle2 className="w-3 h-3" />}
-                        >
-                          {t("reportDist.configured")}
+                      <span className="font-semibold">
+                        {t(`reportDataConfigs.channel.${c.channel}`)}
+                      </span>
+                      <Tag>{c.channel}</Tag>
+                      {c.source === "db" ? (
+                        <Tag color="blue">
+                          {t("reportDataConfigs.sourceDb")}
                         </Tag>
                       ) : (
-                        <Tag color="red">{t("reportDist.notConfigured")}</Tag>
+                        <Tag>{t("reportDataConfigs.sourceDefault")}</Tag>
+                      )}
+                      {c.enabled ? (
+                        <Tag color="green">
+                          {t("reportDataConfigs.enabled")}
+                        </Tag>
+                      ) : (
+                        <Tag color="red">{t("reportDataConfigs.disabled")}</Tag>
                       )}
                     </Space>
                   }
                   description={
                     <div className="text-xs text-slate-500 space-y-1">
                       <div>
-                        {c.host ?? "mock"}:{c.port ?? "-"}
+                        {c.endpoint ?? t("reportDataConfigs.noEndpoint")}
                       </div>
-                      <div>
-                        {t("reportDist.retry")} {c.retryPolicy.maxRetries}{" "}
-                        {t("reportDist.timesUnit")} ·{" "}
-                        {c.retryPolicy.backoffStrategy === "exponential"
-                          ? t("reportDist.backoff.exponential")
-                          : t("reportDist.backoff.fixed")}{" "}
-                        · {t("reportDist.rateLimit")} {c.rateLimitPerMin}/min
-                      </div>
-                      <div>
-                        {t("reportDist.supports")}{" "}
-                        {c.supportedFormats.join(", ")}
-                      </div>
+                      {c.updatedAt && (
+                        <div>
+                          {t("reportDataConfigs.updatedAt")}{" "}
+                          {new Date(c.updatedAt).toLocaleString()}
+                          {c.updatedBy ? ` · ${c.updatedBy}` : ""}
+                        </div>
+                      )}
                     </div>
                   }
                 />
               </List.Item>
-            );
-          }}
-        />
+            )}
+          />
+        )}
       </Modal>
       {/* [v3.0.6.11-98 Wave3B P1] 任务详情 Modal */}
       <Modal

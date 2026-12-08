@@ -8,10 +8,32 @@
  *   POST   /dist/tasks/:id/retry     重试
  *   POST   /dist/process            手动处理一批待投递任务
  *   GET    /dist/channels            渠道列表
+ *   GET    /dist/channel-configs     渠道配置列表 (DB)
+ *   PUT    /dist/channel-configs/:channel  渠道配置更新 (ADMIN/DIRECTOR)
  */
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import type { Request } from "express";
+import { z } from "zod";
+import { Roles } from "../common/decorators/roles.decorator";
+import { currentUserId } from "../common/auth/current-user";
+import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { DistService, CreateDistTaskDto, ProcessDistDto } from "./dist.service";
+
+const UpdateChannelConfigSchema = z.object({
+  enabled: z.boolean(),
+  endpoint: z.string().max(2048).nullable().optional(),
+  config: z.record(z.unknown()).nullable().optional(),
+});
 
 @ApiTags("dist")
 @ApiBearerAuth()
@@ -56,5 +78,22 @@ export class DistController {
   @Get("channels")
   listChannels() {
     return this.svc.listChannels();
+  }
+
+  // [v3.0.6.21-4A] 渠道配置真实读写
+  @Get("channel-configs")
+  listChannelConfigs() {
+    return this.svc.listChannelConfigs();
+  }
+
+  @Put("channel-configs/:channel")
+  @Roles("ADMIN", "DIRECTOR")
+  updateChannelConfig(
+    @Param("channel") channel: string,
+    @Body(new ZodValidationPipe(UpdateChannelConfigSchema))
+    body: z.infer<typeof UpdateChannelConfigSchema>,
+    @Req() req: Request,
+  ) {
+    return this.svc.updateChannelConfig(channel, body, currentUserId(req));
   }
 }

@@ -29,6 +29,17 @@ export interface DistChannelDto {
   taskCount?: number;
 }
 
+// [v3.0.6.21-4A] 渠道配置 (distribution_channel_configs)
+export interface DistChannelConfigDto {
+  channel: string;
+  enabled: boolean;
+  endpoint: string | null;
+  config: Record<string, unknown> | null;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+  source?: "db" | "default";
+}
+
 export const distApi = {
   listTasks: (params?: {
     status?: string;
@@ -53,4 +64,19 @@ export const distApi = {
   retryTask: (id: string) =>
     api.post<DistTaskDto>(`/dist/tasks/${encodeURIComponent(id)}/retry`),
   listChannels: () => api.get<DistChannelDto[]>("/dist/channels"),
+  // [v3.0.6.21-4A] 渠道配置真实读写
+  listChannelConfigs: () =>
+    api.get<DistChannelConfigDto[]>("/dist/channel-configs"),
+  updateChannelConfig: (
+    channel: string,
+    data: {
+      enabled: boolean;
+      endpoint?: string | null;
+      config?: Record<string, unknown> | null;
+    },
+  ) =>
+    api.put<DistChannelConfigDto>(
+      `/dist/channel-configs/${encodeURIComponent(channel)}`,
+      data,
+    ),
 };

@@ -878,6 +878,39 @@ export const reportApi = {
     });
     return res;
   },
+
+  // [v3.0.6.21-4A] 结构化字段独立持久化 (不再内嵌 htmlContent)
+  getStructuredFields: (id: string) =>
+    api.get<ReportStructuredFieldsDto>(
+      `/reports/${encodeURIComponent(id)}/structured-fields`,
+    ),
+
+  saveStructuredFields: async (id: string, fields: Record<string, unknown>) => {
+    const res = await api.put<ReportStructuredFieldsDto>(
+      `/reports/${encodeURIComponent(id)}/structured-fields`,
+      { fields },
+    );
+    await invalidateApiCache(`/reports/${id}`);
+    await invalidateApiCache(`/reports/${id}/structured-fields`);
+    return res;
+  },
+
+  // [v3.0.6.21-4A] 审核评论持久化
+  listComments: (id: string) =>
+    api.get<{ reportId: string; total: number; data: ReportCommentDto[] }>(
+      `/reports/${encodeURIComponent(id)}/comments`,
+    ),
+
+  addComment: (id: string, data: { content: string; parentId?: string }) =>
+    api.post<ReportCommentDto>(
+      `/reports/${encodeURIComponent(id)}/comments`,
+      data,
+    ),
+
+  deleteComment: (id: string, commentId: string) =>
+    api.delete<{ reportId: string; commentId: string; deleted: boolean }>(
+      `/reports/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
+    ),
 };
 
 // ── [G005 W8-Report] DTO ──
@@ -1075,4 +1108,22 @@ export interface ReportRecallLedgerDto {
   notifyStatus: string;
   clinicalReceipt?: string;
   acknowledged: boolean;
+}
+
+// [v3.0.6.21-4A] 结构化字段独立持久化 / 审核评论 DTO
+export interface ReportStructuredFieldsDto {
+  reportId: string;
+  fields: Record<string, unknown>;
+  updatedAt: string | null;
+}
+
+export interface ReportCommentDto {
+  id: string;
+  reportId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  parentId: string | null;
+  createdAt: string;
+  deletedAt: string | null;
 }

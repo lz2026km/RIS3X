@@ -157,4 +157,59 @@ describe("delivery providers", () => {
       expect(extractReceiptStatus(null)).toBe("UNKNOWN");
     });
   });
+
+  // [v3.0.6.21-4A] worker 优先读 DB 渠道配置, 回退环境变量
+  describe("resolveForTenant (DB 优先)", () => {
+    const fakePrisma = (row: unknown) => ({
+      distributionChannelConfig: {
+        findFirst: jest.fn(async () => row),
+      },
+    });
+
+    it("DB 有启用配置 → 使用 DB 配置", async () => {
+      const prisma = fakePrisma({
+        enabled: true,
+        endpoint: "https://db.example/email",
+        config: { token: "db-token" },
+      });
+      const providers = new DeliveryProviders(prisma as never);
+
+      const provider = await providers.resolveForTenant("email", "tenant-1", {
+        EMAIL_GATEWAY_URL: "https://env.example/email",
+      });
+
+      expect(provider).not.toBeNull();
+      expect(prisma.distributionChannelConfig.findFirst).toHaveBeenCalledWith({
+        where: { tenantId: "tenant-1", channel: "EMAIL" },
+      });
+    });
+
+    it("DB 显式停用 → null, 即使环境变量已配置", async () => {
+      const providers = new DeliveryProviders(
+        fakePrisma({
+          enabled: false,
+          endpoint: "https://db.example/email",
+          config: null,
+        }) as never,
+      );
+
+      const provider = await providers.resolveForTenant("EMAIL", "tenant-1", {
+        EMAIL_GATEWAY_URL: "https://env.example/email",
+      });
+
+      expect(provider).toBeNull();
+    });
+
+    it("DB 无配置 → 回退环境变量", async () => {
+      const providers = new DeliveryProviders(fakePrisma(null) as never);
+
+      const fallback = await providers.resolveForTenant("EMAIL", "tenant-1", {
+        EMAIL_GATEWAY_URL: "https://env.example/email",
+      });
+      const none = await providers.resolveForTenant("EMAIL", "tenant-1", {});
+
+      expect(fallback).not.toBeNull();
+      expect(none).toBeNull();
+    });
+  });
 });

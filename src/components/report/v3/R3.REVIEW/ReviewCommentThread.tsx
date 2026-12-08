@@ -1,10 +1,24 @@
 /**
  * G005 RIS v3.0.5.1 - R3.REVIEW.063 R3.REVIEW.064 ReviewCommentThread 批注
+ * [v3.0.6.21-4A] 审核评论真实读写: GET/POST/DELETE /reports/:id/comments
  */
-import React, { useEffect, useState } from "react";
-import { Input, Button, List, Space, Tag, Avatar, message } from "antd";
-import { Send, AtSign, CheckCircle2, Reply, MessageCircle } from "lucide-react";
-import { reviewService } from "../../../../services/review/reviewService";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Input,
+  Button,
+  List,
+  Space,
+  Tag,
+  Avatar,
+  Popconfirm,
+  message,
+} from "antd";
+import { Send, AtSign, Reply, MessageCircle, Trash2, X } from "lucide-react";
+import {
+  reportApi,
+  type ReportCommentDto,
+} from "../../../../services/api/reportApi";
 import type { ReviewComment } from "../../../types/R3/R3.REVIEW";
 import { t } from "../../../../i18n/appI18n";
 
@@ -19,12 +33,29 @@ function timeAgo(iso: string): string {
 
 const COLORS = [
   "var(--color-error-600)",
-  "#7c3aed",
+  "var(--color-primary-600)",
   "var(--color-info-600)",
-  "#10b981",
+  "var(--color-success-600)",
   "var(--color-warning-500)",
-  "#a855f7",
+  "var(--color-primary-500)",
 ];
+
+function toReviewComment(dto: ReportCommentDto): ReviewComment {
+  return {
+    id: dto.id,
+    taskId: dto.reportId,
+    reportId: dto.reportId,
+    authorId: dto.authorId,
+    authorName: dto.authorName || dto.authorId,
+    authorColor: "",
+    content: dto.content,
+    position: { x: 0, y: 0 },
+    resolved: false,
+    parentId: dto.parentId ?? undefined,
+    mentions: [],
+    createdAt: dto.createdAt,
+  };
+}
 
 export interface ReviewCommentThreadProps {
   taskId: string;
@@ -35,75 +66,78 @@ export interface ReviewCommentThreadProps {
 export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
   taskId,
   currentUserId,
-  currentUserName,
 }) => {
   const [comments, setComments] = useState<ReviewComment[]>([]);
   const [content, setContent] = useState("");
-  const [mentions, setMentions] = useState<string[]>([]);
+  const [replyTo, setReplyTo] = useState<ReviewComment | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await reviewService.listComments(taskId);
-      setComments(data);
+      const res = await reportApi.listComments(taskId);
+      if (!res.success || !res.data) {
+        throw new Error(
+          res.error?.message ?? t("w9e.reviewComment.loadFailed"),
+        );
+      }
+      setComments((res.data.data ?? []).map(toReviewComment));
     } catch (e) {
-      message.error(t("w9e.reviewComment.loadFailed"));
+      setError((e as Error).message || t("w9e.reviewComment.loadFailed"));
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId]);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
   const submit = async () => {
-    if (!content.trim() || content.trim().length < 2) {
+    const text = content.trim();
+    if (!text || text.length < 2) {
       message.warning(t("w9e.reviewComment.tooShort"));
       return;
     }
     try {
-      const created = await reviewService.addComment(
-        taskId,
-        currentUserId,
-        currentUserName,
-        content,
-        mentions,
-      );
-      setComments((prev) => [...prev, created]);
+      const res = await reportApi.addComment(taskId, {
+        content: text,
+        ...(replyTo ? { parentId: replyTo.id } : {}),
+      });
+      if (!res.success || !res.data) {
+        throw new Error(res.error?.message ?? t("w9e.reviewComment.addFailed"));
+      }
+      setComments((prev) => [...prev, toReviewComment(res.data)]);
       setContent("");
-      setMentions([]);
+      setReplyTo(null);
+      setError(null);
       message.success(t("w9e.reviewComment.added"));
     } catch (e) {
-      message.error(t("w9e.reviewComment.addFailed"));
+      const msg = (e as Error).message || t("w9e.reviewComment.addFailed");
+      setError(msg);
+      message.error(msg);
     }
   };
 
-  const resolve = async (commentId: string) => {
+  const remove = async (commentId: string) => {
     try {
-      const updated = await reviewService.resolveComment(
-        commentId,
-        currentUserId,
-        currentUserName,
-      );
-      setComments((prev) =>
-        prev.map((c) => (c.id === commentId ? updated : c)),
-      );
-      message.success(t("w9e.reviewComment.resolved"));
+      const res = await reportApi.deleteComment(taskId, commentId);
+      if (!res.success) {
+        throw new Error(res.error?.message ?? t("w9e.reviewComment.opFailed"));
+      }
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      message.success(t("reportDataConfigs.comments.deleted"));
     } catch (e) {
-      message.error(t("w9e.reviewComment.opFailed"));
+      const msg = (e as Error).message || t("w9e.reviewComment.opFailed");
+      setError(msg);
+      message.error(msg);
     }
-  };
-
-  const reply = (parentId: string) => {
-    setContent((prev) => prev + ` @${parentId} `);
   };
 
   const insertMention = () => {
-    setMentions(["D001", "D006"]);
-    setContent((prev) => prev + " @张三 @李四 ");
+    setContent((prev) => `${prev}${prev.endsWith(" ") || !prev ? "" : " "}@`);
   };
 
   return (
@@ -127,14 +161,25 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
             {t("w9e.reviewComment.title")}
           </strong>
           <Tag color="purple">R3.REVIEW.063</Tag>
-          <Tag color="orange" title={t("reviewCenter.commentsSessionOnlyHint")}>
-            {t("reviewCenter.commentsSessionOnly")}
-          </Tag>
-          <span style={{ color: "#94a3b8", fontSize: 12 }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
             {t("w9e.reviewComment.countUnit", { count: comments.length })}
           </span>
         </Space>
       </div>
+
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message={error}
+          style={{ marginBottom: "var(--space-2, 8px)" }}
+          action={
+            <Button size="small" onClick={() => void load()}>
+              {t("reportDataConfigs.retry")}
+            </Button>
+          }
+        />
+      )}
 
       <div
         style={{
@@ -145,12 +190,25 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
           marginBottom: "var(--space-2, 8px)",
         }}
       >
+        {replyTo && (
+          <Tag
+            color="blue"
+            closable
+            closeIcon={<X size={10} />}
+            onClose={() => setReplyTo(null)}
+            style={{ marginBottom: 6 }}
+          >
+            {t("reportDataConfigs.comments.replyTo", {
+              name: replyTo.authorName,
+            })}
+          </Tag>
+        )}
         <Input.TextArea
           value={content}
           onChange={(e) => setContent(e.target.value)}
           placeholder={t("w9e.reviewComment.placeholder")}
           rows={2}
-          maxLength={500}
+          maxLength={2000}
           showCount
           aria-label={t("w9e.reviewComment.inputAria")}
           data-testid="comment-input"
@@ -172,11 +230,6 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
           >
             {t("w9e.reviewComment.publish")}
           </Button>
-          {mentions.length > 0 && (
-            <span style={{ fontSize: 12, color: "var(--color-primary-500)" }}>
-              @ {mentions.join(", ")}
-            </span>
-          )}
         </Space>
       </div>
 
@@ -199,8 +252,7 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
               data-testid={`comment-${c.id}`}
               style={{
                 padding: "8px 12px",
-                borderBottom: "1px solid #f1f5f9",
-                background: c.resolved ? "#f0fdf4" : "transparent",
+                borderBottom: "1px solid var(--border-color)",
               }}
             >
               <List.Item.Meta
@@ -215,25 +267,21 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
                 title={
                   <Space>
                     <strong style={{ fontSize: 12 }}>{c.authorName}</strong>
-                    <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                    <span
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
+                    >
                       {timeAgo(c.createdAt)}
                     </span>
-                    {c.resolved && (
-                      <Tag color="green" icon={<CheckCircle2 size={10} />}>
-                        {t("w9e.reviewComment.resolvedTag")}
+                    {c.parentId && (
+                      <Tag color="default">
+                        {t("reportDataConfigs.comments.replyTag")}
                       </Tag>
                     )}
-                    {c.mentions.length > 0 &&
-                      c.mentions.map((m: string) => (
-                        <Tag key={m} color="blue">
-                          @{m}
-                        </Tag>
-                      ))}
                   </Space>
                 }
                 description={
                   <div>
-                    <div style={{ fontSize: 12, color: "#334155" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
                       {c.content}
                     </div>
                     <Space
@@ -244,21 +292,25 @@ export const ReviewCommentThread: React.FC<ReviewCommentThreadProps> = ({
                         size="small"
                         type="text"
                         icon={<Reply size={10} />}
-                        onClick={() => reply(c.id)}
+                        onClick={() => setReplyTo(c)}
                         aria-label={t("w9e.reviewComment.replyAria")}
                       >
                         {t("w9e.reviewComment.reply")}
                       </Button>
-                      {!c.resolved && (
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<CheckCircle2 size={10} />}
-                          onClick={() => resolve(c.id)}
-                          aria-label={t("w9e.reviewComment.resolveAria")}
+                      {c.authorId === currentUserId && (
+                        <Popconfirm
+                          title={t("reportDataConfigs.comments.deleteConfirm")}
+                          onConfirm={() => void remove(c.id)}
                         >
-                          {t("w9e.reviewComment.resolveBtn")}
-                        </Button>
+                          <Button
+                            size="small"
+                            type="text"
+                            danger
+                            icon={<Trash2 size={10} />}
+                          >
+                            {t("reportDataConfigs.comments.delete")}
+                          </Button>
+                        </Popconfirm>
                       )}
                     </Space>
                   </div>

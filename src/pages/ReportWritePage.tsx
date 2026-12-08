@@ -1418,7 +1418,7 @@ const LOCKED_EDIT_STATES = [
   "WITHDRAWN",
 ];
 
-// [阶段 4C] 结构化字段无后端落库端点 → 随草稿 htmlContent 内嵌保存 (隐藏节点), 加载时还原并从正文剥离
+// [v3.0.6.21-4A] 旧 html 内嵌结构化字段的兼容读取 (新数据走 GET/PUT /reports/:id/structured-fields)
 const REPORT_FIELDS_ATTR = "data-report-fields";
 function stripEmbeddedReportFields(html: string): {
   html: string;
@@ -1441,16 +1441,6 @@ function stripEmbeddedReportFields(html: string): {
     fields = null;
   }
   return { html: raw.replace(re, "").trim(), fields };
-}
-function embedReportFields(
-  html: string,
-  fields: Record<string, unknown> | undefined,
-): string {
-  const clean = stripEmbeddedReportFields(html ?? "").html;
-  const values = fields ?? {};
-  if (Object.keys(values).length === 0) return clean;
-  const encoded = encodeURIComponent(JSON.stringify(values));
-  return `${clean}\n<div ${REPORT_FIELDS_ATTR}="${encoded}" style="display:none"></div>`;
 }
 
 // [阶段 4C] 所见/印象/结论/建议分段: 后端仅存 findings/conclusion → impression/结论/建议映射到 conclusion, 不静默丢弃
@@ -1938,6 +1928,8 @@ export default function ReportWritePage() {
   // [v3.0.6.11-70] 自动保存节流: 正在保存 / 无变更时跳过
   const savingRef = useRef(false);
   const lastSavedRef = useRef("");
+  // [v3.0.6.21-4A] 结构化字段独立持久化: 最近一次成功保存的快照 (避免无变更重复 PUT)
+  const lastSavedFieldsRef = useRef("");
   // [v3.0.6.11-61] 环境式 AI 报告草稿 (生成式草稿 + 医生确认)
   const [aiUi, setAiUi] = useState<{
     open: boolean;
@@ -2485,6 +2477,19 @@ export default function ReportWritePage() {
             : `<h2>${t("w9a.reportWrite.findingsSection")}</h2><p>${d.findings ?? ""}</p><h2>${t("w9a.reportWrite.impressionSection")}</h2><p>${d.impression ?? ""}</p>`,
         );
         const loadedHtml = embedded.html;
+        // [v3.0.6.21-4A] 结构化字段独立存储读取; 旧 html 内嵌字段作为一次性迁移来源 (新值优先)
+        const structuredRes = await reportApi
+          .getStructuredFields(target)
+          .catch(() => null);
+        const persistedFields =
+          structuredRes?.success && structuredRes.data
+            ? (structuredRes.data.fields ?? {})
+            : {};
+        const mergedFields = {
+          ...(embedded.fields ?? {}),
+          ...persistedFields,
+        };
+        lastSavedFieldsRef.current = JSON.stringify(mergedFields);
         setContext((c: any) => ({
           ...c,
           reportId: d.reportId || d.id,
@@ -2497,7 +2502,7 @@ export default function ReportWritePage() {
           clinicalDiagnosis: d.clinicalDiagnosis || "",
           status: d.status || "",
           rejectReason: (d as any).rejectReason ?? "",
-          fields: embedded.fields ?? {},
+          fields: mergedFields,
           gender: "",
           age: "",
           laterality: "",
@@ -2547,7 +2552,8 @@ export default function ReportWritePage() {
               .join("\n\n");
             setContext((c: any) => ({
               ...c,
-              fields: embedded2.fields ?? c.fields,
+              // [v3.0.6.21-4A] 已加载的独立字段优先, 旧内嵌字段仅补缺
+              fields: { ...(embedded2.fields ?? {}), ...(c.fields ?? {}) },
               document: {
                 ...c.document,
                 html: html2,
@@ -2841,11 +2847,8 @@ export default function ReportWritePage() {
         const mapped = toBackendFields(plainText);
         const conclusion = mapped.conclusion;
         // [v3.0.6.11-98 Wave 1A P0] 富文本 HTML 与 plainText 双写 (图片/表格/格式随正文持久化)
-        // [阶段 4C] 结构化字段无后端端点 → 随草稿 htmlContent 内嵌保存
-        const htmlContent = embedReportFields(
-          context.document.html ?? "",
-          context.fields ?? {},
-        );
+        // [v3.0.6.21-4A] 结构化字段独立持久化, 不再内嵌 htmlContent
+        const htmlContent = context.document.html ?? "";
         const existing = await reportApi.getById(reportId);
         // [W2-2] 报告锁: 无后端锁概念 → 本地并发冲突检测 (保存前对比 updatedAt)
         if (
@@ -2892,6 +2895,23 @@ export default function ReportWritePage() {
             existing.data?.updatedTime ??
             new Date().toISOString();
           lastSavedRef.current = `${plainText}|${context.document.html ?? ""}`;
+          const fieldsSnapshot = JSON.stringify(context.fields ?? {});
+          // [v3.0.6.21-4A] 保存结构化字段 (整体替换); 自动保存仅在变更时写, 手动保存始终写 (迁移旧内嵌字段)
+          if (!silent || fieldsSnapshot !== lastSavedFieldsRef.current) {
+            const fieldRes = await reportApi.saveStructuredFields(
+              res.data?.reportId || reportId,
+              context.fields ?? {},
+            );
+            if (!fieldRes.success) {
+              if (!silent)
+                message.error(
+                  fieldRes.error?.message ??
+                    t("reportDataConfigs.fields.saveFailed"),
+                );
+              return false;
+            }
+            lastSavedFieldsRef.current = fieldsSnapshot;
+          }
           if (!silent) message.success(t("reportWrite.reportSaved"));
           return true;
         }
@@ -3048,7 +3068,12 @@ export default function ReportWritePage() {
     const timer = setInterval(() => {
       if (savingRef.current || !reportId) return;
       const snapshot = `${context.document.plainText ?? ""}|${context.document.html ?? ""}`;
-      if (snapshot === lastSavedRef.current) return;
+      const fieldsSnapshot = JSON.stringify(context.fields ?? {});
+      if (
+        snapshot === lastSavedRef.current &&
+        fieldsSnapshot === lastSavedFieldsRef.current
+      )
+        return;
       setAutoSaveTip(t("reportWrite.autoSaving2"));
       void doSave(true).then((ok) => {
         setAutoSaveTip(
@@ -3061,7 +3086,13 @@ export default function ReportWritePage() {
       });
     }, 30000);
     return () => clearInterval(timer);
-  }, [reportId, context.document.plainText, context.document.html, doSave]);
+  }, [
+    reportId,
+    context.document.plainText,
+    context.document.html,
+    context.fields,
+    doSave,
+  ]);
 
   // [v3.0.6.19-4b] 提交/签发前调用后端字段规范校验, 错误以字段列表展示 (不只 toast)
   const runFieldValidation = useCallback(async (): Promise<boolean> => {
@@ -3104,15 +3135,26 @@ export default function ReportWritePage() {
         setFieldErrorOpen(false);
         return;
       }
+      // [v3.0.6.21-4A] 提交前先落结构化字段 (独立持久化, 不再内嵌 html)
+      if (reportId) {
+        const fieldRes = await reportApi.saveStructuredFields(
+          reportId,
+          context.fields ?? {},
+        );
+        if (!fieldRes.success) {
+          message.error(
+            fieldRes.error?.message ?? t("reportDataConfigs.fields.saveFailed"),
+          );
+          return;
+        }
+        lastSavedFieldsRef.current = JSON.stringify(context.fields ?? {});
+      }
       const mapped = toBackendFields(context.document.plainText ?? "");
       const r = await import("@services/writing/writingService").then((m) =>
         m.submitReport(reportId ?? "", {
           finalScore: preScore.score,
           structured: context.fields,
-          html: embedReportFields(
-            context.document.html ?? "",
-            context.fields ?? {},
-          ),
+          html: context.document.html ?? "",
           plainText: mapped.findings,
           conclusion: mapped.conclusion,
         }),

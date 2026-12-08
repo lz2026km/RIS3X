@@ -39,7 +39,7 @@ import {
   PATIENT_REPORT_VIEWS_MOCK,
   DELIVERY_ERROR_CODES,
 } from "../../data/reportDistributionMock";
-import { distApi } from "../api/distApi";
+import { distApi, type DistChannelConfigDto } from "../api/distApi";
 import { hl7Api, type Hl7Report } from "../api/integrationApi";
 import { reportApi } from "../api/reportApi";
 import type { ApiResponse } from "../api/types";
@@ -143,26 +143,62 @@ function mapDistTask(
 // ============================================================
 // 1. 通道配置
 // ============================================================
+// [v3.0.6.21-4A] UI 渠道 → 后端渠道配置标识 (dist/channel-configs)
+const BACKEND_CHANNEL_BY_UI: Partial<Record<DeliveryChannel, string>> = {
+  wechat: "WECHAT",
+  sms: "SMS",
+  email: "EMAIL",
+  inApp: "PORTAL",
+  dicom: "HIS",
+  paper: "PRINT",
+};
+
+export async function listChannelConfigs(): Promise<DistChannelConfigDto[]> {
+  const res = await distApi.listChannelConfigs();
+  if (!res.success) throw new Error(res.error?.message ?? "获取渠道配置失败");
+  return unwrapArray<DistChannelConfigDto>(res);
+}
+
 export async function listChannels(): Promise<DeliveryChannelConfig[]> {
   try {
-    const res = await distApi.listChannels();
-    if (!res.success) throw new Error(res.error?.message ?? "获取渠道失败");
+    const [chRes, cfgRes] = await Promise.all([
+      distApi.listChannels(),
+      distApi.listChannelConfigs().catch(() => null),
+    ]);
+    if (!chRes.success) throw new Error(chRes.error?.message ?? "获取渠道失败");
     const live = unwrapArray<{
       id: string;
       name: string;
       type: string;
       status: string;
       taskCount?: number;
-    }>(res);
+    }>(chRes);
+    const configs = cfgRes?.success
+      ? unwrapArray<DistChannelConfigDto>(cfgRes)
+      : [];
+    const configByChannel = new Map(configs.map((c) => [c.channel, c]));
     const byChannel = new Map<DeliveryChannel, { status: string }>();
     for (const c of live) byChannel.set(normalizeChannel(c.id || c.type), c);
     return DELIVERY_CHANNELS_CONFIG.map((cfg) => {
       const liveCfg = byChannel.get(cfg.channel);
-      if (!liveCfg) return { ...cfg, source: "demo" as const };
-      const enabled = liveCfg.status
-        ? liveCfg.status === "active"
-        : cfg.enabled;
-      return { ...cfg, enabled, source: "live" as const };
+      const backendChannel = BACKEND_CHANNEL_BY_UI[cfg.channel];
+      const dbCfg = backendChannel
+        ? configByChannel.get(backendChannel)
+        : undefined;
+      // [v3.0.6.21-4A] 仅数据库真实配置覆盖演示/聚合值; 默认行不改变既有展示
+      const realCfg = dbCfg?.source === "db" ? dbCfg : undefined;
+      if (!liveCfg && !realCfg) return { ...cfg, source: "demo" as const };
+      const enabled = realCfg
+        ? realCfg.enabled
+        : liveCfg
+          ? liveCfg.status === "active"
+          : cfg.enabled;
+      return {
+        ...cfg,
+        enabled,
+        host: realCfg?.endpoint ?? cfg.host,
+        source: "live" as const,
+      };
     });
   } catch {
     return DELIVERY_CHANNELS_CONFIG.map((c) => ({
@@ -180,13 +216,18 @@ export async function getChannelConfig(
 }
 
 export async function updateChannelConfig(
-  _channel: DeliveryChannel,
-  _patch: Partial<DeliveryChannelConfig>,
-): Promise<DeliveryChannelConfig | null> {
-  // [阶段 4C] 后端无 PUT /dist/channels/:channel 端点: 不再本地改 mock 冒充保存成功
-  throw new Error(
-    "NOT_IMPLEMENTED: 后端未提供通道配置保存接口 (PUT /dist/channels/:channel)",
-  );
+  channel: string,
+  patch: {
+    enabled: boolean;
+    endpoint?: string | null;
+    config?: Record<string, unknown> | null;
+  },
+): Promise<DistChannelConfigDto> {
+  const res = await distApi.updateChannelConfig(channel, patch);
+  if (!res.success) throw new Error(res.error?.message ?? "保存渠道配置失败");
+  const dto = unwrapObject<DistChannelConfigDto>(res);
+  if (!dto) throw new Error("保存渠道配置失败: 响应为空");
+  return dto;
 }
 
 // ============================================================
