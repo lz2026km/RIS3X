@@ -63,6 +63,7 @@ import type { RadiologyExam, ExamStatus } from "../types";
 import type { ExamDto, ReportDto, UserDto } from "../types/dto";
 import { worklistSmartApi } from "../services/api/worklistSmartApi";
 import { exportWorklistToCsv } from "../utils/exportWorklist";
+import { printHtml, printTableHtml } from "../utils/printDocument";
 import {
   displayExamStatus,
   normalizeExamStatus,
@@ -2580,6 +2581,54 @@ export default function WorklistPage() {
       open: true,
       examIds: Array.from(selectedIds),
     });
+  };
+
+  // [v3.0.6.19-2] 打印预览 = 唯一打印内容来源: 隐藏 iframe 只打印预览中的检查。
+  const handlePrintPreview = () => {
+    if (!printPreviewModalData?.open) return;
+    const items = printPreviewModalData.examIds
+      .map((id) => exams.find((exam) => exam.id === id))
+      .filter((exam): exam is RadiologyExam => Boolean(exam));
+    const missing = printPreviewModalData.examIds.length - items.length;
+    const headers = [
+      t("worklistActions.export.col.patientName"),
+      t("worklistPage.col.examItemName"),
+      t("worklistActions.export.col.examDate"),
+      t("worklistActions.export.col.examTime"),
+      t("worklistActions.export.col.modality"),
+      t("worklistActions.export.col.bodyPart"),
+      t("worklistActions.export.col.accessionNumber"),
+      t("worklistActions.export.col.device"),
+      t("worklistActions.export.col.room"),
+      t("worklistActions.export.col.status"),
+    ];
+    const rows = items.map((exam) => [
+      `${exam.patientName} · ${exam.gender} · ${exam.age}${t("patientTable.ageSuffix")} · ${exam.patientId}`,
+      exam.examItemName,
+      exam.examDate,
+      exam.examTime || exam.scheduledTime || "",
+      exam.modality,
+      exam.bodyPart,
+      exam.accessionNumber,
+      exam.deviceName || "--",
+      exam.roomName || exam.roomId || "--",
+      exam.status,
+    ]);
+    const body = [
+      `<div class="print-title">${t("worklistPage.printPreview.title")}</div>`,
+      `<div class="print-sub">${t("worklistPage.printPreview.count", { count: printPreviewModalData.examIds.length })}</div>`,
+      printTableHtml(headers, rows, {
+        emptyText: t("stage6bUi.worklist.examNotFound"),
+      }),
+      missing > 0
+        ? `<p class="print-empty">${t("stage6bUi.worklist.examNotFound")} × ${missing}</p>`
+        : "",
+    ].join("");
+    if (printHtml(t("worklistPage.printPreview.title"), body)) {
+      setPrintPreviewModalData(null);
+    } else {
+      message.error(t("worklistPage.printPreview.failed"));
+    }
   };
 
   const ViewModeButton = ({
@@ -6570,10 +6619,7 @@ export default function WorklistPage() {
               <ActionButton
                 action="print"
                 size="compact"
-                onClick={() => {
-                  window.print();
-                  setPrintPreviewModalData(null);
-                }}
+                onClick={handlePrintPreview}
               >
                 {t("worklistPage.printPreview.print")}
               </ActionButton>
@@ -6849,97 +6895,6 @@ export default function WorklistPage() {
             </div>
           </Card>
         </div>
-      )}
-
-      {printPreviewModalData?.open && (
-        <>
-          <style>{`
-            @media print {
-              body * { visibility: hidden; }
-              .worklist-print-area, .worklist-print-area * { visibility: visible; }
-              .worklist-print-area {
-                display: block !important;
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-                background: white;
-                color: black;
-              }
-            }
-          `}</style>
-          <div
-            className="worklist-print-area"
-            style={{ display: "none" }}
-            aria-hidden
-          >
-            <div
-              style={{
-                fontSize: 16,
-                fontWeight: 700,
-                marginBottom: "var(--space-2, 8px)",
-              }}
-            >
-              {t("worklistPage.printPreview.title")}
-            </div>
-            <div
-              style={{
-                fontSize: 12,
-                marginBottom: "var(--space-3, 12px)",
-              }}
-            >
-              {t("worklistPage.printPreview.count", {
-                count: printPreviewModalData.examIds.length,
-              })}
-            </div>
-            {printPreviewModalData.examIds.map((id, index) => {
-              const exam = exams.find((e) => e.id === id);
-              return (
-                <div
-                  key={id}
-                  style={{
-                    borderBottom: "1px solid black",
-                    padding: "8px 0",
-                    pageBreakInside: "avoid",
-                  }}
-                >
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>
-                    {index + 1}.{" "}
-                    {exam
-                      ? `${exam.patientName} · ${exam.examItemName}`
-                      : `${id} · ${t("stage6bUi.worklist.examNotFound")}`}
-                  </div>
-                  {exam && (
-                    <div style={{ fontSize: 12, lineHeight: 1.8 }}>
-                      <div>
-                        {t("worklistPage.col.patientName")}: {exam.patientName}{" "}
-                        · {exam.gender} · {exam.age}
-                        {t("patientTable.ageSuffix")} · {exam.patientId}
-                      </div>
-                      <div>
-                        {t("worklistPage.col.examItemName")}:{" "}
-                        {exam.examItemName} · {exam.modality} {exam.bodyPart} ·{" "}
-                        {exam.accessionNumber}
-                      </div>
-                      <div>
-                        {t("worklistPage.col.device")}:{" "}
-                        {exam.deviceName || exam.roomName || "--"}
-                      </div>
-                      <div>
-                        {t("stage6bUi.worklist.examTime")}: {exam.examDate}{" "}
-                        {exam.examTime || exam.scheduledTime || ""} ·{" "}
-                        {t("worklistPage.col.priority")}: {exam.priority}
-                      </div>
-                      <div>
-                        {t("worklistPage.col.status")}: {exam.status}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
       )}
     </PageTemplate>
   );

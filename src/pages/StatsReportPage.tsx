@@ -2,9 +2,11 @@
 // 功能：多维度统计表格（按设备/按医生/按日期），报表导出功能
 // [W3-B] 已接入 statsApi / biApi 真实统计 (loading/error + 演示数据回退)
 import { useState, useEffect, useCallback } from "react";
-import { Select } from "antd";
+import { Select, message } from "antd";
 import { ActionButton } from "../components/common/ActionButton";
 import { AppEmpty } from "../components/feedback";
+import { exportTableToCsv, exportTableToXlsx } from "../utils/exportTable";
+import { printHtml, printTableHtml } from "../utils/printDocument";
 import { statsApi, type WeeklyStatsDto } from "../services/api/statsApi";
 import {
   analyticsStatsApi,
@@ -1093,7 +1095,7 @@ export default function StatsReportPage() {
     if (exportFormat === "csv") {
       exportToCSV(data);
     } else if (exportFormat === "excel") {
-      exportToExcel(data);
+      void exportToExcel(data);
     } else {
       exportToPrint(data);
     }
@@ -1130,65 +1132,56 @@ export default function StatsReportPage() {
     }
   };
 
-  // CSV导出
-  const exportToCSV = (data: Record<string, unknown>[]) => {
+  const buildExportInput = (data: Record<string, unknown>[]) => {
     const headers = getHeaders();
-    const rows = data.map((item) => getRowValues(item));
-
-    let csvContent = headers.join(",") + "\n";
-    rows.forEach((row) => {
-      csvContent += row.join(",") + "\n";
-    });
-
-    const blob = new Blob(["\ufeff" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${activeTab}_report_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
+    return {
+      fileName: `${activeTab}_report_${new Date().toISOString().split("T")[0]}`,
+      sheetName: `${activeTab}_report`,
+      headers,
+      rows: data.map((item) => getRowValues(item)),
+      columnWidths: headers.map((header) =>
+        Math.min(40, Math.max(12, header.length * 2 + 8)),
+      ),
+    };
   };
 
-  // Excel导出（使用CSV模拟）
-  const exportToExcel = (data: Record<string, unknown>[]) => {
-    exportToCSV(data);
+  const getReportTypeLabel = () =>
+    activeTab === "device"
+      ? t("statsReport.tabDevice")
+      : activeTab === "doctor"
+        ? t("statsReport.tabDoctor")
+        : t("statsReport.tabDate");
+
+  // [v3.0.6.19-2] CSV 导出
+  const exportToCSV = (data: Record<string, unknown>[]) => {
+    const result = exportTableToCsv(buildExportInput(data));
+    if (!result.ok) message.warning(t("printExport.export.empty"));
+  };
+
+  // [v3.0.6.19-2] Excel 导出: exceljs 真实 .xlsx (工作表名/列宽/表头)
+  const exportToExcel = async (data: Record<string, unknown>[]) => {
+    const result = await exportTableToXlsx(buildExportInput(data));
+    if (result.ok) {
+      message.success(t("printExport.export.success", { count: result.rows }));
+    } else if (result.reason === "empty") {
+      message.warning(t("printExport.export.empty"));
+    } else {
+      message.error(t("printExport.export.failed"));
+    }
   };
 
   const exportToPrint = (data: Record<string, unknown>[]) => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-
-    const headers = getHeaders();
-    const rows = data.map((item) => getRowValues(item));
-
-    const tableHTML = `
-      <html>
-      <head>
-        <title>统计报表 - ${activeTab === "device" ? "设备" : activeTab === "doctor" ? "医生" : "日期"}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 20px; }
-          h1 { color: var(--color-primary-800); }
-          table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-          th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-          th { background-color: var(--color-primary-800); color: white; }
-          tr:nth-child(even) { background-color: #f9f9f9; }
-        </style>
-      </head>
-      <body>
-        <h1>放射科统计报表</h1>
-        <p>报表类型：${activeTab === "device" ? "按设备统计" : activeTab === "doctor" ? "按医生统计" : "按日期统计"}</p>
-        <p>导出时间：${new Date().toLocaleString()}</p>
-        <table>
-          <tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>
-          ${rows.map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}
-        </table>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(tableHTML);
-    printWindow.document.close();
-    printWindow.print();
+    const input = buildExportInput(data);
+    const body = [
+      `<div class="print-title">${t("printExport.stats.title")}</div>`,
+      `<div class="print-sub">${t("printExport.stats.reportType")}: ${getReportTypeLabel()} · ${t("printExport.stats.exportedAt")}: ${new Date().toLocaleString()}</div>`,
+      printTableHtml(input.headers, input.rows, {
+        emptyText: t("printExport.export.empty"),
+      }),
+    ].join("");
+    if (!printHtml(t("printExport.stats.title"), body)) {
+      message.error(t("printExport.printFailed"));
+    }
   };
 
   // 获取表头
@@ -2787,43 +2780,7 @@ export default function StatsReportPage() {
             <div style={{ display: "flex", gap: "8px" }}>
               <ActionButton
                 action="print"
-                onClick={() => {
-                  const printWindow = window.open("", "_blank");
-                  if (printWindow) {
-                    const headers = getHeaders();
-                    const data = getFilteredData();
-                    const rows = data.map((item) => getRowValues(item));
-
-                    const tableHTML = `
-                      <html>
-                      <head>
-                        <title>统计报表</title>
-                        <style>
-                          body { font-family: Arial, sans-serif; padding: 20px; }
-                          h1 { color: var(--color-primary-800); }
-                          table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                          th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 12px; }
-                          th { background-color: var(--color-primary-800); color: white; }
-                          tr:nth-child(even) { background-color: #f9f9f9; }
-                        </style>
-                      </head>
-                      <body>
-                        <h1>放射科统计报表</h1>
-                        <p>报表类型：${activeTab === "device" ? "按设备统计" : activeTab === "doctor" ? "按医生统计" : "按日期统计"}</p>
-                        <p>导出时间：${new Date().toLocaleString()}</p>
-                        <table>
-                          <tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>
-                          ${rows.map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}
-                        </table>
-                      </body>
-                      </html>
-                    `;
-
-                    printWindow.document.write(tableHTML);
-                    printWindow.document.close();
-                    printWindow.print();
-                  }
-                }}
+                onClick={() => exportToPrint(getFilteredData())}
               >
                 {t("statsReport.print")}
               </ActionButton>

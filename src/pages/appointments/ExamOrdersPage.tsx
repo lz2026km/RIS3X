@@ -52,6 +52,11 @@ import {
 import { patientApi } from "../../services/api/patientApi";
 import { deviceApi, type DeviceDto } from "../../services/api/deviceApi";
 import { t } from "../../i18n/appI18n";
+import {
+  printHtml,
+  printKeyValueHtml,
+  escapeHtml,
+} from "../../utils/printDocument";
 
 const MODALITY_OPTIONS = [
   "CT",
@@ -107,8 +112,8 @@ const priorityTag = (priority: string) => (
   </Tag>
 );
 
-function PrintSheet({ order }: { order: ExamOrderDto }) {
-  const rows: Array<[string, string]> = [
+function buildOrderPrintRows(order: ExamOrderDto): Array<[string, string]> {
+  return [
     [
       t("examOrder.colPatient"),
       `${order.patientName ?? order.patient?.name ?? ""} (${order.patientId})`,
@@ -143,6 +148,10 @@ function PrintSheet({ order }: { order: ExamOrderDto }) {
     [t("examOrder.colStatus"), t(`examOrder.status.${order.status}`)],
     [t("examOrder.createdAt"), fmtTime(order.createdAt)],
   ];
+}
+
+function PrintSheet({ order }: { order: ExamOrderDto }) {
+  const rows = buildOrderPrintRows(order);
   return (
     <div style={{ background: "white", color: "black" }}>
       <div
@@ -241,6 +250,19 @@ export default function ExamOrdersPage() {
   const [cancelling, setCancelling] = useState(false);
 
   const [printOrder, setPrintOrder] = useState<ExamOrderDto | null>(null);
+
+  const handlePrintOrder = useCallback(() => {
+    if (!printOrder) return;
+    const body = [
+      `<div class="print-title">${escapeHtml(t("examOrder.printHeading"))}</div>`,
+      `<div class="print-sub">#${escapeHtml(printOrder.id)} · ${escapeHtml(t("examOrder.printedAt"))}: ${escapeHtml(dayjs().format("YYYY-MM-DD HH:mm"))}</div>`,
+      printKeyValueHtml(buildOrderPrintRows(printOrder)),
+      `<div class="print-sign"><span>${escapeHtml(t("examOrder.printDoctorSign"))}: ______________</span><span>${escapeHtml(t("examOrder.printPatientSign"))}: ______________</span></div>`,
+    ].join("");
+    if (!printHtml(t("examOrder.printTitle"), body)) {
+      message.error(t("printExport.printFailed"));
+    }
+  }, [printOrder]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1142,7 +1164,7 @@ export default function ExamOrdersPage() {
             key="print"
             type="primary"
             icon={<Printer size={14} />}
-            onClick={() => window.print()}
+            onClick={handlePrintOrder}
           >
             {t("examOrder.doPrint")}
           </Button>,
@@ -1150,23 +1172,6 @@ export default function ExamOrdersPage() {
       >
         {printOrder && <PrintSheet order={printOrder} />}
       </Modal>
-
-      {printOrder && (
-        <>
-          <style>{`
-            @media screen { .exam-order-print-only { display: none; } }
-            @media print {
-              body * { visibility: hidden !important; }
-              .exam-order-print-only, .exam-order-print-only * { visibility: visible !important; }
-              .exam-order-print-only { display: block !important; position: absolute; left: 0; top: 0; width: 100%; padding: 12mm; background: white; }
-              @page { margin: 10mm; }
-            }
-          `}</style>
-          <div className="exam-order-print-only">
-            <PrintSheet order={printOrder} />
-          </div>
-        </>
-      )}
     </PageContainer>
   );
 }

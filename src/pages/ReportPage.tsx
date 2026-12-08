@@ -53,6 +53,11 @@ import ReportDiffModal, { type ReportDiffData } from "./report/ReportDiffModal";
 import ReportAuditTrailDrawer from "./report/ReportAuditTrailDrawer"; // [W2-C] 审计轨迹 Drawer
 import ReportCriticalModal from "./report/ReportCriticalModal"; // [W2-3] 危急值一键转入
 import { describeReportError } from "../components/report/v3/R3.REVIEW/reportErrorText";
+import {
+  buildReportPrintHtml,
+  type ReportPrintFields,
+} from "../components/report/print/reportPrintHtml";
+import { printHtml, printSections } from "../utils/printDocument";
 // [v3.0.6.11-103 Wave 2A] 报告统计报表 (overview/by-doctor/daily-trend)
 import ReportStatsModal from "./report/ReportStatsModal";
 import {
@@ -841,92 +846,50 @@ export default function ReportPage() {
     }
   };
 
+  const printReports = useCallback(
+    (list: RadiologyReport[]) => {
+      if (list.length === 0) {
+        showToast(t("reportPage.noExportable"), "error");
+        return;
+      }
+      const sections = list.map((report) => buildReportPrintHtml(report));
+      const first = list[0];
+      const ok =
+        sections.length === 1 && first
+          ? printHtml(
+              first.reportId || t("reportPage.printTitle"),
+              sections[0] ?? "",
+            )
+          : printSections(t("reportPage.printBatchTitle"), sections);
+      if (!ok) showToast(t("reportPage.printFailed"), "error");
+    },
+    [showToast],
+  );
+
   const handlePrint = () => {
-    window.print();
+    printReports(filteredReports);
   };
 
   // [阶段 4C] 行内打印: 打印该报告本身 (含患者/检查/所见/意见), 而不是打开详情
-  const printReport = useCallback(async (r: RadiologyReport) => {
-    let data: Record<string, unknown> = { ...r };
-    try {
-      const res = await reportApi.getById(r.id);
-      if (res.success && res.data) data = { ...r, ...res.data };
-    } catch {
-      /* 列表数据也可打印 */
-    }
-    const esc = (v: unknown) =>
-      String(v ?? "").replace(
-        /[<>&"']/g,
-        (ch) =>
-          ({
-            "<": "&lt;",
-            ">": "&gt;",
-            "&": "&amp;",
-            '"': "&quot;",
-            "'": "&#39;",
-          })[ch] ?? ch,
+  const printReport = useCallback(
+    async (r: RadiologyReport) => {
+      let data: ReportPrintFields = r;
+      try {
+        const res = await reportApi.getById(r.id);
+        if (res.success && res.data) {
+          data = { ...r, ...(res.data as Partial<ReportPrintFields>) };
+        }
+      } catch {
+        /* 列表数据也可打印 */
+      }
+      const ok = printHtml(
+        data.reportId ?? r.reportId,
+        buildReportPrintHtml(data),
       );
-    const row = (label: string, value: unknown) =>
-      `<div class="meta-item"><b>${esc(label)}</b><span>${esc(value) || "-"}</span></div>`;
-    const findings = data.findings ?? "";
-    const impression = data.impression ?? data.diagnosis ?? "";
-    const recommendations = data.recommendations ?? "";
-    const html = `<!doctype html><html><head><meta charset="utf-8" /><title>${esc(data.reportId ?? r.reportId)}</title>
-<style>
-  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: rgb(17, 24, 39); margin: 24px; font-size: 13px; line-height: 1.7; }
-  .org { font-size: 20px; text-align: center; margin: 0 0 4px; letter-spacing: 4px; font-weight: 700; }
-  .sub { text-align: center; color: rgb(100, 116, 139); font-size: 11px; margin-bottom: 14px; }
-  .title { font-size: 17px; font-weight: 700; text-align: center; margin: 8px 0 14px; }
-  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 16px; border: 1px solid rgb(203, 213, 225); border-radius: 4px; padding: 8px 12px; margin-bottom: 16px; font-size: 12px; }
-  .meta-item { display: flex; gap: 6px; }
-  .meta-item b { color: rgb(71, 85, 105); font-weight: 600; white-space: nowrap; }
-  .sec { font-size: 14px; margin: 14px 0 6px; border-left: 3px solid rgb(30, 58, 138); padding-left: 8px; font-weight: 700; }
-  .section { white-space: pre-wrap; }
-  .footer { margin-top: 28px; display: flex; justify-content: space-between; font-size: 12px; color: rgb(71, 85, 105); border-top: 1px solid rgb(203, 213, 225); padding-top: 8px; }
-  @page { margin: 14mm; }
-</style></head><body>
-<div class="org">${esc(t("reportPage.printHospital"))}</div>
-<div class="sub">${esc(t("reportPage.printSubtitle"))}</div>
-<div class="title">${esc(t("reportPage.printTitle"))}</div>
-<div class="meta">
-  ${row(t("reportPage.print.patient"), data.patientName)}
-  ${row(t("reportPage.print.reportId"), data.reportId ?? r.reportId)}
-  ${row(t("reportPage.print.exam"), `${data.modality ?? r.modality ?? ""} · ${data.bodyPart ?? r.bodyPart ?? ""}`)}
-  ${row(t("reportPage.print.examItem"), data.examItemName ?? r.examItemName)}
-  ${row(t("reportPage.print.reportDoctor"), data.reportDoctorName ?? r.reportDoctorName)}
-  ${row(t("reportPage.print.createdAt"), data.createdTime ?? r.createdTime)}
-</div>
-<div class="sec">${esc(t("reportPage.print.findings"))}</div>
-<div class="section">${esc(findings) || esc(t("reportPage.print.empty"))}</div>
-<div class="sec">${esc(t("reportPage.print.impression"))}</div>
-<div class="section">${esc(impression) || esc(t("reportPage.print.empty"))}</div>
-${recommendations ? `<div class="sec">${esc(t("reportPage.print.recommendations"))}</div><div class="section">${esc(recommendations)}</div>` : ""}
-<div class="footer"><span>${esc(t("reportPage.print.printedAt"))} ${esc(new Date().toLocaleString())}</span><span>${esc(t("reportPage.print.disclaimer"))}</span></div>
-</body></html>`;
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      iframe.remove();
-      showToast(t("reportPage.printFailed"), "error");
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-    window.setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      window.setTimeout(() => iframe.remove(), 1000);
-    }, 150);
-  }, []);
+      if (!ok) showToast(t("reportPage.printFailed"), "error");
+    },
+    [showToast],
+  );
 
   // [W2-C] 行删除: reportApi.remove (DELETE /reports/:id + reason → WITHDRAWN)
   const handleDeleteReport = async (r: RadiologyReport) => {
@@ -1799,7 +1762,7 @@ ${recommendations ? `<div class="sec">${esc(t("reportPage.print.recommendations"
         onClose={() => setPrintModal((p) => ({ ...p, show: false }))}
         onPrint={() => {
           setPrintModal((p) => ({ ...p, show: false }));
-          window.print();
+          handlePrint();
         }}
       />
       <BulkActionModal

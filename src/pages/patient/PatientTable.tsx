@@ -26,6 +26,7 @@ import { useNavigate } from "react-router-dom";
 // [v3.0.6.11-103 Wave 6] 表格统一: 自定义 table → DataTable (斑马纹/行高/列头/分页统一)
 import { DataTable } from "../../components/common/DataTable";
 import { exportRowsToCsv } from "../../utils/exportRowsToCsv";
+import { printHtml, escapeHtml } from "../../utils/printDocument";
 // [W14-UX] 右键上下文菜单项类型
 import type { ContextMenuItem } from "../../components/common/ContextMenu";
 import type { Patient } from "../../types";
@@ -119,54 +120,27 @@ export function PatientTable({
     });
   };
 
-  const escapeHtml = (value: unknown): string =>
-    String(value ?? "").replace(
-      /[&<>"']/g,
-      (ch) =>
-        (
-          ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;",
-          }) as Record<string, string>
-        )[ch] ?? ch,
-    );
-
   const printPatientLabels = (items: Patient[]) => {
-    const win = window.open("", "_blank", "width=480,height=360");
-    if (!win) {
+    const labels = items
+      .map(
+        (p) => `
+      <section class="print-label-card">
+        <div class="print-label-name">${escapeHtml(p.name)}</div>
+        <div class="print-label-line">${escapeHtml(p.id)} · ${escapeHtml(p.gender)} · ${escapeHtml(p.age)}${t("patientTable.ageSuffix")}</div>
+        <div class="print-label-line">${escapeHtml(p.patientType)} · ${escapeHtml(p.registrationDate)}</div>
+        ${p.idCard ? `<div class="print-label-line">${escapeHtml(p.idCard)}</div>` : ""}
+        ${p.phone ? `<div class="print-label-line">${escapeHtml(p.phone)}</div>` : ""}
+        <div class="print-barcode">${escapeHtml(t("printExport.patient.barcode"))}: *${escapeHtml(p.id)}*</div>
+      </section>`,
+      )
+      .join("");
+    if (!printHtml(t("stage6bUi.patient.labelTitle"), labels)) {
       onToast({
         show: true,
         type: "error",
         message: t("stage6bUi.patient.printBlocked"),
       });
-      return;
     }
-    const labels = items
-      .map(
-        (p) => `
-      <section class="label">
-        <div class="name">${escapeHtml(p.name)}</div>
-        <p>${escapeHtml(p.id)} · ${escapeHtml(p.gender)} · ${escapeHtml(p.age)}${t("patientTable.ageSuffix")}</p>
-        <p>${escapeHtml(p.patientType)} · ${escapeHtml(p.registrationDate)}</p>
-        ${p.idCard ? `<p>${escapeHtml(p.idCard)}</p>` : ""}
-        ${p.phone ? `<p>${escapeHtml(p.phone)}</p>` : ""}
-      </section>`,
-      )
-      .join("");
-    win.document
-      .write(`<!doctype html><html><head><meta charset="utf-8"><title>${t("stage6bUi.patient.labelTitle")}</title><style>
-      body{font-family:system-ui,sans-serif;margin:16px;color:black}
-      .label{border:1px solid black;border-radius:8px;padding:12px 16px;margin-bottom:12px;page-break-inside:avoid}
-      .name{font-size:18px;font-weight:700;margin-bottom:6px}
-      p{margin:2px 0;font-size:12px}
-      @media print{body{margin:0}}
-    </style></head><body>${labels}</body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
   };
 
   const handleBulkPrint = () => {

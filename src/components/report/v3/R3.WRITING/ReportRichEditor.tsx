@@ -30,6 +30,7 @@ import {
   Popover,
 } from "antd";
 import { sanitizeHtml } from "../../../../utils/sanitization";
+import { printHtml } from "../../../../utils/printDocument";
 import {
   Bold,
   Italic,
@@ -982,7 +983,14 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
               size="small"
               type="text"
               icon={<Printer className="w-4 h-4" />}
-              onClick={() => window.print()}
+              onClick={() => {
+                const body =
+                  editorRef.current?.innerHTML ?? sanitizeHtml(doc.html);
+                printHtml(
+                  t("w9b.reportRich.title"),
+                  `<div class="print-body">${sanitizeHtml(body)}</div>`,
+                );
+              }}
             />
           </Tooltip>
           <Tooltip title={t("w9b.reportRich.tipFullscreen")}>

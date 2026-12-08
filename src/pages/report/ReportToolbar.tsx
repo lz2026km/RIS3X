@@ -17,6 +17,8 @@ import { PRIMARY, GRAY, ACCENT, DANGER, SUCCESS, WHITE } from "./reportUtils";
 import { normalizeReportStatus } from "../../components/report/statusMeta";
 import { useNavigate } from "react-router-dom";
 import { t } from "../../i18n/appI18n";
+import { buildReportPrintHtml } from "../../components/report/print/reportPrintHtml";
+import { printHtml, printSections } from "../../utils/printDocument";
 
 export interface ReportToolbarProps {
   viewMode: "list" | "kanban";
@@ -59,6 +61,7 @@ export default function ReportToolbar({
   setExportModal,
   setBulkActionModal,
   onBulkExport,
+  showToast,
 }: ReportToolbarProps) {
   useNavigate();
 
@@ -302,38 +305,15 @@ export default function ReportToolbar({
             </span>
             <button
               onClick={() => {
-                // [v3.0.6.18-1] 原实现 forEach 里反复 setDetailReport + window.print(),
-                // 只会把同一页详情打印多次。改为一次性生成包含全部选中报告的打印窗口。
                 const toPrint = allReports.filter((r) => selectedIds.has(r.id));
                 if (toPrint.length === 0) return;
-                const esc = (v: unknown) =>
-                  String(v ?? "")
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;");
-                const sections = toPrint
-                  .map(
-                    (r) => `<section>
-  <div class="rt-title">${esc(r.examItemName)} · ${esc(r.patientName)} ${esc(r.gender)}/${esc(r.age)}</div>
-  <div class="meta">检查号 ${esc(r.accessionNumber)} · ${esc(r.examDate)} · ${esc(r.modality)} ${esc(r.bodyPart)}</div>
-  <div class="rt-sub">检查所见</div><p>${esc(r.examFindings)}</p>
-  <div class="rt-sub">诊断意见</div><p>${esc(r.impression || r.diagnosis)}</p>
-  ${r.recommendations ? `<div class="rt-sub">建议</div><p>${esc(r.recommendations)}</p>` : ""}
-  <div class="meta">报告医师 ${esc(r.reportDoctorName ?? "--")} · 审核医师 ${esc(r.auditorName ?? "--")} · ${esc(r.publishedTime ?? r.signedTime ?? "")}</div>
-</section>`,
-                  )
-                  .join("");
-                const w = window.open("", "_blank");
-                if (!w) return;
-                w.document
-                  .write(`<!doctype html><html><head><meta charset="utf-8"><title>报告批量打印</title>
-<style>body{font-family:"Microsoft YaHei",sans-serif;color:#111;margin:24px;font-size:13px}
-section{page-break-after:always;line-height:1.6}.rt-title{font-size:16px;font-weight:600;margin:0 0 4px}
-.rt-sub{font-size:13px;font-weight:600;margin:12px 0 4px}.meta{color:#555;font-size:12px}</style></head>
-<body>${sections}</body></html>`);
-                w.document.close();
-                w.focus();
-                setTimeout(() => w.print(), 300);
+                const sections = toPrint.map((r) => buildReportPrintHtml(r));
+                const first = toPrint[0];
+                const ok =
+                  sections.length === 1 && first
+                    ? printHtml(first.reportId, sections[0] ?? "")
+                    : printSections(t("reportPage.printBatchTitle"), sections);
+                if (!ok) showToast(t("reportPage.printFailed"), "error");
               }}
               style={{
                 padding: "5px 12px",
