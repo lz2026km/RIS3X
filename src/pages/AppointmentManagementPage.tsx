@@ -45,6 +45,11 @@ import type {
   RescheduleRecordDto,
 } from "../services/api/appointmentApi";
 import { formatDateObj } from "../utils/date";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../utils/printDocument";
 import { t } from "../i18n/appI18n";
 import { PageContainer } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
@@ -1082,7 +1087,32 @@ export default function AppointmentManagementPage() {
 
   const runRowAction = async (apt: Appointment, action: string) => {
     if (action === "print") {
-      window.print();
+      const rows: Array<readonly [string, unknown]> = [
+        [t("apptPage.apptNo"), apt.id],
+        [
+          t("exportPrint.status"),
+          STATUS_CONFIG[apt.status]?.label ?? apt.status,
+        ],
+        [t("exportPrint.priority"), t(`apptPage.priority.${apt.priority}`)],
+        [t("exportPrint.patientName"), apt.patientName],
+        [t("exportPrint.genderAge"), `${apt.gender} / ${apt.age}`],
+        [t("apptPage.labelExamItem"), apt.examItemName],
+        [t("apptPage.labelModality"), apt.modality],
+        [t("apptPage.labelBodyPart"), apt.bodyPart],
+        [t("apptPage.labelApptDate"), apt.examDate],
+        [t("apptPage.labelApptTime"), apt.examTime],
+        [t("apptPage.labelDevice"), apt.deviceName],
+        [t("apptPage.labelRoom"), apt.roomName],
+        [t("apptPage.labelReferringDoctor"), apt.referringDoctorName],
+        [t("apptPage.clinicalDiagnosis"), apt.clinicalDiagnosis],
+        [t("apptPage.notes"), apt.notes],
+      ];
+      const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("exportPrint.appointmentTitle"))}</div>
+${printKeyValueHtml(rows)}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(apt.patientName)} · ${escapeHtml(apt.id)}</span></div>`;
+      const ok = printHtml(t("exportPrint.appointmentTitle"), html);
+      if (!ok) message.error(t("printExport.printFailed"));
       return;
     }
     setRowBusyId(apt.id);

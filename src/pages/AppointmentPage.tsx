@@ -85,6 +85,11 @@ import AppointmentOpsPanels from "../components/appointments/AppointmentOpsPanel
 // [v3.0.6.11-103 Wave 10] 重复页合并: AppointmentManagementPage (冲突检测/统计/管理) 嵌入为 AppointmentPage "预约管理" 视图, 旧路由 /appointment-management redirect → /appointments
 import AppointmentManagementPage from "./AppointmentManagementPage";
 import { formatDateObj } from "../utils/date";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../utils/printDocument";
 import { ActionButton } from "../components/common/ActionButton";
 import { InlineEditCell } from "../components/common/InlineEditCell";
 import { DataTable } from "../components/common";
@@ -130,6 +135,26 @@ interface Appointment {
   cancelReason?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// [v3.0.6.19-3] 打印预约单所需字段 (本页与 AppointmentCalendar 的本地 Appointment 类型结构兼容)
+interface AppointmentPrintTarget {
+  id: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  examItemName: string;
+  modality: string;
+  bodyPart: string;
+  examDate: string;
+  examTime: string;
+  deviceName: string;
+  roomName: string;
+  referringDoctorName: string;
+  clinicalDiagnosis: string;
+  notes: string;
+  status: string;
+  priority: string;
 }
 
 // [v3.0.6.16-9] 预约状态机来源: backend/src/appointments/appointments.service.ts APPOINTMENT_TRANSITIONS
@@ -1801,8 +1826,32 @@ export default function AppointmentPage() {
     setReloadTick((n) => n + 1);
   };
 
-  const printAppointment = () => {
-    window.print();
+  const printAppointment = (apt?: AppointmentPrintTarget) => {
+    const target = apt ?? selectedAppointment;
+    if (!target) return;
+    const rows: Array<readonly [string, unknown]> = [
+      [t("apptPage.apptNo"), target.id],
+      [t("exportPrint.status"), getStatusConfig(target.status).label],
+      [t("exportPrint.priority"), t(`apptPage.priority.${target.priority}`)],
+      [t("exportPrint.patientName"), target.patientName],
+      [t("exportPrint.genderAge"), `${target.gender} / ${target.age}`],
+      [t("apptPage.labelExamItem"), target.examItemName],
+      [t("apptPage.labelModality"), target.modality],
+      [t("apptPage.labelBodyPart"), target.bodyPart],
+      [t("apptPage.labelApptDate"), target.examDate],
+      [t("apptPage.labelApptTime"), target.examTime],
+      [t("apptPage.labelDevice"), target.deviceName],
+      [t("apptPage.labelRoom"), target.roomName],
+      [t("apptPage.labelReferringDoctor"), target.referringDoctorName],
+      [t("apptPage.clinicalDiagnosis"), target.clinicalDiagnosis],
+      [t("apptPage.notes"), target.notes],
+    ];
+    const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("exportPrint.appointmentTitle"))}</div>
+${printKeyValueHtml(rows)}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(target.patientName)} · ${escapeHtml(target.id)}</span></div>`;
+    const ok = printHtml(t("exportPrint.appointmentTitle"), html);
+    if (!ok) message.error(t("printExport.printFailed"));
   };
 
   const handleAppointmentBatch = async (action: string, ids: string[]) => {
@@ -2625,7 +2674,7 @@ export default function AppointmentPage() {
                                       color: primaryBlue,
                                     }}
                                   >
-                                    {rule.deviceName.split("（")[0]}
+                                    {rule.deviceName?.split("（")[0]}
                                   </span>
                                   <AppText
                                     size="xs"
@@ -3518,7 +3567,7 @@ export default function AppointmentPage() {
                                     color: "var(--text-primary)",
                                   }}
                                 >
-                                  {device.name.split("（")[0]}
+                                  {(device.name ?? "").split("（")[0]}
                                 </span>
                                 <span style={{ fontSize: 12, color: textGray }}>
                                   {stats.total} /{" "}

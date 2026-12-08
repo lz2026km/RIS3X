@@ -3,12 +3,17 @@ import dayjs from "dayjs";
 import { Save, Printer, Mic, Square } from "lucide-react";
 import { PageHeader } from "../components/common/PageHeader";
 import { t } from "../i18n/appI18n";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../utils/printDocument";
 // [v3.0.6.16-0] 原生 select 改用设计系统 AppSelectField
 import { AppSelectField } from "../components/common/AppSelectField";
 // [G005 Wave2A P1] 真实保存: aiPlatformApi.createStructuredReport (POST /ai-platform/structured-reports, 后端 GenerateStructuredReportSchema)
 import { aiPlatformApi } from "../services/api/aiPlatformApi";
 import { uniqueId } from "../utils/uniqueId";
-import { Typography, DatePicker } from "antd";
+import { Typography, DatePicker, message } from "antd";
 
 const { Title } = Typography;
 
@@ -719,8 +724,51 @@ const AIStructuredReportPage: React.FC = () => {
   }, [generateJsonReport]);
 
   const handlePrint = useCallback(() => {
-    window.print();
-  }, []);
+    const metaRows: Array<readonly [string, unknown]> = [
+      [t("aiStructured.patientName"), formData.patientName],
+      [t("aiStructured.patientId"), formData.patientId],
+      [t("exportPrint.genderAge"), `${formData.gender} / ${formData.age}`],
+      [t("aiStructured.examDate"), formData.examDate],
+      [t("aiStructured.examMethod"), formData.finding.examMethod],
+      [t("aiStructured.examPart"), formData.finding.examPart],
+      [t("aiStructured.imageCount"), formData.finding.imageCount],
+      [
+        t("aiStructured.reconstructionSequence"),
+        formData.finding.reconstructionSequence,
+      ],
+    ];
+    const diagnosisHtml = formData.impression.diagnoses
+      .filter((d) => d.conclusion.trim() || d.basis.trim())
+      .map(
+        (d) =>
+          `<div class="print-sec-title">${escapeHtml(d.conclusion)}</div><div class="print-body">${escapeHtml(d.basis)}</div>`,
+      )
+      .join("");
+    const recommendationRows: Array<readonly [string, unknown]> = [
+      [
+        t("aiStructured.furtherExam"),
+        formData.recommendation.furtherExamSuggestion,
+      ],
+      [t("aiStructured.followup"), formData.recommendation.followupSuggestion],
+      [
+        t("aiStructured.treatment"),
+        formData.recommendation.treatmentSuggestion,
+      ],
+    ];
+    const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("exportPrint.aiStructuredTitle"))}</div>
+${printKeyValueHtml(metaRows)}
+<div class="print-sec">${escapeHtml(t("aiStructured.findingSection"))}</div>
+<div class="print-body">${escapeHtml(formData.finding.description)}</div>
+<div class="print-sec">${escapeHtml(t("aiStructured.impressionSection"))}</div>
+${diagnosisHtml}
+${formData.impression.differentialDiagnosis ? `<div class="print-sec">${escapeHtml(t("aiStructured.differentialDiagnosis"))}</div><div class="print-body">${escapeHtml(formData.impression.differentialDiagnosis)}</div>` : ""}
+<div class="print-sec">${escapeHtml(t("aiStructured.recommendationSection"))}</div>
+${printKeyValueHtml(recommendationRows)}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(formData.patientName)} · ${escapeHtml(formData.patientId)}</span></div>`;
+    const ok = printHtml(t("exportPrint.aiStructuredTitle"), html);
+    if (!ok) message.error(t("printExport.printFailed"));
+  }, [formData]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savingReport, setSavingReport] = useState<boolean>(false);

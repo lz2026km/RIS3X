@@ -43,6 +43,8 @@ import { deviceApi } from "../../services/api/deviceApi";
 import { AppSelectField } from "../../components/common/AppSelectField";
 import { useAuth } from "../../hooks/useAuth";
 import { t } from "../../i18n/appI18n";
+import { escapeHtml, printHtml } from "../../utils/printDocument";
+import { code128BToSvg, isCode128BEncodable } from "../../utils/barcode";
 import {
   Alert,
   Button,
@@ -952,48 +954,33 @@ export function ExamDetailView({
     }
   };
 
-  // [v3.0.6.11-98 Wave3B P1] 打印条码: 无 barcode 库 → canvas 绘制确定性条码图并下载 PNG
+  // [v3.0.6.19-3] 打印条码: 真实 Code128-B (可扫描) → printHtml 标签纸, 不再画装饰条纹
   const handlePrintBarcode = () => {
     if (!exam) return;
-    const text = exam.accessionNumber || exam.id;
-    const canvas = document.createElement("canvas");
-    canvas.width = 560;
-    canvas.height = 160;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    let seed = 0;
-    for (let i = 0; i < text.length; i++)
-      seed = (seed * 31 + text.charCodeAt(i)) >>> 0;
-    let x = 24;
-    let barIdx = 0;
-    while (x < 536) {
-      const w = 1 + (((seed >>> (barIdx * 3)) & 7) % 3);
-      ctx.fillStyle = barIdx % 2 === 0 ? "#111827" : "#ffffff";
-      ctx.fillRect(x, 18, w, 104);
-      x += w + 1;
-      barIdx++;
-      if (barIdx > 15) {
-        seed = (seed >>> 1) ^ 0x9e3779b9;
-      }
+    const candidate = exam.accessionNumber || exam.id;
+    const value = isCode128BEncodable(candidate)
+      ? candidate
+      : isCode128BEncodable(exam.id)
+        ? exam.id
+        : "";
+    const svg = value
+      ? code128BToSvg(value, { moduleWidth: 2, height: 64 })
+      : "";
+    if (!svg) {
+      message.error(t("exportPrint.barcodeUnsupported"));
+      return;
     }
-    ctx.fillStyle = "#111827";
-    ctx.font = "14px 'Microsoft YaHei', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(
-      `${exam.patientName}  ${exam.examItemName}  ${text}`,
-      canvas.width / 2,
-      138,
-    );
-    const url = canvas.toDataURL("image/png");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `条码_${text || exam.patientName}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    message.success(t("examDetail.barcodeGenerated"));
+    const label = `<div class="print-label-card">
+  <div class="print-label-name">${escapeHtml(exam.patientName)}</div>
+  <div class="print-label-line">${escapeHtml(t("examDetail.examItem"))}: ${escapeHtml(exam.examItemName)} · ${escapeHtml(exam.modality)} · ${escapeHtml(exam.bodyPart)}</div>
+  <div class="print-label-line">${escapeHtml(exam.examDate)} ${escapeHtml(exam.examTime ?? "")} · ${escapeHtml(exam.deviceName ?? "-")} ${escapeHtml(exam.roomName ?? "")}</div>
+  <div style="text-align:center;margin-top:8px">${svg}</div>
+</div>`;
+    const ok = printHtml(`${t("examDetail.printBarcode")} ${value}`, label, {
+      pageSize: "A5",
+      margin: "8mm",
+    });
+    if (!ok) message.error(t("printExport.printFailed"));
   };
 
   if (!exam) return null;

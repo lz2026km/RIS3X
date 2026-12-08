@@ -62,6 +62,7 @@ import { detectConflicts } from "@services/keywordConflictDetector";
 import { ActionButton } from "@components/common/ActionButton";
 import { computeDiff, type DiffChunk } from "@services/reportDiffEngine";
 import { sanitizeHtml } from "@utils/sanitization";
+import { escapeHtml, printHtml } from "@utils/printDocument";
 import { getCurrentUser } from "@utils/auth";
 import {
   resolveTemplateVariables,
@@ -1292,7 +1293,7 @@ function TemplateSmartPanel({
 `;
 
 // [v3.0.6.11-98 Wave2B (报告 P1)] 打印模板: 选定布局 → 生成打印 HTML (标准单栏/双栏对比/精简/带抬头)
-//   注入 #report-print-layout-container 后 window.print; 布局获取失败回退现有 window.print
+// [v3.0.6.19-3] 改为统一打印出口 printHtml (独立 iframe), 不再注入页面后整页打印
 function buildPrintLayoutHtml(opts: {
   layout: { id: string; name: string; description: string; columns: 1 | 2 };
   reportId: string;
@@ -1339,9 +1340,7 @@ function buildPrintLayoutHtml(opts: {
   ];
   return `<div class="lp-root">
 <style>
-  body * { visibility: hidden !important; }
-  #report-print-layout-container, #report-print-layout-container * { visibility: visible !important; }
-  #report-print-layout-container { position: absolute; left: 0; top: 0; width: 100%; padding: ${compact ? "16px" : "28px"}; background: #fff; color: #000; font-size: ${compact ? "12px" : "13px"}; line-height: 1.7; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  .lp-root { width: 100%; padding: ${compact ? "16px" : "28px"}; background: rgb(255, 255, 255); color: rgb(0, 0, 0); font-size: ${compact ? "12px" : "13px"}; line-height: 1.7; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
   @page { margin: 14mm; }
   .lp-letterhead { text-align: center; border-bottom: 3px double #1e3a8a; padding-bottom: 10px; margin-bottom: 12px; }
   .lp-org { font-size: 22px; font-weight: 700; color: #1e3a8a; letter-spacing: 6px; }
@@ -3262,59 +3261,20 @@ export default function ReportWritePage() {
     }
   }, [reportId, context.rejectReason, statusRaw]);
 
-  // [v3.0.6.11-98 Wave2B (报告 P1)] 打印模板接线: 先加载布局 → Modal 选择 → preparePrint → 注入 print 容器
-  //   布局加载失败时回退现有 window.print
-  const handlePrint = useCallback(async () => {
-    if (!reportId) return;
-    setPrintLoading(true);
-    try {
-      const { getPrintLayouts } =
-        await import("@services/writing/writingService");
-      const layouts = await getPrintLayouts();
-      if (!layouts || layouts.length === 0) {
-        window.print();
-        return;
-      }
-      const first = layouts[0];
-      if (!first) {
-        window.print();
-        return;
-      }
-      setPrintLayouts(layouts);
-      setPrintLayoutId(first.id);
-      setPrintOpen(true);
-    } catch {
-      window.print();
-    } finally {
-      setPrintLoading(false);
-    }
-  }, [reportId]);
-
-  // 按选定布局生成打印 HTML → 注入 #report-print-layout-container → window.print → 清理
-  const doPrintWithLayout = useCallback(
-    async (layoutId: string) => {
+  // [v3.0.6.11-98 Wave2B (报告 P1)] 打印模板接线: 先加载布局 → Modal 选择 → preparePrint → printHtml
+  const printReportWithLayout = useCallback(
+    (layout: {
+      id: string;
+      name: string;
+      description: string;
+      columns: 1 | 2;
+    }) => {
       if (!reportId) return;
-      setPrintOpen(false);
-      const layout =
-        printLayouts.find((l) => l.id === layoutId) ?? printLayouts[0];
-      if (!layout) {
-        window.print();
-        return;
-      }
-      try {
-        const { preparePrint } =
-          await import("@services/writing/writingService");
-        await preparePrint(reportId, layout.id);
-      } catch {
-        /* 打印 HTML 由前端生成, preparePrint 失败不阻断 */
-      }
       const bodyHtml =
         context.document.html && String(context.document.html).trim().length > 0
           ? context.document.html
-          : `<p>${String(context.document.plainText ?? "").replace(/</g, "&lt;")}</p>`;
-      const container = document.createElement("div");
-      container.id = "report-print-layout-container";
-      container.innerHTML = buildPrintLayoutHtml({
+          : `<p>${escapeHtml(String(context.document.plainText ?? ""))}</p>`;
+      const html = buildPrintLayoutHtml({
         layout,
         reportId: String(context.reportId ?? reportId),
         patientName: String(context.patientName ?? ""),
@@ -3331,15 +3291,13 @@ export default function ReportWritePage() {
         clinicalIndication: String(context.clinicalIndication ?? ""),
         bodyHtml,
       });
-      document.body.appendChild(container);
-      window.print();
-      setTimeout(() => {
-        container.remove();
-      }, 1000);
+      const ok = printHtml(t("w9a.reportWrite.printTitle"), html, {
+        margin: "14mm",
+      });
+      if (!ok) message.error(t("printExport.printFailed"));
     },
     [
       reportId,
-      printLayouts,
       context.reportId,
       context.patientName,
       context.gender,
@@ -3355,6 +3313,58 @@ export default function ReportWritePage() {
       context.document.html,
       context.document.plainText,
     ],
+  );
+
+  const handlePrint = useCallback(async () => {
+    if (!reportId) return;
+    setPrintLoading(true);
+    try {
+      const { getPrintLayouts } =
+        await import("@services/writing/writingService");
+      const layouts = await getPrintLayouts();
+      const first = layouts?.[0];
+      if (!first) {
+        printReportWithLayout({
+          id: "layout-default",
+          name: t("exportPrint.defaultPrintLayout"),
+          description: "",
+          columns: 1,
+        });
+        return;
+      }
+      setPrintLayouts(layouts);
+      setPrintLayoutId(first.id);
+      setPrintOpen(true);
+    } catch {
+      printReportWithLayout({
+        id: "layout-default",
+        name: t("exportPrint.defaultPrintLayout"),
+        description: "",
+        columns: 1,
+      });
+    } finally {
+      setPrintLoading(false);
+    }
+  }, [reportId, printReportWithLayout]);
+
+  // 按选定布局生成打印 HTML → 统一打印出口 (独立 iframe, 只打印报告内容)
+  const doPrintWithLayout = useCallback(
+    async (layoutId: string) => {
+      if (!reportId) return;
+      setPrintOpen(false);
+      const layout =
+        printLayouts.find((l) => l.id === layoutId) ?? printLayouts[0];
+      if (!layout) return;
+      try {
+        const { preparePrint } =
+          await import("@services/writing/writingService");
+        await preparePrint(reportId, layout.id);
+      } catch {
+        /* 打印 HTML 由前端生成, preparePrint 失败不阻断 */
+      }
+      printReportWithLayout(layout);
+    },
+    [reportId, printLayouts, printReportWithLayout],
   );
 
   const handleExport = useCallback(async () => {

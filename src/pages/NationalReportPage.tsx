@@ -1,4 +1,4 @@
-import { Card } from "antd";
+import { Card, message } from "antd";
 // G005 放射RIS系统 - 国家数据上报页面 v1.0.0
 // Phase 5b: FHIR报告 · 多监管机构 · 预提交校验 · 审计追踪 · 计划报告
 import { useState, useEffect } from "react";
@@ -53,6 +53,7 @@ import {
 } from "recharts";
 import { ChartContainer } from "../components/charts";
 import { autoInterval } from "../utils/chartUtils";
+import { exportTableToXlsx } from "../utils/exportTable";
 import { DataTable } from "../components/common/DataTable";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { StatusTag } from "../components/common/StatusTag";
@@ -1254,20 +1255,29 @@ const getModalityBadge = (modality: string) => {
 };
 
 // ============ 导出函数 ============
-const exportToCSV = (data: any[], filename: string, headers: string[]) => {
-  const csvContent = [
-    headers.join(","),
-    ...data.map((row) => Object.values(row).join(",")),
-  ].join("\n");
-
-  const blob = new Blob(["\ufeff" + csvContent], {
-    type: "text/csv;charset=utf-8;",
+// [v3.0.6.19-3] 真实 .xlsx 导出 (exceljs), 表头与行数据一一对应
+const exportReportRows = async (
+  rows: Array<ReadonlyArray<unknown>>,
+  fileName: string,
+  sheetName: string,
+  headers: string[],
+): Promise<void> => {
+  const result = await exportTableToXlsx({
+    fileName,
+    sheetName,
+    headers,
+    rows,
+    columnWidths: headers.map((header) =>
+      Math.min(42, Math.max(12, header.length * 2 + 8)),
+    ),
   });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  if (result.ok) {
+    message.success(t("printExport.export.success", { count: result.rows }));
+  } else if (result.reason === "empty") {
+    message.warning(t("printExport.export.empty"));
+  } else {
+    message.error(t("printExport.export.failed"));
+  }
 };
 
 // ============ Phase 5b 子组件 ============
@@ -3291,44 +3301,92 @@ export default function NationalReportPage() {
 
   const handleExport = (type: "exam" | "dose" | "quality") => {
     if (type === "exam") {
-      exportToCSV(examStats, "exam_statistics.csv", [
-        "ID",
-        t("nationalReport.thModality"),
-        t("nationalReport.thExamType"),
-        t("nationalReport.thExamCount"),
-        t("nationalReport.thPositive"),
-        t("nationalReport.thPositiveRate"),
-        t("nationalReport.thAvgTime"),
-        t("nationalReport.thQualifiedRate"),
-      ]);
+      void exportReportRows(
+        examStats.map((r) => [
+          r.id,
+          r.modality,
+          r.examType,
+          r.examCount,
+          r.positiveCount,
+          r.positiveRate,
+          r.avgReportTime,
+          r.qualifiedRate,
+        ]),
+        "exam_statistics",
+        t("exportPrint.sheetExamStatistics"),
+        [
+          "ID",
+          t("nationalReport.thModality"),
+          t("nationalReport.thExamType"),
+          t("nationalReport.thExamCount"),
+          t("nationalReport.thPositive"),
+          t("nationalReport.thPositiveRate"),
+          t("nationalReport.thAvgTime"),
+          t("nationalReport.thQualifiedRate"),
+        ],
+      );
     } else if (type === "dose") {
-      exportToCSV(doseData, "dose_report.csv", [
-        "ID",
-        t("nationalReport.thMonth"),
-        t("nationalReport.thModality"),
-        t("nationalReport.csvTotalExams"),
-        t("nationalReport.thTotalDlp"),
-        t("nationalReport.thAvgDlp"),
-        t("nationalReport.csvTotalCtdi"),
-        t("nationalReport.csvAvgCtdi"),
-        t("nationalReport.thAlertCount"),
-        t("nationalReport.thHighDose"),
-        t("nationalReport.thStatus"),
-      ]);
+      void exportReportRows(
+        doseData.map((r) => [
+          r.id,
+          r.reportMonth,
+          r.modality,
+          r.totalExams,
+          r.totalDLP,
+          r.avgDLP,
+          r.totalCTDI,
+          r.avgCTDI,
+          r.alertCount,
+          r.highDoseCount,
+          r.status,
+        ]),
+        "dose_report",
+        t("exportPrint.sheetDoseReport"),
+        [
+          "ID",
+          t("nationalReport.thMonth"),
+          t("nationalReport.thModality"),
+          t("nationalReport.csvTotalExams"),
+          t("nationalReport.thTotalDlp"),
+          t("nationalReport.thAvgDlp"),
+          t("nationalReport.csvTotalCtdi"),
+          t("nationalReport.csvAvgCtdi"),
+          t("nationalReport.thAlertCount"),
+          t("nationalReport.thHighDose"),
+          t("nationalReport.thStatus"),
+        ],
+      );
     } else {
-      exportToCSV(qualityReportData, "quality_report.csv", [
-        "ID",
-        t("nationalReport.thMonth"),
-        t("nationalReport.thTotalReports"),
-        t("nationalReport.thQualified"),
-        t("nationalReport.thExcellent"),
-        t("nationalReport.thQualifiedRate"),
-        t("nationalReport.thExcellentRate"),
-        t("nationalReport.thAvgScore"),
-        t("nationalReport.thIssues"),
-        t("nationalReport.improvement"),
-        t("nationalReport.thStatus"),
-      ]);
+      void exportReportRows(
+        qualityData.map((r) => [
+          r.id,
+          r.reportMonth,
+          r.totalReports,
+          r.qualifiedReports,
+          r.excellentReports,
+          r.qualifiedRate,
+          r.excellentRate,
+          r.avgScore,
+          (r.commonIssues ?? []).join("; "),
+          (r.improvementMeasures ?? []).join("; "),
+          r.status,
+        ]),
+        "quality_report",
+        t("exportPrint.sheetQualityReport"),
+        [
+          "ID",
+          t("nationalReport.thMonth"),
+          t("nationalReport.thTotalReports"),
+          t("nationalReport.thQualified"),
+          t("nationalReport.thExcellent"),
+          t("nationalReport.thQualifiedRate"),
+          t("nationalReport.thExcellentRate"),
+          t("nationalReport.thAvgScore"),
+          t("nationalReport.thIssues"),
+          t("nationalReport.improvement"),
+          t("nationalReport.thStatus"),
+        ],
+      );
     }
   };
 

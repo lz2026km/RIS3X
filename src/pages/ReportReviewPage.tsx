@@ -42,6 +42,11 @@ import { computeDiff, type DiffChunk } from "../services/reportDiffEngine";
 import { criticalAlertApi } from "../services/api/criticalAlertApi";
 import FollowupAutoBookPanel from "../components/report/v3/R3.WRITING/FollowupAutoBookPanel";
 import { t } from "../i18n/appI18n";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../utils/printDocument";
 import { ActionButton } from "../components/common/ActionButton";
 import { DataTable } from "../components/common/DataTable";
 // [W14-UX] 右键上下文菜单 + 批量操作栏
@@ -490,6 +495,38 @@ export default function ReportReviewPage() {
     ],
   );
 
+  const printReviewTask = useCallback((task: ReviewTask) => {
+    const rows: Array<readonly [string, unknown]> = [
+      [t("reportReviewPage.reportIdLabel"), task.reportId],
+      [t("exportPrint.patientName"), task.patientName],
+      [t("apptPage.labelModality"), task.modality],
+      [t("apptPage.labelBodyPart"), task.bodyPart],
+      [
+        t("exportPrint.reviewStage"),
+        STAGE_CONFIG[task.stage]?.label ?? task.stage,
+      ],
+      [
+        t("exportPrint.reviewStatus"),
+        STATUS_CONFIG[task.status]?.label ?? task.status,
+      ],
+      [t("reportReviewPage.infoReportDoctor"), task.reportDoctorName],
+      [t("reportReviewPage.infoSubmitTime"), task.submittedAt],
+      [t("reportReviewPage.infoDeadline"), task.deadline],
+      [t("reportReviewPage.infoQualityScore"), task.qualityScore ?? "-"],
+      [
+        t("exportPrint.criticalFinding"),
+        task.criticalFinding ? t("exportPrint.yes") : t("exportPrint.no"),
+      ],
+      [t("exportPrint.rejectedReason"), task.rejectedReason ?? "-"],
+    ];
+    const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("exportPrint.reviewTaskTitle"))}</div>
+${printKeyValueHtml(rows)}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(task.patientName)} · ${escapeHtml(task.reportId)}</span></div>`;
+    const ok = printHtml(t("exportPrint.reviewTaskTitle"), html);
+    if (!ok) message.error(t("printExport.printFailed"));
+  }, []);
+
   // [W14-UX] 右键行操作
   const buildTaskContextItems = useCallback(
     (task: ReviewTask): ContextMenuItem[] => [
@@ -530,7 +567,7 @@ export default function ReportReviewPage() {
       {
         key: "print",
         label: t("w14Ux.contextMenu.print"),
-        onSelect: () => window.print(),
+        onSelect: () => printReviewTask(task),
       },
       {
         key: "export",
@@ -552,7 +589,13 @@ export default function ReportReviewPage() {
         },
       },
     ],
-    [approveTaskById, currentUser.id, currentUser.name, setTasks],
+    [
+      approveTaskById,
+      currentUser.id,
+      currentUser.name,
+      setTasks,
+      printReviewTask,
+    ],
   );
 
   const taskColumns: ColumnsType<ReviewTask> = [

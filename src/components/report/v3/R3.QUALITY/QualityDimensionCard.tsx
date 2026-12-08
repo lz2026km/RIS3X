@@ -4,6 +4,7 @@
  * 20 点: 阈值配置(4) + 评分历史(4) + 报告生成(4) + 奖励联动(4) + 模板评分(4)
  */
 import { scoringService } from "../../../../services/quality/scoringService";
+import { exportTableToXlsx } from "../../../../utils/exportTable";
 import type {
   ScoringDimension,
   ScoringDimensionKey,
@@ -16,6 +17,7 @@ import type {
   ScoringThresholdConfig,
   ScoringGrade,
   ScoringEvaluationResult,
+  QualityScoreReport,
 } from "../../../../types/R3/R3.QUALITY.SCORING";
 import {
   Card,
@@ -1219,6 +1221,8 @@ const ReportTab: React.FC = () => {
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [reportUrl, setReportUrl] = useState<string>("");
+  const [generatedReport, setGeneratedReport] =
+    useState<QualityScoreReport | null>(null);
 
   const saveBlob = (blob: Blob, filename: string, note?: string) => {
     const url = URL.createObjectURL(blob);
@@ -1262,19 +1266,93 @@ const ReportTab: React.FC = () => {
 </html>`;
   };
 
+  const extensionForMime = (mime: string): string => {
+    const m = mime.toLowerCase();
+    if (m.includes("spreadsheetml") || m.includes("ms-excel")) return "xlsx";
+    if (m.includes("pdf")) return "pdf";
+    if (m.includes("wordprocessingml") || m.includes("msword")) return "doc";
+    if (m.includes("csv")) return "csv";
+    if (m.includes("json")) return "json";
+    if (m.includes("html")) return "html";
+    return format;
+  };
+
+  const downloadExcel = async (): Promise<boolean> => {
+    if (!generatedReport) return false;
+    const rows: Array<ReadonlyArray<unknown>> = generatedReport.items.map(
+      (item) => [
+        item.name,
+        item.category,
+        item.score,
+        item.weight,
+        item.weightedScore,
+        item.issues.map((i) => `${i.code}: ${i.description}`).join("; "),
+      ],
+    );
+    rows.push([
+      t("exportPrint.totalScore"),
+      "",
+      generatedReport.totalScore,
+      "",
+      "",
+      generatedReport.grade,
+    ]);
+    rows.push([t("exportPrint.grade"), "", generatedReport.grade, "", "", ""]);
+    rows.push([
+      t("exportPrint.publishable"),
+      "",
+      generatedReport.publishable ? t("exportPrint.yes") : t("exportPrint.no"),
+      "",
+      "",
+      "",
+    ]);
+    const result = await exportTableToXlsx({
+      fileName: `quality-score-${scoreId}`,
+      sheetName: t("exportPrint.sheetQualityScore"),
+      headers: [
+        t("exportPrint.dimension"),
+        t("exportPrint.categoryName"),
+        t("exportPrint.rawScore"),
+        t("exportPrint.weight"),
+        t("exportPrint.weightedScore"),
+        t("exportPrint.issueCode"),
+      ],
+      rows,
+    });
+    if (result.ok) {
+      message.success(t("printExport.export.success", { count: result.rows }));
+    } else if (result.reason === "empty") {
+      message.warning(t("printExport.export.empty"));
+    } else {
+      message.error(t("printExport.export.failed"));
+    }
+    return true;
+  };
+
   const download = async () => {
     if (!reportUrl) return;
     setDownloading(true);
     try {
+      if (format === "excel" && (await downloadExcel())) return;
       const resp = await fetch(reportUrl);
       if (!resp.ok) throw new Error("mock-url");
       const blob = await resp.blob();
-      saveBlob(blob, `quality-score-${scoreId}.${format}`);
-      message.success(
-        t("w9e.qualityDimensionCard.reportDownloaded", {
-          format: format.toUpperCase(),
-        }),
-      );
+      const extension = extensionForMime(blob.type);
+      saveBlob(blob, `quality-score-${scoreId}.${extension}`);
+      if (format === "excel" && extension !== "xlsx") {
+        message.warning(
+          t("exportPrint.formatMismatch", {
+            requested: "EXCEL",
+            actual: extension.toUpperCase(),
+          }),
+        );
+      } else {
+        message.success(
+          t("w9e.qualityDimensionCard.reportDownloaded", {
+            format: format.toUpperCase(),
+          }),
+        );
+      }
     } catch {
       saveBlob(
         new Blob([buildMockHtml()], { type: "text/html;charset=utf-8" }),
@@ -1296,6 +1374,7 @@ const ReportTab: React.FC = () => {
     setGenerating(true);
     try {
       const r = await scoringService.generateReport(scoreId, format, "D001");
+      setGeneratedReport(r);
       setReportUrl(r.downloadUrl ?? "");
       message.success(
         t("w9e.qualityDimensionCard.reportGenerated", {

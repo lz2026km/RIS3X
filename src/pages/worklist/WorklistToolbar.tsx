@@ -1027,7 +1027,7 @@ export function BatchToolbar({
         }}
       >
         <FileSpreadsheet size={14} />
-        {t("worklistToolbar.batchExportExcel")}
+        {t("exportPrint.batchExportCsv")}
       </button>
 
       <button

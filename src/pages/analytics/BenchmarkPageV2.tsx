@@ -23,6 +23,7 @@ import type { ColumnsType } from "antd/es/table";
 import { benchmarkApi } from "../../services/api";
 import { t } from "../../i18n/appI18n";
 import { seededInt, seededUnit } from "../../utils/seededRandom";
+import { exportTableToXlsx } from "../../utils/exportTable";
 import { DataTable, StatCard, StatCardGrid } from "../../components/common";
 import { PageContainer } from "../../components/common";
 
@@ -460,23 +461,31 @@ export default function BenchmarkPageV2() {
     [bestPerMetric, worstPerMetric, allMetricCodes, metricNames],
   );
 
-  const handleExport = () => {
-    const header = ["院区", ...allMetricCodes.map((c) => metricNames[c] ?? c)];
+  const handleExport = async () => {
+    const headers = [
+      t("exportPrint.siteName"),
+      ...allMetricCodes.map((c) => metricNames[c] ?? c),
+    ];
     const rows = crossSiteData.map((r) => [
       r.siteName,
       ...allMetricCodes.map((c) => r[c] ?? ""),
     ]);
-    const csv = [header, ...rows].map((row) => row.join(",")).join("\n");
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
+    const result = await exportTableToXlsx({
+      fileName: `benchmark-cross-site-${dateRange[0]}-${dateRange[1]}`,
+      sheetName: t("exportPrint.sheetBenchmark"),
+      headers,
+      rows,
+      columnWidths: headers.map((header, index) =>
+        index === 0 ? 16 : Math.max(12, header.length * 2 + 6),
+      ),
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `benchmark-cross-site-${dateRange[0]}-${dateRange[1]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    message.success("导出成功");
+    if (result.ok) {
+      message.success(t("printExport.export.success", { count: result.rows }));
+    } else if (result.reason === "empty") {
+      message.warning(t("printExport.export.empty"));
+    } else {
+      message.error(t("printExport.export.failed"));
+    }
   };
 
   // [v3.0.6.17-7B] 来源徽标: db → 实时统计, demo/缺失 → 演示数据

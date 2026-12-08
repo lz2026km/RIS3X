@@ -49,6 +49,11 @@ import { listItems } from "../services/api/client";
 import { filesApi, isSupportedFile, sha256Hex } from "../services/api/filesApi";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { t } from "../i18n/appI18n";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../utils/printDocument";
 import { StatusTag } from "../components/common/StatusTag";
 import { DataTable } from "../components/common";
 import { Typography, Tooltip } from "antd";
@@ -891,7 +896,34 @@ export default function ConsultationPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    if (!selected) return;
+    const rows: Array<readonly [string, unknown]> = [
+      [t("consultation.consultNo"), selected.id],
+      [
+        t("consultation.status"),
+        STATUS_CONFIG[selected.status]?.label ?? selected.status,
+      ],
+      [t("consultation.patientName"), selected.patientName],
+      [t("apptPage.labelModality"), selected.modality],
+      [t("apptPage.labelBodyPart"), selected.bodyPart],
+      [
+        t("consultation.consultType"),
+        selected.consultationType || selected.type,
+      ],
+      [t("consultation.requestingDept"), selected.requestingDepartment],
+      [t("consultation.consultedDept"), selected.consultedDepartment],
+      [t("exportPrint.consultedDoctor"), selected.consultedDoctorName],
+      [t("consultation.requestTime"), selected.requestTime],
+      [t("exportPrint.priority"), selected.priority],
+      [t("exportPrint.requestReason"), selected.requestReason],
+      [t("consultation.conclusionSection"), conclusionText],
+    ];
+    const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("consultation.printConsult"))}</div>
+${printKeyValueHtml(rows)}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(selected.patientName)} · ${escapeHtml(selected.id)}</span></div>`;
+    const ok = printHtml(t("consultation.printConsult"), html);
+    if (!ok) showToast(t("printExport.printFailed"), "error");
   };
 
   // [fix] 评分: 后端无评价/评分端点 → 分数仅本地更新, 提示语如实标注"本地演示"

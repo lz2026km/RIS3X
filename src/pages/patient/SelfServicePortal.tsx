@@ -42,6 +42,11 @@ import {
   type SelfVoucherDto,
 } from "../../services/api/w12PatientApi";
 import { t } from "../../i18n/appI18n";
+import {
+  escapeHtml,
+  printHtml,
+  printKeyValueHtml,
+} from "../../utils/printDocument";
 import { StatCard, StatCardGrid, DataTable } from "../../components/common";
 import { PageContainer } from "../../components/common";
 
@@ -696,6 +701,41 @@ export default function SelfServicePortal() {
     link.click();
     URL.revokeObjectURL(link.href);
     message.success(t("selfService.reports.downloaded"));
+  };
+
+  const printSelectedReport = (report: PortalReportDto) => {
+    const rows: Array<readonly [string, unknown]> = [
+      [
+        t("ssp.reports.reportState"),
+        REPORT_STATE_LABEL[report.state] ?? report.state,
+      ],
+      [t("ssp.reports.examDate"), fmtDateTime(report.examDate)],
+      [t("ssp.reports.signedAt"), fmtDateTime(report.signedAt)],
+      [t("apptPage.labelModality"), report.modality ?? "-"],
+      [
+        t("apptPage.labelBodyPart"),
+        report.bodyPart ?? t("ssp.reports.unspecified"),
+      ],
+    ];
+    const sections: Array<[string, string | undefined]> = [
+      [t("ssp.reports.findings"), report.findings],
+      [t("ssp.reports.diagnosis"), report.diagnosis],
+      [t("ssp.reports.impression"), report.impression],
+      [t("ssp.reports.conclusion"), report.conclusion],
+      [t("ssp.reports.recommendations"), report.recommendations],
+    ];
+    const html = `<div class="print-sub">${escapeHtml(t("app.hospital"))}</div>
+<div class="print-title">${escapeHtml(t("ssp.reports.detailTitle"))}</div>
+${printKeyValueHtml(rows)}
+${sections
+  .map(
+    ([label, value]) =>
+      `<div class="print-sec">${escapeHtml(label)}</div><div class="print-body">${escapeHtml(value || "-")}</div>`,
+  )
+  .join("")}
+<div class="print-footer"><span>${escapeHtml(t("exportPrint.printedAt"))}: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml(t("ssp.text.legalFull"))}</span></div>`;
+    const ok = printHtml(t("ssp.reports.print"), html);
+    if (!ok) message.error(t("printExport.printFailed"));
   };
 
   const downloadExamReport = async (examId: string) => {
@@ -2080,7 +2120,7 @@ export default function SelfServicePortal() {
                     alignItems: "center",
                     gap: "var(--space-1, 4px)",
                   }}
-                  onClick={() => window.print()}
+                  onClick={() => printSelectedReport(selectedReport)}
                 >
                   <Printer size={13} />
                   {t("ssp.reports.print")}
