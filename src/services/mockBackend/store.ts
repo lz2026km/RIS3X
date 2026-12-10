@@ -1,6 +1,8 @@
 // [v3.0.6.8-32] In-memory Store + IndexedDB 持久化
 // 支持 CRUD 操作, 写入自动持久到 IDB, 启动时从 IDB 恢复
 import Dexie, { type EntityTable } from "dexie";
+// [v3.0.6.21-2] 兜底 ID 改会话序, 不再用 Math.random
+import { sequentialId } from "../../utils/deterministicSeed";
 import {
   PATIENT_MASTER,
   DEVICE_MASTER,
@@ -823,7 +825,7 @@ export async function initStore(): Promise<void> {
     // [v3.0.6.8-33] 眼科专科数据加载 (从 src/data/eye*Mock.ts)
     MOCK_EYE_PATIENTS.forEach((p: any) =>
       getCollection("eye_patients").set(
-        p.id || p.patientId || `EP${Date.now()}-${Math.random()}`,
+        p.id || p.patientId || sequentialId("EP"),
         p,
       ),
     );
@@ -834,10 +836,7 @@ export async function initStore(): Promise<void> {
       getCollection("eye_series").set(s.seriesId || s.id, s),
     );
     MOCK_EYE_MEASUREMENTS.forEach((m: any) =>
-      getCollection("eye_measurements").set(
-        m.id || `MS${Date.now()}-${Math.random()}`,
-        m,
-      ),
+      getCollection("eye_measurements").set(m.id || sequentialId("MS"), m),
     );
     MOCK_ANNOTATIONS.forEach((a: any, i: number) =>
       getCollection("eye_annotations").set(a.id || `AN${i}`, a),
@@ -1148,7 +1147,7 @@ export function ensureInitialized(): void {
 function loadEyeMockDataSync(): void {
   (MOCK_EYE_PATIENTS as any[]).forEach((p: any) =>
     getCollection("eye_patients").set(
-      p.id || p.patientId || `EP${Math.random()}`,
+      p.id || p.patientId || sequentialId("EP"),
       p,
     ),
   );
@@ -1441,7 +1440,7 @@ export interface AuditEntry {
 
 export function logAudit(entry: Omit<AuditEntry, "id" | "timestamp">): void {
   const full: AuditEntry = {
-    id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: sequentialId("audit"),
     timestamp: new Date().toISOString(),
     ...entry,
   };
