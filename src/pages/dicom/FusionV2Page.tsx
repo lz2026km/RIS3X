@@ -31,6 +31,7 @@ import {
   type FusionRenderResult,
 } from "../../services/api/fusionApi";
 import { listItems } from "../../services/api/client";
+import { sequentialId } from "../../utils/deterministicSeed";
 
 type ViewPlane = "axial" | "coronal" | "sagittal";
 type FusionMode = "pet-ct" | "mr-dwi" | "mr-mr";
@@ -421,7 +422,7 @@ const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
     drawingRef.current = false;
     if (drawPointsRef.current.length > 0) {
       onRoiDraw({
-        id: `roi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: sequentialId("roi"),
         tool: roiTool,
         points: [...drawPointsRef.current],
         color: ROI_COLORS[roiAnnotations.length % ROI_COLORS.length]!,

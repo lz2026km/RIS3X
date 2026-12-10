@@ -4473,6 +4473,7 @@ ${printKeyValueHtml(rows)}
                     {t("apptPage.rescheduleTime")}
                   </AppText>
                   <Select
+                    aria-label={t("a11yB.appointment.rescheduleTime")}
                     style={{ width: "100%" }}
                     value={rescheduleTime}
                     onChange={(v) => setRescheduleTime(v)}
@@ -5384,6 +5385,7 @@ function AppointmentResourcePanel() {
                       >
                         <span style={RES_LABEL}>模态</span>
                         <Select
+                          aria-label={t("a11yB.appointment.modality")}
                           size="small"
                           style={{ width: 110 }}
                           value={waitForm.modality}
@@ -5402,6 +5404,7 @@ function AppointmentResourcePanel() {
                       >
                         <span style={RES_LABEL}>优先级</span>
                         <Select
+                          aria-label={t("a11yB.appointment.priority")}
                           size="small"
                           style={{ width: 110 }}
                           value={waitForm.priority}
@@ -5690,6 +5693,7 @@ function AppointmentResourcePanel() {
             >
               <span style={RES_LABEL}>模态 *</span>
               <Select
+                aria-label={t("a11yB.appointment.roomModality")}
                 size="small"
                 value={roomForm.modality}
                 onChange={(v) => setRoomForm({ ...roomForm, modality: v })}
@@ -5738,6 +5742,7 @@ function AppointmentResourcePanel() {
             >
               <span style={RES_LABEL}>状态</span>
               <Select
+                aria-label={t("a11yB.appointment.roomStatus")}
                 size="small"
                 value={roomForm.status}
                 onChange={(v) => setRoomForm({ ...roomForm, status: v })}
@@ -5826,6 +5831,7 @@ function AppointmentResourcePanel() {
           >
             <span style={RES_LABEL}>提醒渠道 *</span>
             <Select
+              aria-label={t("a11yB.appointment.reminderChannel")}
               size="small"
               value={remForm.channel}
               onChange={(v) =>
@@ -5847,6 +5853,7 @@ function AppointmentResourcePanel() {
           >
             <span style={RES_LABEL}>{t("stage4b.appt.template")}</span>
             <Select
+              aria-label={t("stage4b.appt.template")}
               size="small"
               allowClear
               value={remForm.template || undefined}
@@ -5951,6 +5958,7 @@ function AppointmentResourcePanel() {
           >
             <span style={RES_LABEL}>模态 *</span>
             <Select
+              aria-label={t("a11yB.appointment.modality")}
               size="small"
               value={greenForm.modality}
               onChange={(v) => setGreenForm({ ...greenForm, modality: v })}

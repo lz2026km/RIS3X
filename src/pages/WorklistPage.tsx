@@ -3168,13 +3168,13 @@ export default function WorklistPage() {
     },
   ]);
 
+  // [v3.0.6.21-2] 加载态改用下方带文本的 LoadingBanner, 避免 StateView 骨架的匿名 <h3> 触发 empty-heading
   return (
     <PageTemplate
       background="slate"
       maxWidth="full"
       fabPadding
       showHeader={false}
-      loading={loading}
       error={loadError}
       onRetry={() => void fetchOnce()}
       testId="worklist-page"

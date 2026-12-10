@@ -55,6 +55,7 @@ import {
 } from "../../components/common";
 import { t } from "../../i18n/appI18n";
 import { severityToAntd, toneToAntd } from "../../theme/statusTokens";
+import { sequentialId } from "../../utils/deterministicSeed";
 
 const STAT_COLOR_MAP: Record<string, string> = {
   "#cf1322": "error",
@@ -959,7 +960,7 @@ export const DicomDimsePage: React.FC = () => {
   const onSelectStoreFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const list: StoreUploadItem[] = Array.from(files).map((f) => ({
-      uid: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      uid: sequentialId("dicom-store"),
       file: f,
       name: f.name,
       size: f.size,

@@ -7,6 +7,7 @@ import type {
   MipDirection,
 } from "./DicomViewerTypes";
 import { applyGSOFToGray, type GsofMode } from "../../utils/gsdf";
+import { seededUnit } from "../../utils/deterministicSeed";
 
 // [UI-3] 统一使用 antd Tooltip, 移除本地手写气泡
 export { Tooltip } from "antd";
@@ -298,9 +299,13 @@ export function DicomCanvas({
           const ny = dy / 200;
           const lungL = Math.sqrt((dx + 80) ** 2 + (dy + 20) ** 2);
           const lungR = Math.sqrt((dx - 80) ** 2 + (dy + 20) ** 2);
-          if (lungL < 55 || lungR < 55) v = -800 + Math.random() * 100;
+          if (lungL < 55 || lungR < 55)
+            v = -800 + seededUnit(`dicom-ct-lung-${x}-${y}`) * 100;
           else {
-            v = 45 + Math.sin(nx * 3 + ny * 2) * 8 + Math.random() * 5;
+            v =
+              45 +
+              Math.sin(nx * 3 + ny * 2) * 8 +
+              seededUnit(`dicom-ct-tissue-${x}-${y}`) * 5;
             const heart = Math.sqrt((dx - 10) ** 2 + (dy + 30) ** 2);
             if (heart < 60) v = 50 + Math.sin(nx * 5 + ny * 4) * 6;
             if (dy > 60 && dy < 140) v = 50 + Math.sin(ny * 0.1) * 5;
@@ -308,7 +313,8 @@ export function DicomCanvas({
             const ribDist = Math.abs(
               Math.sqrt(dy ** 2 + ((dx % 40) - 20) ** 2) - 120,
             );
-            if (ribDist < 8 && dy < 60) v = 300 + Math.random() * 50;
+            if (ribDist < 8 && dy < 60)
+              v = 300 + seededUnit(`dicom-ct-rib-${x}-${y}`) * 50;
           }
         }
         data[y * w + x] = Math.max(0, Math.min(255, ((v + 1024) / 4096) * 255));
@@ -348,13 +354,14 @@ export function DicomCanvas({
         const dx = x - w / 2;
         const dy = y - h / 2;
         let v = 180;
-        if (dy < 50 && Math.abs(dx) > 40) v = 40 + Math.random() * 30;
+        if (dy < 50 && Math.abs(dx) > 40)
+          v = 40 + seededUnit(`dicom-dr-lung-${x}-${y}`) * 30;
         if (dx > -60 && dx < 20 && dy > -80 && dy < -20)
-          v = 200 + Math.random() * 40;
+          v = 200 + seededUnit(`dicom-dr-heart-${x}-${y}`) * 40;
         const dist = Math.sqrt(dx * dx + dy * dy);
         const ribAngle = Math.atan2(dy, dx);
         if (dist < 180 && Math.abs(Math.sin(ribAngle * 6)) < 0.15 && dy < 0)
-          v = 220 + Math.random() * 35;
+          v = 220 + seededUnit(`dicom-dr-rib-${x}-${y}`) * 35;
         data[y * w + x] = Math.max(0, Math.min(255, v));
       }
     }

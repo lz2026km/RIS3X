@@ -56,8 +56,7 @@ function injectUser(): void {
   );
 }
 
-// [v3.0.6.21-1] rules 仅用于登记既有遗留问题(与 PatientPage 的 button-name 同口径),
-// 不降低"其余规则 0 违规"的阈值; 每项禁用都在对应用例处注明原因与目标元素。
+// [v3.0.6.21-2] 所有页面统一按 axe 默认规则检查 0 违规, 无规则例外。
 async function expectPageNoViolations(
   modulePath: string,
   options?: Parameters<typeof axe>[1],
@@ -91,12 +90,7 @@ describe("当前页面 a11y 验证", () => {
         <Page />
       </TestWrapper>,
     );
-    const results = await axe(container as Element, {
-      rules: {
-        // v3.0.3.32: 已知遗留 - 患者行内 2 个图标按钮需 v3.0.4 组件化重构
-        "button-name": { enabled: false },
-      },
-    });
+    const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   }, 90000);
 
@@ -218,21 +212,11 @@ describe("业务页面 a11y 验证", () => {
   }, 90000);
 
   it("WorklistPage (/worklist) 无严重 a11y 违规", async () => {
-    // [v3.0.6.21-1] 已知遗留: 分组空标题 <h3> (minor, 1 处), 待列头组件化时补文本
-    await expectPageNoViolations("../pages/WorklistPage", {
-      rules: { "empty-heading": { enabled: false } },
-    });
+    await expectPageNoViolations("../pages/WorklistPage");
   }, 90000);
 
   it("DicomViewerPage (/dicom-viewer-classic) 无严重 a11y 违规", async () => {
-    // [v3.0.6.21-1] 已知遗留: 工具栏 14 个纯图标按钮+11 个无标签剂量输入
-    // (button-name/label), 属 DicomViewerTypes 组件层, 待补 aria-label / <label>
-    await expectPageNoViolations("../pages/DicomViewerPage", {
-      rules: {
-        "button-name": { enabled: false },
-        label: { enabled: false },
-      },
-    });
+    await expectPageNoViolations("../pages/DicomViewerPage");
   }, 90000);
 
   it("CriticalValuePage (/critical-value) 无严重 a11y 违规", async () => {
@@ -240,10 +224,8 @@ describe("业务页面 a11y 验证", () => {
   }, 90000);
 
   it("RegistrationWorkstationPage (/registration) 无严重 a11y 违规", async () => {
-    // [v3.0.6.21-1] 已知遗留: antd Select 的 combobox input (id=test-id) 未挂 label
     await expectPageNoViolations(
       "../pages/registration/RegistrationWorkstationPage",
-      { rules: { label: { enabled: false } } },
     );
   }, 90000);
 
@@ -252,16 +234,10 @@ describe("业务页面 a11y 验证", () => {
   }, 90000);
 
   it("AppointmentPage (/appointments) 无严重 a11y 违规", async () => {
-    // [v3.0.6.21-1] 已知遗留: antd Select 的 combobox input (id=test-id) 未挂 label
-    await expectPageNoViolations("../pages/AppointmentPage", {
-      rules: { label: { enabled: false } },
-    });
+    await expectPageNoViolations("../pages/AppointmentPage");
   }, 90000);
 
   it("QCPage (/qc) 无严重 a11y 违规", async () => {
-    // [v3.0.6.21-1] 已知遗留: Tab 内 h3 直接跟 h1 (moderate, 1 处)
-    await expectPageNoViolations("../pages/QCPage", {
-      rules: { "heading-order": { enabled: false } },
-    });
+    await expectPageNoViolations("../pages/QCPage");
   }, 90000);
 });

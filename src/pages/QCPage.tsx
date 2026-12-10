@@ -82,6 +82,7 @@ import {
   QUALITY_SCORE_PRE,
 } from "../data/_generators";
 import { seededUnit } from "../utils/seededRandom";
+import { pickBySeed } from "../utils/deterministicSeed";
 import { AppText } from "../components/common/AppText";
 import { VirtualTable } from "../components/common/VirtualTable";
 import { PageHeader } from "../components/common/PageHeader";
@@ -1479,17 +1480,19 @@ export default function QCPage() {
       { caseId: "RAD-RPT024", patientName: "蒋磊" },
       { caseId: "RAD-RPT025", patientName: "沈婷" },
     ];
-    const n = 2 + Math.floor(Math.random() * 3);
+    const n = 2 + Math.floor(seededUnit("qc-random-assign-count") * 3);
     const newItems = Array.from({ length: n }, (_, i) => {
-      const c = candidates[Math.floor(Math.random() * candidates.length)]!;
-      const reviewer = reviewers[Math.floor(Math.random() * reviewers.length)]!;
+      const c = pickBySeed(candidates, `qc-random-assign-case-${i}`)!;
+      const reviewer = pickBySeed(reviewers, `qc-random-assign-reviewer-${i}`)!;
       return {
         id: `PR${String(Date.now() % 100000).padStart(3, "0")}-${i}`,
         caseId: c.caseId,
         patientName: c.patientName,
         originalAuthor: t("qcPage.system"),
         reviewer,
-        blindedId: `B-${String(Math.floor(100 + Math.random() * 900))}`,
+        blindedId: `B-${String(
+          100 + Math.floor(seededUnit(`qc-random-assign-blind-${i}`) * 900),
+        )}`,
         status: t("qcPage.pendingScore"),
         accuracy: 0,
         completeness: 0,
@@ -2308,6 +2311,7 @@ export default function QCPage() {
     }
   };
 
+  // [v3.0.6.21-2] 评分矩阵标题由 h3 改为 h2, 修复 Tab 内 h1 → h3 的标题层级跳级
   return (
     <PageTemplate
       container={false}
@@ -2573,7 +2577,7 @@ export default function QCPage() {
               boxShadow: "var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.06))",
             }}
           >
-            <h3
+            <h2
               style={{
                 fontSize: 16,
                 fontWeight: 600,
@@ -2589,7 +2593,7 @@ export default function QCPage() {
               <AppText size="xs" color="secondary" style={{ fontWeight: 400 }}>
                 {t("qcPage.scorePerfLink")}
               </AppText>
-            </h3>
+            </h2>
             <div
               style={{
                 display: "grid",

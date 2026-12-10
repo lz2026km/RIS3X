@@ -992,6 +992,7 @@ export default function ViewportArea(props: Props) {
         <div style={s.topToolbarSection}>
           <span style={s.label}>{t("dcm.examLabel")}</span>
           <AppSelectField
+            aria-label={t("a11yB.dicom.selectExam")}
             style={s.select}
             value=""
             onChange={(v) => handleExamChange(String(v ?? ""))}
@@ -1007,6 +1008,7 @@ export default function ViewportArea(props: Props) {
             {activeSeriesIdx + 1}/{seriesList.length}
           </span>
           <input
+            aria-label={t("a11yB.dicom.seriesSlider")}
             type="range"
             min={0}
             max={seriesList.length - 1}
@@ -1021,7 +1023,7 @@ export default function ViewportArea(props: Props) {
             {imageIndex + 1} / {images.length}
           </span>
           <button
-            aria-label="上一页"
+            aria-label={t("a11yB.dicom.prevImage")}
             style={{
               ...s.toolBtn,
               color: PRIMARY,
@@ -1034,7 +1036,7 @@ export default function ViewportArea(props: Props) {
             <ChevronLeft size={14} />
           </button>
           <button
-            aria-label="下一页"
+            aria-label={t("a11yB.dicom.nextImage")}
             style={{
               ...s.toolBtn,
               color: PRIMARY,
@@ -1053,7 +1055,7 @@ export default function ViewportArea(props: Props) {
           <span style={s.label}>{t("dcm.layoutLabel")}</span>
           {(["1x1", "2x2", "1x2", "2x1"] as LayoutMode[]).map((l) => (
             <button
-              aria-label="切换网格"
+              aria-label={t("a11yB.dicom.layoutMode", { layout: l })}
               key={l}
               style={{
                 ...s.layoutBtn,
@@ -1106,7 +1108,7 @@ export default function ViewportArea(props: Props) {
           </button>
         </div>
         <button
-          aria-label="切换网格"
+          aria-label={t("a11yB.dicom.toggleGrid")}
           style={{
             ...s.layoutBtn,
             ...(showGrid ? s.layoutBtnActive : {}),
@@ -1135,6 +1137,7 @@ export default function ViewportArea(props: Props) {
             transition: "all 0.15s",
           }}
           onClick={() => setShowGsofPanel(!showGsofPanel)}
+          aria-label={t("w9d.viewport.gsofCalibration")}
           title={`${t("w9d.viewport.gsofCalibration")}${gsofEnabled ? ` (${t("w9d.viewport.enabled")})` : ""}`}
           data-testid="gsof-toggle"
           aria-pressed={gsofEnabled}
@@ -1144,7 +1147,15 @@ export default function ViewportArea(props: Props) {
             color={gsofEnabled || showGsofPanel ? "#fff" : "var(--text-muted)"}
           />
         </button>
-        <button style={s.fullscreenBtn} onClick={toggleFullscreen}>
+        <button
+          aria-label={
+            isFullscreen
+              ? t("a11yB.dicom.exitFullscreen")
+              : t("a11yB.dicom.fullscreen")
+          }
+          style={s.fullscreenBtn}
+          onClick={toggleFullscreen}
+        >
           {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
       </div>
@@ -1436,6 +1447,7 @@ export default function ViewportArea(props: Props) {
               >
                 <span style={{ color: "#60a5fa", fontSize: 12 }}>WW</span>
                 <input
+                  aria-label={t("dcm.wwLabel")}
                   type="range"
                   min={50}
                   max={4000}
@@ -1447,6 +1459,7 @@ export default function ViewportArea(props: Props) {
                   style={{ width: 80, accentColor: "#60a5fa" }}
                 />
                 <input
+                  aria-label={t("dcm.wwLabel")}
                   type="number"
                   value={Math.round(ww)}
                   onChange={(e) => {
@@ -1474,6 +1487,7 @@ export default function ViewportArea(props: Props) {
               >
                 <span style={{ color: "#f87171", fontSize: 12 }}>WL</span>
                 <input
+                  aria-label={t("dcm.wlLabel")}
                   type="range"
                   min={-1000}
                   max={1000}
@@ -1485,6 +1499,7 @@ export default function ViewportArea(props: Props) {
                   style={{ width: 80, accentColor: "#f87171" }}
                 />
                 <input
+                  aria-label={t("dcm.wlLabel")}
                   type="number"
                   value={Math.round(wl)}
                   onChange={(e) => {
@@ -2303,7 +2318,7 @@ export default function ViewportArea(props: Props) {
             {exam.modality} · {exam.bodyPart}
           </span>
           <button
-            aria-label="上一页"
+            aria-label={t("a11yB.dicom.prevImage")}
             style={{
               ...s.layoutBtn,
               background: PRIMARY,
@@ -2314,7 +2329,7 @@ export default function ViewportArea(props: Props) {
             <ChevronLeft size={14} color="#fff" />
           </button>
           <button
-            aria-label="下一页"
+            aria-label={t("a11yB.dicom.nextImage")}
             style={{
               ...s.layoutBtn,
               background: PRIMARY,

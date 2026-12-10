@@ -996,6 +996,7 @@ export default function SidebarPanel(props: Props) {
                     {t("w9d.sidebar.frameLabel")}
                   </span>
                   <input
+                    aria-label={t("w9d.sidebar.frameLabel")}
                     type="range"
                     min={0}
                     max={Math.max(0, images.length - 1)}
@@ -1022,6 +1023,7 @@ export default function SidebarPanel(props: Props) {
                 <div style={s.vrSliderRow}>
                   <span style={s.vrSliderLabel}>{t("dcm.rotateX")}</span>
                   <input
+                    aria-label={t("dcm.rotateX")}
                     type="range"
                     min={0}
                     max={360}
@@ -1034,6 +1036,7 @@ export default function SidebarPanel(props: Props) {
                 <div style={s.vrSliderRow}>
                   <span style={s.vrSliderLabel}>{t("dcm.rotateY")}</span>
                   <input
+                    aria-label={t("dcm.rotateY")}
                     type="range"
                     min={0}
                     max={360}
@@ -1046,6 +1049,7 @@ export default function SidebarPanel(props: Props) {
                 <div style={s.vrSliderRow}>
                   <span style={s.vrSliderLabel}>{t("dcm.rotateZ")}</span>
                   <input
+                    aria-label={t("dcm.rotateZ")}
                     type="range"
                     min={0}
                     max={360}
@@ -1058,6 +1062,7 @@ export default function SidebarPanel(props: Props) {
                 <div style={s.vrSliderRow}>
                   <span style={s.vrSliderLabel}>{t("dcm.opacity")}</span>
                   <input
+                    aria-label={t("dcm.opacity")}
                     type="range"
                     min={0}
                     max={100}

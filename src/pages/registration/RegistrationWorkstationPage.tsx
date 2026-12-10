@@ -850,6 +850,7 @@ const RegistrationWorkstationPage: React.FC = () => {
               wrap
             >
               <Select
+                aria-label={t("w6Reg.scan.type")}
                 placeholder={t("w6Reg.scan.type")}
                 value={scanType}
                 onChange={setScanType}
@@ -1300,6 +1301,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                           {t("w6Reg.consent.type")}
                         </Text>
                         <Select
+                          aria-label={t("a11yB.registration.consentType")}
                           style={{ width: "100%" }}
                           value={consentType}
                           onChange={setConsentType}
@@ -1656,6 +1658,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.pregnancy")}
                           </Text>
                           <Select
+                            aria-label={t("a11yB.registration.pregnancy")}
                             style={{ width: "100%" }}
                             value={profile?.pregnancyStatus}
                             onChange={(v) =>
@@ -1674,6 +1677,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.isolation")}
                           </Text>
                           <Select
+                            aria-label={t("a11yB.registration.isolation")}
                             style={{ width: "100%" }}
                             value={profile?.isolationFlag}
                             onChange={(v) =>
@@ -1855,6 +1859,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                     </StatCardGrid>
                     <Space style={{ marginTop: "var(--space-3, 12px)" }} wrap>
                       <Select
+                        aria-label={t("a11yB.registration.payMethod")}
                         value={payMethod}
                         onChange={setPayMethod}
                         style={{ width: 140 }}
