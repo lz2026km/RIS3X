@@ -19,6 +19,7 @@ import type {
   RuleConditionGroup,
 } from "../../types/workflow";
 import { AppSelectField } from "../common/AppSelectField";
+import { sequentialId } from "@utils/deterministicSeed";
 
 interface RoutingRuleBuilderProps {
   rules: RoutingRule[];
@@ -77,7 +78,7 @@ function emptyCondition(): RuleCondition {
 
 function newRule(): RoutingRule {
   return {
-    id: `r_${Math.random().toString(36).slice(2, 8)}`,
+    id: sequentialId("r"),
     name: "新规则",
     priority: 1,
     active: true,

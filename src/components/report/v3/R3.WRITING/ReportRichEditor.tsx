@@ -31,6 +31,7 @@ import {
 } from "antd";
 import { sanitizeHtml } from "../../../../utils/sanitization";
 import { printHtml } from "../../../../utils/printDocument";
+import { sequentialId } from "@utils/deterministicSeed";
 import {
   Bold,
   Italic,
@@ -188,7 +189,7 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
     const collab = useCollaborativeYjs({
       roomId: reportId,
       user: {
-        id: userId ?? `user-${Math.random().toString(36).slice(2, 8)}`,
+        id: userId ?? sequentialId("user"),
         name: userName,
         color: "var(--color-info-600)",
       },
@@ -251,7 +252,8 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
     const handleContentChange = useCallback(async () => {
       if (!editorRef.current) return;
       const html = editorRef.current.innerHTML;
-      const plainText = editorRef.current.innerText;
+      const plainText =
+        editorRef.current.innerText ?? editorRef.current.textContent ?? "";
       const words = plainText.replace(/\s/g, "").length;
       setWordCount({
         words,

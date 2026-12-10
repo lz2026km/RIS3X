@@ -51,6 +51,7 @@ import {
 import React, { useState, useCallback, useMemo } from "react";
 import { Inbox } from "lucide-react";
 import { t } from "../../../../i18n/appI18n";
+import { sequentialId } from "@utils/deterministicSeed";
 
 interface Props {
   reportId?: string;
@@ -211,12 +212,16 @@ export const FHIRDiagnosticReportComponent: React.FC<Props> = ({
         typeof window !== "undefined"
           ? `${window.location.origin}${window.location.pathname}`
           : "https://ris.hospital.com/oauth/callback";
+      const oauthState =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : sequentialId("state");
       const res = await smartAuthApi.authorize({
         client_id: "g005-ris-client",
         redirect_uri: redirectUri,
         scope:
           "patient/DiagnosticReport.read patient/Patient.read launch/patient offline_access",
-        state: Math.random().toString(36).slice(2),
+        state: oauthState,
         patient: patientId,
         user_id: reportId,
       });
