@@ -2663,7 +2663,7 @@ export const translations: Translations = {
     "demoFallback.dismiss": "我知道了",
     "demoFallback.detailLabel": "查看受影响的接口",
     "demoFallback.more": "… 另有 {count} 个接口",
-    "app.version": "v3.0.6.20-2 · 收尾: 导出格式/打印统一/条码/孤儿端点",
+    "app.version": "v3.0.6.21-1 · 性能/契约/数据确定性/质量/增强治理",
     "app.loading": "放射RIS系统加载中...",
     "app.hospital": "汉东省人民医院 · 放射科信息系统",
     "app.systemStatus": "系统正常",
@@ -32446,7 +32446,7 @@ export const translations: Translations = {
     "demoFallback.detailLabel": "Show affected endpoints",
     "demoFallback.more": "… and {count} more",
     "app.version":
-      "v3.0.6.20-2 · follow-up: export formats / unified print / barcode / orphan endpoints",
+      "v3.0.6.21-1 · perf / contracts / deterministic data / quality / enhancements",
     "app.loading": "Loading RIS...",
     "app.hospital": "Handong Provincial Hospital · Radiology",
     "app.systemStatus": "System Normal",
