@@ -1,7 +1,10 @@
 // [v3.0.6.8-27] 设备主数据池
 // 三甲医院放射科设备: CT 10 / MR 8 / DR 12 / US 8 / MG 3 / DSA 2 / PET-CT 2 = 45 台
+// [v3.0.6.21-2] 设备池为演示数据: 伪随机序列已由固定种子 LCG 派生, 移除无用的随机分支。
+import { seededUnit } from "@/utils/deterministicSeed";
 
-export type DeviceModality = "CT" | "MR" | "DR" | "US" | "MG" | "DSA" | "PET-CT";
+export type DeviceModality =
+  "CT" | "MR" | "DR" | "US" | "MG" | "DSA" | "PET-CT";
 export type DeviceBrand =
   | "Siemens"
   | "GE Healthcare"
@@ -18,7 +21,8 @@ export type DeviceBrand =
   | "Fujifilm"
   | "Carestream";
 
-export type DeviceStatus = "运行中" | "待机" | "维护中" | "故障" | "停用" | "校准中";
+export type DeviceStatus =
+  "运行中" | "待机" | "维护中" | "故障" | "停用" | "校准中";
 export type DeviceGrade = "A" | "B" | "C" | "D";
 
 export interface DeviceMaster {
@@ -63,7 +67,18 @@ export interface DeviceMaster {
   notes: string;
 }
 
-const DEVICE_MODELS_BY_MODALITY: Record<DeviceModality, { count: number; models: { brand: DeviceBrand; model: string; slices?: number; tesla?: number; }[] }> = {
+const DEVICE_MODELS_BY_MODALITY: Record<
+  DeviceModality,
+  {
+    count: number;
+    models: {
+      brand: DeviceBrand;
+      model: string;
+      slices?: number;
+      tesla?: number;
+    }[];
+  }
+> = {
   CT: {
     count: 10,
     models: [
@@ -147,23 +162,66 @@ const DEVICE_MODELS_BY_MODALITY: Record<DeviceModality, { count: number; models:
 };
 
 const ROOMS: Record<DeviceModality, string[]> = {
-  CT: ["CT1室", "CT2室", "CT3室", "CT4室", "CT5室", "CT6室", "CT7室", "CT8室", "CT9室", "CT10室"],
+  CT: [
+    "CT1室",
+    "CT2室",
+    "CT3室",
+    "CT4室",
+    "CT5室",
+    "CT6室",
+    "CT7室",
+    "CT8室",
+    "CT9室",
+    "CT10室",
+  ],
   MR: ["MR1室", "MR2室", "MR3室", "MR4室", "MR5室", "MR6室", "MR7室", "MR8室"],
-  DR: ["DR1室", "DR2室", "DR3室", "DR4室", "DR5室", "DR6室", "DR7室", "DR8室", "DR9室", "DR10室", "急诊DR室", "体检DR室"],
-  US: ["超声1诊室", "超声2诊室", "超声3诊室", "超声4诊室", "超声5诊室", "超声6诊室", "心脏超声室", "急诊超声室"],
+  DR: [
+    "DR1室",
+    "DR2室",
+    "DR3室",
+    "DR4室",
+    "DR5室",
+    "DR6室",
+    "DR7室",
+    "DR8室",
+    "DR9室",
+    "DR10室",
+    "急诊DR室",
+    "体检DR室",
+  ],
+  US: [
+    "超声1诊室",
+    "超声2诊室",
+    "超声3诊室",
+    "超声4诊室",
+    "超声5诊室",
+    "超声6诊室",
+    "心脏超声室",
+    "急诊超声室",
+  ],
   MG: ["钼靶1室", "钼靶2室", "钼靶3室"],
   DSA: ["DSA1室(介入)", "DSA2室(复合)"],
   "PET-CT": ["PET-CT1室", "PET-CT2室"],
 };
 
-const BUILDINGS = ["医技楼", "门诊楼", "急诊楼", "住院部", "体检中心", "肿瘤中心", "心脏中心", "神经中心"];
+const BUILDINGS = [
+  "医技楼",
+  "门诊楼",
+  "急诊楼",
+  "住院部",
+  "体检中心",
+  "肿瘤中心",
+  "心脏中心",
+  "神经中心",
+];
 const FLOORS = ["1F", "2F", "3F", "4F", "5F", "B1", "B2"];
 
+let _deviceRngFallback = 0;
 function rng(seed?: number): number {
   if (seed !== undefined) {
     return ((seed * 9301 + 49297) % 233280) / 233280;
   }
-  return Math.random();
+  return seededUnit(`deviceMasterMock:${++_deviceRngFallback}`);
 }
 
 let _deviceSeed = 12345;
@@ -172,32 +230,68 @@ function dseed(): number {
 }
 
 const VENDOR_CONTACTS = [
-  "400-810-0001 (Siemens)", "400-810-0002 (GE)", "400-810-0003 (Philips)",
-  "400-810-0004 (Canon)", "400-810-0005 (联影)", "400-810-0006 (迈瑞)",
-  "400-810-0007 (东软)", "400-810-0008 (开立)",
+  "400-810-0001 (Siemens)",
+  "400-810-0002 (GE)",
+  "400-810-0003 (Philips)",
+  "400-810-0004 (Canon)",
+  "400-810-0005 (联影)",
+  "400-810-0006 (迈瑞)",
+  "400-810-0007 (东软)",
+  "400-810-0008 (开立)",
 ];
 
-function makeDevice(modality: DeviceModality, idx: number, info: { brand: DeviceBrand; model: string; slices?: number; tesla?: number; }): DeviceMaster {
-  const code = `${modality}-${String(idx + 1).toString().padStart(3, "0")}`;
-  const id = `DEV-${modality}-${String(idx + 1).toString().padStart(3, "0")}`;
+function makeDevice(
+  modality: DeviceModality,
+  idx: number,
+  info: { brand: DeviceBrand; model: string; slices?: number; tesla?: number },
+): DeviceMaster {
+  const code = `${modality}-${String(idx + 1)
+    .toString()
+    .padStart(3, "0")}`;
+  const id = `DEV-${modality}-${String(idx + 1)
+    .toString()
+    .padStart(3, "0")}`;
   const purchaseYear = 2014 + Math.floor(dseed() * 12); // 2014-2025
   const purchaseMonth = Math.floor(dseed() * 12) + 1;
   const purchaseDay = Math.floor(dseed() * 28) + 1;
   const purchaseDate = `${purchaseYear}-${String(purchaseMonth).padStart(2, "0")}-${String(purchaseDay).padStart(2, "0")}`;
   // 价格 (按模态 + 新旧)
   let price = 0;
-  if (modality === "CT") price = 800 + Math.floor(dseed() * 1500); // 800-2300 万
-  else if (modality === "MR") price = 1200 + Math.floor(dseed() * 1800); // 1200-3000 万
-  else if (modality === "DSA") price = 600 + Math.floor(dseed() * 1000); // 600-1600 万
-  else if (modality === "DR") price = 80 + Math.floor(dseed() * 250); // 80-330 万
-  else if (modality === "US") price = 60 + Math.floor(dseed() * 180); // 60-240 万
-  else if (modality === "MG") price = 250 + Math.floor(dseed() * 350); // 250-600 万
-  else if (modality === "PET-CT") price = 1500 + Math.floor(dseed() * 2500); // 1500-4000 万
+  if (modality === "CT")
+    price = 800 + Math.floor(dseed() * 1500); // 800-2300 万
+  else if (modality === "MR")
+    price = 1200 + Math.floor(dseed() * 1800); // 1200-3000 万
+  else if (modality === "DSA")
+    price = 600 + Math.floor(dseed() * 1000); // 600-1600 万
+  else if (modality === "DR")
+    price = 80 + Math.floor(dseed() * 250); // 80-330 万
+  else if (modality === "US")
+    price = 60 + Math.floor(dseed() * 180); // 60-240 万
+  else if (modality === "MG")
+    price = 250 + Math.floor(dseed() * 350); // 250-600 万
+  else if (modality === "PET-CT")
+    price = 1500 + Math.floor(dseed() * 2500); // 1500-4000 万
   else price = 100;
 
   // 使用情况
   const ageYears = 2026 - purchaseYear;
-  const totalScans = ageYears * 12 * (modality === "CT" ? 800 : modality === "MR" ? 350 : modality === "DR" ? 1200 : modality === "US" ? 1500 : modality === "MG" ? 400 : modality === "PET-CT" ? 80 : 150) + Math.floor(dseed() * 200);
+  const totalScans =
+    ageYears *
+      12 *
+      (modality === "CT"
+        ? 800
+        : modality === "MR"
+          ? 350
+          : modality === "DR"
+            ? 1200
+            : modality === "US"
+              ? 1500
+              : modality === "MG"
+                ? 400
+                : modality === "PET-CT"
+                  ? 80
+                  : 150) +
+    Math.floor(dseed() * 200);
   const monthlyScans = Math.floor(totalScans / (ageYears * 12 + 1));
   // 状态
   const statusRoll = dseed();
@@ -216,7 +310,7 @@ function makeDevice(modality: DeviceModality, idx: number, info: { brand: Device
   else qcGrade = "D";
   // 维护
   const lastMaintMonth = Math.floor(dseed() * 6) + 1;
-  const nextMaintMonth = (lastMaintMonth + 3) % 12 + 1;
+  const nextMaintMonth = ((lastMaintMonth + 3) % 12) + 1;
   const lastMaintAt = `2026-${String(lastMaintMonth).padStart(2, "0")}-${String(Math.floor(dseed() * 28) + 1).padStart(2, "0")}`;
   const nextMaintAt = `2026-${String(nextMaintMonth).padStart(2, "0")}-${String(Math.floor(dseed() * 28) + 1).padStart(2, "0")}`;
   // 故障率
@@ -227,7 +321,20 @@ function makeDevice(modality: DeviceModality, idx: number, info: { brand: Device
   // 球管数
   const tubeCount = modality === "CT" ? 2 : modality === "MR" ? 0 : 1;
   // 扫描时长
-  const avgDur = modality === "CT" ? 5 + dseed() * 15 : modality === "MR" ? 20 + dseed() * 30 : modality === "DR" ? 3 + dseed() * 4 : modality === "US" ? 10 + dseed() * 15 : modality === "MG" ? 8 + dseed() * 10 : modality === "PET-CT" ? 25 + dseed() * 20 : 30;
+  const avgDur =
+    modality === "CT"
+      ? 5 + dseed() * 15
+      : modality === "MR"
+        ? 20 + dseed() * 30
+        : modality === "DR"
+          ? 3 + dseed() * 4
+          : modality === "US"
+            ? 10 + dseed() * 15
+            : modality === "MG"
+              ? 8 + dseed() * 10
+              : modality === "PET-CT"
+                ? 25 + dseed() * 20
+                : 30;
   // 位置
   const room = ROOMS[modality][idx] || `${modality}${idx + 1}室`;
   const building = BUILDINGS[Math.floor(dseed() * BUILDINGS.length)]!;
@@ -249,18 +356,24 @@ function makeDevice(modality: DeviceModality, idx: number, info: { brand: Device
     purchaseDate,
     purchasePrice: price,
     warrantyExpiry: `${purchaseYear + 5}-${String(purchaseMonth).padStart(2, "0")}-${String(purchaseDay).padStart(2, "0")}`,
-    vendorContact: VENDOR_CONTACTS[Math.floor(dseed() * VENDOR_CONTACTS.length)]!,
+    vendorContact:
+      VENDOR_CONTACTS[Math.floor(dseed() * VENDOR_CONTACTS.length)]!,
     tubeCount,
     sliceCount: info.slices || 0,
     fieldStrength: info.tesla || 0,
-    detectorType: modality === "DR" ? ["CsI 无线平板", "非晶硅平板", "CCD"][Math.floor(dseed() * 3)]! : "-",
+    detectorType:
+      modality === "DR"
+        ? ["CsI 无线平板", "非晶硅平板", "CCD"][Math.floor(dseed() * 3)]!
+        : "-",
     status,
     totalScans,
     monthlyScans,
     avgScanDurationMin: Math.round(avgDur * 10) / 10,
     lastMaintenanceAt: lastMaintAt,
     nextMaintenanceAt: nextMaintAt,
-    maintenanceCycle: ["季度", "半年", "年度", "按需"][Math.floor(dseed() * 4)]! as DeviceMaster["maintenanceCycle"],
+    maintenanceCycle: ["季度", "半年", "年度", "按需"][
+      Math.floor(dseed() * 4)
+    ]! as DeviceMaster["maintenanceCycle"],
     totalDowntime,
     monthlyDowntime,
     imageQualityGrade: qcGrade,
@@ -269,14 +382,27 @@ function makeDevice(modality: DeviceModality, idx: number, info: { brand: Device
     installedAt: purchaseDate,
     responsibleEngineer: `工程师-${Math.floor(dseed() * 12) + 1}`,
     responsibleDoctor,
-    notes: status === "故障" ? "待维修" : status === "维护中" ? "预防性维护中" : "正常运行",
+    notes:
+      status === "故障"
+        ? "待维修"
+        : status === "维护中"
+          ? "预防性维护中"
+          : "正常运行",
   };
 }
 
 export const DEVICE_MASTER: DeviceMaster[] = [];
 
 // 按模态生成
-const MODALITY_ORDER: DeviceModality[] = ["CT", "MR", "DR", "US", "MG", "DSA", "PET-CT"];
+const MODALITY_ORDER: DeviceModality[] = [
+  "CT",
+  "MR",
+  "DR",
+  "US",
+  "MG",
+  "DSA",
+  "PET-CT",
+];
 MODALITY_ORDER.forEach((mod) => {
   const info = DEVICE_MODELS_BY_MODALITY[mod];
   for (let i = 0; i < info.models.length; i++) {
@@ -285,7 +411,9 @@ MODALITY_ORDER.forEach((mod) => {
 });
 
 // 工具
-export const DEVICE_BY_ID: Record<string, DeviceMaster> = Object.fromEntries(DEVICE_MASTER.map((d) => [d.id, d]));
+export const DEVICE_BY_ID: Record<string, DeviceMaster> = Object.fromEntries(
+  DEVICE_MASTER.map((d) => [d.id, d]),
+);
 
 export const DEVICES_BY_MODALITY: Record<DeviceModality, DeviceMaster[]> = {
   CT: DEVICE_MASTER.filter((d) => d.modality === "CT"),
@@ -310,8 +438,12 @@ export const DEVICES_BY_STATUS: Record<DeviceStatus, DeviceMaster[]> = {
 // 统计
 export const DEVICE_STATS = {
   total: DEVICE_MASTER.length,
-  byModality: Object.fromEntries(MODALITY_ORDER.map((m) => [m, DEVICES_BY_MODALITY[m].length])),
-  byStatus: Object.fromEntries(Object.entries(DEVICES_BY_STATUS).map(([k, v]) => [k, v.length])),
+  byModality: Object.fromEntries(
+    MODALITY_ORDER.map((m) => [m, DEVICES_BY_MODALITY[m].length]),
+  ),
+  byStatus: Object.fromEntries(
+    Object.entries(DEVICES_BY_STATUS).map(([k, v]) => [k, v.length]),
+  ),
   byGrade: {
     A: DEVICE_MASTER.filter((d) => d.imageQualityGrade === "A").length,
     B: DEVICE_MASTER.filter((d) => d.imageQualityGrade === "B").length,
@@ -319,5 +451,10 @@ export const DEVICE_STATS = {
     D: DEVICE_MASTER.filter((d) => d.imageQualityGrade === "D").length,
   },
   totalValue: DEVICE_MASTER.reduce((s, d) => s + d.purchasePrice, 0),
-  avgUtilization: (DEVICE_MASTER.reduce((s, d) => s + (d.monthlyScans / (d.status === "运行中" ? 1 : 0.3)), 0) / DEVICE_MASTER.length).toFixed(0),
+  avgUtilization: (
+    DEVICE_MASTER.reduce(
+      (s, d) => s + d.monthlyScans / (d.status === "运行中" ? 1 : 0.3),
+      0,
+    ) / DEVICE_MASTER.length
+  ).toFixed(0),
 };

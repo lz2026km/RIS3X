@@ -1,16 +1,23 @@
 /** G005 眼科 PACS Mock 数据 v3.0.6.8-21 — 深化版 */
-import type { EyeStudy, EyeImageSeries, KeyImage, EyeMeasurement, OctThicknessMap, VisualFieldAnalysis } from '../types/eye';
-import { resolvePatientId } from './master/idAlias';
-import { hashSeed, mulberry32 } from '../utils/seededRandom';
+import type {
+  EyeStudy,
+  EyeImageSeries,
+  KeyImage,
+  EyeMeasurement,
+  OctThicknessMap,
+  VisualFieldAnalysis,
+} from "../types/eye";
+import { resolvePatientId } from "./master/idAlias";
+import { hashSeed, mulberry32 } from "../utils/seededRandom";
 
 const NOW = Date.now();
 
 // [G005 eye-expand] 确定性 DICOM UID 生成 (同一 key 始终得到同一 UID)
-const SITE_UID_ROOT = '1.2.840.113619.2.117';
+const SITE_UID_ROOT = "1.2.840.113619.2.117";
 function dicomUid(kind: string, key: string): string {
   const h1 = hashSeed(`${kind}:${key}`);
   const h2 = hashSeed(`${kind}:${key}:tail`);
-  return `${SITE_UID_ROOT}.${(h1 % 100000000)}.1.${(h2 % 100000000)}`;
+  return `${SITE_UID_ROOT}.${h1 % 100000000}.1.${h2 % 100000000}`;
 }
 
 /** 扩展检查列表: 40 个检查 (基线 36 条手写数据, 保留供扩展生成引用) */
@@ -3146,44 +3153,227 @@ export const MODALITY_LABELS: Record<string, string> = {
 
 // ============= [G005 eye-expand] 确定性扩展: 60 患者 / 150 Study / Series =============
 // 全部经 resolvePatientId 归一到患者主数据 P000001-P049700;
-// 随机数一律来自 utils/seededRandom 的 mulberry32 (无模块级 Math.random)。
+// 随机数一律来自 utils/seededRandom 的 mulberry32 (无模块级随机调用)。
 
 /** 补齐基线缺失的 24 名患者 (p-1013..p-1020, p-1045..p-1060), 使患者总数 = 60 */
 const EXTRA_EYE_PATIENTS = [
-  { id: "p-1013", name: "赵文博", gender: "男", age: 50, diagnosis: "视网膜分支静脉阻塞", doctor: "张明远" },
-  { id: "p-1014", name: "钱丽华", gender: "女", age: 63, diagnosis: "老年性白内障(膨胀期)", doctor: "陈丽" },
-  { id: "p-1015", name: "孙长海", gender: "男", age: 71, diagnosis: "急性闭角型青光眼", doctor: "张明远" },
-  { id: "p-1016", name: "李娜", gender: "女", age: 36, diagnosis: "中心性浆液性脉络膜视网膜病变", doctor: "王建国" },
-  { id: "p-1017", name: "王建军", gender: "男", age: 58, diagnosis: "糖尿病视网膜病变(中度NPDR)", doctor: "赵静" },
-  { id: "p-1018", name: "张秀英", gender: "女", age: 67, diagnosis: "视网膜色素变性", doctor: "李明远" },
-  { id: "p-1019", name: "陈志强", gender: "男", age: 44, diagnosis: "黄斑裂孔(Stage 2)", doctor: "王建国" },
-  { id: "p-1020", name: "刘晓燕", gender: "女", age: 29, diagnosis: "圆锥角膜(双眼)", doctor: "李梅" },
-  { id: "p-1045", name: "何丽", gender: "女", age: 55, diagnosis: "青光眼可疑随访", doctor: "张明远" },
-  { id: "p-1046", name: "郑国强", gender: "男", age: 62, diagnosis: "玻璃体积血(糖尿病性)", doctor: "赵静" },
-  { id: "p-1047", name: "马晓娟", gender: "女", age: 41, diagnosis: "视锥视杆细胞营养不良", doctor: "李明远" },
-  { id: "p-1048", name: "黄志明", gender: "男", age: 33, diagnosis: "近视性黄斑病变", doctor: "王建国" },
-  { id: "p-1049", name: "徐若琳", gender: "女", age: 26, diagnosis: "干眼综合征", doctor: "李梅" },
-  { id: "p-1050", name: "朱建平", gender: "男", age: 69, diagnosis: "特发性黄斑前膜", doctor: "王建国" },
-  { id: "p-1051", name: "高雪梅", gender: "女", age: 59, diagnosis: "缺血性视神经病变", doctor: "张明远" },
-  { id: "p-1052", name: "林俊杰", gender: "男", age: 38, diagnosis: "角膜异物(左眼)", doctor: "李梅" },
-  { id: "p-1053", name: "曹婷", gender: "女", age: 47, diagnosis: "甲状腺相关眼病", doctor: "李梅" },
-  { id: "p-1054", name: "谢文涛", gender: "男", age: 54, diagnosis: "视网膜裂孔(激光术后)", doctor: "张明远" },
-  { id: "p-1055", name: "邓佳", gender: "女", age: 31, diagnosis: "葡萄膜炎(复发)", doctor: "王建国" },
-  { id: "p-1056", name: "周晓峰", gender: "男", age: 65, diagnosis: "年龄相关性黄斑变性(干性)", doctor: "王建国" },
-  { id: "p-1057", name: "吴月华", gender: "女", age: 72, diagnosis: "硅油眼随访", doctor: "张明远" },
-  { id: "p-1058", name: "徐立", gender: "男", age: 49, diagnosis: "视神经萎缩", doctor: "李明远" },
-  { id: "p-1059", name: "韩雨桐", gender: "女", age: 8, diagnosis: "弱视(左眼)", doctor: "李梅" },
-  { id: "p-1060", name: "罗建华", gender: "男", age: 60, diagnosis: "新生血管性青光眼", doctor: "张明远" },
-].map((p) => ({ ...p, lastVisit: new Date(NOW - 86400000 * (hashSeed(p.id) % 30 + 1)).toISOString() }));
+  {
+    id: "p-1013",
+    name: "赵文博",
+    gender: "男",
+    age: 50,
+    diagnosis: "视网膜分支静脉阻塞",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1014",
+    name: "钱丽华",
+    gender: "女",
+    age: 63,
+    diagnosis: "老年性白内障(膨胀期)",
+    doctor: "陈丽",
+  },
+  {
+    id: "p-1015",
+    name: "孙长海",
+    gender: "男",
+    age: 71,
+    diagnosis: "急性闭角型青光眼",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1016",
+    name: "李娜",
+    gender: "女",
+    age: 36,
+    diagnosis: "中心性浆液性脉络膜视网膜病变",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1017",
+    name: "王建军",
+    gender: "男",
+    age: 58,
+    diagnosis: "糖尿病视网膜病变(中度NPDR)",
+    doctor: "赵静",
+  },
+  {
+    id: "p-1018",
+    name: "张秀英",
+    gender: "女",
+    age: 67,
+    diagnosis: "视网膜色素变性",
+    doctor: "李明远",
+  },
+  {
+    id: "p-1019",
+    name: "陈志强",
+    gender: "男",
+    age: 44,
+    diagnosis: "黄斑裂孔(Stage 2)",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1020",
+    name: "刘晓燕",
+    gender: "女",
+    age: 29,
+    diagnosis: "圆锥角膜(双眼)",
+    doctor: "李梅",
+  },
+  {
+    id: "p-1045",
+    name: "何丽",
+    gender: "女",
+    age: 55,
+    diagnosis: "青光眼可疑随访",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1046",
+    name: "郑国强",
+    gender: "男",
+    age: 62,
+    diagnosis: "玻璃体积血(糖尿病性)",
+    doctor: "赵静",
+  },
+  {
+    id: "p-1047",
+    name: "马晓娟",
+    gender: "女",
+    age: 41,
+    diagnosis: "视锥视杆细胞营养不良",
+    doctor: "李明远",
+  },
+  {
+    id: "p-1048",
+    name: "黄志明",
+    gender: "男",
+    age: 33,
+    diagnosis: "近视性黄斑病变",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1049",
+    name: "徐若琳",
+    gender: "女",
+    age: 26,
+    diagnosis: "干眼综合征",
+    doctor: "李梅",
+  },
+  {
+    id: "p-1050",
+    name: "朱建平",
+    gender: "男",
+    age: 69,
+    diagnosis: "特发性黄斑前膜",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1051",
+    name: "高雪梅",
+    gender: "女",
+    age: 59,
+    diagnosis: "缺血性视神经病变",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1052",
+    name: "林俊杰",
+    gender: "男",
+    age: 38,
+    diagnosis: "角膜异物(左眼)",
+    doctor: "李梅",
+  },
+  {
+    id: "p-1053",
+    name: "曹婷",
+    gender: "女",
+    age: 47,
+    diagnosis: "甲状腺相关眼病",
+    doctor: "李梅",
+  },
+  {
+    id: "p-1054",
+    name: "谢文涛",
+    gender: "男",
+    age: 54,
+    diagnosis: "视网膜裂孔(激光术后)",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1055",
+    name: "邓佳",
+    gender: "女",
+    age: 31,
+    diagnosis: "葡萄膜炎(复发)",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1056",
+    name: "周晓峰",
+    gender: "男",
+    age: 65,
+    diagnosis: "年龄相关性黄斑变性(干性)",
+    doctor: "王建国",
+  },
+  {
+    id: "p-1057",
+    name: "吴月华",
+    gender: "女",
+    age: 72,
+    diagnosis: "硅油眼随访",
+    doctor: "张明远",
+  },
+  {
+    id: "p-1058",
+    name: "徐立",
+    gender: "男",
+    age: 49,
+    diagnosis: "视神经萎缩",
+    doctor: "李明远",
+  },
+  {
+    id: "p-1059",
+    name: "韩雨桐",
+    gender: "女",
+    age: 8,
+    diagnosis: "弱视(左眼)",
+    doctor: "李梅",
+  },
+  {
+    id: "p-1060",
+    name: "罗建华",
+    gender: "男",
+    age: 60,
+    diagnosis: "新生血管性青光眼",
+    doctor: "张明远",
+  },
+].map((p) => ({
+  ...p,
+  lastVisit: new Date(
+    NOW - 86400000 * ((hashSeed(p.id) % 30) + 1),
+  ).toISOString(),
+}));
 
 /** 全量 60 名患者 — id/patientId 均已映射到主数据命名空间 */
-export const MOCK_EYE_PATIENTS = [...BASE_EYE_PATIENTS, ...EXTRA_EYE_PATIENTS].map((p) => {
+export const MOCK_EYE_PATIENTS = [
+  ...BASE_EYE_PATIENTS,
+  ...EXTRA_EYE_PATIENTS,
+].map((p) => {
   const masterId = resolvePatientId(p.id);
   return { ...p, legacyId: p.id, id: masterId, patientId: masterId };
 });
 
 // 扩展用模态轮换 (OCT / 眼底彩照 / OCTA / UBM / 角膜地形图 / 视野)
-const EXPAND_MODALITIES = ["oct", "fundus_photo", "oct_a", "ubm", "topography", "visual_field"] as const;
+const EXPAND_MODALITIES = [
+  "oct",
+  "fundus_photo",
+  "oct_a",
+  "ubm",
+  "topography",
+  "visual_field",
+] as const;
 const EXPAND_DEVICES: Record<string, string> = {
   oct: "Zeiss Cirrus HD-OCT 5000",
   fundus_photo: "Topcon TRC-NW400",
@@ -3206,7 +3396,8 @@ const EXPAND_FINDINGS: Record<string, string> = {
   oct_a: "黄斑区血流信号连续,FAZ 形态规则,未见明确无灌注区。",
   ubm: "前房深度可,房角开放,睫状体未见占位。",
   topography: "角膜地形图形态对称,散光规则,未见圆锥角膜样改变。",
-  visual_field: "平均缺损在正常范围,未见明确局限性缺损,GHT within normal limits。",
+  visual_field:
+    "平均缺损在正常范围,未见明确局限性缺损,GHT within normal limits。",
 };
 
 // 基线 Study 按患者计数 (legacy id 维度)
@@ -3228,14 +3419,86 @@ const BRIDGE_STUDY_SPECS: Array<{
   protocol: string;
   report: string;
 }> = [
-  { id: "es-010", legacyPatientId: "p-1010", patientName: "林峰", modality: "topography", eyeSide: "OS", device: "Tomey Tangent Screen TS-2000", protocol: "角膜地形图 24 ring", report: "左眼角膜地形图不对称领结图形,下方陡峭,建议随访。" },
-  { id: "es-012", legacyPatientId: "p-1012", patientName: "许芳", modality: "fundus_photo", eyeSide: "OU", device: "Optos 200Tx", protocol: "Wide Field", report: "双眼广角眼底像,周边部未见明显异常。" },
-  { id: "es-015", legacyPatientId: "p-1015", patientName: "孙长海", modality: "oct", eyeSide: "OD", device: "Zeiss Cirrus HD-OCT 5000", protocol: "Optic Disc Cube 200x200", report: "右眼视盘周围 RNFL 部分象限变薄,建议结合视野随访。" },
-  { id: "es-018", legacyPatientId: "p-1018", patientName: "张秀英", modality: "ffa", eyeSide: "OU", device: "Heidelberg Spectralis", protocol: "ICG Angiography", report: "双眼 ICG 造影脉络膜血管通透性轻度增加。" },
-  { id: "es-020", legacyPatientId: "p-1020", patientName: "刘晓燕", modality: "oct_a", eyeSide: "OU", device: "Heidelberg Spectralis", protocol: "Angio 3x3mm", report: "双眼黄斑区 OCT-A 血流密度大致正常。" },
-  { id: "es-022", legacyPatientId: "p-1022", patientName: "罗秀英", modality: "fundus_photo", eyeSide: "OD", device: "Topcon TRC-NW400", protocol: "标准眼底彩照 45°", report: "右眼玻璃体混浊,眼底隐约可见,建议 B 超进一步评估。" },
-  { id: "es-023", legacyPatientId: "p-1023", patientName: "马建国", modality: "slit_lamp", eyeSide: "OD", device: "Topcon SL-D701", protocol: "Slit Lamp Photo", report: "右眼前节照相,角膜透明,前房深度可。" },
-  { id: "es-025", legacyPatientId: "p-1025", patientName: "韩志明", modality: "fundus_photo", eyeSide: "OD", device: "Topcon TRC-NW400", protocol: "标准眼底彩照 45°", report: "右眼后极部见散在微动脉瘤及点片状出血,增殖期改变待排。" },
+  {
+    id: "es-010",
+    legacyPatientId: "p-1010",
+    patientName: "林峰",
+    modality: "topography",
+    eyeSide: "OS",
+    device: "Tomey Tangent Screen TS-2000",
+    protocol: "角膜地形图 24 ring",
+    report: "左眼角膜地形图不对称领结图形,下方陡峭,建议随访。",
+  },
+  {
+    id: "es-012",
+    legacyPatientId: "p-1012",
+    patientName: "许芳",
+    modality: "fundus_photo",
+    eyeSide: "OU",
+    device: "Optos 200Tx",
+    protocol: "Wide Field",
+    report: "双眼广角眼底像,周边部未见明显异常。",
+  },
+  {
+    id: "es-015",
+    legacyPatientId: "p-1015",
+    patientName: "孙长海",
+    modality: "oct",
+    eyeSide: "OD",
+    device: "Zeiss Cirrus HD-OCT 5000",
+    protocol: "Optic Disc Cube 200x200",
+    report: "右眼视盘周围 RNFL 部分象限变薄,建议结合视野随访。",
+  },
+  {
+    id: "es-018",
+    legacyPatientId: "p-1018",
+    patientName: "张秀英",
+    modality: "ffa",
+    eyeSide: "OU",
+    device: "Heidelberg Spectralis",
+    protocol: "ICG Angiography",
+    report: "双眼 ICG 造影脉络膜血管通透性轻度增加。",
+  },
+  {
+    id: "es-020",
+    legacyPatientId: "p-1020",
+    patientName: "刘晓燕",
+    modality: "oct_a",
+    eyeSide: "OU",
+    device: "Heidelberg Spectralis",
+    protocol: "Angio 3x3mm",
+    report: "双眼黄斑区 OCT-A 血流密度大致正常。",
+  },
+  {
+    id: "es-022",
+    legacyPatientId: "p-1022",
+    patientName: "罗秀英",
+    modality: "fundus_photo",
+    eyeSide: "OD",
+    device: "Topcon TRC-NW400",
+    protocol: "标准眼底彩照 45°",
+    report: "右眼玻璃体混浊,眼底隐约可见,建议 B 超进一步评估。",
+  },
+  {
+    id: "es-023",
+    legacyPatientId: "p-1023",
+    patientName: "马建国",
+    modality: "slit_lamp",
+    eyeSide: "OD",
+    device: "Topcon SL-D701",
+    protocol: "Slit Lamp Photo",
+    report: "右眼前节照相,角膜透明,前房深度可。",
+  },
+  {
+    id: "es-025",
+    legacyPatientId: "p-1025",
+    patientName: "韩志明",
+    modality: "fundus_photo",
+    eyeSide: "OD",
+    device: "Topcon TRC-NW400",
+    protocol: "标准眼底彩照 45°",
+    report: "右眼后极部见散在微动脉瘤及点片状出血,增殖期改变待排。",
+  },
 ];
 
 const BRIDGE_STUDIES: EyeStudy[] = BRIDGE_STUDY_SPECS.map((spec) => {
@@ -3283,7 +3546,10 @@ for (const s of BASE_EYE_STUDIES) {
   SEED_STUDY_COUNT.set(pid, (SEED_STUDY_COUNT.get(pid) ?? 0) + 1);
 }
 for (const spec of BRIDGE_STUDY_SPECS) {
-  SEED_STUDY_COUNT.set(spec.legacyPatientId, (SEED_STUDY_COUNT.get(spec.legacyPatientId) ?? 0) + 1);
+  SEED_STUDY_COUNT.set(
+    spec.legacyPatientId,
+    (SEED_STUDY_COUNT.get(spec.legacyPatientId) ?? 0) + 1,
+  );
 }
 
 // 每患者 Study 目标数: 基线+桥接值钳到 [2,5], 再 round-robin 补足到恰好 150
@@ -3359,7 +3625,11 @@ const GENERATED_SERIES: (EyeImageSeries & { seriesUID: string })[] = [];
         },
         report: EXPAND_FINDINGS[modality] ?? "检查所见未见明显异常。",
         criticalFlag,
-        status: criticalFlag ? "verified" : rnd() > 0.3 ? "verified" : "completed",
+        status: criticalFlag
+          ? "verified"
+          : rnd() > 0.3
+            ? "verified"
+            : "completed",
       } as EyeStudy);
       GENERATED_SERIES.push({
         id: `ser-${sid}`,
@@ -3373,7 +3643,12 @@ const GENERATED_SERIES: (EyeImageSeries & { seriesUID: string })[] = [];
         instances: [],
         acquisitionDateTime: studyDate,
         protocolName: EXPAND_PROTOCOLS[modality] ?? modality,
-        manufacturer: modality === "fundus_photo" ? "Topcon" : modality === "ubm" ? "Quantel Medical" : "Zeiss",
+        manufacturer:
+          modality === "fundus_photo"
+            ? "Topcon"
+            : modality === "ubm"
+              ? "Quantel Medical"
+              : "Zeiss",
         deviceModel: EXPAND_DEVICES[modality] ?? "unknown",
         softwareVersion: "V3.0",
         seriesDateTime: studyDate,
@@ -3393,11 +3668,18 @@ const MAPPED_BASE_STUDIES: EyeStudy[] = BASE_EYE_STUDIES.map((s) => ({
   ...s,
   patientId: resolvePatientId(String(s.patientId)),
   studyUID: dicomUid("study", String(s.id)),
-  seriesUIDs: [dicomUid("series", `${String(s.id)}:1`), dicomUid("series", `${String(s.id)}:2`)],
+  seriesUIDs: [
+    dicomUid("series", `${String(s.id)}:1`),
+    dicomUid("series", `${String(s.id)}:2`),
+  ],
 }));
 
 /** 全量 150 条 Study (36 基线 + 8 桥接 + 106 生成), 每患者 2-5 条 */
-export const MOCK_EYE_STUDIES: EyeStudy[] = [...MAPPED_BASE_STUDIES, ...BRIDGE_STUDIES, ...GENERATED_STUDIES];
+export const MOCK_EYE_STUDIES: EyeStudy[] = [
+  ...MAPPED_BASE_STUDIES,
+  ...BRIDGE_STUDIES,
+  ...GENERATED_STUDIES,
+];
 
 /** 全量 Series (14 基线 + 生成), 与 Study 经 studyId/seriesUID 交叉链接 */
 export const MOCK_EYE_SERIES: (EyeImageSeries & { seriesUID?: string })[] = [
@@ -3424,7 +3706,5 @@ export const EYE_STUDY_LINKS: Array<{
 }));
 
 /** 患者姓名索引 (master patientId → 姓名) */
-export const EYE_PATIENT_NAME_BY_ID: Record<string, string> = Object.fromEntries(
-  MOCK_EYE_PATIENTS.map((p) => [p.patientId, p.name]),
-);
-
+export const EYE_PATIENT_NAME_BY_ID: Record<string, string> =
+  Object.fromEntries(MOCK_EYE_PATIENTS.map((p) => [p.patientId, p.name]));

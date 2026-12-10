@@ -1,5 +1,7 @@
 // G005 放射科RIS系统 - localStorage 模拟存储基础设施 v1.0.0
 // 提供本地存储封装和API调用模拟
+// [v3.0.6.21-2] 本地模拟 ID 后缀由计数器 + 种子确定性派生。
+import { seededUnit } from "@/utils/deterministicSeed";
 
 // ==================== 类型定义 ====================
 type LoadingState = "idle" | "loading" | "success" | "error";
@@ -72,7 +74,13 @@ export const generateId = (prefix: string = "ID"): string => {
   const timestamp = idCounter.toString(36).toUpperCase();
   const randomPart = Array.from(
     { length: 4 },
-    () => PREFIX_CHARS[Math.floor(Math.random() * PREFIX_CHARS.length)],
+    (_, i) =>
+      PREFIX_CHARS[
+        Math.floor(
+          seededUnit(`simulation-store:${idCounter}:${i}`) *
+            PREFIX_CHARS.length,
+        )
+      ],
   ).join("");
   return `${prefix}-${timestamp}-${randomPart}`;
 };
