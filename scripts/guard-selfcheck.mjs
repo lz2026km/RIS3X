@@ -28,6 +28,9 @@ import {
   isHttpReceiver,
   toHttpVerb,
 } from './lib/route-parse.mjs';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { analyzeListUnwrap } from './list-unwrap-guard.mjs';
 import {
   parsePrismaEnums,
@@ -347,13 +350,24 @@ function checkTrue(name, actual) {
   const pat = collectFrontendCalls([`${root}/src/services/api/patientApi.ts`.replace(/\\/g, '/')], root);
   checkTrue('真实: patientApi 单段 patients (B3 回归)', pat.byPath.has('patients'));
 
-  // @Controller 数组前缀: @Controller(['voice-workstation', 'voice']) 两个前缀都必须展开
-  const voice = parseBackendRoutes(
-    [`${root}/backend/src/modules/voice-workstation/voice-workstation.controller.ts`.replace(/\\/g, '/')],
-    root,
-  );
-  checkTrue('真实: 数组前缀 voice-workstation 展开', voice.routes.has('voice-workstation/transcriptions/:id/insert'));
-  checkTrue('真实: 数组前缀 voice 别名展开', voice.routes.has('voice/transcriptions/:id/insert'));
+  // [v3.0.6.21-1] 真实 voice 控制器已收敛为单前缀(消除契约孤儿);
+  // 数组前缀展开能力改由夹具验证, 避免真实文件形状变化后 B6 回归无人守护
+  const fixtureRoot = mkdtempSync(join(tmpdir(), 'g005-route-fixture-'));
+  try {
+    const fixture = join(fixtureRoot, 'alias.controller.ts');
+    writeFileSync(fixture, [
+      "@Controller(['voice-workstation', 'voice'])",
+      'class VoiceController {',
+      '  @Post("transcriptions/:id/insert")',
+      '  insert() {}',
+      '}',
+    ].join('\n'));
+    const alias = parseBackendRoutes([fixture.replace(/\\/g, '/')], fixtureRoot);
+    checkTrue('夹具: 数组前缀 voice-workstation 展开', alias.routes.has('voice-workstation/transcriptions/:id/insert'));
+    checkTrue('夹具: 数组前缀 voice 别名展开', alias.routes.has('voice/transcriptions/:id/insert'));
+  } finally {
+    rmSync(fixtureRoot, { recursive: true, force: true });
+  }
 }
 
 // ============================================================================
