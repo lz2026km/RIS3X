@@ -11,6 +11,7 @@ import React, {
   useMemo,
 } from "react";
 import dayjs from "dayjs";
+import { seededUnit } from "../utils/deterministicSeed";
 import { Select, Typography, DatePicker } from "antd";
 import { Checkbox, Alert } from "antd";
 import {
@@ -1469,7 +1470,10 @@ function ExtractTab() {
           }, 500);
           return 100;
         }
-        return prev + Math.floor(Math.random() * 15) + 5;
+        // [v3.0.6.21-2] 抽取进度按当前刻度确定性递增
+        return (
+          prev + Math.floor(seededUnit(`research:extractStep:${prev}`) * 15) + 5
+        );
       });
     }, 300);
   };
@@ -3825,8 +3829,12 @@ function CohortBuilderTab() {
     if (target) target[key] = val;
     setCriteria(c);
   };
+  // [v3.0.6.21-2] 估算大小由队列名 + 筛选条件确定性派生, 非真实触发统计
   const estimateSize = () => {
-    setEstimatedSize(Math.floor(Math.random() * 2000) + 100);
+    const seed = `research:estimate:${cohortName}:${criteria
+      .map((c) => `${c.field}-${c.operator}-${c.value}`)
+      .join("|")}`;
+    setEstimatedSize(Math.floor(seededUnit(seed) * 2000) + 100);
   };
   // [G005 v3.0.6.11-91 W1-B P1 第12轮] createCohort 真实接入: POST /research/cohorts (后端已有), 成功刷新列表
   const saveCohort = async () => {

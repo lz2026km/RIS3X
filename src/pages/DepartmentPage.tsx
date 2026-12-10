@@ -37,6 +37,7 @@ import {
   type OnCallCalendar,
 } from "../services/api/deptApi";
 import { t } from "../i18n/appI18n";
+import { seededUnit } from "../utils/deterministicSeed";
 import { uniqueId } from "../utils/uniqueId";
 
 import DepartmentHeader from "./department/DepartmentHeader";
@@ -1203,7 +1204,8 @@ export default function DepartmentPage() {
         reviewerName: "王建国",
         targetId: target.id,
         targetName: target.name,
-        caseId: `CASE-2026-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
+        // [v3.0.6.21-2] 演示病例号按评审序号确定性派生
+        caseId: `CASE-2026-${String(Math.floor(seededUnit(`dept:case:${reviews.length + 1}`) * 1000)).padStart(4, "0")}`,
         caseType: reviewForm.caseType,
         score: 0,
         comment: "待评审",

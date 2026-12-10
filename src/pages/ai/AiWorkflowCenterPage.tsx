@@ -1,6 +1,6 @@
 // [G005 W4-AI] AI 工作流中心 (概念 UI, 确定性模拟)
 // 分诊队列 / 审核采纳统计 / 质量控制 / 多模态报告助手
-// 数据来源: src/services/ai/aiPlatformData.ts (seeded by id, 无 Math.random)
+// [v3.0.6.21-2] 数据来源: src/services/ai/aiPlatformData.ts (按 id 确定性派生)
 import React, { useCallback, useMemo, useState } from "react";
 import { DataSourceBadge } from "../../components/common/DataSourceBadge";
 import { FilterBar } from "../../components/common/FilterBar";

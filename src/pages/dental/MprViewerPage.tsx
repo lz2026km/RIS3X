@@ -1,5 +1,6 @@
 // [v3.0.6.8-56] CBCT MPR 多平面重建 (三平面联动)
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { seededUnit } from "../../utils/deterministicSeed";
 import { useSearchParams, Link } from "react-router-dom";
 import {
   Space,
@@ -76,9 +77,12 @@ export const MprViewerPage: React.FC = () => {
     setRebuild({ running: true, progress: 0, done: false });
     rebuildTimerRef.current = setInterval(() => {
       setRebuild((prev) => {
+        // [v3.0.6.21-2] 重建进度按当前刻度确定性递增
         const next = Math.min(
           100,
-          prev.progress + 8 + Math.round(Math.random() * 10),
+          prev.progress +
+            8 +
+            Math.round(seededUnit(`mpr:rebuildStep:${prev.progress}`) * 10),
         );
         if (next >= 100) {
           if (rebuildTimerRef.current) clearInterval(rebuildTimerRef.current);
@@ -166,7 +170,7 @@ export const MprViewerPage: React.FC = () => {
             val =
               120 +
               80 * Math.sin(dist / 30 + sliceIdx / 10) * Math.cos(angle * 4) +
-              30 * Math.random();
+              30 * seededUnit(`mpr:pixel:Axial:${x}:${y}:${sliceIdx}`);
             // Bone-like circle
             if (dist > 100 && dist < 150) val += 60;
           } else if (plane === "Sagittal") {

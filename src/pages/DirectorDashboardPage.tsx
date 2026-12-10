@@ -39,6 +39,7 @@ import {
   LineChart as LineChartIcon,
 } from "lucide-react";
 import { t } from "../i18n/appI18n";
+import { seededUnit } from "../utils/deterministicSeed";
 
 // ============================================================
 // [v3.0.6.8-28] 医生数据 - 来源: DOCTOR_PERFORMANCE_PRE 当前月聚合 (top 10 by reportCount)
@@ -131,7 +132,10 @@ const staticTechnicians = DOCTOR_MASTER.filter((d) => d.title === "技师")
     title: d.title,
     exams: d.monthlyExamCount,
     reports: d.monthlyReportCount,
-    utilization: Math.round(75 + Math.random() * 20),
+    // [v3.0.6.21-2] 使用率按技师 id 确定性派生
+    utilization: Math.round(
+      75 + seededUnit(`director:utilization:${d.id}`) * 20,
+    ),
   }));
 
 // ============================================================

@@ -19,6 +19,7 @@ import {
   type IntegrationStatusDto,
 } from "../services/api/regionalApi";
 import { t } from "../i18n/appI18n";
+import { seededUnit } from "../utils/deterministicSeed";
 import { PageContainer } from "../components/common";
 // [v3.0.6.16-0] 原生 select 改用设计系统 AppSelectField
 import { AppSelectField } from "../components/common/AppSelectField";
@@ -776,7 +777,12 @@ const CrossInstitutionQuery: React.FC = () => {
           setTimeout(() => setRetrieving(false), 500);
           return 100;
         }
-        return prev + Math.floor(Math.random() * 15) + 5;
+        // [v3.0.6.21-2] 调阅进度按当前刻度确定性递增
+        return (
+          prev +
+          Math.floor(seededUnit(`regional:retrieveStep:${prev}`) * 15) +
+          5
+        );
       });
     }, 200);
   };

@@ -334,6 +334,7 @@ export default function AppointmentCalendar(props: Props) {
           >
             <Filter size={14} style={{ color: textGray }} />
             <AppSelectField
+              aria-label={t("appointmentCalendar.allDevices")}
               value={selectedDevice}
               onChange={(v) => setSelectedDevice(String(v ?? ""))}
               options={[

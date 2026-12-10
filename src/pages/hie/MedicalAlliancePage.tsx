@@ -24,6 +24,7 @@ import { DataTable } from "../../components/common";
 import { regionalApi } from "../../services/api/regionalApi";
 import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
+import { sequentialId } from "../../utils/deterministicSeed";
 
 const { Title } = Typography;
 
@@ -56,8 +57,9 @@ interface AllianceReferral {
   completedAt?: string;
 }
 
+// [v3.0.6.21-2] 转诊/成员本地 id 用序号, 非业务标识且全局唯一
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return sequentialId("alliance");
 }
 
 const MedicalAlliancePage: React.FC = () => {

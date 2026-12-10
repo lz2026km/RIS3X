@@ -7,6 +7,7 @@ import { Card, DatePicker } from "antd";
 import { AppEmpty } from "../../components/feedback";
 import { AppSelectField } from "../../components/common/AppSelectField";
 import { t } from "../../i18n/appI18n";
+import { hashString, sequentialId } from "../../utils/deterministicSeed";
 
 // ===== Types =====
 export interface PushTemplate {
@@ -96,13 +97,13 @@ const TIME_SLOTS = [
   "16:00-17:00",
 ];
 
-const generateCode = () => {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let code = "AP";
-  for (let i = 0; i < 8; i++)
-    code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
-};
+// [v3.0.6.21-2] 演示预约码由序号哈希派生, 同序号同码且可追溯
+const generateCode = () =>
+  `AP${hashString(sequentialId("appointment"))
+    .toString(36)
+    .toUpperCase()
+    .padStart(8, "0")
+    .slice(0, 8)}`;
 
 const STATUS_MAP: Record<string, AppointmentRecord["status"]> = {
   SCHEDULED: "待确认",

@@ -26,6 +26,11 @@ import type {
   QcAiAssessRecord,
 } from "../services/api/qcImageAiApi";
 import { t } from "../i18n/appI18n";
+import {
+  pickBySeed,
+  seededUnit,
+  sequentialId,
+} from "../utils/deterministicSeed";
 // [v3.0.6.16-0] 原生 select 改用设计系统 AppSelectField
 import { AppSelectField } from "../components/common/AppSelectField";
 
@@ -126,23 +131,26 @@ const generateAIQCData = () => {
   const baseDate = new Date("2026-05-03");
 
   for (let i = 0; i < 50; i++) {
+    // [v3.0.6.21-2] 质控演示记录按索引确定性派生
     const date = new Date(baseDate);
-    date.setDate(date.getDate() - Math.floor(Math.random() * 30));
-    const deviceType =
-      DEVICE_TYPES[Math.floor(Math.random() * DEVICE_TYPES.length)]!;
-    const bodyPart = BODY_PARTS[Math.floor(Math.random() * BODY_PARTS.length)]!;
-    const aiScore = Math.floor(Math.random() * 40) + 60; // 60-100
-    const technician =
-      TECHNICIANS[Math.floor(Math.random() * TECHNICIANS.length)]!;
+    date.setDate(
+      date.getDate() - Math.floor(seededUnit(`aiqc:date:${i}`) * 30),
+    );
+    const deviceType = pickBySeed(DEVICE_TYPES, `aiqc:device:${i}`)!;
+    const bodyPart = pickBySeed(BODY_PARTS, `aiqc:bodyPart:${i}`)!;
+    const aiScore = Math.floor(seededUnit(`aiqc:score:${i}`) * 40) + 60; // 60-100
+    const technician = pickBySeed(TECHNICIANS, `aiqc:technician:${i}`)!;
 
     let result: "合格" | "警告" | "不合格";
     if (aiScore >= 85) result = "合格";
     else if (aiScore >= 70) result = "警告";
     else result = "不合格";
 
-    const confirmed = Math.random() > 0.3;
+    const confirmed = seededUnit(`aiqc:confirmed:${i}`) > 0.3;
     const confirmedTime = confirmed
-      ? new Date(date.getTime() + Math.random() * 3600000)
+      ? new Date(
+          date.getTime() + seededUnit(`aiqc:confirmedTime:${i}`) * 3600000,
+        )
       : null;
 
     data.push({
@@ -162,7 +170,7 @@ const generateAIQCData = () => {
       issues:
         aiScore < 80
           ? ["运动伪影", "曝光不当", "体位不正", "对比剂不足"][
-              Math.floor(Math.random() * 4)
+              Math.floor(seededUnit(`aiqc:issue:${i}`) * 4)
             ]!
           : null,
     });
@@ -190,9 +198,7 @@ const normalizeQcRow = (item: {
   const result =
     d.result ?? (aiScore >= 85 ? "合格" : aiScore >= 70 ? "警告" : "不合格");
   return {
-    id:
-      item?.id ??
-      `AIQC-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: item?.id ?? sequentialId("AIQC"),
     instanceId: d.instanceId ?? d.imageId ?? undefined,
     deviceType: d.deviceType ?? d.device ?? d.modality ?? "AI 平台",
     bodyPart: d.bodyPart ?? d.bodyPartName ?? "—",

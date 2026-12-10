@@ -1,5 +1,5 @@
 // [G005 W4-AI] AI 模型注册表 / 市场 (概念 UI, 确定性模拟)
-// 数据来源: src/services/ai/aiPlatformData.ts (seeded by id, 无 Math.random)
+// [v3.0.6.21-2] 数据来源: src/services/ai/aiPlatformData.ts (按 id 确定性派生)
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Card,

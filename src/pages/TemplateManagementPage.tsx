@@ -18,6 +18,7 @@ import TemplatePendingSection from "./TemplatePendingSection";
 import ReportTemplateManagerPage from "./reports/ReportTemplateManagerPage";
 import EmrTemplatesPage from "./emr/EmrTemplatesPage";
 import { t as t9 } from "../i18n/appI18n";
+import { sequentialId } from "../utils/deterministicSeed";
 import { useNavigate } from "react-router-dom";
 import {
   ClipboardList,
@@ -575,8 +576,8 @@ const mockShares: ShareEntry[] = [
   },
 ];
 
-const generateId = () =>
-  `tpl-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+// [v3.0.6.21-2] 本地模板 id 用序号, 非业务标识且全局唯一
+const generateId = () => sequentialId("tpl");
 
 const formatDate = (date: Date) => {
   return date.toLocaleString("zh-CN", {

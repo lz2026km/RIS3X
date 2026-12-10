@@ -9,7 +9,18 @@ import type {
   IheProfileId,
 } from "../../types/integration";
 import { usePagination } from "@/hooks/usePagination";
-import { startSession, runTestCase, addStep, endSession, exportReport, presetXdsTestCases, presetPixTestCases, presetPdqvTestCases, presetAtnaTestCases, presetPamTestCases } from '@services/integration/connectathon/IheTesting';
+import {
+  startSession,
+  runTestCase,
+  addStep,
+  endSession,
+  exportReport,
+  presetXdsTestCases,
+  presetPixTestCases,
+  presetPdqvTestCases,
+  presetAtnaTestCases,
+  presetPamTestCases,
+} from "@services/integration/connectathon/IheTesting";
 import { IHE_PROFILES } from "@services/integration/ihe/IheProfiles";
 import {
   Card,
@@ -38,10 +49,14 @@ import {
   Clock,
   FileText,
 } from "lucide-react";
-import { Inbox } from 'lucide-react'
+import { Inbox } from "lucide-react";
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { DataSourceBadge } from "../../components/common/DataSourceBadge";
-import { iheApi, type IheStatus, type AffinityDomain } from "../../services/api/integrationApi";
+import {
+  iheApi,
+  type IheStatus,
+  type AffinityDomain,
+} from "../../services/api/integrationApi";
 import { useNavigate } from "react-router-dom";
 import { seededUnit } from "../../utils/seededRandom";
 import { t } from "../../i18n/appI18n";
@@ -116,7 +131,8 @@ export const IheConnectathonPage: React.FC = () => {
       const runner = async (_step: { id: string; description: string }) => {
         await new Promise((r) => setTimeout(r, 60));
         // [G005 W7] 确定性结果 (由 profile/titleEn/step 派生, 刷新后稳定不变)
-        const passed = seededUnit(`${tc.profile}|${tc.titleEn}|${stepIndex}`) > 0.1;
+        const passed =
+          seededUnit(`${tc.profile}|${tc.titleEn}|${stepIndex}`) > 0.1;
         stepIndex += 1;
         return {
           status: passed
@@ -183,12 +199,12 @@ export const IheConnectathonPage: React.FC = () => {
       setIheStatus(st.success ? st.data : null);
       setAffinity(ad.success ? ad.data : null);
       if (!st.success || !ad.success) {
-        setIheLoadError(t('iheConn.conn.loadFailed'));
+        setIheLoadError(t("iheConn.conn.loadFailed"));
       }
     } catch (e) {
       setIheStatus(null);
       setAffinity(null);
-      setIheLoadError((e as Error)?.message ?? t('iheConn.conn.loadFailed'));
+      setIheLoadError((e as Error)?.message ?? t("iheConn.conn.loadFailed"));
     } finally {
       setIheLoading(false);
     }
@@ -198,31 +214,51 @@ export const IheConnectathonPage: React.FC = () => {
     void loadIheLive();
   }, [loadIheLive]);
 
-  const liveStatusKind: 'backend' | 'hybrid' | 'concept' = iheLoadError || !iheStatus ? 'concept' : 'hybrid';
+  const liveStatusKind: "backend" | "hybrid" | "concept" =
+    iheLoadError || !iheStatus ? "concept" : "hybrid";
 
   return (
-          <PageContainer background="none" maxWidth="fluid" padding={0} minHeight="auto" className="p-4 space-y-3">
-          <div className="flex justify-end items-center gap-2">
-            {iheStatus && (
-              <Tag color="blue" data-testid="ihe-live-status">
-                {t('iheConn.live.service')}: {iheStatus.profile}
-                {iheStatus.metrics ? ` · PIX ${iheStatus.metrics.pixRecords} / PDQ ${iheStatus.metrics.pdqCache}` : ''}
-              </Tag>
-            )}
-            {affinity && (
-              <Tag color="cyan" data-testid="ihe-affinity-domain">
-                {t('iheConn.live.affinity')}: {affinity.name} ({affinity.homeCommunityId})
-              </Tag>
-            )}
-            <Button size="small" loading={iheLoading} onClick={() => void loadIheLive()} data-testid="ihe-live-refresh">
-              {t('iheConn.live.refresh')}
-            </Button>
-            <DataSourceBadge kind={liveStatusKind} />
-          </div>
-          {iheLoadError && (
-            <Alert type="warning" showIcon message={t('iheConn.conn.loadFailed')} style={{ marginBottom: 'var(--space-2, 8px)' }} />
-          )}
-          <Card size="small" className="shadow-sm">
+    <PageContainer
+      background="none"
+      maxWidth="fluid"
+      padding={0}
+      minHeight="auto"
+      className="p-4 space-y-3"
+    >
+      <div className="flex justify-end items-center gap-2">
+        {iheStatus && (
+          <Tag color="blue" data-testid="ihe-live-status">
+            {t("iheConn.live.service")}: {iheStatus.profile}
+            {iheStatus.metrics
+              ? ` · PIX ${iheStatus.metrics.pixRecords} / PDQ ${iheStatus.metrics.pdqCache}`
+              : ""}
+          </Tag>
+        )}
+        {affinity && (
+          <Tag color="cyan" data-testid="ihe-affinity-domain">
+            {t("iheConn.live.affinity")}: {affinity.name} (
+            {affinity.homeCommunityId})
+          </Tag>
+        )}
+        <Button
+          size="small"
+          loading={iheLoading}
+          onClick={() => void loadIheLive()}
+          data-testid="ihe-live-refresh"
+        >
+          {t("iheConn.live.refresh")}
+        </Button>
+        <DataSourceBadge kind={liveStatusKind} />
+      </div>
+      {iheLoadError && (
+        <Alert
+          type="warning"
+          showIcon
+          message={t("iheConn.conn.loadFailed")}
+          style={{ marginBottom: "var(--space-2, 8px)" }}
+        />
+      )}
+      <Card size="small" className="shadow-sm">
         <div className="flex items-center justify-between">
           <Space>
             <Trophy className="w-5 h-5 text-yellow-600" />
@@ -238,7 +274,7 @@ export const IheConnectathonPage: React.FC = () => {
           <Space>
             <Tag color="yellow">Connectathon</Tag>
             <Tag color="red">IHE</Tag>
-            {/* [G005 Wave2B P2] Math.random 本地模拟测试 → 模拟工具徽标 */}
+            {/* [v3.0.6.21-2] 本地模拟测试 → 模拟工具徽标 */}
             <Tag color="orange">{t("iheConn.mockBadge")}</Tag>
             {/* [G005 W7] 明确的「演示模拟」徽标 (确定性测试结果) */}
             <Tag color="volcano">{t("w7demo.simulatedBadge")}</Tag>
@@ -294,7 +330,8 @@ export const IheConnectathonPage: React.FC = () => {
               </div>
               <div>
                 <div className="text-xs text-slate-500">
-                  <span style={{ color: "red" }}>*</span> {t("iheConn.testItem")}
+                  <span style={{ color: "red" }}>*</span>{" "}
+                  {t("iheConn.testItem")}
                 </div>
                 <Input
                   required
@@ -319,7 +356,9 @@ export const IheConnectathonPage: React.FC = () => {
                 />
               </div>
               <div>
-                <div className="text-xs text-slate-500">{t("iheConn.profile")}</div>
+                <div className="text-xs text-slate-500">
+                  {t("iheConn.profile")}
+                </div>
                 <Select
                   mode="multiple"
                   value={selectedProfiles}
@@ -386,32 +425,54 @@ export const IheConnectathonPage: React.FC = () => {
               title={t("iheConn.cases")}
               value={session?.totalCount ?? 0}
               color="#7c3aed"
-              icon={<FileText className="w-3 h-3" style={{ color: "#7c3aed" }} />}
+              icon={
+                <FileText className="w-3 h-3" style={{ color: "#7c3aed" }} />
+              }
             />
             <StatCard
               title={t("iheConn.pass")}
               value={session?.passCount ?? 0}
               color="success"
               suffix={`/ ${session?.totalCount ?? 0}`}
-              icon={<CheckCircle2 className="w-3 h-3" style={{ color: "#10b981" }} />}
+              icon={
+                <CheckCircle2
+                  className="w-3 h-3"
+                  style={{ color: "#10b981" }}
+                />
+              }
             />
             <StatCard
               title={t("iheConn.warning")}
               value={session?.warnCount ?? 0}
               color="warning"
-              icon={<AlertCircle className="w-3 h-3" style={{ color: "var(--color-warning-500)" }} />}
+              icon={
+                <AlertCircle
+                  className="w-3 h-3"
+                  style={{ color: "var(--color-warning-500)" }}
+                />
+              }
             />
             <StatCard
               title={t("iheConn.fail")}
               value={session?.failCount ?? 0}
               color="error"
-              icon={<XCircle className="w-3 h-3" style={{ color: "var(--color-error-600)" }} />}
+              icon={
+                <XCircle
+                  className="w-3 h-3"
+                  style={{ color: "var(--color-error-600)" }}
+                />
+              }
             />
             <StatCard
               title={t("iheConn.skip")}
               value={session?.skipCount ?? 0}
               color="#64748b"
-              icon={<Clock className="w-3 h-3" style={{ color: 'var(--text-muted, #64748b)' }} />}
+              icon={
+                <Clock
+                  className="w-3 h-3"
+                  style={{ color: "var(--text-muted, #64748b)" }}
+                />
+              }
             />
           </StatCardGrid>
 
@@ -462,12 +523,22 @@ export const IheConnectathonPage: React.FC = () => {
             }
           >
             {!session || session.testCases.length === 0 ? (
-              <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("iheConn.emptyClickLoad")} />
+              <Empty
+                image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                description={t("iheConn.emptyClickLoad")}
+              />
             ) : (
               <DataTable
                 rowKey="id"
                 pagination={testCasePagination.pagination}
-                locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("common.empty.noData")} /> }}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                      description={t("common.empty.noData")}
+                    />
+                  ),
+                }}
                 scroll={{ x: "max-content" }}
                 dataSource={testCasePagination.pageData}
                 columns={[
@@ -478,7 +549,11 @@ export const IheConnectathonPage: React.FC = () => {
                     render: (v) => <Tag color="red">{v}</Tag>,
                     width: 80,
                   },
-                  { title: t("iheConn.col.title"), dataIndex: "titleEn", key: "titleEn" },
+                  {
+                    title: t("iheConn.col.title"),
+                    dataIndex: "titleEn",
+                    key: "titleEn",
+                  },
                   {
                     title: t("iheConn.col.actor"),
                     key: "actor",

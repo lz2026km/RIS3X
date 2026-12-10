@@ -32,6 +32,7 @@ import { regionalApi } from "../../services/api";
 import { DataTable } from "../../components/common/DataTable";
 import { ActionButton } from "../../components/common/ActionButton";
 import { t } from "../../i18n/appI18n";
+import { seededUnit } from "../../utils/deterministicSeed";
 import type {
   Institution,
   Consultation,
@@ -2403,7 +2404,9 @@ export const RegionalStatsDashboard: React.FC = () => {
             {t("regionalReport.institutionAvgTat")}
           </div>
           {institutions.map((inst) => {
-            const tat = 15 + Math.floor(Math.random() * 30);
+            // [v3.0.6.21-2] 机构平均 TAT 按机构 id 确定性派生
+            const tat =
+              15 + Math.floor(seededUnit(`regionalReport:tat:${inst.id}`) * 30);
             return (
               <div
                 key={inst.id}

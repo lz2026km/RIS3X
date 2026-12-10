@@ -2,6 +2,7 @@
 // 放射科专用术语词库，支持快速录入、分类管理、快捷复制、批量导入
 // 支持 WS/T 500-2016 国家标准对照
 import { useState, useEffect, useRef } from "react";
+import { seededUnit } from "../utils/deterministicSeed";
 import {
   BookOpen,
   Search,
@@ -469,19 +470,25 @@ const relationshipColors: Record<string, string> = {
 export default function TermLibraryPage() {
   const [terms, setTerms] = useState<TermEntry[]>(() =>
     initialTermLibrary.map((t, i) => {
+      // [v3.0.6.21-2] 词条演示属性按词条 id 确定性派生
+      const seed = `termlib:${t.id}`;
       const wsCodes = WS_STANDARDS.map((ws) => ws.code);
       const mapped = i % 3 === 0 ? wsCodes[i % wsCodes.length] : undefined;
       return {
         ...t,
         lastUsed: new Date(
-          Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000,
+          Date.parse("2026-05-01T18:00:00") -
+            seededUnit(`${seed}:lastUsed`) * 30 * 24 * 60 * 60 * 1000,
         )
           .toISOString()
           .slice(0, 10),
         isActive: true,
-        modality: MODALITY_LIST.slice(0, Math.floor(Math.random() * 3) + 1),
+        modality: MODALITY_LIST.slice(
+          0,
+          Math.floor(seededUnit(`${seed}:modality`) * 3) + 1,
+        ),
         termType: TERM_TYPES[
-          Math.floor(Math.random() * 2)
+          Math.floor(seededUnit(`${seed}:type`) * 2)
         ] as TermEntry["termType"],
         wsStandardCode: mapped,
       };

@@ -19,6 +19,7 @@ import {
   type AiPlatformNoiseEstimate,
 } from "../../services/api/aiPlatformApi";
 import { t } from "../../i18n/appI18n";
+import { seededUnit } from "../../utils/deterministicSeed";
 import { StatCard, StatCardGrid } from "../../components/common";
 
 const BLUE = "var(--color-primary-500)";
@@ -87,7 +88,11 @@ function generateNoisySlice(noiseLevel: number, size: number): ImageData {
       const d = Math.sqrt(cx * cx + cy * cy);
       const a = Math.atan2(cy, cx);
       let v = 200 + 150 * Math.sin(d * 0.03) + 50 * Math.cos(a * 3);
-      v += (Math.random() - 0.5) * noiseLevel * 2;
+      // [v3.0.6.21-2] 噪声像素按坐标确定性派生, 同一切片可重复
+      v +=
+        (seededUnit(`dlDenoise:noise:${noiseLevel}:${x}:${y}`) - 0.5) *
+        noiseLevel *
+        2;
       v = Math.max(0, Math.min(255, Math.round(v)));
       imgData.data[i++] = v;
       imgData.data[i++] = v;
@@ -116,7 +121,13 @@ function generateDenoisedSlice(
       const d = Math.sqrt(cx * cx + cy * cy);
       const a = Math.atan2(cy, cx);
       let v = 200 + 150 * Math.sin(d * 0.03) + 50 * Math.cos(a * 3);
-      v += (Math.random() - 0.5) * noiseLevel * 2 * (1 - factor);
+      // [v3.0.6.21-2] 降噪后残差按模型 + 坐标确定性派生
+      v +=
+        (seededUnit(`dlDenoise:denoised:${model}:${noiseLevel}:${x}:${y}`) -
+          0.5) *
+        noiseLevel *
+        2 *
+        (1 - factor);
       v = Math.max(0, Math.min(255, Math.round(v)));
       imgData.data[i++] = v;
       imgData.data[i++] = v;

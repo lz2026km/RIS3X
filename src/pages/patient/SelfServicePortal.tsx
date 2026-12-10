@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { seededUnit } from "../../utils/deterministicSeed";
 import dayjs from "dayjs";
 import { Printer, Download } from "lucide-react";
 import {
@@ -2358,7 +2359,8 @@ ${sections
                           <div
                             key={i}
                             style={{
-                              background: `hsl(200,10%,${20 + Math.random() * 20}%)`,
+                              // [v3.0.6.21-2] 占位格亮度按格索引确定性派生
+                              background: `hsl(200,10%,${20 + seededUnit(`portal:placeholderCell:${i}`) * 20}%)`,
                               borderRadius: 1,
                             }}
                           />

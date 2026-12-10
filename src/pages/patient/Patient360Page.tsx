@@ -1,4 +1,5 @@
 import { patientApi } from "../../services/api/patientApi";
+import { sequentialId } from "../../utils/deterministicSeed";
 import type { PatientDto } from "../../types/dto";
 import type {
   PatientSummaryDto,
@@ -506,7 +507,8 @@ export default function Patient360Page() {
     });
     apiTimelineEvents.forEach((t: any) => {
       events.push({
-        id: `ev-tl-${t.id ?? Math.random()}`,
+        // [v3.0.6.21-2] 无后端 id 时用序号, 避免随机 key 导致重渲染漂移
+        id: t.id ? `ev-tl-${t.id}` : sequentialId("ev-tl"),
         date: t.date ?? t.timestamp ?? "",
         kind: "system",
         title: `事件 · ${t.type ?? t.event ?? "记录"}`,

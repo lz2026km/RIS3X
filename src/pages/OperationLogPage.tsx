@@ -79,6 +79,11 @@ import {
   QUICK_TIME_FILTERS,
 } from "./operation-log";
 import { formatDateTime, formatTime } from "./operation-log";
+import {
+  hashString,
+  seededUnit,
+  sequentialId,
+} from "../utils/deterministicSeed";
 
 // [G005 W8-Dose] 审计事件 → 操作日志映射 (字段桥接)
 function mapAuditToOperationLog(e: AuditEventDto): OperationLog {
@@ -617,13 +622,17 @@ export default function OperationLogPage() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [severityFilter, setSeverityFilter] = useState<string>("全部");
   const liveContainerRef = useRef<HTMLDivElement>(null);
+  // [v3.0.6.21-2] 实时流按固定步长轮转真实日志, 不再随机抽样
+  const liveIndexRef = useRef(0);
   useEffect(() => {
     const interval = setInterval(() => {
-      const base = allLogs[Math.floor(Math.random() * allLogs.length)];
+      if (allLogs.length === 0) return;
+      const base = allLogs[liveIndexRef.current % allLogs.length];
+      liveIndexRef.current += 1;
       if (!base) return;
       const newLog: OperationLog = {
         ...base,
-        id: `LIVE-${Date.now()}`,
+        id: sequentialId("LIVE"),
         timestamp: new Date().toISOString(),
       };
       setLiveLogs((prev) => [newLog, ...prev].slice(0, 200));
@@ -662,7 +671,7 @@ export default function OperationLogPage() {
         id: l.id,
         userName: l.userName,
         action: l.action,
-        score: Math.floor(Math.random() * 60) + 20,
+        score: Math.floor(seededUnit(`oplog:anomalyScore:${l.id}`) * 60) + 20,
         reason:
           l.action === "删除报告"
             ? t("opLog.reasonDelete")
@@ -704,12 +713,19 @@ export default function OperationLogPage() {
     "daily" | "weekly" | "monthly"
   >("monthly");
   const [generatingReport, setGeneratingReport] = useState(false);
+  // [v3.0.6.21-2] 区块链演示哈希由日志 id 派生, previousHash 指向前一条, 首条指向 genesis
   const [blockchainData] = useState(() => {
-    return allLogs.slice(0, 50).map((l) => ({
+    const hashOf = (seed: string) =>
+      Array.from({ length: 8 }, (_, j) =>
+        hashString(`${seed}:${j}`).toString(16).padStart(8, "0"),
+      ).join("");
+    return allLogs.slice(0, 50).map((l, idx) => ({
       ...l,
-      blockHash: `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join("")}`,
-      previousHash: `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join("")}`,
-      verified: Math.random() > 0.2,
+      blockHash: `0x${hashOf(`oplog:block:${l.id}`)}`,
+      previousHash: `0x${hashOf(
+        `oplog:block:${allLogs[idx - 1]?.id ?? "genesis"}`,
+      )}`,
+      verified: seededUnit(`oplog:verified:${l.id}`) > 0.2,
     }));
   });
   const [verifyResult, setVerifyResult] = useState<string | null>(null);

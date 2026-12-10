@@ -1,5 +1,6 @@
 import ViewerSelector from "../components/common/ViewerSelector";
 import { t } from "../i18n/appI18n";
+import { sequentialId } from "../utils/deterministicSeed";
 import AppModal from "../components/common/AppModal";
 import { THEME_TOKENS } from "../components/common/ThemeTokens";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -648,7 +649,8 @@ export default function DicomViewerPage() {
     ): Measurement | null => {
       if (!type || pts.length === 0) return null;
       const sp = (images[imageIndex] || images[0])?.pixelSpacing || 0.68;
-      const id = `m-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      // [v3.0.6.21-2] 测量 id 用序号, 保证同会话唯一且可追溯
+      const id = sequentialId("m");
       const loc = exam.bodyPart || "";
       const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
         Math.hypot(b.x - a.x, b.y - a.y);
@@ -813,7 +815,8 @@ export default function DicomViewerPage() {
     const area = (Math.abs(sum) / 2) * sp * sp;
     const v = Math.round(area * 10) / 10;
     const m: Measurement = {
-      id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      // [v3.0.6.21-2] 多边形测量 id 同样用序号
+      id: sequentialId("m"),
       type: "polygon",
       points: pts,
       value: v,

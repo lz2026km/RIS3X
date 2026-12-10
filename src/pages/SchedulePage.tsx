@@ -1,6 +1,7 @@
 // G005 放射科RIS系统 - 科室排班管理页面 v1.0.0
 // 功能：技师/医师班次管理、节假日配置、代班换班、排班统计
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { pickBySeed, seededUnit } from "../utils/deterministicSeed";
 import dayjs from "dayjs";
 import {
   Calendar,
@@ -521,7 +522,11 @@ const generateWeekSchedule = (weekDates: Date[]): ScheduleRecord[] => {
 
     STAFF_LIST.forEach((staff, staffIndex) => {
       // 跳过周末或节假日的部分员工
-      if (isWeekendDay && !isAdjustment && Math.random() > 0.3) {
+      if (
+        isWeekendDay &&
+        !isAdjustment &&
+        seededUnit(`schedule:weekendOff:${dateStr}:${staff.id}`) > 0.3
+      ) {
         // 周末休息
         schedules.push({
           id: `SCH-${dateStr}-${staff.id}`,
@@ -1335,15 +1340,18 @@ export default function SchedulePage() {
           (s) => s.role === "technologist" || s.role === "radiologist",
         ).map((s) => {
           const skills = STAFF_SKILLS[s.id] || [];
+          // [v3.0.6.21-2] 自动排班班次/技能分按 日期+员工 确定性派生
           const shift: ShiftType = isOffDay
             ? "off"
             : dayOfWeek >= 5
-              ? (["morning", "afternoon"][
-                  Math.floor(Math.random() * 2)
-                ] as ShiftType)
-              : (["morning", "afternoon", "fullday"][
-                  Math.floor(Math.random() * 3)
-                ] as ShiftType);
+              ? (pickBySeed(
+                  ["morning", "afternoon"],
+                  `schedule:shift:${dateStr}:${s.id}`,
+                ) as ShiftType)
+              : (pickBySeed(
+                  ["morning", "afternoon", "fullday"],
+                  `schedule:shift:${dateStr}:${s.id}`,
+                ) as ShiftType);
           const conflicts: string[] = [];
           const existingLeave = leaveRequests.find(
             (l) =>
@@ -1359,7 +1367,9 @@ export default function SchedulePage() {
             staffId: s.id,
             staffName: s.name,
             shift,
-            skillScore: skills.length * 20 + Math.random() * 10,
+            skillScore:
+              skills.length * 20 +
+              seededUnit(`schedule:skillScore:${dateStr}:${s.id}`) * 10,
             conflicts,
           };
         });

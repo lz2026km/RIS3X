@@ -2,7 +2,8 @@
 // G005 放射科RIS系统 - 临床数据中心/中台 v1.0.0
 // 功能：患者360视图 + 跨系统数据同步 + 数据质量监控
 // ============================================================
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { seededUnit } from "../utils/deterministicSeed";
 import { Select } from "antd";
 import { DataTable } from "../components/common/DataTable";
 import {
@@ -494,22 +495,31 @@ const generateSyncRecords = (): SyncRecord[] => {
 
   return systems.flatMap((sys, sysIdx) =>
     Array.from({ length: 8 }, (_, i) => {
+      // [v3.0.6.21-2] 同步演示记录按 系统索引×记录索引 确定性派生
+      const seed = `clinical:sync:${sysIdx}-${i}`;
       const patient = patients[(sysIdx * 3 + i) % patients.length]!;
-      const status = statuses[Math.floor(Math.random() * statuses.length)]!;
+      const status =
+        statuses[Math.floor(seededUnit(`${seed}:status`) * statuses.length)]!;
       return {
         id: `sync-${sysIdx}-${i}`,
         systemName: sys.name,
         systemType: sys.type,
         recordType:
-          recordTypes[Math.floor(Math.random() * recordTypes.length)]!,
+          recordTypes[
+            Math.floor(seededUnit(`${seed}:recordType`) * recordTypes.length)
+          ]!,
         patientId: patient.id,
         patientName: patient.name,
         syncTime: new Date(
-          Date.now() - Math.random() * 86400000 * 3,
+          Date.parse("2026-05-01T18:00:00") -
+            seededUnit(`${seed}:syncTime`) * 86400000 * 3,
         ).toLocaleString("zh-CN"),
         status,
         errorMsg: status === "失败" ? "连接超时，数据未返回" : undefined,
-        retryCount: status === "失败" ? Math.floor(Math.random() * 3) + 1 : 0,
+        retryCount:
+          status === "失败"
+            ? Math.floor(seededUnit(`${seed}:retry`) * 3) + 1
+            : 0,
       };
     }),
   );
@@ -651,7 +661,9 @@ const generatePatient360 = (patientId: string): Patient360Data => {
     idCard: patient.idCard || "1101011990xxxxxx",
     patientType: patient.patientType || "门诊",
     lastVisit: exams[0]?.examDate || "2026-04-15",
-    totalVisits: exams.length + Math.floor(Math.random() * 10),
+    totalVisits:
+      exams.length +
+      Math.floor(seededUnit(`clinical:visits:${patient.id}`) * 10),
     allergyHistory: ["青霉素", "花粉"],
     diagnoses: [
       {
@@ -2084,6 +2096,8 @@ const CrossSystemSync = () => {
   const [statusFilter, setStatusFilter] = useState("全部");
   const [searchTerm, setSearchTerm] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
+  // [v3.0.6.21-2] 自动刷新用递增 tick 作种子, 同一记录+同一 tick 结果固定
+  const refreshTickRef = useRef(0);
   const [lastSyncTime, setLastSyncTime] = useState(
     new Date().toLocaleTimeString("zh-CN"),
   );
@@ -2123,10 +2137,15 @@ const CrossSystemSync = () => {
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
+      refreshTickRef.current += 1;
+      const tick = refreshTickRef.current;
       setSyncRecords((prev) =>
         prev.map((r) => {
           if (r.status === "同步中") {
-            const newStatus = Math.random() > 0.3 ? "已同步" : "失败";
+            const newStatus =
+              seededUnit(`clinical:refresh:${r.id}:${tick}`) > 0.3
+                ? "已同步"
+                : "失败";
             return {
               ...r,
               status: newStatus,
@@ -2143,11 +2162,13 @@ const CrossSystemSync = () => {
         prev.map((sys) => ({
           ...sys,
           lastSyncTime: new Date(
-            Date.now() - Math.random() * 300000,
+            Date.parse("2026-05-01T18:00:00") -
+              seededUnit(`clinical:lastSync:${sys.type}:${tick}`) * 300000,
           ).toLocaleTimeString("zh-CN"),
           errorCount:
             sys.status === "degraded"
-              ? sys.errorCount + Math.floor(Math.random() * 2)
+              ? sys.errorCount +
+                Math.floor(seededUnit(`clinical:error:${sys.type}:${tick}`) * 2)
               : sys.errorCount,
         })),
       );
