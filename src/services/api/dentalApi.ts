@@ -435,7 +435,7 @@ export const dentalApi = {
   // [G005 8C] 加入会诊 (记录参与者 + in_progress)
   joinTeleSession: (id: string, data?: { name?: string; role?: string }) =>
     api.post<any>(
-      `${DENTAL_API}/tele-sessions/${encodeURIComponent(id)}/join`,
+      `${DENTAL_API}/tele/sessions/${encodeURIComponent(id)}/join`,
       data ?? {},
     ),
 

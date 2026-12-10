@@ -517,16 +517,6 @@ export class DentalController {
     return this.svc.joinTeleSession(id, currentUserId(req), body);
   }
 
-  @Post("tele-sessions/:id/join")
-  joinTeleSessionAlias(
-    @Param("id") id: string,
-    @Req() req: Request,
-    @Body(new ZodValidationPipe(LooseBodySchema))
-    body: { name?: string; role?: string },
-  ) {
-    return this.svc.joinTeleSession(id, currentUserId(req), body);
-  }
-
   // [G005 8A] 照片分享: 生成内部 token/URL 并持久化有效期
   @Post("photos/:id/share")
   sharePhoto(

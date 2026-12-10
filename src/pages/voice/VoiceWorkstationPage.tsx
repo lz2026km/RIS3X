@@ -535,7 +535,7 @@ export default function VoiceWorkstationPage() {
   };
 
   // ── 插入报告 ────────────────────────────────────────────────────────────
-  // [G005 8C] 真实写入: POST /voice/transcriptions/:id/insert (失败显示后端错误)
+  // [G005 8C] 真实写入: POST /voice-workstation/transcriptions/:id/insert (失败显示后端错误)
   const insertTranscript = async (
     targetReportId: string,
     mode: "append" | "replace",

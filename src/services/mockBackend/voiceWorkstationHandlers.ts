@@ -453,7 +453,7 @@ export const voiceWorkstationHandlers = [
 
   // ── [G005 8C] 转写写入报告 (append/replace) ─────────────────────────────
   http.post(
-    `${API_BASE}/voice/transcriptions/:id/insert`,
+    `${API_BASE}/voice-workstation/transcriptions/:id/insert`,
     async ({ params, request }) => {
       await delay(150);
       const body = (await request.json().catch(() => ({}))) as {

@@ -69,7 +69,7 @@ const InsertTranscriptionSchema = z.object({
 @ApiBearerAuth()
 @Roles("ADMIN", "DIRECTOR", "DOCTOR")
 // [G005 8A] 同时暴露 /voice 前缀 (前端约定 /voice/transcriptions/:id/insert)
-@Controller(["voice-workstation", "voice"])
+@Controller("voice-workstation")
 export class VoiceWorkstationController {
   constructor(private readonly service: VoiceWorkstationService) {}
 

@@ -183,7 +183,7 @@ export const DentalTelePage: React.FC = () => {
   };
 
   const joinSession = async (s: TeleSession) => {
-    // [G005 8C] 真实加入: POST /dental/tele-sessions/:id/join, 成功后刷新会话状态
+    // [G005 8C] 真实加入: POST /dental/tele/sessions/:id/join, 成功后刷新会话状态
     setJoiningId(s.id);
     try {
       const res = await dentalApi.joinTeleSession(s.id, {

@@ -153,7 +153,10 @@ export const voiceWorkstationApi = {
         mode: "append" | "replace";
         findings: string;
         insertedAt: string;
-      }>(`/voice/transcriptions/${encodeURIComponent(id)}/insert`, body),
+      }>(
+        `/voice-workstation/transcriptions/${encodeURIComponent(id)}/insert`,
+        body,
+      ),
     ),
 
   submitCorrection: (data: { original: string; corrected: string }) =>
