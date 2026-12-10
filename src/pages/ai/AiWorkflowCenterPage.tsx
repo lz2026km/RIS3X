@@ -500,7 +500,7 @@ const TriageTab: React.FC = () => {
         dataSource={filteredQueue}
         columns={columns}
         showPagination={false}
-        scroll={{ x: "max-content" }}
+
         rowSelection={{
           selectedRowKeys: selectedKeys,
           onChange: (keys) => setSelectedKeys(keys),
@@ -653,7 +653,7 @@ const ReviewTab: React.FC = () => {
         <DataTable
           rowKey="modelId"
           pagination={false}
-          scroll={{ x: "max-content" }}
+
           dataSource={stats}
           columns={columns}
         />
@@ -1020,7 +1020,7 @@ const QcTab: React.FC = () => {
         <DataTable
           rowKey="id"
           pagination={false}
-          scroll={{ x: "max-content" }}
+
           dataSource={checks}
           columns={checkColumns}
         />
@@ -1038,7 +1038,7 @@ const QcTab: React.FC = () => {
         <DataTable
           rowKey="id"
           pagination={false}
-          scroll={{ x: "max-content" }}
+
           dataSource={drift}
           columns={driftColumns}
         />
@@ -1056,7 +1056,7 @@ const QcTab: React.FC = () => {
         <DataTable
           rowKey="id"
           pagination={false}
-          scroll={{ x: "max-content" }}
+
           dataSource={errors}
           columns={errorColumns}
         />

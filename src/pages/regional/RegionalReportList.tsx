@@ -544,7 +544,7 @@ export const ConsultationList: React.FC<ConsultationListProps> = ({
             rowKey="id"
             dataSource={consultations}
             columns={consultationColumns}
-            scroll={{ x: "max-content" }}
+
             emptyText={t("regionalReport.noConsultRecords")}
             onRow={(c) => ({
               role: "button",
@@ -957,7 +957,7 @@ export const ReportList: React.FC<ReportListProps> = ({
           rowKey="id"
           dataSource={reports}
           columns={reportColumns}
-          scroll={{ x: "max-content" }}
+
           onRow={(r) => ({
             role: "button",
             tabIndex: 0,
@@ -1156,7 +1156,7 @@ export const RemoteDiagnosisList: React.FC<RemoteDiagnosisListProps> = ({
           rowKey="id"
           dataSource={diagnoses}
           columns={remoteColumns}
-          scroll={{ x: "max-content" }}
+
           onRow={(rd) => ({
             role: "button",
             tabIndex: 0,
@@ -1357,7 +1357,7 @@ export const CoSignList: React.FC<CoSignListProps> = ({
           rowKey="id"
           dataSource={records}
           columns={coSignColumns}
-          scroll={{ x: "max-content" }}
+
           onRow={(cs) => ({
             role: "button",
             tabIndex: 0,
@@ -1580,7 +1580,6 @@ export const CriticalValuePanel: React.FC<CriticalValuePanelProps> = ({
         rowKey="id"
         dataSource={criticalValues}
         columns={criticalColumns}
-        scroll={{ x: "max-content" }}
       />
       <div style={styles.pagination}>
         <div style={{ fontSize: "12px", color: COLORS.textMuted }}>
@@ -1833,7 +1832,6 @@ export const ReportSharingSection: React.FC = () => {
           rowKey="id"
           dataSource={shares}
           columns={shareColumns}
-          scroll={{ x: "max-content" }}
         />
       </div>
       <div
@@ -2194,7 +2192,6 @@ export const SLAAndTATSection: React.FC = () => {
           rowKey={(s) => s.siteName}
           dataSource={slaData}
           columns={slaColumns}
-          scroll={{ x: "max-content" }}
         />
       </div>
     </div>

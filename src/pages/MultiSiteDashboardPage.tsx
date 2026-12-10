@@ -608,7 +608,7 @@ export default function MultiSiteDashboardPage() {
             >
               <DataTable
                 hideToolbar
-                scroll={{ x: "max-content" }}
+
                 dataSource={sites}
                 columns={siteColumns}
                 rowKey="id"
@@ -707,7 +707,7 @@ export default function MultiSiteDashboardPage() {
               children: (
                 <DataTable
                   hideToolbar
-                  scroll={{ x: "max-content" }}
+
                   dataSource={eventsPagination.pageData}
                   rowKey="id"
                   pagination={eventsPagination.pagination}
@@ -806,7 +806,7 @@ export default function MultiSiteDashboardPage() {
               children: (
                 <DataTable
                   hideToolbar
-                  scroll={{ x: "max-content" }}
+
                   dataSource={routingRules}
                   rowKey="id"
                   pagination={false}
@@ -946,7 +946,7 @@ export default function MultiSiteDashboardPage() {
                     >
                       <DataTable
                         hideToolbar
-                        scroll={{ x: "max-content" }}
+
                         dataSource={campuses}
                         rowKey="id"
                         pagination={{ pageSize: 6, showSizeChanger: false }}

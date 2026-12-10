@@ -1696,7 +1696,6 @@ export default function AIOrchestrationPage() {
                         />
                       ),
                     }}
-                    scroll={{ x: "max-content" }}
                   />
                   <div style={{ marginTop: "var(--space-5, 20px)" }}>
                     <div
@@ -1755,7 +1754,6 @@ export default function AIOrchestrationPage() {
                           <EmptyState description={t("aiOrch.emptyOrch")} />
                         ),
                       }}
-                      scroll={{ x: "max-content" }}
                     />
                   </div>
                 </div>
@@ -1821,7 +1819,6 @@ export default function AIOrchestrationPage() {
                         />
                       ),
                     }}
-                    scroll={{ x: "max-content" }}
                   />
                 </div>
               ),
@@ -1896,7 +1893,6 @@ export default function AIOrchestrationPage() {
                         />
                       ),
                     }}
-                    scroll={{ x: "max-content" }}
                   />
                 </div>
               ),
@@ -1969,7 +1965,6 @@ export default function AIOrchestrationPage() {
                         />
                       ),
                     }}
-                    scroll={{ x: "max-content" }}
                   />
                 </div>
               ),

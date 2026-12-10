@@ -850,7 +850,7 @@ export default function AuditPage() {
                     </StatCardGrid>
                     {overview?.seeded === true && (
                       <div style={{ marginTop: "var(--space-1, 4px)" }}>
-                        <Tag color="gold" style={{ fontSize: 11 }}>
+                        <Tag color="gold" style={{ fontSize: 12 }}>
                           {t("auditPage.seededTag")}
                         </Tag>
                       </div>
@@ -922,7 +922,7 @@ export default function AuditPage() {
                                     <div>
                                       <div
                                         style={{
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: "var(--text-secondary)",
                                           marginBottom: "var(--space-1, 4px)",
                                         }}
@@ -951,7 +951,7 @@ export default function AuditPage() {
                                         />
                                       </div>
                                       <div
-                                        style={{ fontSize: 10, color: "#999" }}
+                                        style={{ fontSize: 12, color: "#999" }}
                                       >
                                         {p.total}
                                       </div>
@@ -1024,7 +1024,7 @@ export default function AuditPage() {
                                       format={(p) => `${p}%`}
                                     />
                                   </Space>
-                                  <span style={{ fontSize: 11, color: "#999" }}>
+                                  <span style={{ fontSize: 12, color: "#999" }}>
                                     {t("auditPage.lastActive", {
                                       time: new Date(
                                         u.lastActive,
@@ -1307,7 +1307,7 @@ export default function AuditPage() {
                                 <span
                                   style={{
                                     fontFamily: "monospace",
-                                    fontSize: 11,
+                                    fontSize: 12,
                                   }}
                                 >
                                   {chain.headHash.slice(0, 20)}…
@@ -1339,7 +1339,7 @@ export default function AuditPage() {
                               <span
                                 style={{
                                   fontFamily: "monospace",
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 }}
                               >
                                 {chainRetention.archiveLocation}
@@ -1491,7 +1491,7 @@ export default function AuditPage() {
                                 <span
                                   style={{
                                     fontFamily: "monospace",
-                                    fontSize: 11,
+                                    fontSize: 12,
                                   }}
                                 >
                                   {orphanChain.headHash.slice(0, 20)}…
@@ -1524,7 +1524,7 @@ export default function AuditPage() {
                               <span
                                 style={{
                                   fontFamily: "monospace",
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 }}
                               >
                                 {orphanRetention.archiveLocation}
@@ -1599,7 +1599,7 @@ export default function AuditPage() {
                                 <span
                                   style={{
                                     fontFamily: "monospace",
-                                    fontSize: 11,
+                                    fontSize: 12,
                                   }}
                                 >
                                   {orphanArchive.location}
@@ -1612,7 +1612,7 @@ export default function AuditPage() {
                                 <span
                                   style={{
                                     fontFamily: "monospace",
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     wordBreak: "break-all",
                                   }}
                                 >

@@ -751,7 +751,7 @@ function StorageMonitorTab() {
                 rowKey="id"
                 dataSource={repStatus.tasks.slice(0, 4)}
                 pagination={false}
-                scroll={{ x: "max-content" }}
+
                 columns={[
                   {
                     title: t("cloudStorage.monitor.thTask"),
@@ -1024,7 +1024,6 @@ function StorageMonitorTab() {
             }
           >
             <DataTable
-              scroll={{ x: "max-content" }}
               dataSource={nodes}
               rowKey="id"
               pagination={false}
@@ -1244,7 +1243,6 @@ function StorageMonitorTab() {
         }
       >
         <DataTable
-          scroll={{ x: "max-content" }}
           dataSource={jobsPagination.pageData}
           rowKey="id"
           pagination={jobsPagination.pagination}
@@ -2051,7 +2049,7 @@ function BucketObjectsModal({
         loading={loading}
         dataSource={objectPageData}
         pagination={objectPagination}
-        scroll={{ x: "max-content" }}
+
         rowSelection={{
           selectedRowKeys: selectedKeys,
           onChange: (keys) => setSelectedKeys(keys),
@@ -2464,7 +2462,6 @@ function StorageBucketsTab() {
         }
       >
         <DataTable
-          scroll={{ x: "max-content" }}
           rowKey="name"
           loading={loading}
           dataSource={buckets}
@@ -3008,7 +3005,6 @@ function LifecyclePoliciesTab() {
         style={{ marginBottom: "var(--space-4, 16px)" }}
       >
         <DataTable
-          scroll={{ x: "max-content" }}
           rowKey="id"
           loading={loading}
           dataSource={policies}

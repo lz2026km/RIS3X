@@ -1594,7 +1594,7 @@ function StatsPanel({ notifications, apiStats }: StatsPanelProps) {
                       display: "flex",
                       alignItems: "center",
                       gap: 6,
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                   >
                     <span
@@ -1621,7 +1621,7 @@ function StatsPanel({ notifications, apiStats }: StatsPanelProps) {
             style={{
               display: "flex",
               justifyContent: "space-between",
-              fontSize: 11,
+              fontSize: 12,
               color: GRAY,
               marginBottom: "var(--space-1, 4px)",
             }}
@@ -1671,7 +1671,7 @@ function StatsPanel({ notifications, apiStats }: StatsPanelProps) {
               display: "flex",
               gap: 14,
               marginTop: "var(--space-1, 4px)",
-              fontSize: 10,
+              fontSize: 12,
               color: GRAY,
             }}
           >
@@ -2378,7 +2378,7 @@ function SubscriptionPanel({
         <BellRing size={16} />
         {t("notification.subscriptions")}
         {saving && (
-          <span style={{ fontSize: 11, color: GRAY, fontWeight: 400 }}>
+          <span style={{ fontSize: 12, color: GRAY, fontWeight: 400 }}>
             {t("notification.saving")}
           </span>
         )}
@@ -2421,7 +2421,7 @@ function SubscriptionPanel({
                 <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {def.label}
                 </div>
-                <div style={{ fontSize: 11, color: GRAY }}>{def.desc}</div>
+                <div style={{ fontSize: 12, color: GRAY }}>{def.desc}</div>
               </div>
             </div>
             <div
@@ -3322,7 +3322,7 @@ export default function NotificationCenter() {
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: GRAY,
                 marginBottom: "var(--space-2, 8px)",
                 wordBreak: "break-all",
@@ -3714,7 +3714,7 @@ export default function NotificationCenter() {
               {groupByRead && (
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-muted, #94a3b8)",
                     marginLeft: "auto",
                   }}
@@ -3806,7 +3806,7 @@ export default function NotificationCenter() {
                         {label}
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 600,
                             padding: "1px 8px",
                             borderRadius: 999,
@@ -3821,7 +3821,7 @@ export default function NotificationCenter() {
                             onClick={handleMarkAllRead}
                             style={{
                               marginLeft: "auto",
-                              fontSize: 11,
+                              fontSize: 12,
                               padding: "3px 10px",
                               cursor: "pointer",
                               border: "1px solid var(--border-color)",

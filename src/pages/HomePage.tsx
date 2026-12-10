@@ -3472,7 +3472,7 @@ const HomePage: FC = () => {
                 : t("homePage.localFallback")}
             </span>
             {myTodoLoading && (
-              <span style={{ fontSize: 11, color: COLORS.textLight }}>
+              <span style={{ fontSize: 12, color: COLORS.textLight }}>
                 {t("homePage.syncing")}
               </span>
             )}
@@ -3627,7 +3627,7 @@ const HomePage: FC = () => {
                         </div>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: COLORS.textMuted,
                             marginTop: 2,
                             whiteSpace: "nowrap",
@@ -3640,7 +3640,7 @@ const HomePage: FC = () => {
                       </div>
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: COLORS.textLight,
                           flexShrink: 0,
                         }}
@@ -3658,7 +3658,7 @@ const HomePage: FC = () => {
           <div
             style={{
               marginTop: 10,
-              fontSize: 11,
+              fontSize: 12,
               color: COLORS.warning,
               display: "flex",
               alignItems: "center",
@@ -3716,7 +3716,7 @@ const HomePage: FC = () => {
                 : t("homePage.localFallback")}
             </span>
             {deptLoading && (
-              <span style={{ fontSize: 11, color: COLORS.textLight }}>
+              <span style={{ fontSize: 12, color: COLORS.textLight }}>
                 {t("homePage.syncing")}
               </span>
             )}
@@ -3825,7 +3825,7 @@ const HomePage: FC = () => {
                       </span>
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: COLORS.textLight,
                           flexShrink: 0,
                         }}
@@ -3936,14 +3936,14 @@ const HomePage: FC = () => {
                       >
                         {s.doctorName}
                       </div>
-                      <div style={{ fontSize: 11, color: COLORS.textMuted }}>
+                      <div style={{ fontSize: 12, color: COLORS.textMuted }}>
                         {s.role || t("homePage.onCallDoctor")}
                       </div>
                     </div>
                     <span
                       style={{
                         ...badgeStyle,
-                        fontSize: 11,
+                        fontSize: 12,
                         background:
                           s.shift === "NIGHT"
                             ? COLORS.purpleBg
@@ -3970,7 +3970,7 @@ const HomePage: FC = () => {
           <div
             style={{
               marginTop: 10,
-              fontSize: 11,
+              fontSize: 12,
               color: COLORS.warning,
               display: "flex",
               alignItems: "center",
@@ -4113,7 +4113,7 @@ const HomePage: FC = () => {
                 : t("homePage.localFallback")}
             </span>
             {trendLoading && (
-              <span style={{ fontSize: 11, color: COLORS.textLight }}>
+              <span style={{ fontSize: 12, color: COLORS.textLight }}>
                 {t("homePage.syncing")}
               </span>
             )}
@@ -4249,7 +4249,7 @@ const HomePage: FC = () => {
           <div
             style={{
               marginTop: 10,
-              fontSize: 11,
+              fontSize: 12,
               color: COLORS.warning,
               display: "flex",
               alignItems: "center",
@@ -4333,7 +4333,7 @@ const HomePage: FC = () => {
                 : t("homePage.localEstimate")}
             </span>
             {perfLoading && (
-              <span style={{ fontSize: 11, color: COLORS.textLight }}>
+              <span style={{ fontSize: 12, color: COLORS.textLight }}>
                 {t("homePage.syncing")}
               </span>
             )}
@@ -4430,7 +4430,7 @@ const HomePage: FC = () => {
           <div
             style={{
               marginTop: 10,
-              fontSize: 11,
+              fontSize: 12,
               color: COLORS.warning,
               display: "flex",
               alignItems: "center",
@@ -4480,7 +4480,7 @@ const HomePage: FC = () => {
             ...badgeStyle,
             background: b.real ? COLORS.successBg : COLORS.warningBg,
             color: b.real ? COLORS.success : COLORS.warning,
-            fontSize: 11,
+            fontSize: 12,
           }}
         >
           <span
@@ -4496,7 +4496,7 @@ const HomePage: FC = () => {
         </span>
       ))}
       <span
-        style={{ fontSize: 11, color: COLORS.textLight, marginLeft: "auto" }}
+        style={{ fontSize: 12, color: COLORS.textLight, marginLeft: "auto" }}
       >
         statsApi · reportApi · criticalApi · deptApi · biApi · worklistApi
       </span>
