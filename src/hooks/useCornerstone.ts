@@ -9,11 +9,10 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { uniqueId } from "../utils/uniqueId";
 
 let dicomUidSeq = 0;
-/** 生成仅含数字与点的唯一 DICOM UID 后缀 (Date.now + 自增 + 随机数字), 满足 ^[0-9.]{1,64}$ */
+// [v3.0.6.21-2] 仅含数字与点的唯一 DICOM UID 后缀 (时间戳 + 会话自增), 满足 ^[0-9.]{1,64}$
 function dicomUidSuffix(): string {
   dicomUidSeq = (dicomUidSeq + 1) % 1_000_000;
-  const rand = Math.floor(Math.random() * 1_000_000).toString().padStart(6, "0");
-  return `${Date.now()}${dicomUidSeq.toString().padStart(6, "0")}${rand}`;
+  return `${Date.now()}${dicomUidSeq.toString().padStart(6, "0")}`;
 }
 
 // ------------------------------------------------------------
@@ -256,7 +255,9 @@ function setPrimary(logical: string, bindings: number[]): void {
   const tg = toolGroupRef;
   const target = registeredTools[logical];
   if (!tg || !target) return;
-  tg.setToolActive(target, { bindings: bindings.map((mouseButton) => ({ mouseButton })) });
+  tg.setToolActive(target, {
+    bindings: bindings.map((mouseButton) => ({ mouseButton })),
+  });
   activePrimaryLogical = logical;
 }
 
@@ -356,8 +357,10 @@ export async function initCornerstone3D(): Promise<boolean> {
   if (cornerstoneInitPromise) return cornerstoneInitPromise;
   cornerstoneInitPromise = (async () => {
     try {
-      const csCore = (await import("@cornerstonejs/core")) as unknown as CoreModule;
-      const csTools = (await import("@cornerstonejs/tools")) as unknown as ToolsModule;
+      const csCore =
+        (await import("@cornerstonejs/core")) as unknown as CoreModule;
+      const csTools =
+        (await import("@cornerstonejs/tools")) as unknown as ToolsModule;
 
       // 1) core init (WebGL/CPU 渲染管线探测)
       try {
@@ -368,9 +371,8 @@ export async function initCornerstone3D(): Promise<boolean> {
 
       // 2) DICOM image loader: 注册 wadouri/wadors scheme + metadata provider
       try {
-        const loaderMod = (await import(
-          "@cornerstonejs/dicom-image-loader"
-        )) as unknown as DicomLoaderModule;
+        const loaderMod =
+          (await import("@cornerstonejs/dicom-image-loader")) as unknown as DicomLoaderModule;
         const dl = loaderMod.default ?? loaderMod;
         const hc =
           typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 0;
@@ -504,7 +506,8 @@ export function useViewport(
         return;
       }
       try {
-        const csCore = (await import("@cornerstonejs/core")) as unknown as CoreModule;
+        const csCore =
+          (await import("@cornerstonejs/core")) as unknown as CoreModule;
         const target = elementRef.current;
 
         let engine = csCore.getRenderingEngine?.(RENDERING_ENGINE_ID);
@@ -555,12 +558,18 @@ export function useViewport(
         const coreEvents = csCore.Enums?.Events ?? {};
         const coreStackEvent = coreEvents["STACK_NEW_IMAGE"] ?? stackEventName;
         attachedStackEvent = coreStackEvent;
-        target.addEventListener(coreStackEvent, handleStackNewImage as EventListener);
+        target.addEventListener(
+          coreStackEvent,
+          handleStackNewImage as EventListener,
+        );
 
         // 标注事件 (tools 在 core.eventTarget 上派发) → 刷新真实标注
         annTarget = csCore.eventTarget ?? null;
         annotationEventNames.forEach((name) =>
-          annTarget?.addEventListener(name, refreshAnnotations as EventListener),
+          annTarget?.addEventListener(
+            name,
+            refreshAnnotations as EventListener,
+          ),
         );
 
         refreshAnnotations();
@@ -723,7 +732,10 @@ function createMockViewport(element: HTMLElement | null): ViewportLike {
     setActiveTool: (_tool: string) => {
       /* mock */
     },
-    addAnnotation: (data: unknown) => ({ ...(data as object), id: uniqueId("ANN") }),
+    addAnnotation: (data: unknown) => ({
+      ...(data as object),
+      id: uniqueId("ANN"),
+    }),
     getAnnotations: () => [],
     destroy: () => {
       /* mock */
@@ -790,7 +802,8 @@ async function readRealDicomMetadata(
   imageId: string,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const csCore = (await import("@cornerstonejs/core")) as unknown as CoreModule;
+    const csCore =
+      (await import("@cornerstonejs/core")) as unknown as CoreModule;
     const metaData = csCore.metaData;
     if (!metaData?.get) return null;
     const pixel = metaData.get("imagePixelModule", imageId) as
@@ -803,11 +816,9 @@ async function readRealDicomMetadata(
         }
       | undefined;
     const plane = metaData.get("imagePlaneModule", imageId) as
-      | { sliceThickness?: number; pixelSpacing?: number[] }
-      | undefined;
+      { sliceThickness?: number; pixelSpacing?: number[] } | undefined;
     const series = metaData.get("generalSeriesModule", imageId) as
-      | { seriesDescription?: string; modality?: string }
-      | undefined;
+      { seriesDescription?: string; modality?: string } | undefined;
     if (!pixel) return null;
     const pick = (v: number | number[] | undefined): number | undefined =>
       Array.isArray(v) ? v[0] : v;
