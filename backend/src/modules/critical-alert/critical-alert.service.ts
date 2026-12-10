@@ -9,6 +9,9 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+// [v3.0.6.21-2] 后端确定性化: 呼叫时长由告警 id 派生, 日志 ID 改用 crypto.randomUUID
+import { randomUUID } from "node:crypto";
+import { seededUnit } from "../../common/deterministic.util";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
 import { recordCriticalNotification } from "../../criticals/national-critical";
 import {
@@ -355,7 +358,10 @@ export class CriticalAlertService {
       phone,
       status: failed ? "failed" : "connected",
       startedAt: new Date().toISOString(),
-      durationSec: failed ? 0 : 30 + Math.floor(Math.random() * 180),
+      durationSec: failed
+        ? 0
+        : 30 +
+          Math.floor(seededUnit(`a4:critical-alert:call:${id}:${phone}`) * 180),
       recordingUrl: connected
         ? `/recordings/${id}-${Date.now()}-${++this.seq}.wav`
         : undefined,
@@ -994,7 +1000,7 @@ export class CriticalAlertService {
       } catch {
         // [v3.0.6.11-103 Wave 13] id 保证唯一 (同毫秒多次创建不冲突)
         const item: CriticalAlertItem = {
-          id: `CA-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}-${++this.seq}`,
+          id: `CA-${Date.now().toString(36)}-${randomUUID().slice(0, 6).toUpperCase()}-${++this.seq}`,
           patientId: dto.patientId,
           patientName: dto.patientName ?? "未知患者",
           studyId: dto.studyId,

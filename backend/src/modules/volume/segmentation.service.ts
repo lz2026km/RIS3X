@@ -16,6 +16,8 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { VolumeService, type RealVolume } from "./volume.service";
+// [v3.0.6.21-2] 后端确定性化: 分割记录 ID 后缀改用 crypto.randomUUID
+import { randomUUID } from "node:crypto";
 
 export type SegmentationTarget = "nodule" | "bone" | "liver" | "lung";
 
@@ -311,7 +313,7 @@ export class SegmentationService {
     const voxelCount = Math.max(0, dto.voxelIndices?.length ?? 0);
     // ~0.7×0.7mm 像素间距 × 5mm 层厚 → 约 0.00245 cm³/体素 估算
     const item: ManualSegmentationDto = {
-      id: `man-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `man-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
       seriesUid,
       label: dto.label,
       color: dto.color ?? "#ff4d4f",
@@ -940,7 +942,7 @@ export class SegmentationService {
   }
 
   private newSegId(): string {
-    return `seg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    return `seg-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
   }
 }
 

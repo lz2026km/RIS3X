@@ -24,6 +24,8 @@ import {
   Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+// [v3.0.6.21-2] 后端确定性化: 消息 ID 后缀改用 crypto.randomUUID
+import { randomUUID } from "node:crypto";
 import { XdsService } from "./xds.service";
 import type {
   PixFeedDto,
@@ -233,7 +235,7 @@ export class IheService {
     errors?: string[];
     storedPid?: string;
   }> {
-    const messageId = `PIX-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${++this.seq}`;
+    const messageId = `PIX-${Date.now()}-${randomUUID().slice(0, 6)}-${++this.seq}`;
     const errors: string[] = [];
 
     if (!dto.patientId) errors.push("缺少 patientId");
@@ -608,7 +610,7 @@ export class IheService {
   }
 
   async sendPamMessage(dto: PamMessageDto): Promise<PamAck> {
-    const messageId = `PAM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${++this.seq}`;
+    const messageId = `PAM-${Date.now()}-${randomUUID().slice(0, 6)}-${++this.seq}`;
     const ts = new Date().toISOString();
     const errors: string[] = [];
 

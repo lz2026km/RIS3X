@@ -19,6 +19,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+// [v3.0.6.21-2] 后端确定性化: 触发/通知 ID 后缀改用 crypto.randomUUID
+import { randomUUID } from "node:crypto";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
 
 // ================= 类型 =================
@@ -896,7 +898,7 @@ export class CriticalV2Service {
         ? dto.recipients
         : [{ name: "急诊值班医生", dept: "急诊科", phone: "13800000000" }];
     for (const t of matched) {
-      t.id = `cvt-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 999)}-${++this.seq}`;
+      t.id = `cvt-${Date.now().toString(36).toUpperCase()}-${parseInt(randomUUID().slice(0, 4), 16) % 999}-${++this.seq}`;
       this.triggers.unshift(t);
       await this.notifyTrigger(t.id, {
         recipients: recipients.map((r) => ({
@@ -964,7 +966,7 @@ export class CriticalV2Service {
               ? (r.phone ?? "").endsWith("8")
               : false;
         const n: CriticalNotificationV2 = {
-          id: `cvn-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 999)}-${++this.seq}`,
+          id: `cvn-${Date.now().toString(36).toUpperCase()}-${parseInt(randomUUID().slice(0, 4), 16) % 999}-${++this.seq}`,
           triggerId: id,
           channel,
           recipientName: r.name,

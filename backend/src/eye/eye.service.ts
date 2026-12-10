@@ -5,6 +5,8 @@ import { getCurrentTenantId } from "../common/interceptors/tenant-context.interc
 import type { CreateEyeStudyDto } from "./dto/create-eye.dto";
 import type { UpdateEyeStudyDto } from "./dto/update-eye.dto";
 import { getIolAConstantsByModel } from "../../../src/data/eyeAConstants";
+// [v3.0.6.21-2] 后端确定性化: 患者 ID 回退值由输入派生
+import { seededUnit } from "../common/deterministic.util";
 
 // ── [G005-P1] 在用孤儿补齐: 眼科演示级端点 seed 数据 ──
 // 说明: 以下 DTO 无对应 Prisma 模型, 采用内存 seed(风格与 eyeHandlers.ts 一致)。
@@ -2143,7 +2145,7 @@ export class EyeService {
       id: `SURG-${Date.now()}-${++eyeSeq}`,
       patientId:
         (body.patientId as string) ??
-        `PEYE-${Math.floor(Math.random() * 900) + 100}`,
+        `PEYE-${Math.floor(seededUnit(`a4:eye:surgery-patient:${JSON.stringify(body)}`) * 900) + 100}`,
       patientName: (body.patientName as string) ?? "未命名患者",
       procedure:
         (body.type as string) ?? (body.procedure as string) ?? "眼科手术",

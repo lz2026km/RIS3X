@@ -9,6 +9,8 @@ import { v4 as uuid } from "uuid";
 import { AsrService } from "../asr/asr.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { getCurrentTenantId } from "../../common/interceptors/tenant-context.interceptor";
+// [v3.0.6.21-2] 后端确定性化: 词库创建时间由词条派生
+import { seededUnit } from "../../common/deterministic.util";
 
 export type LexiconCategory =
   "解剖" | "影像" | "疾病" | "药物" | "单位" | "操作";
@@ -378,7 +380,11 @@ export class VoiceWorkstationService {
       priority,
       aliases: [...aliases],
       createdAt: new Date(
-        Date.now() - Math.floor(Math.random() * 86_400_000),
+        Date.now() -
+          Math.floor(
+            seededUnit(`a4:voice-workstation:lexicon:${String(term)}`) *
+              86_400_000,
+          ),
       ).toISOString(),
       updatedAt: new Date().toISOString(),
     }));

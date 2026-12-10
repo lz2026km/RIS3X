@@ -19,6 +19,8 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { currentTenantId } from "../../common/tenant/tenant-utils";
+// [v3.0.6.21-2] 后端确定性化: 审批日志 ID 后缀改用 crypto.randomUUID
+import { randomUUID } from "node:crypto";
 
 // ================= 类型 =================
 
@@ -795,7 +797,7 @@ export class TemplateApprovalService {
   // ================= 内部 =================
 
   private nextApprovalId(): string {
-    return `tpa-log-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`;
+    return `tpa-log-${Date.now().toString(36)}-${parseInt(randomUUID().slice(0, 4), 16) % 999}`;
   }
 
   /** 联动 DB: 写入 reportTemplate (DB 不可用时静默跳过, seed 回退) */
