@@ -24,8 +24,10 @@ export interface ProgressRingProps {
 }
 
 function autoColor(percent: number): string {
-  if (percent >= 85) return "var(--color-success-600, var(--color-success-600))";
-  if (percent >= 70) return "var(--color-warning-600, var(--color-warning-600))";
+  if (percent >= 85)
+    return "var(--color-success-600, var(--color-success-600))";
+  if (percent >= 70)
+    return "var(--color-warning-600, var(--color-warning-600))";
   return "var(--color-error-600, var(--color-error-600))";
 }
 
@@ -59,7 +61,13 @@ export function ProgressRing({
       }}
     >
       <div style={{ position: "relative", width: size, height: size }}>
-        <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }} role="img" aria-label={`进度 ${clamped}%`}>
+        <svg
+          width={size}
+          height={size}
+          style={{ transform: "rotate(-90deg)" }}
+          role="img"
+          aria-label={`进度 ${clamped}%`}
+        >
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -106,7 +114,11 @@ export function ProgressRing({
             </span>
           )}
           {subLabel && (
-            <span style={{ fontSize: 11, color: "var(--text-secondary, #64748b)" }}>{subLabel}</span>
+            <span
+              style={{ fontSize: 12, color: "var(--text-secondary, #64748b)" }}
+            >
+              {subLabel}
+            </span>
           )}
         </div>
       </div>

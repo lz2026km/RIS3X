@@ -50,7 +50,7 @@ export interface SeverityTagProps {
 }
 
 const SIZE_MAP: Record<SeverityTagSize, CSSProperties> = {
-  sm: { fontSize: 11, lineHeight: "18px", padding: "0 7px", borderRadius: 6 },
+  sm: { fontSize: 12, lineHeight: "18px", padding: "0 7px", borderRadius: 6 },
   md: { fontSize: 12, lineHeight: "20px", padding: "0 9px", borderRadius: 8 },
 };
 
@@ -96,7 +96,7 @@ export function SeverityTag({
     <Tag
       className={className}
       style={tagStyle}
-      color={usePreset ? color ?? severityToAntd(level) : undefined}
+      color={usePreset ? (color ?? severityToAntd(level)) : undefined}
       onClick={onClick}
       data-testid={testId}
       title={title}

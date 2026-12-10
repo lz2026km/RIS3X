@@ -104,7 +104,7 @@ export function TrendChart({
 
   const axisProps = {
     dataKey: xKey,
-    tick: { fontSize: 11, fill: "var(--text-secondary, #64748b)" },
+    tick: { fontSize: 12, fill: "var(--text-secondary, #64748b)" },
     axisLine: { stroke: "var(--border-color, #e2e8f0)" },
     tickLine: false,
   };
@@ -145,7 +145,14 @@ export function TrendChart({
   ));
 
   const renderBar = series.map((s) => (
-    <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={36} />
+    <Bar
+      key={s.key}
+      dataKey={s.key}
+      name={s.name}
+      fill={s.color}
+      radius={[4, 4, 0, 0]}
+      maxBarSize={36}
+    />
   ));
 
   const common = {
@@ -158,28 +165,73 @@ export function TrendChart({
       <ResponsiveContainer width="100%" height="100%">
         {type === "bar" ? (
           <BarChart {...common}>
-            {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color, #e2e8f0)" vertical={false} />}
+            {showGrid && (
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-color, #e2e8f0)"
+                vertical={false}
+              />
+            )}
             <XAxis {...axisProps} />
-            <YAxis tickFormatter={tickFormatter} width={percent ? 44 : 40} tick={{ fontSize: 11, fill: "var(--text-secondary, #64748b)" }} />
-            {showTooltip && <Tooltip contentStyle={tooltipStyle} formatter={(v) => [tickFormatter(Number(v)), ""]} />}
+            <YAxis
+              tickFormatter={tickFormatter}
+              width={percent ? 44 : 40}
+              tick={{ fontSize: 12, fill: "var(--text-secondary, #64748b)" }}
+            />
+            {showTooltip && (
+              <Tooltip
+                contentStyle={tooltipStyle}
+                formatter={(v) => [tickFormatter(Number(v)), ""]}
+              />
+            )}
             {showLegend && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {renderBar}
           </BarChart>
         ) : type === "area" ? (
           <AreaChart {...common}>
-            {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color, #e2e8f0)" vertical={false} />}
+            {showGrid && (
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-color, #e2e8f0)"
+                vertical={false}
+              />
+            )}
             <XAxis {...axisProps} />
-            <YAxis tickFormatter={tickFormatter} width={percent ? 44 : 40} tick={{ fontSize: 11, fill: "var(--text-secondary, #64748b)" }} />
-            {showTooltip && <Tooltip contentStyle={tooltipStyle} formatter={(v) => [tickFormatter(Number(v)), ""]} />}
+            <YAxis
+              tickFormatter={tickFormatter}
+              width={percent ? 44 : 40}
+              tick={{ fontSize: 12, fill: "var(--text-secondary, #64748b)" }}
+            />
+            {showTooltip && (
+              <Tooltip
+                contentStyle={tooltipStyle}
+                formatter={(v) => [tickFormatter(Number(v)), ""]}
+              />
+            )}
             {showLegend && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {renderArea}
           </AreaChart>
         ) : (
           <LineChart {...common}>
-            {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color, #e2e8f0)" vertical={false} />}
+            {showGrid && (
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-color, #e2e8f0)"
+                vertical={false}
+              />
+            )}
             <XAxis {...axisProps} />
-            <YAxis tickFormatter={tickFormatter} width={percent ? 44 : 40} tick={{ fontSize: 11, fill: "var(--text-secondary, #64748b)" }} />
-            {showTooltip && <Tooltip contentStyle={tooltipStyle} formatter={(v) => [tickFormatter(Number(v)), ""]} />}
+            <YAxis
+              tickFormatter={tickFormatter}
+              width={percent ? 44 : 40}
+              tick={{ fontSize: 12, fill: "var(--text-secondary, #64748b)" }}
+            />
+            {showTooltip && (
+              <Tooltip
+                contentStyle={tooltipStyle}
+                formatter={(v) => [tickFormatter(Number(v)), ""]}
+              />
+            )}
             {showLegend && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {renderLine}
           </LineChart>

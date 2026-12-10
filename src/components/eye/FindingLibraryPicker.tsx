@@ -1,5 +1,5 @@
 import React from "react";
-import { Input, Tag, Checkbox } from 'antd';
+import { Input, Tag, Checkbox } from "antd";
 import { Search } from "lucide-react";
 import { MOCK_FINDINGS_LIBRARY } from "../../data/eyeFindingsLibraryMock";
 
@@ -23,8 +23,17 @@ const FindingLibraryPicker: React.FC<{
         style={{ marginBottom: 6 }}
         size="small"
       />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", marginBottom: 'var(--space-1, 4px)' }}>
-        <Tag color="orange" style={{ fontSize: 10, marginInlineEnd: 0 }}>演示词库 {items.length} 项</Tag>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          marginBottom: "var(--space-1, 4px)",
+        }}
+      >
+        <Tag color="orange" style={{ fontSize: 12, marginInlineEnd: 0 }}>
+          演示词库 {items.length} 项
+        </Tag>
       </div>
       <div style={{ maxHeight: 200, overflow: "auto", fontSize: 12 }}>
         {items.slice(0, 30).map((f) => (
@@ -33,7 +42,7 @@ const FindingLibraryPicker: React.FC<{
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-1, 4px)',
+              gap: "var(--space-1, 4px)",
               padding: "2px 0",
             }}
           >

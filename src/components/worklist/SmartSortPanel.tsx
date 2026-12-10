@@ -1,8 +1,26 @@
 import { useState, useMemo } from "react";
-import { Zap, ArrowUpDown, Brain, Info, Settings, Sliders, ChevronDown, ChevronUp, Check } from 'lucide-react';
-import { worklistSmartApi, type SmartWeightConfig } from '../../services/api/worklistSmartApi';
+import {
+  Zap,
+  ArrowUpDown,
+  Brain,
+  Info,
+  Settings,
+  Sliders,
+  ChevronDown,
+  ChevronUp,
+  Check,
+} from "lucide-react";
+import {
+  worklistSmartApi,
+  type SmartWeightConfig,
+} from "../../services/api/worklistSmartApi";
 
-const WEIGHT_KEYS = ['urgencyWeight', 'waitWeight', 'ageWeight', 'examTypeWeight'] as const;
+const WEIGHT_KEYS = [
+  "urgencyWeight",
+  "waitWeight",
+  "ageWeight",
+  "examTypeWeight",
+] as const;
 type SmartWeightKey = (typeof WEIGHT_KEYS)[number];
 
 interface SmartSortPanelProps {
@@ -71,7 +89,7 @@ export function SmartSortPanel({
         background: "var(--bg-card)",
         borderRadius: 12,
         border: "1px solid #e2e8f0",
-        marginBottom: 'var(--space-4, 16px)',
+        marginBottom: "var(--space-4, 16px)",
         overflow: "hidden",
         boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
       }}
@@ -81,13 +99,25 @@ export function SmartSortPanel({
           padding: "12px 16px",
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-3, 12px)',
+          gap: "var(--space-3, 12px)",
           flexWrap: "wrap",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-2, 8px)",
+          }}
+        >
           <Brain size={18} color={enabled ? "#7c3aed" : "#94a3b8"} />
-          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)" }}>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: "var(--color-primary-800)",
+            }}
+          >
             智能排序
           </span>
         </div>
@@ -126,7 +156,7 @@ export function SmartSortPanel({
               background: "var(--bg-card)",
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-1, 4px)',
+              gap: "var(--space-1, 4px)",
             }}
           >
             <Info size={12} />
@@ -151,7 +181,7 @@ export function SmartSortPanel({
             background: "var(--bg-card)",
             display: "flex",
             alignItems: "center",
-            gap: 'var(--space-1, 4px)',
+            gap: "var(--space-1, 4px)",
           }}
         >
           <ArrowUpDown size={12} />
@@ -171,7 +201,7 @@ export function SmartSortPanel({
               background: "var(--bg-card)",
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-1, 4px)',
+              gap: "var(--space-1, 4px)",
             }}
           >
             <Sliders size={12} />
@@ -196,12 +226,18 @@ export function SmartSortPanel({
               fontSize: 12,
               fontWeight: 600,
               color: "#7c3aed",
-              marginBottom: 'var(--space-2, 8px)',
+              marginBottom: "var(--space-2, 8px)",
             }}
           >
             排序理由
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-1, 4px)' }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-1, 4px)",
+            }}
+          >
             {explanations.slice(0, 10).map((exp) => (
               <div
                 key={exp.id}
@@ -247,7 +283,7 @@ export function SmartSortPanel({
               fontSize: 12,
               fontWeight: 700,
               color: "var(--color-primary-800)",
-              marginBottom: 'var(--space-3, 12px)',
+              marginBottom: "var(--space-3, 12px)",
               display: "flex",
               alignItems: "center",
               gap: 6,
@@ -256,66 +292,74 @@ export function SmartSortPanel({
             <Settings size={14} />
             加权因子配置
             {totalWeight !== 1 && (
-              <span style={{ color: "var(--color-error-600)", fontWeight: 600, fontSize: 11 }}>
+              <span
+                style={{
+                  color: "var(--color-error-600)",
+                  fontWeight: 600,
+                  fontSize: 12,
+                }}
+              >
                 (权重之和={totalWeight.toFixed(2)}，应为1.00)
               </span>
             )}
           </div>
           <div style={{ display: "grid", gap: 10 }}>
-            {WEIGHT_KEYS.map(
-              (key) => (
-                <div
-                  key={key}
-                  style={{ display: "flex", alignItems: "center", gap: 'var(--space-3, 12px)' }}
+            {WEIGHT_KEYS.map((key) => (
+              <div
+                key={key}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-3, 12px)",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: "#475569",
+                    minWidth: 80,
+                    flexShrink: 0,
+                  }}
                 >
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: "#475569",
-                      minWidth: 80,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {weightLabels[key]}
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={weights[key]}
-                    onChange={(e) =>
-                      handleWeightChange(key, parseFloat(e.target.value))
-                    }
-                    style={{ flex: 1, height: 4, accentColor: "#7c3aed" }}
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={weights[key]}
-                    onChange={(e) =>
-                      handleWeightChange(key, parseFloat(e.target.value || "0"))
-                    }
-                    style={{
-                      width: 60,
-                      padding: "4px 6px",
-                      border: "1px solid #e2e8f0",
-                      borderRadius: 4,
-                      fontSize: 12,
-                      textAlign: "center",
-                    }}
-                  />
-                </div>
-              ),
-            )}
+                  {weightLabels[key]}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={weights[key]}
+                  onChange={(e) =>
+                    handleWeightChange(key, parseFloat(e.target.value))
+                  }
+                  style={{ flex: 1, height: 4, accentColor: "#7c3aed" }}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={weights[key]}
+                  onChange={(e) =>
+                    handleWeightChange(key, parseFloat(e.target.value || "0"))
+                  }
+                  style={{
+                    width: 60,
+                    padding: "4px 6px",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 4,
+                    fontSize: 12,
+                    textAlign: "center",
+                  }}
+                />
+              </div>
+            ))}
           </div>
           <button
             onClick={handleSaveWeights}
             disabled={saving || Math.abs(totalWeight - 1) > 0.01}
             style={{
-              marginTop: 'var(--space-3, 12px)',
+              marginTop: "var(--space-3, 12px)",
               padding: "6px 16px",
               borderRadius: 6,
               border: "none",

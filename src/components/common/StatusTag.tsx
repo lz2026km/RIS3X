@@ -52,7 +52,7 @@ export interface StatusTagProps {
 }
 
 const SIZE_MAP: Record<StatusTagSize, CSSProperties> = {
-  sm: { fontSize: 11, lineHeight: "18px", padding: "0 7px", borderRadius: 6 },
+  sm: { fontSize: 12, lineHeight: "18px", padding: "0 7px", borderRadius: 6 },
   md: { fontSize: 12, lineHeight: "20px", padding: "0 9px", borderRadius: 8 },
 };
 
@@ -100,7 +100,7 @@ export function StatusTag({
     <Tag
       className={className}
       style={tagStyle}
-      color={usePreset ? color ?? toneToAntd(status) : undefined}
+      color={usePreset ? (color ?? toneToAntd(status)) : undefined}
       closable={closable}
       onClose={onClose}
       onClick={onClick}

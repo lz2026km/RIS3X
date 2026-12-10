@@ -298,7 +298,7 @@ export function CriticalRqiStatsPanel({
             columns={columns}
             pagination={{ pageSize: 6 }}
             paginationSize="small"
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1200 }}
           />
         </>
       ) : null}

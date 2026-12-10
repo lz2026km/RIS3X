@@ -123,10 +123,22 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
       // 兼容两种消息形状: teleApi {senderId/content/createdAt} / 后端 {userId/text/timestamp}
       const mapped = msgs.map((m) => ({
         id: m.id,
-        userId: (m as unknown as Record<string, string>).senderId ?? (m as unknown as Record<string, string>).userId ?? '',
-        userName: (m as unknown as Record<string, string>).senderName ?? (m as unknown as Record<string, string>).userName ?? '',
-        text: (m as unknown as Record<string, string>).content ?? (m as unknown as Record<string, string>).text ?? '',
-        timestamp: (m as unknown as Record<string, string>).createdAt ?? (m as unknown as Record<string, string>).timestamp ?? '',
+        userId:
+          (m as unknown as Record<string, string>).senderId ??
+          (m as unknown as Record<string, string>).userId ??
+          "",
+        userName:
+          (m as unknown as Record<string, string>).senderName ??
+          (m as unknown as Record<string, string>).userName ??
+          "",
+        text:
+          (m as unknown as Record<string, string>).content ??
+          (m as unknown as Record<string, string>).text ??
+          "",
+        timestamp:
+          (m as unknown as Record<string, string>).createdAt ??
+          (m as unknown as Record<string, string>).timestamp ??
+          "",
       }));
       const filtered = mapped.filter((m) => m.userId !== userId);
       const lastMsg = filtered.at(-1);
@@ -337,14 +349,15 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
           setMessages((prev) => [
             ...prev,
             {
-              id: raw.id ?? '',
-              userId: raw.senderId ?? raw.userId ?? '',
-              userName: raw.senderName ?? raw.userName ?? '',
+              id: raw.id ?? "",
+              userId: raw.senderId ?? raw.userId ?? "",
+              userName: raw.senderName ?? raw.userName ?? "",
               text: raw.content ?? raw.text ?? chatInput.trim(),
-              timestamp: raw.createdAt ?? raw.timestamp ?? new Date().toISOString(),
+              timestamp:
+                raw.createdAt ?? raw.timestamp ?? new Date().toISOString(),
             },
           ]);
-          lastChatTsRef.current = raw.createdAt ?? raw.timestamp ?? '';
+          lastChatTsRef.current = raw.createdAt ?? raw.timestamp ?? "";
         } else {
           setMessages((prev) => [
             ...prev,
@@ -390,8 +403,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 'var(--space-3, 12px)',
-        padding: 'var(--space-4, 16px)',
+        gap: "var(--space-3, 12px)",
+        padding: "var(--space-4, 16px)",
         background: "#0f172a",
         color: "#e2e8f0",
         borderRadius: 8,
@@ -419,7 +432,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
         </Space>
         <Space size={4}>
           <Tooltip title={showChat ? "Hide Chat" : "Show Chat"}>
-            <Button aria-label="聊天"
+            <Button
+              aria-label="聊天"
               size="small"
               type="text"
               icon={<MessageSquare size={14} />}
@@ -428,7 +442,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
             />
           </Tooltip>
           <Tooltip title="复制邀请链接">
-            <Button aria-label="邀请"
+            <Button
+              aria-label="邀请"
               size="small"
               type="text"
               icon={<Link2 size={14} />}
@@ -454,9 +469,21 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 'var(--space-3, 12px)', flex: 1, minHeight: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "var(--space-3, 12px)",
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
         <div
-          style={{ flex: 1, display: "flex", flexDirection: "column", gap: 'var(--space-2, 8px)' }}
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2, 8px)",
+          }}
         >
           <div
             ref={cursorContainerRef}
@@ -520,7 +547,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
                 />
                 <span
                   style={{
-                    marginLeft: 'var(--space-1, 4px)',
+                    marginLeft: "var(--space-1, 4px)",
                     padding: "1px 4px",
                     background: c.color,
                     color: "white",
@@ -538,7 +565,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
 
           <Space size={4} style={{ justifyContent: "center" }}>
             <Tooltip title={audioEnabled ? "Mute Audio" : "Unmute Audio"}>
-              <Button aria-label="麦克风开关"
+              <Button
+                aria-label="麦克风开关"
                 size="small"
                 type={audioEnabled ? "primary" : "default"}
                 icon={audioEnabled ? <Mic size={14} /> : <MicOff size={14} />}
@@ -546,7 +574,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
               />
             </Tooltip>
             <Tooltip title={screenSharing ? "Stop Sharing" : "Share Screen"}>
-              <Button aria-label="分享"
+              <Button
+                aria-label="分享"
                 size="small"
                 type={screenSharing ? "primary" : "default"}
                 icon={
@@ -587,7 +616,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
             >
               <MessageSquare
                 size={12}
-                style={{ marginRight: 'var(--space-1, 4px)', verticalAlign: "middle" }}
+                style={{
+                  marginRight: "var(--space-1, 4px)",
+                  verticalAlign: "middle",
+                }}
               />
               Chat
             </div>
@@ -595,10 +627,10 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
               style={{
                 flex: 1,
                 overflowY: "auto",
-                padding: 'var(--space-2, 8px)',
+                padding: "var(--space-2, 8px)",
                 display: "flex",
                 flexDirection: "column",
-                gap: 'var(--space-1, 4px)',
+                gap: "var(--space-1, 4px)",
               }}
             >
               {messages.map((msg, i) => (
@@ -607,11 +639,11 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
                   style={{ fontSize: 12, lineHeight: 1.4 }}
                 >
                   <Text
-                    style={{ color: "#60a5fa", fontWeight: 600, fontSize: 11 }}
+                    style={{ color: "#60a5fa", fontWeight: 600, fontSize: 12 }}
                   >
                     {msg.userName}:{" "}
                   </Text>
-                  <Text style={{ color: "#cbd5e1", fontSize: 11 }}>
+                  <Text style={{ color: "#cbd5e1", fontSize: 12 }}>
                     {msg.text}
                   </Text>
                 </div>
@@ -634,7 +666,8 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
                 }}
                 variant="borderless"
               />
-              <Button aria-label="聊天"
+              <Button
+                aria-label="聊天"
                 size="small"
                 type="text"
                 icon={<Send size={12} />}

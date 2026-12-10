@@ -42,9 +42,17 @@ export function TaskProgress({
       try {
         const data = JSON.parse(event.data) as Partial<TaskState>;
         if (onProgress) {
-          onProgress({ total: task.total, completed: task.completed, failed: task.failed, running: task.running, ...data });
+          onProgress({
+            total: task.total,
+            completed: task.completed,
+            failed: task.failed,
+            running: task.running,
+            ...data,
+          });
         }
-      } catch { /* ignore parse errors */ }
+      } catch {
+        /* ignore parse errors */
+      }
     };
 
     es.onerror = () => {
@@ -58,7 +66,8 @@ export function TaskProgress({
     };
   }, [sseUrl, task.running]);
 
-  const progressPct = task.total > 0 ? ((task.completed + task.failed) / task.total) * 100 : 0;
+  const progressPct =
+    task.total > 0 ? ((task.completed + task.failed) / task.total) * 100 : 0;
   const failedPct = task.total > 0 ? (task.failed / task.total) * 100 : 0;
 
   if (!expanded) return null;
@@ -73,28 +82,82 @@ export function TaskProgress({
         minWidth: 240,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "#1e293b" }}>
-          {task.running ? <Loader2 size={14} className="spin" /> : <CheckCircle size={14} style={{ color: "var(--color-success-500)" }} />}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 6,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 12,
+            fontWeight: 600,
+            color: "#1e293b",
+          }}
+        >
+          {task.running ? (
+            <Loader2 size={14} className="spin" />
+          ) : (
+            <CheckCircle
+              size={14}
+              style={{ color: "var(--color-success-500)" }}
+            />
+          )}
           {task.running ? "任务执行中..." : "任务完成"}
         </div>
-        <button aria-label="收起"
+        <button
+          aria-label="收起"
           onClick={() => setExpanded(false)}
-          style={{ border: "none", background: "none", cursor: "pointer", padding: 2, color: "#94a3b8" }}
+          style={{
+            border: "none",
+            background: "none",
+            cursor: "pointer",
+            padding: 2,
+            color: "#94a3b8",
+          }}
         >
           <X size={12} />
         </button>
       </div>
 
       <div style={{ marginBottom: 6 }}>
-        <div style={{ display: "flex", gap: 'var(--space-4, 16px)', fontSize: 11, color: "#64748b" }}>
-          <span>总计: <strong>{task.total}</strong></span>
-          <span style={{ color: "var(--color-success-500)" }}>完成: <strong>{task.completed}</strong></span>
-          {task.failed > 0 && <span style={{ color: "var(--color-error-500)" }}>失败: <strong>{task.failed}</strong></span>}
+        <div
+          style={{
+            display: "flex",
+            gap: "var(--space-4, 16px)",
+            fontSize: 12,
+            color: "#64748b",
+          }}
+        >
+          <span>
+            总计: <strong>{task.total}</strong>
+          </span>
+          <span style={{ color: "var(--color-success-500)" }}>
+            完成: <strong>{task.completed}</strong>
+          </span>
+          {task.failed > 0 && (
+            <span style={{ color: "var(--color-error-500)" }}>
+              失败: <strong>{task.failed}</strong>
+            </span>
+          )}
         </div>
       </div>
 
-      <div style={{ position: "relative", height: 6, background: "var(--bg-primary)", borderRadius: 3, overflow: "hidden", marginBottom: 'var(--space-2, 8px)' }}>
+      <div
+        style={{
+          position: "relative",
+          height: 6,
+          background: "var(--bg-primary)",
+          borderRadius: 3,
+          overflow: "hidden",
+          marginBottom: "var(--space-2, 8px)",
+        }}
+      >
         <div
           style={{
             height: "100%",
@@ -124,12 +187,22 @@ export function TaskProgress({
       {(onCancel || onRetryFailed) && (
         <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
           {task.running && onCancel && (
-            <AppButton variant="default" size="compact" onClick={onCancel} icon={<X size={12} />}>
+            <AppButton
+              variant="default"
+              size="compact"
+              onClick={onCancel}
+              icon={<X size={12} />}
+            >
               取消
             </AppButton>
           )}
           {!task.running && task.failed > 0 && onRetryFailed && (
-            <AppButton variant="danger" size="compact" onClick={onRetryFailed} icon={<RotateCw size={12} />}>
+            <AppButton
+              variant="danger"
+              size="compact"
+              onClick={onRetryFailed}
+              icon={<RotateCw size={12} />}
+            >
               重试失败项
             </AppButton>
           )}

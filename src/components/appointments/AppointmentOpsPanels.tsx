@@ -234,7 +234,7 @@ export default function AppointmentOpsPanels() {
           <RefreshCw size={12} /> {busy ? "..." : t("w5Appt.opsRefresh")}
         </button>
         {toast && (
-          <span style={{ fontSize: 11, color: "#059669", fontWeight: 700 }}>
+          <span style={{ fontSize: 12, color: "#059669", fontWeight: 700 }}>
             {toast}
           </span>
         )}
