@@ -138,6 +138,7 @@ export default function TeachingCaseLibraryPage() {
   const [cases, setCases] = useState<TeachingCaseDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryNodeDto[]>([]);
   const [stats, setStats] = useState<TeachingCaseStatsDto | null>(null);
   const [query, setQuery] = useState<{
@@ -186,9 +187,18 @@ export default function TeachingCaseLibraryPage() {
         const rec = data as { items?: TeachingCaseDto[]; total?: number };
         setCases(Array.isArray(rec.items) ? rec.items : []);
         setTotal(rec.total ?? rec.items?.length ?? 0);
+        setLoadError(null);
+      } else {
+        // [v3.0.6.21-1] 后端返回失败时清空并提示真实错误
+        setCases([]);
+        setTotal(0);
+        setLoadError(res.error?.message ?? t("enhE.dataLoadFailed"));
       }
-    } catch {
-      /* 后端不可用保持空 */
+    } catch (err) {
+      // [v3.0.6.21-1] 接口失败时清空列表并显式报错, 不把空表伪装成"暂无病例"
+      setCases([]);
+      setTotal(0);
+      setLoadError((err as Error)?.message ?? t("enhE.dataLoadFailed"));
     }
     setLoading(false);
   }, [query]);
@@ -276,6 +286,8 @@ export default function TeachingCaseLibraryPage() {
         message.success(t("deleteSuccess", "已删除"));
         void fetchCases();
         void fetchStats();
+      } else {
+        message.error(res.error?.message ?? t("deleteFailed", "删除失败"));
       }
     } catch {
       message.error(t("deleteFailed", "删除失败"));
@@ -538,21 +550,21 @@ export default function TeachingCaseLibraryPage() {
           {
             icon: <Share2 size={18} />,
             label: t("statShared", "已分享"),
-            value: stats?.shared ?? 0,
+            value: stats?.shared ?? "—",
             color: "#722ed1",
             bg: "#f9f0ff",
           },
           {
             icon: <Heart size={18} />,
             label: t("statFavorites", "累计收藏"),
-            value: stats?.favorites ?? 0,
+            value: stats?.favorites ?? "—",
             color: "#eb2f96",
             bg: "#fff0f6",
           },
           {
             icon: <MessageSquare size={18} />,
             label: t("statComments", "评论数"),
-            value: stats?.comments ?? 0,
+            value: stats?.comments ?? "—",
             color: "#52c41a",
             bg: "#f6ffed",
           },
@@ -656,261 +668,284 @@ export default function TeachingCaseLibraryPage() {
 
         {/* ═══ 病例库 ═══ */}
         {activeTab === "library" && (
-          <div style={{ display: "flex", gap: 14 }}>
-            {/* 分类树 */}
-            <div
-              style={{
-                width: 250,
-                flexShrink: 0,
-                borderRight:
-                  "1px solid var(--border-default, rgba(0,0,0,0.12))",
-                paddingRight: "var(--space-3, 12px)",
-              }}
-            >
+          <>
+            {loadError && (
+              <Alert
+                type="error"
+                showIcon
+                message={loadError}
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+              />
+            )}
+            <div style={{ display: "flex", gap: 14 }}>
+              {/* 分类树 */}
               <div
                 style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: "var(--text-primary, #334155)",
-                  marginBottom: "var(--space-2, 8px)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-1, 4px)",
+                  width: 250,
+                  flexShrink: 0,
+                  borderRight:
+                    "1px solid var(--border-default, rgba(0,0,0,0.12))",
+                  paddingRight: "var(--space-3, 12px)",
                 }}
               >
-                <Filter size={13} />
-                {t("categories", "分类")}
-              </div>
-              {filteredCategories.length > 0 ? (
-                renderCategoryTree(filteredCategories)
-              ) : (
-                <Spin size="small" />
-              )}
-            </div>
-            {/* 病例列表 */}
-            <div style={{ flex: 1 }}>
-              <div
-                style={{
-                  display: "flex",
-                  gap: "var(--space-2, 8px)",
-                  flexWrap: "wrap",
-                  marginBottom: "var(--space-3, 12px)",
-                }}
-              >
-                <Input
-                  style={{ width: 220 }}
-                  prefix={
-                    <Search size={14} color="var(--text-muted, #94a3b8)" />
-                  }
-                  placeholder={t("searchPlaceholder", "搜索病种/诊断/标签...")}
-                  value={query.search}
-                  onChange={(e) =>
-                    setQuery((prev) => ({ ...prev, search: e.target.value }))
-                  }
-                />
-                <Select
-                  style={{ width: 110 }}
-                  placeholder={t("difficulty", "难度")}
-                  allowClear
-                  value={query.difficulty}
-                  onChange={(v) =>
-                    setQuery((prev) => ({ ...prev, difficulty: v }))
-                  }
-                  options={DIFFICULTIES.map((d) => ({ value: d, label: d }))}
-                />
-                <Switch
-                  checkedChildren={t("sharedOnly", "仅看已分享")}
-                  unCheckedChildren={t("sharedOnly", "仅看已分享")}
-                  checked={Boolean(query.sharedOnly)}
-                  onChange={(v) =>
-                    setQuery((prev) => ({
-                      ...prev,
-                      sharedOnly: v || undefined,
-                    }))
-                  }
-                />
-                {(query.search ||
-                  query.disease ||
-                  query.bodyPart ||
-                  query.difficulty ||
-                  query.tag ||
-                  query.sharedOnly) && (
-                  <Button size="small" onClick={() => setQuery({})}>
-                    {t("resetFilter", "重置筛选")}
-                  </Button>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: "var(--text-primary, #334155)",
+                    marginBottom: "var(--space-2, 8px)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-1, 4px)",
+                  }}
+                >
+                  <Filter size={13} />
+                  {t("categories", "分类")}
+                </div>
+                {filteredCategories.length > 0 ? (
+                  renderCategoryTree(filteredCategories)
+                ) : (
+                  <Spin size="small" />
                 )}
               </div>
-              <Spin spinning={loading}>
-                {cases.length === 0 ? (
-                  <Empty description={t("noData", "暂无教学病例")} />
-                ) : (
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fill, minmax(280px, 1fr))",
-                      gap: "var(--space-3, 12px)",
-                    }}
-                  >
-                    {cases.map((c) => {
-                      return (
-                        <Card
-                          key={c.id}
-                          size="small"
-                          styles={{ body: { padding: "var(--space-3, 12px)" } }}
-                        >
-                          <div style={{ display: "flex", gap: 10 }}>
-                            <div
-                              style={{
-                                width: 64,
-                                height: 64,
-                                borderRadius: 8,
-                                flexShrink: 0,
-                                background: `linear-gradient(135deg, ${MODALITY_COLORS[c.modality] ?? "#64748b"}22, ${MODALITY_COLORS[c.modality] ?? "#64748b"}44)`,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                color: MODALITY_COLORS[c.modality] ?? "#64748b",
-                              }}
-                            >
-                              <Scan size={26} />
-                            </div>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div
-                                style={{
-                                  fontWeight: 600,
-                                  fontSize: 12,
-                                  color: "#0f172a",
-                                  lineHeight: 1.4,
-                                }}
-                              >
-                                {c.title}
-                              </div>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  gap: "var(--space-1, 4px)",
-                                  marginTop: "var(--space-1, 4px)",
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                <Tag
-                                  color={
-                                    DIFFICULTY_COLORS[c.difficulty] ?? undefined
-                                  }
-                                  style={{ fontSize: 11, marginInlineEnd: 0 }}
-                                >
-                                  {c.difficulty}
-                                </Tag>
-                                <Tag
-                                  style={{ fontSize: 11, marginInlineEnd: 0 }}
-                                >
-                                  {c.disease}
-                                </Tag>
-                                <Tag
-                                  style={{ fontSize: 11, marginInlineEnd: 0 }}
-                                >
-                                  {c.bodyPart}
-                                </Tag>
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: 11,
-                                  color: "var(--text-secondary, #475569)",
-                                  marginTop: "var(--space-1, 4px)",
-                                }}
-                              >
-                                <Eye size={11} style={{ verticalAlign: -1 }} />{" "}
-                                {c.viewCount}
-                                <Heart
-                                  size={11}
-                                  style={{
-                                    verticalAlign: -1,
-                                    marginLeft: "var(--space-2, 8px)",
-                                  }}
-                                />{" "}
-                                {c.favoriteCount}
-                                {c.shared && (
-                                  <Tag
-                                    color="purple"
-                                    style={{
-                                      fontSize: 10,
-                                      marginLeft: "var(--space-2, 8px)",
-                                      marginInlineEnd: 0,
-                                    }}
-                                  >
-                                    {t("sharedBadge", "已分享")}
-                                  </Tag>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div
-                            style={{
-                              fontSize: 11,
-                              color: "var(--text-secondary, #475569)",
-                              marginTop: "var(--space-2, 8px)",
-                              lineHeight: 1.5,
-                              display: "-webkit-box",
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: "vertical",
-                              overflow: "hidden",
+              {/* 病例列表 */}
+              <div style={{ flex: 1 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "var(--space-2, 8px)",
+                    flexWrap: "wrap",
+                    marginBottom: "var(--space-3, 12px)",
+                  }}
+                >
+                  <Input
+                    style={{ width: 220 }}
+                    prefix={
+                      <Search size={14} color="var(--text-muted, #94a3b8)" />
+                    }
+                    placeholder={t(
+                      "searchPlaceholder",
+                      "搜索病种/诊断/标签...",
+                    )}
+                    value={query.search}
+                    onChange={(e) =>
+                      setQuery((prev) => ({ ...prev, search: e.target.value }))
+                    }
+                  />
+                  <Select
+                    style={{ width: 110 }}
+                    placeholder={t("difficulty", "难度")}
+                    allowClear
+                    value={query.difficulty}
+                    onChange={(v) =>
+                      setQuery((prev) => ({ ...prev, difficulty: v }))
+                    }
+                    options={DIFFICULTIES.map((d) => ({ value: d, label: d }))}
+                  />
+                  <Switch
+                    checkedChildren={t("sharedOnly", "仅看已分享")}
+                    unCheckedChildren={t("sharedOnly", "仅看已分享")}
+                    checked={Boolean(query.sharedOnly)}
+                    onChange={(v) =>
+                      setQuery((prev) => ({
+                        ...prev,
+                        sharedOnly: v || undefined,
+                      }))
+                    }
+                  />
+                  {(query.search ||
+                    query.disease ||
+                    query.bodyPart ||
+                    query.difficulty ||
+                    query.tag ||
+                    query.sharedOnly) && (
+                    <Button size="small" onClick={() => setQuery({})}>
+                      {t("resetFilter", "重置筛选")}
+                    </Button>
+                  )}
+                </div>
+                <Spin spinning={loading}>
+                  {cases.length === 0 ? (
+                    <Empty description={t("noData", "暂无教学病例")} />
+                  ) : (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "repeat(auto-fill, minmax(280px, 1fr))",
+                        gap: "var(--space-3, 12px)",
+                      }}
+                    >
+                      {cases.map((c) => {
+                        return (
+                          <Card
+                            key={c.id}
+                            size="small"
+                            styles={{
+                              body: { padding: "var(--space-3, 12px)" },
                             }}
                           >
-                            {c.diagnosis}
-                          </div>
-                          {c.keyPoints.length > 0 && (
-                            <div style={{ marginTop: 6 }}>
-                              {c.keyPoints.slice(0, 2).map((kp) => (
+                            <div style={{ display: "flex", gap: 10 }}>
+                              <div
+                                style={{
+                                  width: 64,
+                                  height: 64,
+                                  borderRadius: 8,
+                                  flexShrink: 0,
+                                  background: `linear-gradient(135deg, ${MODALITY_COLORS[c.modality] ?? "#64748b"}22, ${MODALITY_COLORS[c.modality] ?? "#64748b"}44)`,
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  color:
+                                    MODALITY_COLORS[c.modality] ?? "#64748b",
+                                }}
+                              >
+                                <Scan size={26} />
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
                                 <div
-                                  key={kp}
                                   style={{
-                                    fontSize: 11,
-                                    color: "#722ed1",
-                                    lineHeight: 1.5,
+                                    fontWeight: 600,
+                                    fontSize: 12,
+                                    color: "#0f172a",
+                                    lineHeight: 1.4,
                                   }}
                                 >
-                                  · {kp}
+                                  {c.title}
                                 </div>
-                              ))}
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: "var(--space-1, 4px)",
+                                    marginTop: "var(--space-1, 4px)",
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <Tag
+                                    color={
+                                      DIFFICULTY_COLORS[c.difficulty] ??
+                                      undefined
+                                    }
+                                    style={{ fontSize: 11, marginInlineEnd: 0 }}
+                                  >
+                                    {c.difficulty}
+                                  </Tag>
+                                  <Tag
+                                    style={{ fontSize: 11, marginInlineEnd: 0 }}
+                                  >
+                                    {c.disease}
+                                  </Tag>
+                                  <Tag
+                                    style={{ fontSize: 11, marginInlineEnd: 0 }}
+                                  >
+                                    {c.bodyPart}
+                                  </Tag>
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: 11,
+                                    color: "var(--text-secondary, #475569)",
+                                    marginTop: "var(--space-1, 4px)",
+                                  }}
+                                >
+                                  <Eye
+                                    size={11}
+                                    style={{ verticalAlign: -1 }}
+                                  />{" "}
+                                  {c.viewCount}
+                                  <Heart
+                                    size={11}
+                                    style={{
+                                      verticalAlign: -1,
+                                      marginLeft: "var(--space-2, 8px)",
+                                    }}
+                                  />{" "}
+                                  {c.favoriteCount}
+                                  {c.shared && (
+                                    <Tag
+                                      color="purple"
+                                      style={{
+                                        fontSize: 10,
+                                        marginLeft: "var(--space-2, 8px)",
+                                        marginInlineEnd: 0,
+                                      }}
+                                    >
+                                      {t("sharedBadge", "已分享")}
+                                    </Tag>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          )}
-                          <Divider style={{ margin: "8px 0" }} />
-                          <Space size={4}>
-                            <Button
-                              size="small"
-                              icon={<Share2 size={12} />}
-                              onClick={() => void handleShare(c)}
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "var(--text-secondary, #475569)",
+                                marginTop: "var(--space-2, 8px)",
+                                lineHeight: 1.5,
+                                display: "-webkit-box",
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: "vertical",
+                                overflow: "hidden",
+                              }}
                             >
-                              {t("share", "分享")}
-                            </Button>
-                            <Button
-                              size="small"
-                              icon={<MessageSquare size={12} />}
-                              onClick={() => void openComments(c)}
-                            >
-                              {t("comment", "评论")}
-                            </Button>
-                            <Popconfirm
-                              title={t("deleteConfirm", "确定删除该教学病例？")}
-                              onConfirm={() => void handleDelete(c.id)}
-                            >
+                              {c.diagnosis}
+                            </div>
+                            {c.keyPoints.length > 0 && (
+                              <div style={{ marginTop: 6 }}>
+                                {c.keyPoints.slice(0, 2).map((kp) => (
+                                  <div
+                                    key={kp}
+                                    style={{
+                                      fontSize: 11,
+                                      color: "#722ed1",
+                                      lineHeight: 1.5,
+                                    }}
+                                  >
+                                    · {kp}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <Divider style={{ margin: "8px 0" }} />
+                            <Space size={4}>
                               <Button
-                                aria-label="删除"
                                 size="small"
-                                danger
-                                icon={<Trash2 size={12} />}
-                              />
-                            </Popconfirm>
-                          </Space>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                )}
-              </Spin>
+                                icon={<Share2 size={12} />}
+                                onClick={() => void handleShare(c)}
+                              >
+                                {t("share", "分享")}
+                              </Button>
+                              <Button
+                                size="small"
+                                icon={<MessageSquare size={12} />}
+                                onClick={() => void openComments(c)}
+                              >
+                                {t("comment", "评论")}
+                              </Button>
+                              <Popconfirm
+                                title={t(
+                                  "deleteConfirm",
+                                  "确定删除该教学病例？",
+                                )}
+                                onConfirm={() => void handleDelete(c.id)}
+                              >
+                                <Button
+                                  aria-label="删除"
+                                  size="small"
+                                  danger
+                                  icon={<Trash2 size={12} />}
+                                />
+                              </Popconfirm>
+                            </Space>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Spin>
+              </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* ═══ 考试模式 ═══ */}

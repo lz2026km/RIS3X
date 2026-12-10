@@ -131,23 +131,33 @@ export default function TatDashboardPage() {
     void loadCubes();
   }, [loadCubes]);
 
-  const handleDrillDown = async () => {
+  const handleDrillDown = async (override?: {
+    dimension?: string;
+    value?: string;
+    measures?: string[];
+  }) => {
+    const dimension = override?.dimension ?? drillDimension;
+    const value = override?.value ?? drillValue;
+    const measures = override?.measures ?? drillMeasures;
     if (!selectedCube) {
       message.warning(t("tatDashboard.selectCube"));
       return;
     }
-    if (!drillValue.trim()) {
+    if (!value.trim()) {
       message.warning(t("tatDashboard.enterDrillValue"));
       return;
     }
+    setDrillDimension(dimension);
+    setDrillValue(value);
+    setDrillMeasures(measures);
     setDrillLoading(true);
     setDrillError("");
     try {
       const res = await olapApi.drillDown({
         cube: selectedCube,
-        dimension: drillDimension,
-        value: drillValue.trim(),
-        measures: drillMeasures,
+        dimension,
+        value: value.trim(),
+        measures,
       });
       if (res.success && res.data && Array.isArray(res.data.rows)) {
         setDrillRows(res.data.rows);
@@ -166,6 +176,15 @@ export default function TatDashboardPage() {
     } finally {
       setDrillLoading(false);
     }
+  };
+
+  // [v3.0.6.21-1] KPI 卡片点击下钻到医师/设备维度, 数据来自 olapApi.drillDown
+  const kpiDrill = (dimension: "doctor" | "modality", measures: string[]) => {
+    const value =
+      dimension === "doctor"
+        ? selectedDoctor || doctorRows[0]?.doctor || ""
+        : selectedModality || modalityRows[0]?.modality || "";
+    void handleDrillDown({ dimension, value, measures });
   };
 
   const selectedCubeMeta = cubes.find((c) => c.id === selectedCube);
@@ -551,7 +570,10 @@ export default function TatDashboardPage() {
         <Spin spinning={loading}>
           <StatCardGrid style={{ marginBottom: "var(--space-5, 20px)" }}>
             <StatCard
-              title={t("tatDashboard.avgTat")}
+              title={`${t("tatDashboard.avgTat")} · ${t("enhE.kpiDrillHint")}`}
+              onClick={() =>
+                kpiDrill("doctor", ["avg_report_time", "report_timely_rate"])
+              }
               value={stats.avgTat}
               suffix="min"
               icon={
@@ -570,7 +592,10 @@ export default function TatDashboardPage() {
               }
             />
             <StatCard
-              title={t("tatDashboard.onTimeRate")}
+              title={`${t("tatDashboard.onTimeRate")} · ${t("enhE.kpiDrillHint")}`}
+              onClick={() =>
+                kpiDrill("doctor", ["report_timely_rate", "report_count"])
+              }
               value={stats.onTimeRate}
               suffix="%"
               icon={
@@ -589,14 +614,18 @@ export default function TatDashboardPage() {
               }
             />
             <StatCard
-              title={t("tatDashboard.completionRate")}
+              title={`${t("tatDashboard.completionRate")} · ${t("enhE.kpiDrillHint")}`}
+              onClick={() => kpiDrill("doctor", ["report_count"])}
               value={stats.completionRate}
               suffix="%"
               icon={<Activity size={18} />}
               color="var(--color-primary-800)"
             />
             <StatCard
-              title={t("tatDashboard.totalExams")}
+              title={`${t("tatDashboard.totalExams")} · ${t("enhE.kpiDrillHint")}`}
+              onClick={() =>
+                kpiDrill("modality", ["exam_count", "report_count"])
+              }
               value={stats.total}
               icon={<BarChart3 size={18} />}
               color="var(--color-primary-800)"

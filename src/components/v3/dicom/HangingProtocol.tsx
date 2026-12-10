@@ -8,6 +8,7 @@ import React, {
   useMemo,
   useState,
   useCallback,
+  useEffect,
 } from "react";
 import {
   Select,
@@ -24,6 +25,11 @@ import {
 } from "antd";
 import { Settings, Plus, Trash2, Star } from "lucide-react";
 import { t } from "../../../i18n/appI18n";
+import {
+  hangingApi,
+  type HangingProtocol as BackendHangingProtocol,
+} from "../../../services/api/hangingApi";
+import { DataSourceBadge } from "../../common/DataSourceBadge";
 
 export interface HangingProtocolView {
   id: string;
@@ -93,12 +99,35 @@ const BUILTIN_PROTOCOLS: HangingProtocol[] = [
   },
 ];
 
+// [v3.0.6.21-1] 后端协议 ↔ 阅片侧协议视图映射 (布局行/列来自后端, 不本地臆造)
+function fromBackend(p: BackendHangingProtocol): HangingProtocol {
+  const rows = p.layout?.rows ?? 1;
+  const cols = p.layout?.cols ?? 1;
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description ?? "",
+    builtin: false,
+    modality: p.modality,
+    bodyPart: p.bodyPart,
+    priority: p.priority,
+    views: [
+      {
+        id: `${p.id}-v1`,
+        layout: `${rows}x${cols}` as HangingProtocolView["layout"],
+      },
+    ],
+  };
+}
+
 interface HangingProtocolContextValue {
   protocols: HangingProtocol[];
   active: HangingProtocol | null;
+  source: "backend" | "local";
   setActive: (id: string) => void;
-  addProtocol: (p: HangingProtocol) => void;
-  removeProtocol: (id: string) => void;
+  /** 返回错误文案; null 表示后端已确认保存 */
+  addProtocol: (p: HangingProtocol) => Promise<string | null>;
+  removeProtocol: (id: string) => Promise<string | null>;
   applyProtocol: (id: string) => HangingProtocol | null;
   suggestProtocol: (
     modality?: string,
@@ -112,21 +141,76 @@ const HangingProtocolContext =
 export const HangingProtocolProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
-  const [protocols, setProtocols] =
-    useState<HangingProtocol[]>(BUILTIN_PROTOCOLS);
-  const [activeId, setActiveId] = useState<string | null>("ct-default");
+  const [protocols, setProtocols] = useState<HangingProtocol[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [source, setSource] = useState<"backend" | "local">("backend");
+
+  // [v3.0.6.21-1] 协议清单只认后端响应; 失败时退回本地内置模板并明确标注未保存
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await hangingApi.list();
+        if (cancelled) return;
+        if (res.success && Array.isArray(res.data)) {
+          setProtocols(res.data.map(fromBackend));
+          setSource("backend");
+        } else {
+          setProtocols(BUILTIN_PROTOCOLS);
+          setSource("local");
+        }
+      } catch {
+        if (cancelled) return;
+        setProtocols(BUILTIN_PROTOCOLS);
+        setSource("local");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const active = useMemo(
     () => protocols.find((p) => p.id === activeId) ?? null,
     [protocols, activeId],
   );
 
-  const addProtocol = useCallback((p: HangingProtocol) => {
-    setProtocols((prev) => [...prev, p]);
+  const addProtocol = useCallback(async (p: HangingProtocol) => {
+    const layout = p.views[0]?.layout ?? "1x1";
+    const [rows, cols] = layout.split("x").map((v) => Number(v) || 1);
+    try {
+      const res = await hangingApi.create({
+        name: p.name,
+        modality: p.modality ?? "",
+        bodyPart: p.bodyPart ?? "",
+        layout: { rows: rows ?? 1, cols: cols ?? 1, seriesOrder: [] },
+        priority: p.priority ?? 50,
+        description: p.description ?? "",
+        enabled: true,
+      });
+      if (!res.success || !res.data)
+        return res.error?.message ?? t("hangProto.saveFail");
+      setProtocols((prev) => [
+        ...prev.filter((x) => x.builtin),
+        fromBackend(res.data),
+      ]);
+      setSource("backend");
+      return null;
+    } catch (err) {
+      // [v3.0.6.21-1] 保存异常如实返回错误, 不在本地插入假协议
+      return (err as Error)?.message ?? t("hangProto.saveFail");
+    }
   }, []);
 
-  const removeProtocol = useCallback((id: string) => {
-    setProtocols((prev) => prev.filter((p) => p.id !== id || p.builtin));
+  const removeProtocol = useCallback(async (id: string) => {
+    try {
+      const res = await hangingApi.remove(id);
+      if (!res.success) return res.error?.message ?? t("hangProto.deleteFail");
+      setProtocols((prev) => prev.filter((p) => p.id !== id));
+      return null;
+    } catch (err) {
+      return (err as Error)?.message ?? t("hangProto.deleteFail");
+    }
   }, []);
 
   const applyProtocol = useCallback(
@@ -158,6 +242,7 @@ export const HangingProtocolProvider: React.FC<{
     () => ({
       protocols,
       active,
+      source,
       setActive: applyProtocol,
       addProtocol,
       removeProtocol,
@@ -167,6 +252,7 @@ export const HangingProtocolProvider: React.FC<{
     [
       protocols,
       active,
+      source,
       applyProtocol,
       addProtocol,
       removeProtocol,
@@ -198,17 +284,24 @@ export interface HangingProtocolSwitcherProps {
 export const HangingProtocolSwitcher: React.FC<
   HangingProtocolSwitcherProps
 > = ({ onApply, showManager = false }) => {
-  const { protocols, active, applyProtocol, removeProtocol, addProtocol } =
-    useHangingProtocol();
+  const {
+    protocols,
+    active,
+    source,
+    applyProtocol,
+    removeProtocol,
+    addProtocol,
+  } = useHangingProtocol();
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm();
 
   const handleDeleteProtocol = useCallback(
-    (p: HangingProtocol) => {
-      removeProtocol(p.id);
-      message.success(t("w1Buttons.hanging.deleted", { name: p.name }));
+    async (p: HangingProtocol) => {
+      const err = await removeProtocol(p.id);
+      if (err) message.error(err);
+      else message.success(t("w1Buttons.hanging.deleted", { name: p.name }));
     },
     [removeProtocol],
   );
@@ -221,7 +314,7 @@ export const HangingProtocolSwitcher: React.FC<
     [applyProtocol, onApply],
   );
 
-  // [F-4] 新建协议: 受控 Modal + 真实校验 + 真实落库 (失败如实提示, 不再「点了没反应」)
+  // [v3.0.6.21-1] 新建协议: 表单校验通过后由后端落库, 失败保留弹窗并提示真实错误
   const handleCreateProtocol = useCallback(async () => {
     let values: {
       name?: string;
@@ -236,7 +329,7 @@ export const HangingProtocolSwitcher: React.FC<
     }
     setCreating(true);
     try {
-      addProtocol({
+      const err = await addProtocol({
         id: `custom-${Date.now()}`,
         name: (values.name ?? "").trim(),
         description: (values.description ?? "").trim(),
@@ -244,6 +337,10 @@ export const HangingProtocolSwitcher: React.FC<
         priority: values.priority ?? 50,
         views: [{ id: "v1", layout: "1x1" }],
       });
+      if (err) {
+        message.error(err);
+        return;
+      }
       message.success(t("hangProto.created"));
       setCreateOpen(false);
       form.resetFields();
@@ -307,6 +404,9 @@ export const HangingProtocolSwitcher: React.FC<
           footer={null}
         >
           <Space orientation="vertical" style={{ width: "100%" }}>
+            {source === "local" && (
+              <DataSourceBadge kind="concept" label={t("enhE.localProtocol")} />
+            )}
             {protocols.map((p) => (
               <Card
                 key={p.id}

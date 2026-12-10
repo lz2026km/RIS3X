@@ -28,7 +28,6 @@ import type {
   BreastDensity,
   ScreeningOutcome,
 } from "@/services/api/breastSpecialtyApi";
-import { breastSpecialtyApi } from "@/services/api/breastSpecialtyApi";
 import {
   breastCadApi,
   type BreastCadResult,
@@ -47,8 +46,7 @@ import { t } from "../../i18n/appI18n";
 import { SeverityTag } from "../../components/common/SeverityTag";
 import { DataTable } from "../../components/common";
 import type { TableColumnsType } from "antd";
-import { uniqueId } from "../../utils/uniqueId";
-import { Typography, message, DatePicker } from "antd";
+import { Typography, message, DatePicker, Button, Space, Alert } from "antd";
 
 const { Title } = Typography;
 
@@ -260,14 +258,20 @@ function deriveOutcome(
   if (Number(biRads) === 2) return "benign";
   return "normal";
 }
-// screeningApi 队列项 -> 页面行 (密度/风险为派生字段)
+// [v3.0.6.21-1] 召回/结案状态优先取 screeningApi 真实 status, 仅在缺失时按 BI-RADS 派生提示
 function toScreeningRow(q: any): any {
   const biRads = parseRads(q.rads);
+  const status = String(q.status ?? "");
+  const recalled = status === "已召回" || status === "召回";
+  const closed =
+    status === "已结案" || status === "结案" || status === "已完成";
   return {
     id: q.id,
     patientId: q.patientId,
     patientName: q.patientName,
     age: q.age,
+    status,
+    result: q.result ?? "",
     risk:
       deriveDensity(q.patientId || q.patientName) === "d"
         ? "high"
@@ -279,8 +283,10 @@ function toScreeningRow(q: any): any {
     outcome: deriveOutcome(q.status, q.result, biRads),
     date: (q.screenDate ?? "").slice(0, 10),
     recall:
-      isSuspicious(biRads) ||
-      (q.status === "异常" && !q.result?.includes("阴性")),
+      recalled ||
+      (!closed &&
+        (isSuspicious(biRads) ||
+          (q.status === "异常" && !q.result?.includes("阴性")))),
   };
 }
 // dbtApi 检查 -> 密度/BI-RADS 派生行
@@ -364,6 +370,9 @@ const BreastSpecialtyPage = () => {
   const [screeningStats, setScreeningStats] =
     useState<ScreeningStatsDto | null>(null);
   const [screeningLoading, setScreeningLoading] = useState(true);
+  const [screeningLoadError, setScreeningLoadError] = useState<string | null>(
+    null,
+  );
 
   // [G005 Wave4A G-21] density/workflow Tab -> dbtApi (/dbt) 派生密度/流程
   const [densitySource, setDensitySource] = useState<"real" | "demo">("demo");
@@ -397,20 +406,25 @@ const BreastSpecialtyPage = () => {
           screeningApi.getStats(),
         ]);
         if (cancelled) return;
-        if (
-          queueRes.success &&
-          Array.isArray(queueRes.data) &&
-          queueRes.data.length > 0
-        ) {
+        if (queueRes.success && Array.isArray(queueRes.data)) {
+          // [v3.0.6.21-1] 接口成功但为空 → 显式空态; 不再用假记录填空
           setScreeningList(queueRes.data.map(toScreeningRow));
           setScreeningSource("real");
+          setScreeningLoadError(null);
         } else {
           setScreeningSource("demo");
+          setScreeningLoadError(
+            queueRes.error?.message ?? t("enhE.dataLoadFailed"),
+          );
         }
         if (statsRes.success && statsRes.data) setScreeningStats(statsRes.data);
-      } catch {
+        else setScreeningStats(null);
+      } catch (err) {
         if (cancelled) return;
         setScreeningSource("demo");
+        setScreeningLoadError(
+          (err as Error)?.message ?? t("enhE.dataLoadFailed"),
+        );
       } finally {
         if (!cancelled) setScreeningLoading(false);
       }
@@ -510,31 +524,19 @@ const BreastSpecialtyPage = () => {
       message.warning(t("breastSpecialty.fillAssignFields"));
       return;
     }
+    if (dualSource !== "real") {
+      message.warning(t("enhE.demoModeActionBlocked"));
+      return;
+    }
     setAssignSaving(true);
     try {
-      // [G005 Wave3B G-21 P2] 真实模式走 dualReadApi.createAssignment, 失败回退本地新增 (标注)
-      const res =
-        dualSource === "real"
-          ? await dualReadApi.createAssignment(assignForm)
-          : null;
-      const created =
-        res?.success && res.data
-          ? res.data
-          : {
-              ...assignForm,
-              id: uniqueId("DR"),
-              reader1Id: "D001",
-              reader1Name: "张医生",
-              reader2Id: "D002",
-              reader2Name: "李医生",
-              report1: "",
-              report2: "",
-              status: "pending",
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            };
-      setDualList((prev) => [created as DualReadAssignment, ...prev]);
-      if (dualSource === "real" && !res?.success) setDualSource("demo");
+      // [v3.0.6.21-1] 双阅指派以 dualReadApi 响应为准, 失败不本地新增假任务
+      const res = await dualReadApi.createAssignment(assignForm);
+      if (!res.success || !res.data) {
+        message.error(res.error?.message ?? t("enhE.dataLoadFailed"));
+        return;
+      }
+      setDualList((prev) => [res.data as DualReadAssignment, ...prev]);
       setShowAssignModal(false);
       setAssignForm({
         studyId: "",
@@ -542,30 +544,8 @@ const BreastSpecialtyPage = () => {
         patientId: "",
         modality: "MG",
       });
-    } catch {
-      setDualList((prev) => [
-        {
-          ...assignForm,
-          id: uniqueId("DR"),
-          reader1Id: "D001",
-          reader1Name: "张医生",
-          reader2Id: "D002",
-          reader2Name: "李医生",
-          report1: "",
-          report2: "",
-          status: "pending",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        } as DualReadAssignment,
-        ...prev,
-      ]);
-      setShowAssignModal(false);
-      setAssignForm({
-        studyId: "",
-        patientName: "",
-        patientId: "",
-        modality: "MG",
-      });
+    } catch (err) {
+      message.error((err as Error)?.message ?? t("enhE.dataLoadFailed"));
     } finally {
       setAssignSaving(false);
     }
@@ -594,21 +574,10 @@ const BreastSpecialtyPage = () => {
           res.error?.message ?? t("breastSpecialty.arbitrateFailed"),
         );
       }
-    } catch {
-      // [G005 Wave3B G-21 P2] 失败回退: 本地置为已仲裁并标注
-      setDualList((prev) =>
-        prev.map((a) =>
-          a.id === arbitrateTarget.id
-            ? ({
-                ...a,
-                status: "arbitrated",
-                arbitrationReport: arbitrateReport,
-                arbitratorId: "admin",
-                arbitratorName: "管理员",
-                updatedAt: new Date().toISOString(),
-              } as DualReadAssignment)
-            : a,
-        ),
+    } catch (err) {
+      // [v3.0.6.21-1] 仲裁失败不得在前端伪造"已仲裁"状态
+      message.error(
+        (err as Error)?.message ?? t("breastSpecialty.arbitrateFailed"),
       );
     } finally {
       setArbitrateSaving(false);
@@ -631,6 +600,28 @@ const BreastSpecialtyPage = () => {
   const suspicious = screeningList.filter((r) =>
     ["4A", "4B", 4, 5].includes(String(r.biRads)),
   ).length;
+
+  // [v3.0.6.21-1] 召回/复查/结案状态由 screeningApi 持久化, 成功后按其响应更新行
+  const handleScreeningStatus = async (row: any, status: string) => {
+    if (screeningSource !== "real") {
+      message.warning(t("enhE.demoModeActionBlocked"));
+      return;
+    }
+    try {
+      const res = await screeningApi.updateStatus(row.id, { status });
+      if (!res.success || !res.data) {
+        message.error(res.error?.message ?? t("enhE.screeningStatusFailed"));
+        return;
+      }
+      const updated = toScreeningRow(res.data);
+      setScreeningList((prev) =>
+        prev.map((item) => (item.id === row.id ? updated : item)),
+      );
+      message.success(t("enhE.screeningStatusSuccess"));
+    } catch (err) {
+      message.error((err as Error)?.message ?? t("enhE.screeningStatusFailed"));
+    }
+  };
 
   const screeningColumns: TableColumnsType<any> = [
     { title: t("breastSpecialty.colId"), dataIndex: "id", key: "id" },
@@ -668,24 +659,52 @@ const BreastSpecialtyPage = () => {
       ),
     },
     {
+      title: t("enhE.screeningStatus"),
+      dataIndex: "status",
+      key: "status",
+      render: (v: string) => (
+        <span style={{ color: "var(--text-secondary)" }}>{v || "—"}</span>
+      ),
+    },
+    {
       title: t("breastSpecialty.colActions"),
       key: "actions",
       render: (_v: unknown, r: any) => (
-        <button
-          onClick={() => gotoDbt(r.id)}
-          style={{
-            padding: "4px 10px",
-            borderRadius: 6,
-            border: "1px solid #fbcfe8",
-            background: "#ec489922",
-            color: "#be185d",
-            fontSize: 12,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {t("breastSpecialty.dbtRead")}
-        </button>
+        <Space size={4}>
+          <Button
+            size="small"
+            onClick={() => void handleScreeningStatus(r, "已召回")}
+          >
+            {t("enhE.screeningRecall")}
+          </Button>
+          <Button
+            size="small"
+            onClick={() => void handleScreeningStatus(r, "复查")}
+          >
+            {t("enhE.screeningReview")}
+          </Button>
+          <Button
+            size="small"
+            onClick={() => void handleScreeningStatus(r, "已结案")}
+          >
+            {t("enhE.screeningClose")}
+          </Button>
+          <button
+            onClick={() => gotoDbt(r.id)}
+            style={{
+              padding: "4px 10px",
+              borderRadius: 6,
+              border: "1px solid #fbcfe8",
+              background: "#ec489922",
+              color: "#be185d",
+              fontSize: 12,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {t("breastSpecialty.dbtRead")}
+          </button>
+        </Space>
       ),
     },
   ];
@@ -951,61 +970,26 @@ const BreastSpecialtyPage = () => {
       message.warning(t("breastSpecialty.fillPatientFields"));
       return;
     }
+    if (screeningSource !== "real") {
+      message.warning(t("enhE.demoModeActionBlocked"));
+      return;
+    }
     setSaving(true);
     try {
-      // [G005 Wave4A G-21] 真实模式走 screeningApi.create, 失败回退 mock 本地新增
-      const created =
-        screeningSource === "real"
-          ? await screeningApi
-              .create({
-                patientId: newForm.patientId,
-                patientName: newForm.patientName,
-                age: newForm.age,
-                screenType: "breast",
-                screenDate: newForm.date,
-                status: "pending",
-              })
-              .then((res) =>
-                res.success && res.data ? toScreeningRow(res.data) : null,
-              )
-          : null;
-      if (created) {
-        setScreeningList((prev) => [created, ...prev]);
-        setShowNewModal(false);
-        setNewForm({
-          patientId: "",
-          patientName: "",
-          age: 45,
-          risk: "average",
-          date: new Date().toISOString().split("T")[0],
-        });
-        return;
-      }
-      const res = await breastSpecialtyApi.createScreening({
+      // [v3.0.6.21-1] 新建筛查必须经 screeningApi 落库; 失败不本地插入假记录
+      const res = await screeningApi.create({
         patientId: newForm.patientId,
         patientName: newForm.patientName,
         age: newForm.age,
-        riskLevel: newForm.risk,
-        biRadsLatest: 1,
-        outcome: "normal",
-        date: newForm.date,
+        screenType: "breast",
+        screenDate: newForm.date,
+        status: "pending",
       });
-      const createdMock =
-        res.success && res.data
-          ? res.data
-          : {
-              id: uniqueId("S"),
-              patientId: newForm.patientId,
-              patientName: newForm.patientName,
-              age: newForm.age,
-              risk: newForm.risk,
-              density: "b" as BreastDensity,
-              biRads: 1,
-              outcome: "normal" as ScreeningOutcome,
-              date: newForm.date,
-              recall: false,
-            };
-      setScreeningList((prev) => [createdMock, ...prev]);
+      if (!res.success || !res.data) {
+        message.error(res.error?.message ?? t("enhE.dataLoadFailed"));
+        return;
+      }
+      setScreeningList((prev) => [toScreeningRow(res.data), ...prev]);
       setShowNewModal(false);
       setNewForm({
         patientId: "",
@@ -1014,23 +998,8 @@ const BreastSpecialtyPage = () => {
         risk: "average",
         date: new Date().toISOString().split("T")[0],
       });
-    } catch {
-      setScreeningList((prev) => [
-        {
-          id: uniqueId("S"),
-          patientId: newForm.patientId,
-          patientName: newForm.patientName,
-          age: newForm.age,
-          risk: newForm.risk,
-          density: "b" as BreastDensity,
-          biRads: 1,
-          outcome: "normal" as ScreeningOutcome,
-          date: newForm.date,
-          recall: false,
-        },
-        ...prev,
-      ]);
-      setShowNewModal(false);
+    } catch (err) {
+      message.error((err as Error)?.message ?? t("enhE.dataLoadFailed"));
     } finally {
       setSaving(false);
     }
@@ -1116,7 +1085,7 @@ const BreastSpecialtyPage = () => {
         {[
           {
             label: t("breastSpecialty.statsTodayExams"),
-            value: screeningStats ? String(screeningStats.monthlyNew) : "28",
+            value: screeningStats ? String(screeningStats.monthlyNew) : "—",
             icon: Activity,
             color: "#be185d",
             bg: "#ec489922",
@@ -1141,7 +1110,7 @@ const BreastSpecialtyPage = () => {
             label: t("breastSpecialty.statsTodayReports"),
             value: screeningStats
               ? String(screeningStats.earlyCancerCount)
-              : "18",
+              : "—",
             icon: FileText,
             color: "var(--color-success-600)",
             bg: "#22c55e22",
@@ -1303,12 +1272,21 @@ const BreastSpecialtyPage = () => {
               </div>
             </div>
           </div>
+          {screeningLoadError && screeningSource === "demo" && (
+            <Alert
+              type="warning"
+              showIcon
+              message={screeningLoadError}
+              style={{ marginBottom: "var(--space-3, 12px)" }}
+            />
+          )}
           <div style={{ maxHeight: 320, overflowY: "auto" }}>
             <DataTable<any>
               columns={screeningColumns}
               dataSource={filtered}
               rowKey="id"
               showPagination={false}
+              locale={{ emptyText: t("enhE.noScreeningData") }}
             />
           </div>
         </div>

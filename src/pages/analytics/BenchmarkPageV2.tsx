@@ -10,6 +10,8 @@ import {
   message,
   Spin,
   Typography,
+  Empty,
+  Alert,
 } from "antd";
 import { BarChart3, Download, Activity } from "lucide-react";
 import BenchmarkV2, {
@@ -20,7 +22,7 @@ import BenchmarkV2, {
   type BenchmarkCompareData,
 } from "../../components/analytics/BenchmarkV2";
 import type { ColumnsType } from "antd/es/table";
-import { benchmarkApi } from "../../services/api";
+import { benchmarkApi, olapApi } from "../../services/api";
 import { t } from "../../i18n/appI18n";
 import { seededInt, seededUnit } from "../../utils/seededRandom";
 import { exportTableToXlsx } from "../../utils/exportTable";
@@ -145,6 +147,22 @@ export default function BenchmarkPageV2() {
   const [stats, setStats] = useState<Record<string, number>>({});
   const [metricNames, setMetricNames] =
     useState<Record<string, string>>(METRICS_LABEL);
+
+  // [v3.0.6.21-1] KPI 下钻: 维度取自 benchmark.compare / olap.query 的真实响应, 无本地随机数
+  type DrillDimension = "dept" | "doctor" | "month";
+  interface DrillRow {
+    label: string;
+    current: number | null;
+    previous: number | null;
+  }
+  const [drill, setDrill] = useState<{
+    metricCode: MetricCode;
+    dimension: DrillDimension;
+  } | null>(null);
+  const [drillRows, setDrillRows] = useState<DrillRow[]>([]);
+  const [drillLoading, setDrillLoading] = useState(false);
+  const [drillError, setDrillError] = useState<string | null>(null);
+  const [drillSource, setDrillSource] = useState<DataSourceKind | null>(null);
 
   const allMetricCodes: MetricCode[] = [
     "exam_count",
@@ -367,6 +385,112 @@ export default function BenchmarkPageV2() {
     fetchStats();
   }, [fetchStats]);
 
+  const loadDrill = useCallback(async () => {
+    if (!drill) return;
+    setDrillLoading(true);
+    setDrillError(null);
+    setDrillRows([]);
+    try {
+      if (drill.dimension === "doctor") {
+        const doctorMeasure: Partial<Record<MetricCode, string>> = {
+          exam_count: "report_count",
+          report_ontime_rate: "report_timely_rate",
+          grade_a_rate: "quality_excellent_rate",
+        };
+        const measure = doctorMeasure[drill.metricCode];
+        if (!measure) {
+          setDrillError(t("enhE.drillDoctorUnsupported"));
+          setDrillSource(null);
+          return;
+        }
+        const cube = drill.metricCode === "grade_a_rate" ? "quality" : "report";
+        const res = await olapApi.query({
+          cube,
+          dimensions: ["doctor"],
+          measures: [measure],
+          limit: 50,
+        });
+        if (!res.success || !res.data || !Array.isArray(res.data.rows)) {
+          setDrillError(res.error?.message ?? t("enhE.drillFailed"));
+          setDrillSource(null);
+          return;
+        }
+        setDrillRows(
+          res.data.rows.map((r) => {
+            const v = r[measure];
+            return {
+              label: String(r.doctor ?? "—"),
+              current: typeof v === "number" ? v : null,
+              previous: null,
+            };
+          }),
+        );
+        setDrillSource("db");
+        return;
+      }
+      const res = await benchmarkApi.compare({
+        metricCode: drill.metricCode,
+        timeRange: toIsoRange(dateRange),
+        compareMode,
+        dimension: drill.dimension === "month" ? "time" : "dept",
+      });
+      if (!res.success || !res.data) {
+        setDrillError(res.error?.message ?? t("enhE.drillFailed"));
+        setDrillSource(null);
+        return;
+      }
+      const { data: raw, source } = unwrapPayload<CompareApiResult>(res.data);
+      const breakdown = Array.isArray(raw.breakdown) ? raw.breakdown : [];
+      setDrillRows(
+        breakdown.map((b) => ({
+          label: b.label,
+          current: typeof b.current === "number" ? b.current : null,
+          previous: typeof b.previous === "number" ? b.previous : null,
+        })),
+      );
+      setDrillSource(source ?? "demo");
+    } catch (e) {
+      setDrillError((e as Error)?.message ?? t("enhE.drillFailed"));
+      setDrillRows([]);
+      setDrillSource(null);
+    } finally {
+      setDrillLoading(false);
+    }
+  }, [drill, dateRange, compareMode]);
+
+  useEffect(() => {
+    void loadDrill();
+  }, [loadDrill]);
+
+  const drillColumns: ColumnsType<DrillRow> = [
+    { title: t("enhE.drillDimension"), dataIndex: "label", key: "label" },
+    {
+      title: t("enhE.drillCurrent"),
+      dataIndex: "current",
+      key: "current",
+      align: "right",
+      render: (v: number | null) => (v === null ? "—" : v),
+    },
+    {
+      title: t("enhE.drillPrevious"),
+      dataIndex: "previous",
+      key: "previous",
+      align: "right",
+      render: (v: number | null) => (v === null ? "—" : v),
+    },
+    {
+      title: t("enhE.drillDelta"),
+      key: "delta",
+      align: "right",
+      render: (_v: unknown, r: DrillRow) => {
+        if (r.current === null || r.previous === null || r.previous === 0)
+          return "—";
+        const pct = ((r.current - r.previous) / Math.abs(r.previous)) * 100;
+        return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
+      },
+    },
+  ];
+
   const bestPerMetric = useMemo(() => {
     const map: Record<string, number> = {};
     for (const code of allMetricCodes) {
@@ -580,36 +704,112 @@ export default function BenchmarkPageV2() {
         </div>
         <StatCardGrid>
           <StatCard
-            title="总检查量"
+            title={`总检查量 · ${t("enhE.kpiDrillHint")}`}
             value={stats.totalExams ?? "--"}
             suffix="例"
             color="var(--color-primary-500)"
+            onClick={() =>
+              setDrill({ metricCode: "exam_count", dimension: "dept" })
+            }
           />
           <StatCard
-            title="阳性率"
+            title={`阳性率 · ${t("enhE.kpiDrillHint")}`}
             value={stats.positiveRate ?? "--"}
             suffix="%"
             color="var(--color-warning-500)"
+            onClick={() =>
+              setDrill({ metricCode: "positive_rate", dimension: "dept" })
+            }
           />
           <StatCard
-            title="甲级片率"
+            title={`甲级片率 · ${t("enhE.kpiDrillHint")}`}
             value={stats.gradeARate ?? "--"}
             suffix="%"
             color="#10b981"
+            onClick={() =>
+              setDrill({ metricCode: "grade_a_rate", dimension: "dept" })
+            }
           />
           <StatCard
-            title="报告及时率"
+            title={`报告及时率 · ${t("enhE.kpiDrillHint")}`}
             value={stats.reportOnTimeRate ?? "--"}
             suffix="%"
             color="#6366f1"
+            onClick={() =>
+              setDrill({ metricCode: "report_ontime_rate", dimension: "dept" })
+            }
           />
           <StatCard
-            title="危急值闭环率"
+            title={`危急值闭环率 · ${t("enhE.kpiDrillHint")}`}
             value={stats.criticalClosedRate ?? "--"}
             suffix="%"
             color="#ec4899"
+            onClick={() =>
+              setDrill({
+                metricCode: "critical_closed_rate",
+                dimension: "dept",
+              })
+            }
           />
         </StatCardGrid>
+
+        {drill && (
+          <Card
+            title={
+              <Space size="small">
+                <BarChart3 size={16} />
+                {t("enhE.drillTitle")} ·{" "}
+                {metricNames[drill.metricCode] ?? drill.metricCode}
+              </Space>
+            }
+            style={{ marginBottom: "var(--space-4, 16px)" }}
+            extra={
+              <Space size="small">
+                {sourceTag(drillSource)}
+                <Select
+                  size="small"
+                  value={drill.dimension}
+                  onChange={(v: DrillDimension) =>
+                    setDrill((prev) =>
+                      prev ? { ...prev, dimension: v } : prev,
+                    )
+                  }
+                  style={{ minWidth: 140 }}
+                  options={[
+                    { value: "dept", label: t("enhE.drillDept") },
+                    { value: "doctor", label: t("enhE.drillDoctor") },
+                    { value: "month", label: t("enhE.drillMonth") },
+                  ]}
+                />
+                <Button size="small" onClick={() => setDrill(null)}>
+                  {t("enhE.drillClose")}
+                </Button>
+              </Space>
+            }
+          >
+            {drillError && (
+              <Alert
+                type="error"
+                showIcon
+                message={drillError}
+                style={{ marginBottom: "var(--space-3, 12px)" }}
+              />
+            )}
+            <Spin spinning={drillLoading}>
+              {drillRows.length > 0 ? (
+                <DataTable<DrillRow>
+                  rowKey="label"
+                  dataSource={drillRows}
+                  columns={drillColumns}
+                  pagination={false}
+                  locale={{ emptyText: t("enhE.drillNoData") }}
+                />
+              ) : !drillError ? (
+                <Empty description={t("enhE.drillNoData")} />
+              ) : null}
+            </Spin>
+          </Card>
+        )}
 
         <div
           style={{

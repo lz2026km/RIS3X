@@ -1495,8 +1495,9 @@ const CancerScreenPage = () => {
       t("cancerScreen.csvStatHeader"),
       t("cancerScreen.csvValueHeader"),
     ]);
-    (liveStats || statsData).forEach((st) =>
-      csvRows.push([st.label, st.value + (st.unit || "")]),
+    // [v3.0.6.21-1] 接口未返回统计时导出空值, 不把内置演示数值写成正式报表
+    (liveStats ?? statsData.map((st) => ({ ...st, value: "—" }))).forEach(
+      (st) => csvRows.push([st.label, st.value + (st.unit || "")]),
     );
     csvRows.push([]);
     csvRows.push([
@@ -1609,8 +1610,12 @@ const CancerScreenPage = () => {
       </div>
 
       {/* 6大指标卡片 */}
+      {!liveStats && <Tag color="orange">{t("demoDataUi.demoData")}</Tag>}
       <div style={s.statsRow}>
-        {(liveStats || statsData).map((stat, i) => (
+        {(
+          liveStats ??
+          statsData.map((st) => ({ ...st, value: "—", sub: undefined }))
+        ).map((stat, i) => (
           <StatCard key={i} {...stat} />
         ))}
       </div>
