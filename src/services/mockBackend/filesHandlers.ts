@@ -3,17 +3,37 @@
  * 4 端点: upload-url / upload (raw body) / upload-complete / download
  * 上传内容保存在内存 Map, 刷新页面即清空 (与后端 pending 30 分钟过期一致)
  */
-import { http, HttpResponse, delay } from 'msw';
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
+import { http, HttpResponse, delay } from "msw";
 
 const API_BASE = (() => {
-  try { return window.location.origin + '/api/v1'; } catch { return 'http://localhost:5191/api/v1'; }
+  try {
+    return window.location.origin + "/api/v1";
+  } catch {
+    return "http://localhost:5191/api/v1";
+  }
 })();
 
 const ALLOWED_MIME = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/dicom',
-  'application/pdf', 'application/octet-stream',
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/dicom",
+  "application/pdf",
+  "application/octet-stream",
 ]);
-const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.dcm', '.pdf', '.zip']);
+const ALLOWED_EXT = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".gif",
+  ".webp",
+  ".dcm",
+  ".pdf",
+  ".zip",
+]);
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 interface MockUpload {
@@ -36,10 +56,13 @@ function randomHex(bytes: number): string {
   if (globalThis.crypto?.getRandomValues) {
     globalThis.crypto.getRandomValues(arr);
   } else {
-    for (let i = 0; i < bytes; i += 1) arr[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < bytes; i += 1)
+      arr[i] = Math.floor(
+        seededUnit("a2:src/services/mockBackend/filesHandlers.ts:1") * 256,
+      );
   }
-  for (const b of arr) out.push(b.toString(16).padStart(2, '0'));
-  return out.join('');
+  for (const b of arr) out.push(b.toString(16).padStart(2, "0"));
+  return out.join("");
 }
 
 /** SHA-256 hex, 无 WebCrypto 时回退简易哈希 */
@@ -47,10 +70,15 @@ async function mockChecksum(buffer: Uint8Array): Promise<string> {
   try {
     if (globalThis.crypto?.subtle) {
       const digest = await globalThis.crypto.subtle.digest(
-        'SHA-256',
-        buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+        "SHA-256",
+        buffer.buffer.slice(
+          buffer.byteOffset,
+          buffer.byteOffset + buffer.byteLength,
+        ),
       );
-      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
     }
   } catch {
     /* fallthrough */
@@ -66,14 +94,14 @@ async function mockChecksum(buffer: Uint8Array): Promise<string> {
 
 function badRequest(message: string) {
   return HttpResponse.json(
-    { success: false, error: { code: 'BAD_REQUEST', message } },
+    { success: false, error: { code: "BAD_REQUEST", message } },
     { status: 400 },
   );
 }
 
 function notFound(message: string) {
   return HttpResponse.json(
-    { success: false, error: { code: 'NOT_FOUND', message } },
+    { success: false, error: { code: "NOT_FOUND", message } },
     { status: 404 },
   );
 }
@@ -93,18 +121,22 @@ export const filesHandlers = [
   http.get(`${API_BASE}/files/upload-url`, async ({ request }) => {
     await delay(150);
     const url = new URL(request.url);
-    const filename = url.searchParams.get('filename') ?? '';
-    const contentType = url.searchParams.get('contentType') ?? 'application/octet-stream';
-    const size = Number(url.searchParams.get('size') ?? '0');
+    const filename = url.searchParams.get("filename") ?? "";
+    const contentType =
+      url.searchParams.get("contentType") ?? "application/octet-stream";
+    const size = Number(url.searchParams.get("size") ?? "0");
 
-    if (!filename) return badRequest('filename required');
-    if (!ALLOWED_MIME.has(contentType) && contentType !== 'application/octet-stream') {
-      return badRequest('不支持的文件类型');
+    if (!filename) return badRequest("filename required");
+    if (
+      !ALLOWED_MIME.has(contentType) &&
+      contentType !== "application/octet-stream"
+    ) {
+      return badRequest("不支持的文件类型");
     }
-    const ext = (filename.match(/\.[^.]+$/) ?? [''])[0]?.toLowerCase() ?? '';
-    if (ext && !ALLOWED_EXT.has(ext)) return badRequest('不支持的文件扩展名');
+    const ext = (filename.match(/\.[^.]+$/) ?? [""])[0]?.toLowerCase() ?? "";
+    if (ext && !ALLOWED_EXT.has(ext)) return badRequest("不支持的文件扩展名");
     if (Number.isFinite(size) && size > MAX_FILE_SIZE) {
-      return badRequest('文件大小超过限制 (100MB)');
+      return badRequest("文件大小超过限制 (100MB)");
     }
 
     const token = randomHex(16);
@@ -121,16 +153,17 @@ export const filesHandlers = [
   // 2/3 raw body 上传
   http.post(`${API_BASE}/files/upload`, async ({ request }) => {
     const url = new URL(request.url);
-    const token = url.searchParams.get('token') ?? '';
-    const name = url.searchParams.get('name') ?? 'file.bin';
-    const ct = url.searchParams.get('ct') ?? 'application/octet-stream';
+    const token = url.searchParams.get("token") ?? "";
+    const name = url.searchParams.get("name") ?? "file.bin";
+    const ct = url.searchParams.get("ct") ?? "application/octet-stream";
 
-    if (!token || token.length < 8) return badRequest('invalid token');
+    if (!token || token.length < 8) return badRequest("invalid token");
     const buffer = new Uint8Array(await request.arrayBuffer());
-    if (buffer.length === 0) return badRequest('empty body');
-    if (buffer.length > MAX_FILE_SIZE) return badRequest('文件大小超过限制 (100MB)');
+    if (buffer.length === 0) return badRequest("empty body");
+    if (buffer.length > MAX_FILE_SIZE)
+      return badRequest("文件大小超过限制 (100MB)");
 
-    const safeName = decodeURIComponent(name).split('/').pop() ?? 'file.bin';
+    const safeName = decodeURIComponent(name).split("/").pop() ?? "file.bin";
     const id = randomHex(12);
     const uploaded: MockUpload = {
       id,
@@ -150,13 +183,14 @@ export const filesHandlers = [
   // 3/3 上传完成确认
   http.post(`${API_BASE}/files/upload-complete`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json().catch(() => null)) as
-      | { token?: string; metadata?: { size?: number; checksum?: string; filename?: string } }
-      | null;
-    const token = body?.token ?? '';
+    const body = (await request.json().catch(() => null)) as {
+      token?: string;
+      metadata?: { size?: number; checksum?: string; filename?: string };
+    } | null;
+    const token = body?.token ?? "";
     const metadata = body?.metadata;
-    if (!token || !metadata?.filename) return badRequest('invalid');
-    if (!metadata.checksum) return badRequest('checksum required');
+    if (!token || !metadata?.filename) return badRequest("invalid");
+    if (!metadata.checksum) return badRequest("checksum required");
 
     const id = idByToken.get(token);
     const existing = id ? uploadsById.get(id) : undefined;
@@ -189,8 +223,8 @@ export const filesHandlers = [
     }
     return new HttpResponse(upload.buffer, {
       headers: {
-        'Content-Type': upload.contentType,
-        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(upload.name)}`,
+        "Content-Type": upload.contentType,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(upload.name)}`,
       },
     });
   }),

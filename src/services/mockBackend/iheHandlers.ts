@@ -1,12 +1,17 @@
 // [G005 P1] /api/v1/ihe MSW handlers — 与 backend ihe.controller.ts / ihe.service.ts 对齐
 // 页面: /ihe/manager (IheManagerPage) /ihe/pix (PixPage) /ihe/pam (PamPage) /ihe/visit (VisitPage) /ihe/visit-detail (VisitDetailPage)
 //       /integration/ihe (IheIntegrationPage)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit, sequentialId } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 
 const API = "/api/v1/ihe";
 
 const delayMs = (min = 40, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/iheHandlers.ts:1") * (max - min) +
+      min,
+  );
 
 const DEFAULT_DOMAIN = {
   homeCommunityId: "1.2.3.4.5.6.7.8.9",
@@ -170,7 +175,7 @@ export const iheHandlers = [
   http.post(`${API}/pix/feed`, async ({ request }) => {
     await delay(delayMs());
     const body = (await request.json()) as any;
-    const messageId = `PIX-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const messageId = sequentialId("PIX");
     const errors: string[] = [];
     if (!body?.patientId) errors.push("缺少 patientId");
     if (!body?.assigningAuthority) errors.push("缺少 assigningAuthority");
@@ -291,7 +296,7 @@ export const iheHandlers = [
   http.post(`${API}/pam/message`, async ({ request }) => {
     await delay(delayMs());
     const body = (await request.json()) as any;
-    const messageId = `PAM-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const messageId = sequentialId("PAM");
     const timestamp = new Date().toISOString();
     const errors: string[] = [];
     if (!body?.patientId) errors.push("缺少 patientId");

@@ -2,9 +2,15 @@
  * G005 放射RIS系统 v3.0.6.0 - 邮件发送服务
  * Phase R7:SMTP 模拟 / Mailto 后备 / 附件内联
  */
-import type { EmailMessage, EmailAttachment, ExportResult } from '../../../types/export';
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../../utils/deterministicSeed";
+import type {
+  EmailMessage,
+  EmailAttachment,
+  ExportResult,
+} from "../../../types/export";
 
-export type EmailSendStatus = 'queued' | 'sent' | 'failed';
+export type EmailSendStatus = "queued" | "sent" | "failed";
 
 export interface EmailSendResult {
   messageId: string;
@@ -16,13 +22,19 @@ export interface EmailSendResult {
 
 export class EmailService {
   private sentLog: EmailSendResult[] = [];
-  private readonly STORAGE_KEY = 'g005:export:email:log';
+  private readonly STORAGE_KEY = "g005:export:email:log";
 
   async send(msg: EmailMessage): Promise<EmailSendResult> {
-    const messageId = `email-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const messageId = sequentialId("email");
 
     if (!msg.to.length) {
-      const result: EmailSendResult = { messageId, status: 'failed', to: [], error: 'No recipients', timestamp: Date.now() };
+      const result: EmailSendResult = {
+        messageId,
+        status: "failed",
+        to: [],
+        error: "No recipients",
+        timestamp: Date.now(),
+      };
       this.log(result);
       return result;
     }
@@ -35,7 +47,7 @@ export class EmailService {
 
       const result: EmailSendResult = {
         messageId,
-        status: 'queued',
+        status: "queued",
         to: msg.to,
         timestamp: Date.now(),
       };
@@ -45,13 +57,13 @@ export class EmailService {
         await this.handleAttachments(msg);
       }
 
-      result.status = 'sent';
+      result.status = "sent";
       this.log(result);
       return result;
     } catch (e) {
       const result: EmailSendResult = {
         messageId,
-        status: 'failed',
+        status: "failed",
         to: msg.to,
         error: e instanceof Error ? e.message : String(e),
         timestamp: Date.now(),
@@ -77,7 +89,9 @@ export class EmailService {
     });
   }
 
-  async downloadAsAttachment(result: ExportResult): Promise<EmailAttachment | null> {
+  async downloadAsAttachment(
+    result: ExportResult,
+  ): Promise<EmailAttachment | null> {
     if (!result.blob || !result.fileName) return null;
     return {
       filename: result.fileName,
@@ -92,13 +106,17 @@ export class EmailService {
 
   clearLog(): void {
     this.sentLog = [];
-    try { localStorage.removeItem(this.STORAGE_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
   }
 
   private async handleAttachments(msg: EmailMessage): Promise<void> {
     for (const att of msg.attachments ?? []) {
       const url = URL.createObjectURL(att.blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = att.filename;
       document.body.appendChild(a);
@@ -110,10 +128,10 @@ export class EmailService {
 
   private buildMailto(msg: EmailMessage): string {
     const params = new URLSearchParams();
-    params.set('to', msg.to.join(','));
-    if (msg.cc?.length) params.set('cc', msg.cc.join(','));
-    if (msg.subject) params.set('subject', msg.subject);
-    if (msg.body) params.set('body', msg.body);
+    params.set("to", msg.to.join(","));
+    if (msg.cc?.length) params.set("cc", msg.cc.join(","));
+    if (msg.subject) params.set("subject", msg.subject);
+    if (msg.body) params.set("body", msg.body);
     return `mailto:?${params.toString()}`;
   }
 
@@ -122,7 +140,9 @@ export class EmailService {
     if (this.sentLog.length > 100) this.sentLog = this.sentLog.slice(-100);
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.sentLog));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 }
 

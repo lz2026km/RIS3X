@@ -6,6 +6,8 @@
  *   /signs 申请→审批/驳回)。读接口无后端等价端点时保留演示数据, 并置
  *   getFinalCheckDataSource()='demo'。写接口失败不再假装成功。
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../utils/deterministicSeed";
 import {
   FINAL_CHECK_TEMPLATES,
   FINAL_CHECK_LISTS,
@@ -73,7 +75,7 @@ const logEvent = (
   payload: Record<string, unknown>,
 ): void => {
   inEvents.unshift({
-    id: "fce-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    id: sequentialId("fce"),
     taskId,
     reportId,
     type,
@@ -527,9 +529,7 @@ export const finalCheckService = {
     );
   },
 
-  async getTeamWorkload(
-    date?: string,
-  ): Promise<{
+  async getTeamWorkload(date?: string): Promise<{
     totalChecks: number;
     totalRejected: number;
     avgScore: number;

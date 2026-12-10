@@ -4,12 +4,17 @@
 //   qc-pdca (actions/findings/metrics) · dual-read (sampling/agreement)
 //   report-peer-review (defect-stats) · defect-library · equipment-qc
 // 页面: /qc/scoring-center (QualityScoringCenterPage)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 
 const API = "/api/v1";
 
 const delayMs = (min = 40, max = 120) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/w9QcHandlers.ts:1") * (max - min) +
+      min,
+  );
 
 // ================= 统一量表 =================
 

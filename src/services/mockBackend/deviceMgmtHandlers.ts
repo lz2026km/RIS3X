@@ -1,6 +1,8 @@
 // [v3.0.6.11-7] /api/v1/device-mgmt MSW handlers
 // [G005 P1] 补齐缺口: getEquipmentLifecycle/:id / getDevice/:id / update* / recordDose /
 //           contrast/injection / contrast/quality / 设备 CRUD (device-mgmt 根路径)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, create, update, remove } from "./store";
 import { parseQuery, applyQuery } from "./queryBuilder";
@@ -23,7 +25,11 @@ const API_BASE =
 const API = `${API_BASE}/device-mgmt`;
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/deviceMgmtHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 // [G005] 设备生命周期 fallback 同样取自主数据 (原 EL001-EL003 为虚构机型)
 const FALLBACK_LIFECYCLE = (

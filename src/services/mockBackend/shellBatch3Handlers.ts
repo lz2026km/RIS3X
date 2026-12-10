@@ -3,6 +3,8 @@
 // [G005 Wave1B P1] 标注更新: pacs-admin (servers/storage-groups/associations/stats) 与
 // /terminology/* 后端均已实现 (pacs-admin.module / terminology.module), 以下 handler 仅作 mock 兜底。
 //       /clinical-pathways, /consent-education, /dental/ai-findings, /critical/value5step
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, create, update, remove } from "./store";
 
@@ -14,7 +16,11 @@ const API_BASE =
       : "http://localhost:5173/api/v1";
 
 const delayMs = (min = 50, max = 180) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 const ok = (data: unknown, meta?: Record<string, unknown>) =>
   meta ? { success: true, data, meta } : { success: true, data };
@@ -1052,9 +1058,25 @@ export const shellBatch3Handlers = [
         id: `FS-${Date.now()}`,
         patient: source?.patient ?? "新病例",
         modalities: "CBCT + OPG",
-        fusionScore: Math.round((0.8 + Math.random() * 0.15) * 100) / 100,
-        findings: 5 + Math.floor(Math.random() * 10),
-        aiAlerts: Math.floor(Math.random() * 3),
+        fusionScore:
+          Math.round(
+            (0.8 +
+              seededUnit(
+                "a2:src/services/mockBackend/shellBatch3Handlers.ts:2",
+              ) *
+                0.15) *
+              100,
+          ) / 100,
+        findings:
+          5 +
+          Math.floor(
+            seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:3") *
+              10,
+          ),
+        aiAlerts: Math.floor(
+          seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:4") *
+            3,
+        ),
         status: "complete",
         date: new Date().toISOString().slice(0, 10),
       }),
@@ -1116,7 +1138,12 @@ export const shellBatch3Handlers = [
     return HttpResponse.json(
       ok({
         success: true,
-        latencyMs: 8 + Math.floor(Math.random() * 60),
+        latencyMs:
+          8 +
+          Math.floor(
+            seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:5") *
+              60,
+          ),
         serverId: params.id,
       }),
     );
@@ -1193,7 +1220,12 @@ export const shellBatch3Handlers = [
     return HttpResponse.json(
       ok({
         success: true,
-        latencyMs: 8 + Math.floor(Math.random() * 60),
+        latencyMs:
+          8 +
+          Math.floor(
+            seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:6") *
+              60,
+          ),
         serverId: params.id,
       }),
     );
@@ -1203,8 +1235,18 @@ export const shellBatch3Handlers = [
     return HttpResponse.json(
       ok({
         ok: true,
-        syncedStudies: 8 + Math.floor(Math.random() * 12),
-        durationMs: 1800 + Math.floor(Math.random() * 900),
+        syncedStudies:
+          8 +
+          Math.floor(
+            seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:7") *
+              12,
+          ),
+        durationMs:
+          1800 +
+          Math.floor(
+            seededUnit("a2:src/services/mockBackend/shellBatch3Handlers.ts:8") *
+              900,
+          ),
         serverId: params.id,
       }),
     );

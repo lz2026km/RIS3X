@@ -9,29 +9,38 @@
  *  - get(threadId) 获取完整线程 (根 + 回复)
  *  - list(reportId, opts) 按报告 / 状态过滤
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../utils/deterministicSeed";
 
 import type {
   CollabComment,
   CollabCommentThread,
   CollabCommentStatus,
-} from '../../types/collab';
-import { COLLAB_COMMENTS } from '../../data/collabMock';
-import { webSocketCollabService } from './WebSocketCollabService';
+} from "../../types/collab";
+import { COLLAB_COMMENTS } from "../../data/collabMock";
+import { webSocketCollabService } from "./WebSocketCollabService";
 
 const comments = new Map<string, CollabComment>();
 const threads = new Map<string, CollabCommentThread>();
 let seedLoaded = false;
 
-const generateId = (): string => `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const generateThreadId = (): string => `th-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+const generateId = (): string => sequentialId("cmt");
+const generateThreadId = (): string => sequentialId("th");
 
 const recomputeThread = (threadId: string): CollabCommentThread | null => {
   const root = comments.get(threadId);
   if (!root) return null;
-  const all = Array.from(comments.values()).filter((c) => c.threadId === threadId);
-  const replies = all.filter((c) => c.parentId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const all = Array.from(comments.values()).filter(
+    (c) => c.threadId === threadId,
+  );
+  const replies = all
+    .filter((c) => c.parentId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const participants = Array.from(new Set(all.map((c) => c.authorId)));
-  const last = all.reduce((acc, c) => (c.updatedAt > acc ? c.updatedAt : acc), root.createdAt);
+  const last = all.reduce(
+    (acc, c) => (c.updatedAt > acc ? c.updatedAt : acc),
+    root.createdAt,
+  );
   const thread: CollabCommentThread = {
     id: threadId,
     reportId: root.reportId,
@@ -41,7 +50,7 @@ const recomputeThread = (threadId: string): CollabCommentThread | null => {
     status: root.status,
     createdAt: root.createdAt,
     lastActivityAt: last,
-    unreadFor: threadId && root.status === 'open' ? [] : [],
+    unreadFor: threadId && root.status === "open" ? [] : [],
   };
   threads.set(threadId, thread);
   return thread;
@@ -86,13 +95,29 @@ export interface ReplyInput {
 export interface CommentService {
   add(input: AddThreadInput): CollabCommentThread;
   reply(input: ReplyInput): CollabComment | null;
-  resolve(threadId: string, resolverId: string, resolverName: string): CollabCommentThread | null;
+  resolve(
+    threadId: string,
+    resolverId: string,
+    resolverName: string,
+  ): CollabCommentThread | null;
   reopen(threadId: string): CollabCommentThread | null;
   delete(threadId: string): boolean;
   get(threadId: string): CollabCommentThread | null;
-  list(filter?: { reportId?: string; status?: CollabCommentStatus | CollabCommentStatus[]; authorId?: string }): CollabCommentThread[];
-  addReaction(commentId: string, emoji: string, userId: string): CollabComment | null;
-  removeReaction(commentId: string, emoji: string, userId: string): CollabComment | null;
+  list(filter?: {
+    reportId?: string;
+    status?: CollabCommentStatus | CollabCommentStatus[];
+    authorId?: string;
+  }): CollabCommentThread[];
+  addReaction(
+    commentId: string,
+    emoji: string,
+    userId: string,
+  ): CollabComment | null;
+  removeReaction(
+    commentId: string,
+    emoji: string,
+    userId: string,
+  ): CollabComment | null;
   countUnresolved(reportId?: string): number;
   /** 订阅变化 */
   subscribe(handler: (threads: CollabCommentThread[]) => void): () => void;
@@ -102,7 +127,13 @@ const listeners = new Set<(threads: CollabCommentThread[]) => void>();
 
 const notify = (): void => {
   const snapshot = Array.from(threads.values());
-  listeners.forEach((l) => { try { l(snapshot); } catch { /* swallow */ } });
+  listeners.forEach((l) => {
+    try {
+      l(snapshot);
+    } catch {
+      /* swallow */
+    }
+  });
 };
 
 export const commentService: CommentService = {
@@ -122,7 +153,7 @@ export const commentService: CommentService = {
       fieldRef: input.fieldRef,
       selectionRef: input.selectionRef,
       position: input.position,
-      status: 'open',
+      status: "open",
       createdAt: now,
       updatedAt: now,
       replyCount: 0,
@@ -131,7 +162,7 @@ export const commentService: CommentService = {
     comments.set(threadId, root);
     const thread = recomputeThread(threadId)!;
     webSocketCollabService.broadcast({
-      type: 'comment-add',
+      type: "comment-add",
       userId: input.authorId,
       userName: input.authorName,
       payload: { thread },
@@ -156,7 +187,7 @@ export const commentService: CommentService = {
       authorColor: input.authorColor,
       content: input.content,
       mentions: input.mentions ?? [],
-      status: 'open',
+      status: "open",
       createdAt: now,
       updatedAt: now,
       replyCount: 0,
@@ -171,7 +202,7 @@ export const commentService: CommentService = {
     }
     const thread = recomputeThread(threadId);
     webSocketCollabService.broadcast({
-      type: 'comment-reply',
+      type: "comment-reply",
       userId: input.authorId,
       userName: input.authorName,
       payload: { thread, reply: replyComment },
@@ -184,7 +215,7 @@ export const commentService: CommentService = {
     const root = comments.get(threadId);
     if (!root) return null;
     const now = new Date().toISOString();
-    root.status = 'resolved';
+    root.status = "resolved";
     root.resolvedAt = now;
     root.resolvedBy = resolverId;
     root.resolvedByName = resolverName;
@@ -192,7 +223,7 @@ export const commentService: CommentService = {
     comments.set(threadId, root);
     const thread = recomputeThread(threadId);
     webSocketCollabService.broadcast({
-      type: 'comment-resolve',
+      type: "comment-resolve",
       userId: resolverId,
       userName: resolverName,
       payload: { threadId },
@@ -204,7 +235,7 @@ export const commentService: CommentService = {
   reopen(threadId) {
     const root = comments.get(threadId);
     if (!root) return null;
-    root.status = 'open';
+    root.status = "open";
     root.resolvedAt = undefined;
     root.resolvedBy = undefined;
     root.resolvedByName = undefined;
@@ -216,11 +247,14 @@ export const commentService: CommentService = {
   delete(threadId) {
     const root = comments.get(threadId);
     if (!root) return false;
-    root.status = 'archived';
+    root.status = "archived";
     comments.set(threadId, root);
     Array.from(comments.values())
       .filter((c) => c.threadId === threadId)
-      .forEach((c) => { c.status = 'archived'; comments.set(c.id, c); });
+      .forEach((c) => {
+        c.status = "archived";
+        comments.set(c.id, c);
+      });
     recomputeThread(threadId);
     notify();
     return true;
@@ -234,17 +268,24 @@ export const commentService: CommentService = {
   list(filter) {
     seedFromMock();
     let list = Array.from(threads.values());
-    if (filter?.reportId) list = list.filter((t) => t.reportId === filter.reportId);
+    if (filter?.reportId)
+      list = list.filter((t) => t.reportId === filter.reportId);
     if (filter?.status) {
-      const allowed = Array.isArray(filter.status) ? filter.status : [filter.status];
+      const allowed = Array.isArray(filter.status)
+        ? filter.status
+        : [filter.status];
       list = list.filter((t) => allowed.includes(t.status));
     }
     if (filter?.authorId) {
-      list = list.filter((t) =>
-        t.root.authorId === filter.authorId || t.replies.some((r) => r.authorId === filter.authorId),
+      list = list.filter(
+        (t) =>
+          t.root.authorId === filter.authorId ||
+          t.replies.some((r) => r.authorId === filter.authorId),
       );
     }
-    return list.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    return list.sort((a, b) =>
+      b.lastActivityAt.localeCompare(a.lastActivityAt),
+    );
   },
 
   addReaction(commentId, emoji, userId) {
@@ -279,7 +320,7 @@ export const commentService: CommentService = {
 
   countUnresolved(reportId) {
     seedFromMock();
-    let list = Array.from(threads.values()).filter((t) => t.status === 'open');
+    let list = Array.from(threads.values()).filter((t) => t.status === "open");
     if (reportId) list = list.filter((t) => t.reportId === reportId);
     return list.length;
   },

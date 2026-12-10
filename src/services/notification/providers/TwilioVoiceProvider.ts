@@ -2,9 +2,15 @@
  * G005 RIS v3.0.6.6 - Twilio Programmable Voice Provider 适配 (Mock)
  * 支持 IVR + DTMF 接收
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../../utils/deterministicSeed";
 
-import type { VoicePayload, VoiceStatus, SendResult } from '../../../types/notification';
-import { IVR_MENUS } from '../../../data/notificationProviders';
+import type {
+  VoicePayload,
+  VoiceStatus,
+  SendResult,
+} from "../../../types/notification";
+import { IVR_MENUS } from "../../../data/notificationProviders";
 
 interface TwilioVoiceConfig {
   accountSid: string;
@@ -17,23 +23,23 @@ interface CallSession {
   providerCallId: string;
   phone: string;
   startedAt: string;
-  status: VoiceStatus['status'];
+  status: VoiceStatus["status"];
   dtmfs?: string[];
   recordingUrl?: string;
   durationSec?: number;
 }
 
 export class TwilioVoiceProvider {
-  readonly providerId = 'voice-twilio';
+  readonly providerId = "voice-twilio";
   private cfg: TwilioVoiceConfig;
   private calls: Map<string, CallSession> = new Map();
 
   constructor(cfg: Partial<TwilioVoiceConfig> = {}) {
     this.cfg = {
-      accountSid: cfg.accountSid ?? 'ACmock0000000000000000000000000000',
-      authToken: cfg.authToken ?? '***',
-      fromNumber: cfg.fromNumber ?? '+15005550006',
-      twimlBin: cfg.twimlBin ?? 'https://voice.twilio.com/v1/mock-twiml',
+      accountSid: cfg.accountSid ?? "ACmock0000000000000000000000000000",
+      authToken: cfg.authToken ?? "***",
+      fromNumber: cfg.fromNumber ?? "+15005550006",
+      twimlBin: cfg.twimlBin ?? "https://voice.twilio.com/v1/mock-twiml",
     };
   }
 
@@ -42,35 +48,45 @@ export class TwilioVoiceProvider {
     if (payload.recipients.length === 0) {
       return {
         success: false,
-        errorCode: 'NO_RECIPIENT',
-        errorMessage: '无被叫号码',
+        errorCode: "NO_RECIPIENT",
+        errorMessage: "无被叫号码",
         timestamp: new Date().toISOString(),
       };
     }
     await new Promise((r) => setTimeout(r, 150));
     const phone = payload.recipients[0]!.phone;
-    const providerCallId = `tw-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const providerCallId = `tw-${Date.now()}-${Math.floor(seededUnit("a2:src/services/notification/providers/TwilioVoiceProvider.ts:1") * 1e6)}`;
     this.calls.set(providerCallId, {
       providerCallId,
       phone,
       startedAt: new Date().toISOString(),
-      status: 'initiated',
+      status: "initiated",
     });
     // 模拟接通(80% 概率)
     setTimeout(() => {
       const cs = this.calls.get(providerCallId);
       if (!cs) return;
-      if (Math.random() > 0.2) {
-        cs.status = 'answered';
+      if (
+        seededUnit(
+          "a2:src/services/notification/providers/TwilioVoiceProvider.ts:2",
+        ) > 0.2
+      ) {
+        cs.status = "answered";
         // 模拟 DTMF 输入
         if (payload.expectedDtmfs && payload.expectedDtmfs.length > 0) {
           cs.dtmfs = [payload.expectedDtmfs[0]!];
-          cs.status = 'dtmf-collected';
+          cs.status = "dtmf-collected";
         }
         cs.recordingUrl = `https://api.twilio.com/recordings/RE${providerCallId}.mp3`;
-        cs.durationSec = 25 + Math.floor(Math.random() * 90);
+        cs.durationSec =
+          25 +
+          Math.floor(
+            seededUnit(
+              "a2:src/services/notification/providers/TwilioVoiceProvider.ts:3",
+            ) * 90,
+          );
       } else {
-        cs.status = 'no-answer';
+        cs.status = "no-answer";
       }
     }, 1500);
     return {
@@ -90,16 +106,23 @@ export class TwilioVoiceProvider {
     if (!cs) {
       return {
         providerCallId,
-        phone: '',
-        status: 'failed',
+        phone: "",
+        status: "failed",
       };
     }
     return {
       providerCallId,
       phone: cs.phone,
       status: cs.status,
-      answeredAt: cs.status === 'answered' || cs.status === 'dtmf-collected' ? cs.startedAt : undefined,
-      endedAt: cs.durationSec ? new Date(new Date(cs.startedAt).getTime() + cs.durationSec * 1000).toISOString() : undefined,
+      answeredAt:
+        cs.status === "answered" || cs.status === "dtmf-collected"
+          ? cs.startedAt
+          : undefined,
+      endedAt: cs.durationSec
+        ? new Date(
+            new Date(cs.startedAt).getTime() + cs.durationSec * 1000,
+          ).toISOString()
+        : undefined,
       durationSec: cs.durationSec,
       recordingUrl: cs.recordingUrl,
       dtmfDigits: cs.dtmfs,
@@ -114,12 +137,19 @@ export class TwilioVoiceProvider {
       return '<?xml version="1.0" encoding="UTF-8"?><Response><Say>IVR 菜单不存在</Say></Response>';
     }
     const greeting = Object.entries(vars).reduce(
-      (acc, [k, v]) => acc.replace(new RegExp(`\\{${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), v),
+      (acc, [k, v]) =>
+        acc.replace(
+          new RegExp(`\\{${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\}`, "g"),
+          v,
+        ),
       menu.greeting,
     );
     const gather = menu.items
-      .map((it: { action: string; digit: string }) => `<Press id="${it.action}">${it.digit}</Press>`)
-      .join('');
+      .map(
+        (it: { action: string; digit: string }) =>
+          `<Press id="${it.action}">${it.digit}</Press>`,
+      )
+      .join("");
     return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="alice" language="zh-CN">${greeting}</Say>

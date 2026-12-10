@@ -1,4 +1,6 @@
 // [W1-5] /api/v1/export-approval MSW handlers (与 backend export-approval.controller 对齐)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, get, create, update } from "./store";
 import { v4 as uuidv4 } from "uuid";
@@ -6,7 +8,11 @@ import { v4 as uuidv4 } from "uuid";
 const API = "/api/v1/export-approval";
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/exportApprovalHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 export interface ExportApprovalRecord {
   id: string;

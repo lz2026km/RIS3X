@@ -2,6 +2,8 @@
 // 覆盖: GET /dicom-sr (列表) / GET /dicom-sr/:id / GET /dicom-sr/by-report/:reportId
 //      POST /dicom-sr/generate / POST /dicom-sr/:id/finalize / POST /dicom-sr/:id/push-oru
 //      GET /dicom-sr/:id/download
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { get } from "./store";
 import type {
@@ -23,7 +25,10 @@ const API_BASE = (() => {
 })();
 
 const delayMs = (min = 60, max = 200) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/srHandlers.ts:1") * (max - min) +
+      min,
+  );
 
 const DCM_CONCEPT = (code: string, meaning: string): SrConceptName => ({
   code,

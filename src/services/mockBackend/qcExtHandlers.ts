@@ -5,11 +5,16 @@
 //   补一个 MSW handler 防止 mock 模式 404。
 // [W2-B-3] 补全 qcextApi 全套端点 (dashboard / image / radiologist-annual /
 //   defect / stats / scores), 对齐后端 qcext.controller, 修复 dev mock 下 500。
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { API_BASE } from "../api/client";
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/qcExtHandlers.ts:1") * (max - min) +
+      min,
+  );
 
 const SEED_IMAGES: any[] = [
   {

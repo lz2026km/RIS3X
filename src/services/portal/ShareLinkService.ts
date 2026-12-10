@@ -1,5 +1,12 @@
-import { v4 as uuid } from 'uuid';
-import type { ShareLink, ShareLinkStatus, ShareLinkScope, ShareLinkEncryption } from '../../types/portal';
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../utils/deterministicSeed";
+import { v4 as uuid } from "uuid";
+import type {
+  ShareLink,
+  ShareLinkStatus,
+  ShareLinkScope,
+  ShareLinkEncryption,
+} from "../../types/portal";
 
 const LINK_STORE = new Map<string, ShareLink>();
 
@@ -27,15 +34,19 @@ export class ShareLinkService {
     encryption?: ShareLinkEncryption;
   }): Promise<ShareLink> {
     const id = `sl-${uuid().slice(0, 8)}`;
-    const shortCode = Math.random().toString(36).slice(2, 10).toUpperCase();
+    const shortCode = sequentialId("sl").toUpperCase();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + (params.expiresInHours ?? 24) * 3600000).toISOString();
+    const expiresAt = new Date(
+      now.getTime() + (params.expiresInHours ?? 24) * 3600000,
+    ).toISOString();
     const link: ShareLink = {
       id,
       shortCode,
       shortUrl: `https://r.hospital.cn/r/${shortCode}`,
-      qrPayload: Buffer.from(JSON.stringify({ id, shortCode, exp: expiresAt })).toString('base64'),
-      encryption: params.encryption ?? 'AES-256-GCM',
+      qrPayload: Buffer.from(
+        JSON.stringify({ id, shortCode, exp: expiresAt }),
+      ).toString("base64"),
+      encryption: params.encryption ?? "AES-256-GCM",
       encryptionKeyId: `kms-${uuid().slice(0, 8)}`,
       scope: params.scope,
       resourceIds: params.resourceIds,
@@ -44,7 +55,7 @@ export class ShareLinkService {
       patientName: params.patientName,
       doctorId: params.doctorId,
       doctorName: params.doctorName,
-      status: 'active',
+      status: "active",
       createdAt: now.toISOString(),
       expiresAt,
       maxOpens: params.maxOpens ?? 5,
@@ -84,13 +95,20 @@ export class ShareLinkService {
     status?: ShareLinkStatus;
   }): Promise<ShareLink[]> {
     let list = [...LINK_STORE.values()];
-    if (filters?.patientId) list = list.filter(l => l.patientId === filters.patientId);
-    if (filters?.doctorId) list = list.filter(l => l.doctorId === filters.doctorId);
-    if (filters?.status) list = list.filter(l => l.status === filters.status);
+    if (filters?.patientId)
+      list = list.filter((l) => l.patientId === filters.patientId);
+    if (filters?.doctorId)
+      list = list.filter((l) => l.doctorId === filters.doctorId);
+    if (filters?.status) list = list.filter((l) => l.status === filters.status);
     return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async recordOpen(id: string, ip: string, userAgent?: string, deviceFingerprint?: string): Promise<ShareLink> {
+  async recordOpen(
+    id: string,
+    ip: string,
+    userAgent?: string,
+    deviceFingerprint?: string,
+  ): Promise<ShareLink> {
     const link = LINK_STORE.get(id);
     if (!link) throw new Error(`Link ${id} not found`);
     link.currentOpens += 1;
@@ -100,13 +118,13 @@ export class ShareLinkService {
       id: `aud-${uuid().slice(0, 8)}`,
       linkId: id,
       occurredAt: new Date().toISOString(),
-      action: 'opened',
+      action: "opened",
       ip,
       userAgent,
       deviceFingerprint,
-      result: 'success',
+      result: "success",
     });
-    if (link.currentOpens >= link.maxOpens) link.status = 'exhausted';
+    if (link.currentOpens >= link.maxOpens) link.status = "exhausted";
     LINK_STORE.set(id, link);
     return link;
   }
@@ -119,11 +137,11 @@ export class ShareLinkService {
       id: `aud-${uuid().slice(0, 8)}`,
       linkId: id,
       occurredAt: new Date().toISOString(),
-      action: 'downloaded',
+      action: "downloaded",
       ip,
-      result: 'success',
+      result: "success",
     });
-    if (link.currentDownloads >= link.maxDownloads) link.status = 'exhausted';
+    if (link.currentDownloads >= link.maxDownloads) link.status = "exhausted";
     LINK_STORE.set(id, link);
     return link;
   }
@@ -131,14 +149,14 @@ export class ShareLinkService {
   async revokeLink(id: string): Promise<ShareLink> {
     const link = LINK_STORE.get(id);
     if (!link) throw new Error(`Link ${id} not found`);
-    link.status = 'revoked';
+    link.status = "revoked";
     link.auditLog.push({
       id: `aud-${uuid().slice(0, 8)}`,
       linkId: id,
       occurredAt: new Date().toISOString(),
-      action: 'revoked',
-      ip: 'system',
-      result: 'success',
+      action: "revoked",
+      ip: "system",
+      result: "success",
     });
     LINK_STORE.set(id, link);
     return link;

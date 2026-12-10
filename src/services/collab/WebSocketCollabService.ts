@@ -12,13 +12,15 @@
  *  默认回退到「离线 + 事件总线」模式,所有事件进入内存缓冲,
  *  通过 `subscribe()` 可被 React 组件订阅,保证 Demo 可运行。
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit, sequentialId } from "../../utils/deterministicSeed";
 
 import type {
   CollabRoomId,
   CollabWsEvent,
   CollabWsEventType,
   CollabConnectionState,
-} from '../../types/collab';
+} from "../../types/collab";
 
 type EventHandler = (event: CollabWsEvent) => void;
 
@@ -30,7 +32,7 @@ interface RoomConnection {
   roomId: CollabRoomId;
   socket: WebSocket | null;
   state: CollabConnectionState;
-  handlers: Map<CollabWsEventType | '*', Set<EventHandler>>;
+  handlers: Map<CollabWsEventType | "*", Set<EventHandler>>;
   /** 离线事件缓冲(等待重连后 flush) */
   outboundBuffer: CollabWsEvent[];
   /** 客户端 ID (用于去重) */
@@ -44,18 +46,23 @@ interface RoomConnection {
 const connections = new Map<CollabRoomId, RoomConnection>();
 
 const generateId = (): string =>
-  (globalThis.crypto?.randomUUID?.() ?? `c_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+  globalThis.crypto?.randomUUID?.() ?? sequentialId("c");
 
-const isBrowser = typeof window !== 'undefined' && typeof window.WebSocket !== 'undefined';
-const isBroadcastChannelSupported = typeof BroadcastChannel !== 'undefined';
+const isBrowser =
+  typeof window !== "undefined" && typeof window.WebSocket !== "undefined";
+const isBroadcastChannelSupported = typeof BroadcastChannel !== "undefined";
 
 const backoff = (attempt: number): number => {
   const v = RECONNECT_INITIAL_MS * Math.pow(2, attempt);
-  const jitter = Math.random() * 0.3 * v;
+  const jitter =
+    seededUnit("a2:src/services/collab/WebSocketCollabService.ts:2") * 0.3 * v;
   return Math.min(RECONNECT_MAX_MS, v + jitter);
 };
 
-const updateState = (conn: RoomConnection, patch: Partial<CollabConnectionState>): void => {
+const updateState = (
+  conn: RoomConnection,
+  patch: Partial<CollabConnectionState>,
+): void => {
   conn.state = { ...conn.state, ...patch };
 };
 
@@ -78,7 +85,12 @@ const startHeartbeat = (conn: RoomConnection): void => {
   conn.heartbeatTimer = window.setInterval(() => {
     if (!conn.socket || conn.socket.readyState !== WebSocket.OPEN) return;
     try {
-      conn.socket.send(JSON.stringify({ type: 'heartbeat', timestamp: new Date().toISOString() }));
+      conn.socket.send(
+        JSON.stringify({
+          type: "heartbeat",
+          timestamp: new Date().toISOString(),
+        }),
+      );
     } catch {
       /* swallow */
     }
@@ -103,7 +115,7 @@ const scheduleReconnect = (conn: RoomConnection): void => {
 };
 
 const dispatch = (conn: RoomConnection, event: CollabWsEvent): void => {
-  const wild = conn.handlers.get('*');
+  const wild = conn.handlers.get("*");
   if (wild) wild.forEach((h) => safeInvoke(h, event));
   const set = conn.handlers.get(event.type);
   if (set) set.forEach((h) => safeInvoke(h, event));
@@ -121,20 +133,26 @@ const safeInvoke = (handler: EventHandler, event: CollabWsEvent): void => {
   try {
     handler(event);
   } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('[WebSocketCollabService] handler error', err);
+    console.warn("[WebSocketCollabService] handler error", err);
   }
 };
 
 const connectInternal = (conn: RoomConnection): void => {
   if (!isBrowser) {
-    updateState(conn, { status: 'error', lastError: 'WebSocket unavailable in current runtime' });
+    updateState(conn, {
+      status: "error",
+      lastError: "WebSocket unavailable in current runtime",
+    });
     return;
   }
-  if (conn.socket && (conn.socket.readyState === WebSocket.OPEN || conn.socket.readyState === WebSocket.CONNECTING)) {
+  if (
+    conn.socket &&
+    (conn.socket.readyState === WebSocket.OPEN ||
+      conn.socket.readyState === WebSocket.CONNECTING)
+  ) {
     return;
   }
-  updateState(conn, { status: 'connecting' });
+  updateState(conn, { status: "connecting" });
   // 真实部署替换为: `wss://your-server/collab/${conn.roomId}`
   // 这里使用占位 URL,失败时自动降级到 offline + BroadcastChannel 模式
   const url = `wss://collab.example.invalid/${encodeURIComponent(conn.roomId)}`;
@@ -142,14 +160,14 @@ const connectInternal = (conn: RoomConnection): void => {
   try {
     socket = new WebSocket(url);
   } catch (err) {
-    updateState(conn, { status: 'error', lastError: (err as Error).message });
+    updateState(conn, { status: "error", lastError: (err as Error).message });
     scheduleReconnect(conn);
     return;
   }
   conn.socket = socket;
   socket.onopen = () => {
     updateState(conn, {
-      status: 'open',
+      status: "open",
       connectedAt: new Date().toISOString(),
       reconnectAttempts: 0,
       lastError: undefined,
@@ -166,17 +184,19 @@ const connectInternal = (conn: RoomConnection): void => {
     }
   };
   socket.onerror = () => {
-    updateState(conn, { status: 'error', lastError: 'WebSocket error' });
+    updateState(conn, { status: "error", lastError: "WebSocket error" });
   };
   socket.onclose = () => {
     stopHeartbeat(conn);
     conn.socket = null;
     if (!conn.intentionallyClosed) {
-      updateState(conn, { status: 'closed' });
-      updateState(conn, { reconnectAttempts: conn.state.reconnectAttempts + 1 });
+      updateState(conn, { status: "closed" });
+      updateState(conn, {
+        reconnectAttempts: conn.state.reconnectAttempts + 1,
+      });
       scheduleReconnect(conn);
     } else {
-      updateState(conn, { status: 'closed' });
+      updateState(conn, { status: "closed" });
     }
   };
 };
@@ -188,8 +208,16 @@ const connectInternal = (conn: RoomConnection): void => {
 export interface WebSocketCollabService {
   connect(roomId: CollabRoomId): RoomConnection;
   disconnect(roomId: CollabRoomId): void;
-  broadcast(event: Omit<CollabWsEvent, 'id' | 'timestamp' | 'roomId'> & { roomId?: CollabRoomId }): boolean;
-  subscribe(roomId: CollabRoomId, type: CollabWsEventType | '*', handler: EventHandler): () => void;
+  broadcast(
+    event: Omit<CollabWsEvent, "id" | "timestamp" | "roomId"> & {
+      roomId?: CollabRoomId;
+    },
+  ): boolean;
+  subscribe(
+    roomId: CollabRoomId,
+    type: CollabWsEventType | "*",
+    handler: EventHandler,
+  ): () => void;
   /** 模拟发送(用于离线 / Demo 模式):不经过 WebSocket,直接分发给本地订阅者 */
   emitLocal(roomId: CollabRoomId, event: CollabWsEvent): void;
   getState(roomId: CollabRoomId): CollabConnectionState;
@@ -202,13 +230,15 @@ const getOrCreateRoom = (roomId: CollabRoomId): RoomConnection => {
   const conn: RoomConnection = {
     roomId,
     socket: null,
-    state: { status: 'idle', reconnectAttempts: 0 },
+    state: { status: "idle", reconnectAttempts: 0 },
     handlers: new Map(),
     outboundBuffer: [],
     clientId: generateId(),
     reconnectTimer: null,
     heartbeatTimer: null,
-    broadcastChannel: isBroadcastChannelSupported ? new BroadcastChannel(`g005-collab-${roomId}`) : null,
+    broadcastChannel: isBroadcastChannelSupported
+      ? new BroadcastChannel(`g005-collab-${roomId}`)
+      : null,
     intentionallyClosed: false,
   };
   connections.set(roomId, conn);
@@ -227,7 +257,8 @@ export const webSocketCollabService: WebSocketCollabService = {
   connect(roomId) {
     const conn = getOrCreateRoom(roomId);
     conn.intentionallyClosed = false;
-    if (conn.state.status === 'open' || conn.state.status === 'connecting') return conn;
+    if (conn.state.status === "open" || conn.state.status === "connecting")
+      return conn;
     connectInternal(conn);
     return conn;
   },
@@ -242,14 +273,18 @@ export const webSocketCollabService: WebSocketCollabService = {
     }
     stopHeartbeat(conn);
     if (conn.socket) {
-      try { conn.socket.close(); } catch { /* swallow */ }
+      try {
+        conn.socket.close();
+      } catch {
+        /* swallow */
+      }
       conn.socket = null;
     }
-    updateState(conn, { status: 'closed' });
+    updateState(conn, { status: "closed" });
   },
 
   broadcast(event) {
-    const targetRoomId = event.roomId ?? '';
+    const targetRoomId = event.roomId ?? "";
     const conn = connections.get(targetRoomId);
     if (!conn) return false;
     const fullEvent: CollabWsEvent = {
@@ -294,7 +329,9 @@ export const webSocketCollabService: WebSocketCollabService = {
   },
 
   getState(roomId) {
-    return connections.get(roomId)?.state ?? { status: 'idle', reconnectAttempts: 0 };
+    return (
+      connections.get(roomId)?.state ?? { status: "idle", reconnectAttempts: 0 }
+    );
   },
 
   listRooms() {

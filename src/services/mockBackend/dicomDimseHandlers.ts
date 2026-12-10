@@ -1,5 +1,7 @@
 // [G005 P1] /api/v1/dicom-dimse MSW handlers — 与 backend dicom-dimse.controller.ts 对齐
 // 页面: /dicom-dimse (DicomDimsePage: echo/find/store/move) /integration/dimse-upload (DimseUploadPage: upload)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { v4 as uuidv4 } from "uuid";
 import { list } from "./store";
@@ -7,7 +9,11 @@ import { list } from "./store";
 const API = "/api/v1/dicom-dimse";
 
 const delayMs = (min = 60, max = 250) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/dicomDimseHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 const MWL_ITEMS = [
   {

@@ -1,6 +1,8 @@
 // [G005-P0] 危急值前缀统一:
 //   API     = /api/v1/criticals     → backend criticals.controller.ts (@Controller('criticals'))
 //   EXT_API = /api/v1/critical-ext  → backend criticalext.controller.ts (@Controller('critical-ext'))
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, create, update, remove } from "./store";
 import { parseQuery, applyQuery } from "./queryBuilder";
@@ -18,7 +20,11 @@ const API = `${API_BASE}/criticals`;
 const EXT_API = `${API_BASE}/critical-ext`;
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/criticalExtHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 const countByStatus = (items: any[], statuses: string[]) =>
   items.filter((i) => statuses.includes(i.status)).length;

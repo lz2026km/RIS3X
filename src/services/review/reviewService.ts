@@ -3,6 +3,8 @@
  * [v3.0.6.11-81] W2-B: 审核任务接 reportApi.list (INITIAL_REVIEW/FINAL_REVIEW/CO_SIGN_REVIEW),
  *   SLA/KPI 接 cosignApi.getStats, 工作量接 statsApi.getWorkload; 失败回退本地演示数据。
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import {
   REVIEW_TASKS,
   REVIEWERS,
@@ -41,7 +43,10 @@ import type { ReportDto } from "../../types/dto";
 const LATENCY_MIN = 200;
 const LATENCY_MAX = 1500;
 const randomLatency = () =>
-  Math.floor(Math.random() * (LATENCY_MAX - LATENCY_MIN)) + LATENCY_MIN;
+  Math.floor(
+    seededUnit("a2:src/services/review/reviewService.ts:1") *
+      (LATENCY_MAX - LATENCY_MIN),
+  ) + LATENCY_MIN;
 
 const wait = (ms?: number) =>
   new Promise<void>((r) => setTimeout(r, ms ?? randomLatency()));

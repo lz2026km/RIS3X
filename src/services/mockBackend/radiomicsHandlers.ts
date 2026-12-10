@@ -1,11 +1,17 @@
 // [G005 P1] /api/v1/radiomics MSW handlers — 与 backend modules/radiomics/radiomics.controller.ts 对齐
 // 页面: /radiomics (RadiomicsFeaturePage) /dicom-viewer 内 RadiomicsPage (extract)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 
 const API = "/api/v1/radiomics";
 
 const delayMs = (min = 80, max = 300) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/radiomicsHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 const BASE_FEATURES = [
   { category: "Shape", name: "Volume", value: 125.4, unit: "mm³" },
@@ -22,7 +28,14 @@ const BASE_FEATURES = [
   { category: "Wavelet", name: "Wavelet-HLL_Mean", value: 72.1, unit: "HU" },
 ];
 
-const jitter = (v: number) => Number((v * (0.9 + Math.random() * 0.2)).toFixed(3));
+const jitter = (v: number) =>
+  Number(
+    (
+      v *
+      (0.9 +
+        seededUnit("a2:src/services/mockBackend/radiomicsHandlers.ts:2") * 0.2)
+    ).toFixed(3),
+  );
 
 export const radiomicsHandlers = [
   http.post(`${API}/extract`, async ({ request }) => {
@@ -58,7 +71,10 @@ export const radiomicsHandlers = [
       success: true,
       data: ids.map((id, i) => ({
         instanceId: id,
-        features: BASE_FEATURES.map((f) => ({ ...f, value: jitter(f.value + i * 10) })),
+        features: BASE_FEATURES.map((f) => ({
+          ...f,
+          value: jitter(f.value + i * 10),
+        })),
         simulated: true,
       })),
     });

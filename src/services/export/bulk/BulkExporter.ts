@@ -2,6 +2,8 @@
  * G005 放射RIS系统 v3.0.6.0 - 批量导出引擎
  * Phase R7:批量报告导出 + 进度跟踪 + ZIP 归档
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../../utils/deterministicSeed";
 import type {
   BulkExportOptions,
   BulkExportResult,
@@ -9,8 +11,8 @@ import type {
   ExportProgressInfo,
   ExportProgressEvent,
   ExportStatus,
-} from '../../../types/export';
-import { exportReport, type ExportOptions } from '../../exportService';
+} from "../../../types/export";
+import { exportReport, type ExportOptions } from "../../exportService";
 
 interface JobState {
   info: ExportProgressInfo;
@@ -21,38 +23,45 @@ interface JobState {
 
 class BulkExporterImpl {
   private jobs = new Map<string, JobState>();
-  private listeners = new Map<string, Set<(info: ExportProgressInfo) => void>>();
+  private listeners = new Map<
+    string,
+    Set<(info: ExportProgressInfo) => void>
+  >();
 
-  async exportBatch(reports: { id: string; [k: string]: unknown }[], format: BulkExportOptions['format'], options: Partial<BulkExportOptions> = {}): Promise<BulkExportResult> {
-    const jobId = `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  async exportBatch(
+    reports: { id: string; [k: string]: unknown }[],
+    format: BulkExportOptions["format"],
+    options: Partial<BulkExportOptions> = {},
+  ): Promise<BulkExportResult> {
+    const jobId = sequentialId("bulk");
     const controller = new AbortController();
     const info: ExportProgressInfo = {
       jobId,
-      status: 'queued',
+      status: "queued",
       total: reports.length,
       processed: 0,
       failed: 0,
       startedAt: Date.now(),
       bytesProcessed: 0,
       estimatedTotalBytes: reports.length * 850_000,
-      history: [{
-        ts: Date.now(),
-        level: 'info',
-        message: `批量导出任务已创建:${reports.length} 份报告,格式 ${format}`,
-      }],
+      history: [
+        {
+          ts: Date.now(),
+          level: "info",
+          message: `批量导出任务已创建:${reports.length} 份报告,格式 ${format}`,
+        },
+      ],
     };
     const state: JobState = { info, controller };
     this.jobs.set(jobId, state);
 
-    return new Promise<BulkExportResult>(async (resolve, reject) => {
+    return new Promise<BulkExportResult>((resolve, reject) => {
       state.resolve = resolve;
       state.reject = reject;
-      try {
-        await this.runJob(jobId, reports, format, options);
-      } catch (e) {
-        this.update(jobId, { status: 'failed', errorMessage: String(e) });
+      void this.runJob(jobId, reports, format, options).catch((e) => {
+        this.update(jobId, { status: "failed", errorMessage: String(e) });
         reject(e);
-      }
+      });
     });
   }
 
@@ -64,7 +73,7 @@ class BulkExporterImpl {
     const job = this.jobs.get(id);
     if (!job) return false;
     job.controller?.abort();
-    this.update(id, { status: 'cancelled' });
+    this.update(id, { status: "cancelled" });
     return true;
   }
 
@@ -84,12 +93,12 @@ class BulkExporterImpl {
   private async runJob(
     jobId: string,
     reports: { id: string; [k: string]: unknown }[],
-    format: BulkExportOptions['format'],
+    format: BulkExportOptions["format"],
     options: Partial<BulkExportOptions>,
   ): Promise<void> {
     const job = this.jobs.get(jobId);
     if (!job) throw new Error(`Job ${jobId} not found`);
-    this.update(jobId, { status: 'running' });
+    this.update(jobId, { status: "running" });
     const items: BulkExportItemResult[] = [];
 
     for (let i = 0; i < reports.length; i++) {
@@ -99,7 +108,7 @@ class BulkExporterImpl {
       const t0 = performance.now();
       try {
         const expOpts: ExportOptions = {
-          format: format as ExportOptions['format'],
+          format: format as ExportOptions["format"],
           reportId: r.id,
           includeImages: true,
           includeQR: true,
@@ -122,13 +131,18 @@ class BulkExporterImpl {
             processed: job.info.processed + 1,
             bytesProcessed: job.info.bytesProcessed + (result.blob?.size ?? 0),
           });
-          this.log(jobId, 'info', `已导出 ${r.id} (${(result.blob?.size ?? 0) / 1024 | 0} KB)`, r.id);
+          this.log(
+            jobId,
+            "info",
+            `已导出 ${r.id} (${((result.blob?.size ?? 0) / 1024) | 0} KB)`,
+            r.id,
+          );
         } else {
           this.update(jobId, {
             failed: job.info.failed + 1,
             processed: job.info.processed + 1,
           });
-          this.log(jobId, 'error', `导出失败 ${r.id}: ${result.error}`, r.id);
+          this.log(jobId, "error", `导出失败 ${r.id}: ${result.error}`, r.id);
           if (options.stopOnError) throw new Error(result.error);
         }
       } catch (e) {
@@ -143,15 +157,17 @@ class BulkExporterImpl {
           failed: job.info.failed + 1,
           processed: job.info.processed + 1,
         });
-        this.log(jobId, 'error', `异常 ${r.id}: ${e}`, r.id);
+        this.log(jobId, "error", `异常 ${r.id}: ${e}`, r.id);
         if (options.stopOnError) throw e;
       }
     }
 
-    const successCount = items.filter(i => i.success).length;
+    const successCount = items.filter((i) => i.success).length;
     const failureCount = items.length - successCount;
     const durationMs = Date.now() - job.info.startedAt;
-    const fileName = options.archiveName ?? `bulk-export-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.zip`;
+    const fileName =
+      options.archiveName ??
+      `bulk-export-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.zip`;
 
     const archiveBlob = await this.zipResults(items);
 
@@ -166,10 +182,14 @@ class BulkExporterImpl {
     };
 
     this.update(jobId, {
-      status: 'completed',
+      status: "completed",
       finishedAt: Date.now(),
     });
-    this.log(jobId, 'info', `批量导出完成:成功 ${successCount},失败 ${failureCount},耗时 ${(durationMs / 1000).toFixed(2)}s`);
+    this.log(
+      jobId,
+      "info",
+      `批量导出完成:成功 ${successCount},失败 ${failureCount},耗时 ${(durationMs / 1000).toFixed(2)}s`,
+    );
     job.resolve?.(result);
   }
 
@@ -177,7 +197,7 @@ class BulkExporterImpl {
     const job = this.jobs.get(jobId);
     if (!job) return;
     job.info = { ...job.info, ...patch };
-    this.listeners.get(jobId)?.forEach(fn => {
+    this.listeners.get(jobId)?.forEach((fn) => {
       try {
         fn(job.info);
       } catch {
@@ -189,19 +209,31 @@ class BulkExporterImpl {
     }
   }
 
-  private log(jobId: string, level: ExportProgressEvent['level'], message: string, reportId?: string): void {
+  private log(
+    jobId: string,
+    level: ExportProgressEvent["level"],
+    message: string,
+    reportId?: string,
+  ): void {
     const job = this.jobs.get(jobId);
     if (!job) return;
-    const ev: ExportProgressEvent = { ts: Date.now(), level, message, ...(reportId ? { reportId } : {}) };
+    const ev: ExportProgressEvent = {
+      ts: Date.now(),
+      level,
+      message,
+      ...(reportId ? { reportId } : {}),
+    };
     job.info.history.push(ev);
     if (job.info.history.length > 200) {
       job.info.history = job.info.history.slice(-200);
     }
-    this.listeners.get(jobId)?.forEach(fn => fn(job.info));
+    this.listeners.get(jobId)?.forEach((fn) => fn(job.info));
   }
 
-  private async zipResults(items: BulkExportItemResult[]): Promise<Blob | undefined> {
-    const successful = items.filter(i => i.success && i.blob);
+  private async zipResults(
+    items: BulkExportItemResult[],
+  ): Promise<Blob | undefined> {
+    const successful = items.filter((i) => i.success && i.blob);
     if (successful.length === 0) return undefined;
     const parts: Uint8Array[] = [];
     const central: Uint8Array[] = [];
@@ -260,7 +292,9 @@ class BulkExporterImpl {
     edv.setUint16(10, successful.length, true);
     edv.setUint32(12, cdConcat.length, true);
     edv.setUint32(16, local.length, true);
-    return new Blob([concat([local, cdConcat, end])], { type: 'application/zip' });
+    return new Blob([concat([local, cdConcat, end])], {
+      type: "application/zip",
+    });
   }
 }
 
@@ -279,16 +313,17 @@ function makeCrcTable(): Uint32Array {
   const t = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let c = i;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     t[i] = c >>> 0;
   }
   return t;
 }
 
 function crc32(data: Uint8Array, table: Uint32Array): number {
-  let c = 0xFFFFFFFF;
-  for (let i = 0; i < data.length; i++) c = table[(c ^ data[i]!) & 0xFF]! ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
+  let c = 0xffffffff;
+  for (let i = 0; i < data.length; i++)
+    c = table[(c ^ data[i]!) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
 }
 
 export const BulkExporter = new BulkExporterImpl();

@@ -15,6 +15,8 @@
  * v3.0.6.17: 待签列表 / 历史 / KPI 优先调用后端 (/cosign/*), 失败降级演示数据并置
  *   getCosignDataSource()='demo'; 通过 / 拒签必须走后端, 失败抛出 (不再假装成功)。
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../utils/deterministicSeed";
 import {
   COSIGN_RECORDS,
   COSIGN_EMERGENCY,
@@ -57,8 +59,7 @@ import { coSignApi } from "../api/cosignApi";
 import type { CoSignItem, CoSignHistoryEntry } from "../api/cosignApi";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const uuid = () =>
-  "cs-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+const uuid = () => sequentialId("cs");
 
 const records: CosignRecord[] = clone(COSIGN_RECORDS);
 const conflicts: SignConflict[] = clone(COSIGN_CONFLICTS);

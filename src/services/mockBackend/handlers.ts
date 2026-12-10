@@ -6,6 +6,8 @@
  *   reports / patients / imaging / ai / ca / audit / collab / terms / stats
  *   + 业务子模块 worklist / device / critical / appointment / print
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit, sequentialId } from "../../utils/deterministicSeed";
 
 import { w7ExecHandlers } from "./w7ExecHandlers";
 // [G005 W10-Interop] 集成/互操作: XDS.b/XCA/XDR + 接口监控/重试队列 + CDS Hooks + HL7 ORU 发布
@@ -781,7 +783,7 @@ export const reportHandlers = [
         },
         { status: 400 },
       );
-    const taskId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const taskId = sequentialId("batch");
     batchExportTasks.set(taskId, {
       taskId,
       status: "pending",
@@ -4243,9 +4245,21 @@ export const deviceHandlers = [
       success: true,
       data: {
         deviceId: id,
-        todayExams: Math.max(1, base + Math.floor(Math.random() * 30)),
+        todayExams: Math.max(
+          1,
+          base +
+            Math.floor(
+              seededUnit("a2:src/services/mockBackend/handlers.ts:2") * 30,
+            ),
+        ),
         totalExams: base * 120,
-        usageMinutes: Math.max(60, base * 8 + Math.floor(Math.random() * 240)),
+        usageMinutes: Math.max(
+          60,
+          base * 8 +
+            Math.floor(
+              seededUnit("a2:src/services/mockBackend/handlers.ts:3") * 240,
+            ),
+        ),
       },
     });
   }),
@@ -6125,7 +6139,9 @@ export const queueHandlers = [
             : "维护中",
       deviceId: d.id,
       deviceName: d.model,
-      queueCount: Math.floor(Math.random() * 5),
+      queueCount: Math.floor(
+        seededUnit("a2:src/services/mockBackend/handlers.ts:4") * 5,
+      ),
     }));
     return HttpResponse.json({ success: true, data: rooms });
   }),
@@ -6461,7 +6477,7 @@ export const notificationHandlers = [
         content: `患者 ${c.patientName} ${c.modality} 检查发现 ${c.value}`,
         type: "critical",
         severity: c.category,
-        isRead: Math.random() > 0.5,
+        isRead: seededUnit("a2:src/services/mockBackend/handlers.ts:5") > 0.5,
         createdAt: c.discoveredAt,
         patientId: c.patientId,
         doctorId: c.discoverDoctorId,
@@ -6471,7 +6487,7 @@ export const notificationHandlers = [
         title: `审核提醒`,
         content: `报告 ${e.reportId} ${e.patientName} 待审核`,
         type: "review",
-        isRead: Math.random() > 0.7,
+        isRead: seededUnit("a2:src/services/mockBackend/handlers.ts:6") > 0.7,
         createdAt: e.examAt,
         patientId: e.patientId,
         doctorId: e.reportDoctorId,

@@ -2,12 +2,17 @@
 // 页面: /integration/hl7-builder (Hl7BuilderPage) /integration/hl7-archive (Hl7ArchivePage)
 //       /hl7/manager (Hl7ManagerPage) /integration/mllp-monitor (MllpMonitorPage) /integration/mllp-config (MllpConfigPage)
 // 注: /hl7/siu 与 /hl7/siu/parse 由 v3ReportHandlers.ts integrationHandlers 提供, 此处不重复注册
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 
 const API = "/api/v1/hl7";
 
 const delayMs = (min = 40, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/hl7Handlers.ts:1") * (max - min) +
+      min,
+  );
 
 const nowHL7 = () =>
   new Date()

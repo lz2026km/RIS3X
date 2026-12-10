@@ -5,6 +5,8 @@
  * [v3.0.6.16-8] 维度/等级/评分走真后端 (quality/rubric); 无后端支撑的辅助能力如实标记 demo;
  *   评分失败不再伪造成功。
  */
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { sequentialId } from "../../utils/deterministicSeed";
 import {
   SCORING_DIMENSIONS,
   SCORING_THRESHOLDS,
@@ -44,8 +46,7 @@ import type {
 } from "../../types/R3/R3.QUALITY.SCORING";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const uuid = () =>
-  "qs-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const uuid = () => sequentialId("qs");
 
 const CATEGORY_COLOR: Record<ScoringDimensionCategory, string> = {
   completeness: "var(--color-primary-500)",

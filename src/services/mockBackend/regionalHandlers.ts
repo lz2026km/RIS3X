@@ -2,13 +2,19 @@
 // [G005-P1] 补齐医联体影像页/报告页在用孤儿端点 (applications/consultations/access-records/
 //           institutions/cross-query/document-registry/pix/audit-trail/report-records/
 //           critical-values/remote-diagnoses/co-sign-records/institutions)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { parseQuery, applyQuery } from "./queryBuilder";
 
 const API = "/api/v1/regional";
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/regionalHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 // ── [G005-P1] seed 数据 (与后端 regional.service.ts 对齐) ──
 
@@ -1574,9 +1580,23 @@ const SEED_SYNC_EVENTS = Array.from({ length: 32 }, (_, i) => {
     siteId: site.id,
     type,
     status,
-    count: 1 + Math.floor(Math.random() * 50),
-    bytes: 1024 * (1 + Math.floor(Math.random() * 5000)),
-    duration: 50 + Math.floor(Math.random() * 800),
+    count:
+      1 +
+      Math.floor(
+        seededUnit("a2:src/services/mockBackend/regionalHandlers.ts:2") * 50,
+      ),
+    bytes:
+      1024 *
+      (1 +
+        Math.floor(
+          seededUnit("a2:src/services/mockBackend/regionalHandlers.ts:3") *
+            5000,
+        )),
+    duration:
+      50 +
+      Math.floor(
+        seededUnit("a2:src/services/mockBackend/regionalHandlers.ts:4") * 800,
+      ),
     timestamp: new Date(NOW - i * 240000).toISOString(),
     message: status === "failed" ? "Network timeout after 30s" : undefined,
   };

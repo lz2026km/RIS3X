@@ -1,6 +1,8 @@
 // [v3.0.6.11-7] /api/v1/report-quality MSW handlers
 // [v3.0.6.11-50] 新增 /api/v1/report-quality-ext 前缀 (前端已统一到 /report-quality-ext)
 // [G005 P1] 响应形状统一: 列表端点返回 { items, total }, stats 返回直接对象 (与后端 reportquality.service 对齐)
+// [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
+import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, create, update } from "./store";
 import { v4 as uuidv4 } from "uuid";
@@ -9,7 +11,11 @@ const API_EXT = "/api/v1/report-quality-ext";
 const API_QUALITY = "/api/v1/reports/quality";
 
 const delayMs = (min = 50, max = 150) =>
-  Math.floor(Math.random() * (max - min) + min);
+  Math.floor(
+    seededUnit("a2:src/services/mockBackend/reportQualityHandlers.ts:1") *
+      (max - min) +
+      min,
+  );
 
 // ── /reports/quality (reports-quality.controller) ──
 const qualityRules = {
@@ -43,7 +49,13 @@ const mockEvaluation = (reportId: string, overrides?: any) => ({
   dimensions: qualityRules.dimensions.map((d) => ({
     key: d.key,
     label: d.label,
-    score: Math.round((d.max * (80 + Math.random() * 20)) / 100),
+    score: Math.round(
+      (d.max *
+        (80 +
+          seededUnit("a2:src/services/mockBackend/reportQualityHandlers.ts:2") *
+            20)) /
+        100,
+    ),
     max: d.max,
     weight: d.weight,
     issues: [],
@@ -61,28 +73,47 @@ const qualityCoreHandlers = [
   http.post(`${API_QUALITY}/evaluate`, async ({ request }) => {
     await delay(delayMs(120, 350));
     const body = (await request.json()) as any;
-    return HttpResponse.json({ success: true, data: mockEvaluation(body?.reportId ?? "RPT-001") }, { status: 201 });
+    return HttpResponse.json(
+      { success: true, data: mockEvaluation(body?.reportId ?? "RPT-001") },
+      { status: 201 },
+    );
   }),
   http.get(`${API_QUALITY}/history/:reportId`, async ({ params }) => {
     await delay(delayMs());
-    return HttpResponse.json({ success: true, data: [mockEvaluation(params.reportId as string)] });
+    return HttpResponse.json({
+      success: true,
+      data: [mockEvaluation(params.reportId as string)],
+    });
   }),
   http.get(`${API_QUALITY}/trend/:reportId`, async ({ params }) => {
     await delay(delayMs());
     const days = 7;
     return HttpResponse.json({
       success: true,
-      data: Array.from({ length: days }, (_, i) => mockEvaluation(params.reportId as string, {
-        evaluatedAt: new Date(Date.now() - (days - 1 - i) * 86400000).toISOString(),
-        totalScore: 80 + i * 2,
-      })),
+      data: Array.from({ length: days }, (_, i) =>
+        mockEvaluation(params.reportId as string, {
+          evaluatedAt: new Date(
+            Date.now() - (days - 1 - i) * 86400000,
+          ).toISOString(),
+          totalScore: 80 + i * 2,
+        }),
+      ),
     });
   }),
-  http.post(`${API_QUALITY}/re-evaluate/:reportId`, async ({ params, request }) => {
-    await delay(delayMs(120, 350));
-    const body = (await request.json()) as any;
-    return HttpResponse.json({ success: true, data: mockEvaluation(params.reportId as string, body) }, { status: 201 });
-  }),
+  http.post(
+    `${API_QUALITY}/re-evaluate/:reportId`,
+    async ({ params, request }) => {
+      await delay(delayMs(120, 350));
+      const body = (await request.json()) as any;
+      return HttpResponse.json(
+        {
+          success: true,
+          data: mockEvaluation(params.reportId as string, body),
+        },
+        { status: 201 },
+      );
+    },
+  ),
 ];
 
 const makeHandlers = (api: string) => [
@@ -131,8 +162,38 @@ const makeHandlers = (api: string) => [
     } catch {}
     if (!items.length)
       items = [
-        { id: "DL001", action: "CREATE", resource: "defect-library", detail: { code: "DEF-001", name: "漏写部位", category: "description", severity: "major", description: "报告中未描述病变所在解剖部位", examples: ["胸部CT未见描述肺叶位置"], solution: "按解剖部位逐项描述", count: 12 }, createdAt: "2026-08-01T08:00:00Z" },
-        { id: "DL002", action: "CREATE", resource: "defect-library", detail: { code: "DEF-002", name: "结论与所见不一致", category: "logic", severity: "critical", description: "诊断结论与影像所见描述矛盾", examples: [], solution: "结论应与所见保持一致", count: 5 }, createdAt: "2026-08-01T09:00:00Z" },
+        {
+          id: "DL001",
+          action: "CREATE",
+          resource: "defect-library",
+          detail: {
+            code: "DEF-001",
+            name: "漏写部位",
+            category: "description",
+            severity: "major",
+            description: "报告中未描述病变所在解剖部位",
+            examples: ["胸部CT未见描述肺叶位置"],
+            solution: "按解剖部位逐项描述",
+            count: 12,
+          },
+          createdAt: "2026-08-01T08:00:00Z",
+        },
+        {
+          id: "DL002",
+          action: "CREATE",
+          resource: "defect-library",
+          detail: {
+            code: "DEF-002",
+            name: "结论与所见不一致",
+            category: "logic",
+            severity: "critical",
+            description: "诊断结论与影像所见描述矛盾",
+            examples: [],
+            solution: "结论应与所见保持一致",
+            count: 5,
+          },
+          createdAt: "2026-08-01T09:00:00Z",
+        },
       ];
     return HttpResponse.json({
       success: true,
