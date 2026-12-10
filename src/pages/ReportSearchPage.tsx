@@ -1458,8 +1458,6 @@ export default function ReportSearchPage() {
             <span
               style={{ marginLeft: "auto", color: "var(--text-secondary)" }}
             >
-              {t("reportSearch.elapsed")}{" "}
-              {(Math.random() * 0.4 + 0.2).toFixed(2)}s ·{" "}
               {t("reportSearch.dataSourceReportApi")}
             </span>
           </>
