@@ -1,4 +1,6 @@
 import { C, DEVICE_CATEGORIES, DEVICE_STATUSES } from "./DeviceStatusBadge";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
+import { t } from "../../i18n/appI18n";
 import { AppSelectField } from "../../components/common/AppSelectField";
 
 interface DeviceFilterProps {
@@ -64,7 +66,7 @@ export function DeviceFilter({
         <input
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="搜索设备名称/型号/厂商..."
+          placeholder={t("secondaryC.devComp.searchPlaceholder")}
           style={{
             width: "100%",
             padding: "7px 10px 7px 32px",
@@ -92,14 +94,32 @@ export function DeviceFilter({
               transition: "all 0.15s",
             }}
           >
-            {cat}
+            {cat === "全部"
+              ? t("secondaryC.devComp.statusAll")
+              : cat === "骨密度"
+                ? t("secondaryC.devComp.boneDensity")
+                : cat}
           </button>
         ))}
       </div>
       <AppSelectField
         value={filterStatus}
         onChange={(v) => onFilterStatusChange(String(v ?? ""))}
-        options={DEVICE_STATUSES.map((s) => ({ value: s, label: s }))}
+        options={DEVICE_STATUSES.map((s) => ({
+          value: s,
+          label:
+            s === "全部"
+              ? t("secondaryC.devComp.statusAll")
+              : s === "空闲"
+                ? t("secondaryC.devComp.statusIdle")
+                : s === "使用中"
+                  ? t("secondaryC.devComp.statusInUse")
+                  : s === "维护中"
+                    ? t("secondaryC.devComp.statusMaintenance")
+                    : s === "故障"
+                      ? t("secondaryC.devComp.statusFault")
+                      : t("secondaryC.devComp.statusDisabled"),
+        }))}
         style={{
           padding: "7px 10px",
           borderRadius: 8,
@@ -123,7 +143,7 @@ export function DeviceFilter({
         }}
       />
       <span style={{ fontSize: 12, color: C.textLight, marginLeft: "auto" }}>
-        共 {deviceCount} 台设备
+        {t("secondaryC.devComp.deviceCount", { count: deviceCount })}
       </span>
     </div>
   );

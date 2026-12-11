@@ -21,6 +21,7 @@ import {
 import { ChartContainer, chartDefaults } from "../../components/charts";
 import { C } from "./DeviceStatusBadge";
 import { t } from "../../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { seededUnit } from "../../utils/deterministicSeed";
 
 interface DeviceDetailData {
@@ -178,7 +179,7 @@ export function DeviceDetailPanel({
             </div>
           </div>
           <button
-            aria-label="关闭"
+            aria-label={t("secondaryC.common.close")}
             onClick={onClose}
             style={{
               background: "rgba(255,255,255,0.15)",
@@ -236,7 +237,9 @@ export function DeviceDetailPanel({
                 ],
                 [
                   "deviceDetail.acquisitionYear",
-                  device.acquisitionYear ? `${device.acquisitionYear}年` : "-",
+                  device.acquisitionYear
+                    ? `${device.acquisitionYear}${t("secondaryC.devComp.yearUnit")}`
+                    : "-",
                 ],
                 ["deviceDetail.currentStatus", device.status],
                 ["deviceDetail.serialNumber", extInfo.serialNumber || "-"],
@@ -542,17 +545,17 @@ export function DeviceDetailPanel({
                 {[
                   {
                     label: "deviceDetail.todayExams",
-                    value: `${apiStats.todayExams} 例`,
+                    value: `${apiStats.todayExams} ${t("secondaryC.common.case")}`,
                     color: C.accent,
                   },
                   {
                     label: "deviceDetail.totalExams",
-                    value: `${apiStats.totalExams} 例`,
+                    value: `${apiStats.totalExams} ${t("secondaryC.common.case")}`,
                     color: C.primary,
                   },
                   {
                     label: "deviceDetail.todayUsageDuration",
-                    value: `${apiStats.usageMinutes} 分钟`,
+                    value: `${apiStats.usageMinutes}${t("secondaryC.devComp.minuteUnit")}`,
                     color: C.warning,
                   },
                   {
@@ -1037,17 +1040,17 @@ export function DeviceDetailPanel({
               {[
                 {
                   label: "deviceDetail.avgExamTime",
-                  value: `${device.avgExamTime} 分钟`,
+                  value: `${device.avgExamTime}${t("secondaryC.devComp.minuteUnit")}`,
                   color: C.accent,
                 },
                 {
                   label: "deviceDetail.maxExamTime",
-                  value: `${device.maxExamTime} 分钟`,
+                  value: `${device.maxExamTime}${t("secondaryC.devComp.minuteUnit")}`,
                   color: C.warning,
                 },
                 {
                   label: "deviceDetail.minExamTime",
-                  value: `${device.minExamTime} 分钟`,
+                  value: `${device.minExamTime}${t("secondaryC.devComp.minuteUnit")}`,
                   color: C.success,
                 },
               ].map((item) => (
@@ -1088,7 +1091,7 @@ export function DeviceDetailPanel({
                   {device.utilization}%
                 </div>
                 <div style={{ fontSize: 12, color: C.textLight, marginTop: 3 }}>
-                  设备利用率
+                  {t("secondaryC.devComp.utilization")}
                 </div>
               </div>
               <div
@@ -1106,7 +1109,7 @@ export function DeviceDetailPanel({
                   {device.uptime}%
                 </div>
                 <div style={{ fontSize: 12, color: C.textLight, marginTop: 3 }}>
-                  开机率
+                  {t("secondaryC.devComp.uptime")}
                 </div>
               </div>
               <div
@@ -1121,10 +1124,11 @@ export function DeviceDetailPanel({
                 <div
                   style={{ fontSize: 18, fontWeight: 800, color: C.primary }}
                 >
-                  {device.mtbf} 天
+                  {device.mtbf}
+                  {t("secondaryC.devComp.dayUnit")}
                 </div>
                 <div style={{ fontSize: 12, color: C.textLight, marginTop: 3 }}>
-                  MTBF（故障间隔）
+                  {t("secondaryC.devComp.mtbf")}
                 </div>
               </div>
             </div>

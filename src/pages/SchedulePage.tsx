@@ -55,6 +55,7 @@ import { DataTable } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { formatDateObj } from "../utils/date";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 // [W14-UX] 批量排班操作栏 + 撤销
 import BatchActionBar from "../components/batch/BatchActionBar";
 import { useUndoActions } from "../components/UndoToast";
@@ -1276,7 +1277,7 @@ export default function SchedulePage() {
   // 添加节假日
   const handleHolidaySubmit = () => {
     if (!holidayForm.date || !holidayForm.name) {
-      setHolidayError("请填写完整信息");
+      setHolidayError(t("secondaryC.schedule.holidayError"));
       return;
     }
 
@@ -1361,8 +1362,13 @@ export default function SchedulePage() {
               dateStr <= l.endDate,
           );
           if (existingLeave)
-            conflicts.push(`当日有请假(${existingLeave.type})`);
-          if (isOffDay) conflicts.push("法定节假日/周末");
+            conflicts.push(
+              t("secondaryC.schedule.conflictLeave", {
+                type: existingLeave.type,
+              }),
+            );
+          if (isOffDay)
+            conflicts.push(t("secondaryC.schedule.conflictHoliday"));
           return {
             staffId: s.id,
             staffName: s.name,
@@ -1551,7 +1557,10 @@ export default function SchedulePage() {
               type: "max_consecutive",
               staffName: s.name,
               date: ds,
-              detail: `连续工作${consecutive}天超过${COMPLIANCE_RULES.maxConsecutiveDays}天上限`,
+              detail: t("secondaryC.schedule.complianceConsecutive", {
+                days: consecutive,
+                max: COMPLIANCE_RULES.maxConsecutiveDays,
+              }),
               severity: "critical",
             });
           }
@@ -1567,7 +1576,7 @@ export default function SchedulePage() {
           type: "rest_period",
           staffName: s.name,
           date: leave.startDate,
-          detail: "请假期间休息不足",
+          detail: t("secondaryC.schedule.complianceRest"),
           severity: "warning",
         });
       }
@@ -1584,7 +1593,9 @@ export default function SchedulePage() {
             type: "overtime",
             staffName: "多人",
             date: ds,
-            detail: `当日排班人数${daySch.length}超过50%，存在加班风险`,
+            detail: t("secondaryC.schedule.complianceOverstaff", {
+              count: daySch.length,
+            }),
             severity: "warning",
           });
         }
@@ -2021,7 +2032,9 @@ export default function SchedulePage() {
                       >
                         <input
                           type="checkbox"
-                          aria-label={`选择 ${staff.name}`}
+                          aria-label={t("secondaryC.schedule.selectStaff", {
+                            name: staff.name,
+                          })}
                           checked={selectedStaffIds.has(staff.id)}
                           onChange={() => toggleStaffSelect(staff.id)}
                         />
@@ -2258,7 +2271,7 @@ export default function SchedulePage() {
                           </span>
                         </div>
                         <button
-                          aria-label="删除"
+                          aria-label={t("secondaryC.common.delete")}
                           onClick={() => handleHolidayDelete(h.date)}
                           style={{
                             background: "none",
@@ -2352,7 +2365,7 @@ export default function SchedulePage() {
                           </span>
                         </div>
                         <button
-                          aria-label="删除"
+                          aria-label={t("secondaryC.common.delete")}
                           onClick={() => handleHolidayDelete(h.date)}
                           style={{
                             background: "none",
@@ -4025,7 +4038,7 @@ export default function SchedulePage() {
                 {t("schedulePage.applySwap")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowSwapModal(false)}
                 style={{
                   background: "none",
@@ -4377,7 +4390,7 @@ export default function SchedulePage() {
                 {t("schedulePage.addHoliday")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowHolidayModal(false)}
                 style={{
                   background: "none",
@@ -4569,7 +4582,7 @@ export default function SchedulePage() {
                 {t("schedulePage.newTemplateTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowTemplateModal(false)}
                 style={{
                   background: "none",
@@ -4738,7 +4751,7 @@ export default function SchedulePage() {
                 {t("schedulePage.newLeave")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowLeaveModal(false)}
                 style={{
                   background: "none",
@@ -5001,7 +5014,7 @@ export default function SchedulePage() {
                 {t("schedulePage.exportTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowExportModal(false)}
                 style={{
                   background: "none",

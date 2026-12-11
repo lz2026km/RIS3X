@@ -1987,7 +1987,9 @@ export default function DeviceOpsCenterPage() {
                   ? "w11Device.asset.declining"
                   : "w11Device.asset.straightLine",
               )}{" "}
-              · {schedule.usefulLifeMonths} 月 · 首月{" "}
+              · {schedule.usefulLifeMonths}
+              {t("secondaryC.devComp.monthUnit")} ·{" "}
+              {t("secondaryC.devComp.firstMonth")}{" "}
               {fmtMoney(schedule.firstMonthDepreciation)}
             </Text>
             <DataTable

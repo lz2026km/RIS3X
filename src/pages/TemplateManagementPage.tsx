@@ -18,6 +18,7 @@ import TemplatePendingSection from "./TemplatePendingSection";
 import ReportTemplateManagerPage from "./reports/ReportTemplateManagerPage";
 import EmrTemplatesPage from "./emr/EmrTemplatesPage";
 import { t as t9 } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { sequentialId } from "../utils/deterministicSeed";
 import { useNavigate } from "react-router-dom";
 import {
@@ -755,7 +756,11 @@ export default function TemplateManagementPage() {
               : t,
           ),
         );
-        showToast(`「${tpl.name}」已提交审批`);
+        showToast(
+          t9("secondaryC.template.submittedForApproval", {
+            name: tpl.name,
+          }),
+        );
       } else {
         showToast(res.error?.message ?? t9("templateMgmt.submitFailed"));
       }
@@ -775,7 +780,7 @@ export default function TemplateManagementPage() {
               : t,
           ),
         );
-        showToast(`「${tpl.name}」已批准`);
+        showToast(t9("secondaryC.template.approved", { name: tpl.name }));
       } else {
         showToast(res.error?.message ?? t9("templateMgmt.approveFailed"));
       }
@@ -805,7 +810,9 @@ export default function TemplateManagementPage() {
               : t,
           ),
         );
-        showToast(`「${rejectTarget.name}」已驳回`);
+        showToast(
+          t9("secondaryC.template.rejected", { name: rejectTarget.name }),
+        );
         setRejectTarget(null);
         setRejectReason("");
       } else {
@@ -841,7 +848,9 @@ export default function TemplateManagementPage() {
       a.download = `report-templates-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast(`已导出 ${exportData.length} 条模板 (JSON)`);
+      showToast(
+        t9("secondaryC.template.exported", { count: exportData.length }),
+      );
     } catch {
       showToast(t9("templateMgmt.exportFailed"));
     }
@@ -877,7 +886,9 @@ export default function TemplateManagementPage() {
         const modality = String(it.modality ?? "CT").trim() || "CT";
         if (!name || !content) {
           failed++;
-          firstError.push(`第 ${i + 1} 条缺少模板名称/内容`);
+          firstError.push(
+            t9("secondaryC.template.missingNameOrContent", { n: i + 1 }),
+          );
           continue;
         }
         try {
@@ -894,24 +905,40 @@ export default function TemplateManagementPage() {
           else {
             failed++;
             firstError.push(
-              `第 ${i + 1} 条: ${res.error?.message ?? "创建失败"}`,
+              `${t9("secondaryC.template.rowIndex", { n: i + 1 })}: ${res.error?.message ?? t9("secondaryC.template.createFailed")}`,
             );
           }
         } catch {
           failed++;
-          firstError.push(`第 ${i + 1} 条: 网络错误`);
+          firstError.push(
+            `${t9("secondaryC.template.rowIndex", { n: i + 1 })}: ${t9("secondaryC.template.networkError")}`,
+          );
         }
       }
       if (ok > 0) {
         showToast(
-          `批量导入完成: 成功 ${ok} 条${failed > 0 ? `, 失败 ${failed} 条` : ""}`,
+          t9("secondaryC.template.importDone", {
+            ok,
+            failPart:
+              failed > 0
+                ? t9("secondaryC.template.importFailPart", { fail: failed })
+                : "",
+          }),
         );
         loadApiTemplates();
       } else {
-        showToast(`批量导入失败: ${firstError[0] ?? "全部失败"}`);
+        showToast(
+          t9("secondaryC.template.importFailed", {
+            reason: firstError[0] ?? t9("secondaryC.template.allFailed"),
+          }),
+        );
       }
     } catch (e) {
-      showToast(`批量导入失败: ${(e as Error).message}`);
+      showToast(
+        t9("secondaryC.template.importFailed", {
+          reason: (e as Error).message,
+        }),
+      );
     }
     setImporting(false);
     if (importFileRef.current) importFileRef.current.value = "";
@@ -2438,7 +2465,7 @@ export default function TemplateManagementPage() {
                 { value: "all", label: t9("templateMgmt.allModalities") },
                 { value: "CT", label: "CT" },
                 { value: "MRI", label: "MRI" },
-                { value: "X线", label: "X线" },
+                { value: "X线", label: t9("secondaryC.template.xray") },
               ]}
             />
           </div>
@@ -2934,7 +2961,7 @@ export default function TemplateManagementPage() {
                 </Title>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t9("secondaryC.common.close")}
                 style={styles.modalClose}
                 onClick={() => setShowModal(false)}
               >
@@ -2991,7 +3018,7 @@ export default function TemplateManagementPage() {
                     options={[
                       { value: "CT", label: "CT" },
                       { value: "MRI", label: "MRI" },
-                      { value: "X线", label: "X线" },
+                      { value: "X线", label: t9("secondaryC.template.xray") },
                     ]}
                   />
                 </div>
@@ -3146,7 +3173,7 @@ export default function TemplateManagementPage() {
                 </Title>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t9("secondaryC.common.close")}
                 style={styles.modalClose}
                 onClick={() => setShowPreview(false)}
               >
@@ -3299,7 +3326,7 @@ export default function TemplateManagementPage() {
                 </Title>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t9("secondaryC.common.close")}
                 style={styles.modalClose}
                 onClick={() => {
                   if (!actionBusy) {

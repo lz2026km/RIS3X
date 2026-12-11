@@ -54,6 +54,7 @@ import { deviceApi, deviceMgmtApi } from "../services/api";
 // [fix] C-ECHO 接入真实后端端点 POST /dicom-dimse/echo (backend/src/dicom-dimse/dicom-dimse.controller.ts)
 import { dicomDimseApi } from "../services/api/dicomApi";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { ChartContainer } from "../components/charts";
 import { VirtualTable } from "../components/common/VirtualTable";
 import { DataTable } from "../components/common/DataTable";
@@ -1186,14 +1187,30 @@ function AETitleConfigPanel() {
           }
           return next;
         });
-        message.success(`${ae.aeTitle} (${ae.ip}:${ae.port}) C-ECHO 成功`);
+        message.success(
+          t("secondaryC.device.cechoSuccess", {
+            ae: ae.aeTitle,
+            ip: ae.ip,
+            port: ae.port,
+          }),
+        );
       } else {
-        message.error(`${ae.aeTitle} (${ae.ip}:${ae.port}) C-ECHO 失败`);
+        message.error(
+          t("secondaryC.device.cechoFail", {
+            ae: ae.aeTitle,
+            ip: ae.ip,
+            port: ae.port,
+          }),
+        );
       }
     } catch {
       setCechoResults((prev) => ({ ...prev, [ae.id]: "fail" }));
       message.info(
-        `演示版本：C-ECHO 需要真实 PACS 环境，未接入 (${ae.aeTitle} · ${ae.ip}:${ae.port})`,
+        t("secondaryC.device.cechoDemo", {
+          ae: ae.aeTitle,
+          ip: ae.ip,
+          port: ae.port,
+        }),
       );
     }
     setTimeout(
@@ -1425,7 +1442,7 @@ function AETitleConfigPanel() {
                             fontWeight: 700,
                           }}
                         >
-                          C-ECHO 失败
+                          {t("secondaryC.device.cechoFailShort")}
                         </span>
                       )}
                     </div>
@@ -3263,12 +3280,12 @@ export default function DevicePage() {
         }}
       >
         <Tag color="warning" style={{ margin: 0 }}>
-          演示
+          {t("secondaryC.device.demoBadge")}
         </Tag>
         <span
           style={{ fontSize: 12, color: "var(--color-warning-800, #92400e)" }}
         >
-          「开始检查」为本地演示流程（后端未提供设备级检查执行端点，状态流转不产生真实检查）
+          {t("secondaryC.device.demoHint")}
         </span>
       </div>
       <DeviceFilter
@@ -5033,7 +5050,7 @@ export default function DevicePage() {
               <Plus size={16} /> {t("devicePage.addMaintPlan")}
             </div>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setShowMaintForm(false)}
               style={{
                 background: "rgba(255,255,255,0.15)",
@@ -5316,7 +5333,7 @@ export default function DevicePage() {
               <Plus size={16} /> {t("devicePage.addDevice")}
             </div>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setShowDeviceModal(false)}
               style={{
                 background: "rgba(255,255,255,0.15)",

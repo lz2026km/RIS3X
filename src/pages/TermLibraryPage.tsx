@@ -44,6 +44,7 @@ import { DataTable } from "../components/common/DataTable";
 import { ActionButton } from "../components/common/ActionButton";
 import { StatusTag } from "../components/common/StatusTag";
 import { t as t9 } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { uniqueId } from "../utils/uniqueId";
 import { PageContainer } from "../components/common";
 
@@ -924,7 +925,7 @@ export default function TermLibraryPage() {
     setImportLoading(false);
     setImportFile(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    setImportSuccess(`批量导入完成: 成功 ${success} 条, 失败 ${fail} 条`);
+    setImportSuccess(t9("secondaryC.term.importDone", { ok: success, fail }));
     setTimeout(() => setImportSuccess(""), 3000);
     if (success > 0)
       message.success(t9("w9b.termLibrary.importDone", { success, fail }));
@@ -3030,7 +3031,7 @@ export default function TermLibraryPage() {
             />
             {leftSearch && (
               <button
-                aria-label="关闭"
+                aria-label={t9("secondaryC.common.close")}
                 onClick={() => setLeftSearch("")}
                 style={{
                   background: "none",
@@ -3676,7 +3677,7 @@ export default function TermLibraryPage() {
                     />
                     {wsSearch && (
                       <button
-                        aria-label="关闭"
+                        aria-label={t9("secondaryC.common.close")}
                         onClick={() => setWsSearch("")}
                         style={{
                           background: "none",
@@ -4082,7 +4083,7 @@ export default function TermLibraryPage() {
                             </div>
                           </div>
                           <button
-                            aria-label="复制"
+                            aria-label={t9("secondaryC.common.copy")}
                             onClick={() => handleCopyTerm(t.term)}
                             style={{
                               background: "none",
@@ -4690,7 +4691,17 @@ export default function TermLibraryPage() {
                         termType: String(v ?? "") as TermEntry["termType"],
                       }))
                     }
-                    options={TERM_TYPES.map((t) => ({ value: t, label: t }))}
+                    options={TERM_TYPES.map((type) => ({
+                      value: type,
+                      label:
+                        type === "描述短语"
+                          ? t9("secondaryC.term.typeDescPhrase")
+                          : type === "诊断结论"
+                            ? t9("secondaryC.term.typeDiagnosis")
+                            : type === "测量值"
+                              ? t9("secondaryC.term.typeMeasurement")
+                              : t9("secondaryC.term.typeReference"),
+                    }))}
                     style={{
                       width: "100%",
                       padding: "9px 12px",

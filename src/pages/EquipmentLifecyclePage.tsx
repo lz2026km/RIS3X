@@ -38,6 +38,7 @@ import {
   Legend,
 } from "recharts";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { uniqueId } from "../utils/uniqueId";
 import { PageContainer } from "../components/common";
 
@@ -3467,7 +3468,7 @@ export default function EquipmentLifecyclePage() {
                 })}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 style={{ ...s.btn, ...s.btnGhost, padding: "6px" }}
                 onClick={() => setSelectedDevice(null)}
               >
@@ -3681,7 +3682,7 @@ export default function EquipmentLifecyclePage() {
                 {t("equipLifecycle.addDeviceTitle")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 style={{ ...s.btn, ...s.btnGhost, padding: "6px" }}
                 onClick={() => setShowAdd(false)}
               >
@@ -3793,10 +3794,17 @@ export default function EquipmentLifecyclePage() {
                   onChange={(v) =>
                     setDeviceForm({ ...deviceForm, status: String(v ?? "") })
                   }
-                  options={["在用", "空闲", "维保中"].map((m) => ({
-                    value: m,
-                    label: m,
-                  }))}
+                  options={[
+                    {
+                      value: "在用",
+                      label: t("secondaryC.equip.statusInUse"),
+                    },
+                    { value: "空闲", label: t("secondaryC.equip.statusIdle") },
+                    {
+                      value: "维保中",
+                      label: t("secondaryC.equip.statusMaintenance"),
+                    },
+                  ]}
                 />
               </div>
             </div>
@@ -3940,7 +3948,7 @@ export default function EquipmentLifecyclePage() {
             >
               <div style={s.modalTitle}>{t("equipLifecycle.newPlanTitle")}</div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 style={{ ...s.btn, ...s.btnGhost, padding: "6px" }}
                 onClick={() => setShowMaintPlanModal(false)}
               >
@@ -4101,7 +4109,7 @@ export default function EquipmentLifecyclePage() {
                 })}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 style={{ ...s.btn, ...s.btnGhost, padding: "6px" }}
                 onClick={() => setMaintEditForm(null)}
               >
@@ -4222,7 +4230,7 @@ export default function EquipmentLifecyclePage() {
                 {t("equipLifecycle.maintRecordDetail")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 style={{ ...s.btn, ...s.btnGhost, padding: "6px" }}
                 onClick={() => setSelectedMaintRecord(null)}
               >

@@ -3,6 +3,7 @@ import { Card, message } from "antd";
 // Phase 5b: FHIR报告 · 多监管机构 · 预提交校验 · 审计追踪 · 计划报告
 import { useState, useEffect } from "react";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { datareportApi } from "../services/api/datareportApi";
 import {
   BarChart3,
@@ -2164,7 +2165,7 @@ const SubmissionAuditTrail = () => {
               {t("nationalReport.signatureDetail")}
             </div>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setSelectedSubmission(null)}
               style={{
                 background: "none",

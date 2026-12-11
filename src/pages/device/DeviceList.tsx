@@ -7,6 +7,8 @@ import {
   ModalityBadge,
   ProgressBar,
 } from "./DeviceStatusBadge";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
+import { t } from "../../i18n/appI18n";
 
 interface ExamRoom {
   deviceId?: string;
@@ -56,6 +58,18 @@ function DeviceCard({
   const todayExams = room?.todaysBookings || 0;
   const loadPct = Math.round((todayExams / device.capacity) * 100);
   const isInUse = device.status === "使用中";
+  const actionLabel = (label: string): string =>
+    label === "详情"
+      ? t("secondaryC.devComp.detail")
+      : label === "检查中"
+        ? t("secondaryC.devComp.examInProgress")
+        : label === "开始检查"
+          ? t("secondaryC.devComp.startExam")
+          : label === "维保"
+            ? t("secondaryC.devComp.maintenance")
+            : label === "删除"
+              ? t("secondaryC.common.delete")
+              : label;
   // [G005 v3.0.6.16-7] 不再随机编造维保日期: 有真实字段则显示, 否则占位
   const lastMaintenanceRaw = device.lastMaintenanceAt ?? device.lastMaintenance;
   const lastMaintenance =
@@ -103,7 +117,9 @@ function DeviceCard({
             {selectable && (
               <input
                 type="checkbox"
-                aria-label={`选择设备 ${device.name}`}
+                aria-label={t("secondaryC.devComp.selectDevice", {
+                  name: device.name,
+                })}
                 checked={Boolean(selected)}
                 onChange={() => onToggleSelect?.()}
                 style={{ marginRight: 2 }}
@@ -151,7 +167,7 @@ function DeviceCard({
             >
               <User size={11} color={C.success} />
               <span style={{ fontSize: 12, color: C.success, fontWeight: 700 }}>
-                当前患者
+                {t("secondaryC.devComp.currentPatient")}
               </span>
             </div>
             <div
@@ -177,12 +193,20 @@ function DeviceCard({
           }}
         >
           {[
-            ["检查室", room?.name || "-"],
-            ["今日检查", `${todayExams} 例`],
-            ["累计检查", `${device.capacity * 30} 例/月`],
+            [t("secondaryC.devComp.room"), room?.name || "-"],
             [
-              "购置年份",
-              device.acquisitionYear ? `${device.acquisitionYear}年` : "-",
+              t("secondaryC.devComp.todayExams"),
+              `${todayExams} ${t("secondaryC.common.case")}`,
+            ],
+            [
+              t("secondaryC.devComp.totalExams"),
+              `${device.capacity * 30} ${t("secondaryC.devComp.casePerMonth")}`,
+            ],
+            [
+              t("secondaryC.devComp.acquisitionYear"),
+              device.acquisitionYear
+                ? `${device.acquisitionYear}${t("secondaryC.devComp.yearUnit")}`
+                : "-",
             ],
           ].map(([label, val]) => (
             <div
@@ -216,7 +240,9 @@ function DeviceCard({
               marginBottom: "var(--space-1, 4px)",
             }}
           >
-            <span style={{ fontSize: 12, color: C.textMid }}>今日工作量</span>
+            <span style={{ fontSize: 12, color: C.textMid }}>
+              {t("secondaryC.devComp.todayWorkload")}
+            </span>
             <span
               style={{
                 fontSize: 12,
@@ -241,7 +267,7 @@ function DeviceCard({
               textAlign: "right",
             }}
           >
-            {todayExams} / {device.capacity} 例
+            {todayExams} / {device.capacity} {t("secondaryC.common.case")}
           </div>
         </div>
 
@@ -256,7 +282,9 @@ function DeviceCard({
             marginBottom: 10,
           }}
         >
-          <span style={{ fontSize: 12, color: C.textMid }}>设备利用率</span>
+          <span style={{ fontSize: 12, color: C.textMid }}>
+            {t("secondaryC.devComp.utilization")}
+          </span>
           <span style={{ fontSize: 12, fontWeight: 800, color: C.accent }}>
             {device.utilization}%
           </span>
@@ -270,7 +298,10 @@ function DeviceCard({
             borderTop: `1px solid ${C.border}`,
           }}
         >
-          <span>最后维保：{lastMaintenance}</span>
+          <span>
+            {t("secondaryC.devComp.lastMaintenance")}
+            {lastMaintenance}
+          </span>
         </div>
       </div>
 
@@ -340,16 +371,16 @@ function DeviceCard({
               }}
             >
               {btn.icon}
-              {btn.label}
+              {actionLabel(btn.label)}
             </button>
           );
           return btn.label === "删除" && btn.on ? (
             <Popconfirm
               key={btn.label}
-              title="确认删除该设备？"
-              description="删除后不可恢复"
-              okText="删除"
-              cancelText="取消"
+              title={t("secondaryC.devComp.confirmDeleteDevice")}
+              description={t("secondaryC.devComp.deleteNoRestore")}
+              okText={t("secondaryC.common.delete")}
+              cancelText={t("secondaryC.common.cancel")}
               okButtonProps={{ danger: true }}
               onConfirm={btn.on}
             >

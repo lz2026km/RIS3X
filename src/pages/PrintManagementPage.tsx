@@ -76,6 +76,7 @@ import type { TableColumnsType } from "antd";
 // [G005 2B] 原生表格 slice 分页 (DICOM 任务队列 / 成本分析)
 import { usePagination } from "../hooks/usePagination";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { PageContainer } from "../components/common";
 
 // ============================================================
@@ -2077,8 +2078,8 @@ export default function PrintManagementPage() {
         });
         displayToast(
           selectedPrinter
-            ? `打印机「${saved.name}」已更新`
-            : `打印机「${saved.name}」已添加`,
+            ? t("secondaryC.print.printerUpdated", { name: saved.name })
+            : t("secondaryC.print.printerAdded", { name: saved.name }),
           "success",
         );
         setShowPrinterModal(false);
@@ -2410,7 +2411,9 @@ export default function PrintManagementPage() {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmPrintNow"),
-      message: `确定要立即打印 ${item.patientName} 的胶片任务吗？`,
+      message: t("secondaryC.print.confirmPrintFilm", {
+        name: item.patientName,
+      }),
       confirmText: t("printMgmt.print"),
       cancelText: t("printMgmt.cancel"),
       type: "primary",
@@ -2454,7 +2457,9 @@ export default function PrintManagementPage() {
       setConfirmModal({
         show: true,
         title: t("printMgmt.confirmReprint"),
-        message: `确定要重新打印 ${previewItem.patientName} 的胶片吗？`,
+        message: t("secondaryC.print.confirmReprintFilm", {
+          name: previewItem.patientName,
+        }),
         confirmText: t("printMgmt.reprint"),
         cancelText: t("printMgmt.cancel"),
         type: "primary",
@@ -2473,7 +2478,7 @@ export default function PrintManagementPage() {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmPrintNow"),
-      message: `确定要立即打印任务 ${taskId} 吗？`,
+      message: t("secondaryC.print.confirmPrintTask", { id: taskId }),
       confirmText: t("printMgmt.print"),
       cancelText: t("printMgmt.cancel"),
       type: "primary",
@@ -2516,7 +2521,7 @@ export default function PrintManagementPage() {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmCancelTask"),
-      message: `确定要取消任务 ${taskId} 吗？此操作无法撤销。`,
+      message: t("secondaryC.print.confirmCancelTask", { id: taskId }),
       confirmText: t("printMgmt.cancelTask"),
       cancelText: t("printMgmt.back"),
       type: "danger",
@@ -2549,7 +2554,7 @@ export default function PrintManagementPage() {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmRetryTask"),
-      message: `确定要重试任务 ${taskId} 吗？`,
+      message: t("secondaryC.print.confirmRetryTask", { id: taskId }),
       confirmText: t("printMgmt.retry"),
       cancelText: t("printMgmt.cancel"),
       type: "primary",
@@ -2605,7 +2610,9 @@ export default function PrintManagementPage() {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmBatchPrint"),
-      message: `确定要批量打印选中的 ${selectedQueueItems.length} 份报告吗？`,
+      message: t("secondaryC.print.confirmBatchPrint", {
+        count: selectedQueueItems.length,
+      }),
       confirmText: t("printMgmt.batchPrint"),
       cancelText: t("printMgmt.cancel"),
       type: "primary",
@@ -3252,7 +3259,7 @@ export default function PrintManagementPage() {
               </div>
               <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
                 <button
-                  aria-label="预览"
+                  aria-label={t("secondaryC.common.preview")}
                   onClick={() => handlePreviewTemplate(template)}
                   style={{
                     padding: 6,
@@ -3265,7 +3272,7 @@ export default function PrintManagementPage() {
                   <Eye size={14} color={C.primary} />
                 </button>
                 <button
-                  aria-label="编辑"
+                  aria-label={t("secondaryC.common.edit")}
                   onClick={() => handleEditTemplate(template)}
                   style={{
                     padding: 6,
@@ -3714,7 +3721,7 @@ export default function PrintManagementPage() {
               <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
                 {item.status === "queued" && (
                   <button
-                    aria-label="打印"
+                    aria-label={t("secondaryC.common.print")}
                     onClick={() => handlePrintFilmNow(item)}
                     style={{
                       padding: 6,
@@ -3728,7 +3735,7 @@ export default function PrintManagementPage() {
                   </button>
                 )}
                 <button
-                  aria-label="预览"
+                  aria-label={t("secondaryC.common.preview")}
                   onClick={() => {
                     setPreviewItem(item);
                     setShowPreviewModal(true);
@@ -6198,7 +6205,7 @@ export default function PrintManagementPage() {
                 <Plus size={16} /> {t("printMgmt.newQuotaRequest")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => !quotaSaving && setQuotaModalOpen(false)}
                 style={{
                   border: "none",
@@ -6805,7 +6812,7 @@ export default function PrintManagementPage() {
                 : t("printMgmt.addPrinter2")}
             </span>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setShowPrinterModal(false)}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >
@@ -6996,7 +7003,7 @@ export default function PrintManagementPage() {
               {t("printMgmt.editDicomPreset")}
             </span>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setPresetEditOpen(false)}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >
@@ -7154,7 +7161,7 @@ export default function PrintManagementPage() {
               {t("printMgmt.templatePreviewDash")} {tpl.name}
             </span>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setTemplatePreviewOpen(false)}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >
@@ -7328,7 +7335,7 @@ export default function PrintManagementPage() {
               {t("printMgmt.filmPrintPreview")}
             </span>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setShowPreviewModal(false)}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >
@@ -7645,7 +7652,7 @@ export default function PrintManagementPage() {
                 : t("printMgmt.editTemplate")}
             </span>
             <button
-              aria-label="关闭"
+              aria-label={t("secondaryC.common.close")}
               onClick={() => setShowTemplateEditModal(false)}
               style={{ background: "none", border: "none", cursor: "pointer" }}
             >

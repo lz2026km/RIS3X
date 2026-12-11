@@ -62,6 +62,7 @@ import { initialPatients, initialRadiologyExams } from "../data/initialData";
 import { patientApi } from "../services/api";
 import { LoadingBanner, ErrorBanner, AppEmpty } from "../components/feedback";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 
 // ==================== 类型定义 ====================
 type TabKey = "patient360" | "sync" | "quality" | "search";
@@ -2600,7 +2601,9 @@ const CrossSystemSync = () => {
                     marginTop: "4px",
                   }}
                 >
-                  {sys.alertMessage}
+                  {sys.alertMessage === "部分检验项目同步延迟"
+                    ? t("secondaryC.clinical.syncDelayAlert")
+                    : sys.alertMessage}
                 </div>
               )}
             </div>
@@ -2716,7 +2719,11 @@ const CrossSystemSync = () => {
                         marginTop: "4px",
                       }}
                     >
-                      {record.errorMsg}
+                      {record.errorMsg === "连接超时，数据未返回"
+                        ? t("secondaryC.clinical.errorTimeout")
+                        : record.errorMsg === "连接超时"
+                          ? t("secondaryC.clinical.errorTimeoutShort")
+                          : record.errorMsg}
                     </div>
                   )}
                 </>

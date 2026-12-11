@@ -129,20 +129,31 @@ export function MaintenanceHistoryTable({
             gap: 6,
           }}
         >
-          <FileText size={14} style={{ color: C.accent }} /> 维保历史记录
+          <FileText size={14} style={{ color: C.accent }} />{" "}
+          {t("secondaryC.devComp.maintHistory")}
         </div>
         <span style={{ fontSize: 12, color: C.textLight }}>
-          共 {filteredRecords.length} 条记录
+          {t("secondaryC.devComp.recordCount", {
+            count: filteredRecords.length,
+          })}
         </span>
       </div>
       <FilterBar
-        searchPlaceholder="搜索设备/工程师/内容..."
+        searchPlaceholder={t("secondaryC.devComp.searchMaint")}
         searchValue={keyword}
         onSearchChange={setKeyword}
         dateRange={{ value: dateRange, onChange: setDateRange }}
         filters={[
-          { key: "type", label: "维保类型", options: historyTypeOptions },
-          { key: "engineer", label: "工程师", options: engineerOptions },
+          {
+            key: "type",
+            label: t("secondaryC.devComp.maintType"),
+            options: historyTypeOptions,
+          },
+          {
+            key: "engineer",
+            label: t("secondaryC.devComp.engineer"),
+            options: engineerOptions,
+          },
         ]}
         filterValues={filterValues}
         onFilterChange={(k, v) =>
@@ -160,7 +171,7 @@ export function MaintenanceHistoryTable({
         pagination={false}
         columns={[
           {
-            title: "设备名称",
+            title: t("secondaryC.devComp.deviceName"),
             dataIndex: "deviceName",
             render: (v: string) => (
               <span style={{ fontWeight: 600, color: C.textDark }}>
@@ -169,7 +180,7 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "维保日期",
+            title: t("secondaryC.devComp.maintDate"),
             dataIndex: "date",
             align: "center",
             render: (v: string) => (
@@ -177,7 +188,7 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "维保类型",
+            title: t("secondaryC.devComp.maintType"),
             dataIndex: "type",
             align: "center",
             render: (v: string) => (
@@ -197,14 +208,14 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "维保内容",
+            title: t("secondaryC.devComp.maintContent"),
             dataIndex: "content",
             render: (v: string) => (
               <span style={{ color: C.textDark }}>{v}</span>
             ),
           },
           {
-            title: "工程师",
+            title: t("secondaryC.devComp.engineer"),
             dataIndex: "engineer",
             align: "center",
             render: (v: string) => (
@@ -212,7 +223,7 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "费用",
+            title: t("secondaryC.devComp.cost"),
             dataIndex: "cost",
             align: "center",
             render: (v: number) => (
@@ -222,7 +233,7 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "结果",
+            title: t("secondaryC.devComp.result"),
             dataIndex: "result",
             align: "center",
             render: (v: string) => (
@@ -241,7 +252,7 @@ export function MaintenanceHistoryTable({
             ),
           },
           {
-            title: "下次日期",
+            title: t("secondaryC.devComp.nextDate"),
             dataIndex: "nextDate",
             align: "center",
             render: (v: string) => (
@@ -449,7 +460,7 @@ export function MaintenancePlanTable({
           }}
         >
           <CalendarDays size={14} style={{ color: C.warning }} />{" "}
-          保养计划列表（季度/半年/年度）
+          {t("secondaryC.devComp.planList")}
         </div>
         <Space>
           <Button
@@ -467,13 +478,21 @@ export function MaintenancePlanTable({
         </Space>
       </div>
       <FilterBar
-        searchPlaceholder="搜索设备/负责人/内容..."
+        searchPlaceholder={t("secondaryC.devComp.searchPlan")}
         searchValue={keyword}
         onSearchChange={setKeyword}
         dateRange={{ value: dateRange, onChange: setDateRange }}
         filters={[
-          { key: "type", label: "保养类型", options: planTypeOptions },
-          { key: "assignee", label: "负责人", options: assigneeOptions },
+          {
+            key: "type",
+            label: t("secondaryC.devComp.planType"),
+            options: planTypeOptions,
+          },
+          {
+            key: "assignee",
+            label: t("secondaryC.devComp.assignee"),
+            options: assigneeOptions,
+          },
         ]}
         filterValues={filterValues}
         onFilterChange={(k, v) =>
@@ -484,7 +503,9 @@ export function MaintenancePlanTable({
           setFilterValues({});
           setDateRange(null);
         }}
-        summary={`共 ${filteredPlans.length} 条`}
+        summary={t("secondaryC.devComp.recordCount", {
+          count: filteredPlans.length,
+        })}
       />
       <DataTable
         dataSource={filteredPlans}
@@ -492,7 +513,7 @@ export function MaintenancePlanTable({
         pagination={false}
         columns={[
           {
-            title: "设备名称",
+            title: t("secondaryC.devComp.deviceName"),
             dataIndex: "deviceName",
             render: (v: string) => (
               <span style={{ fontWeight: 600, color: C.textDark }}>
@@ -501,7 +522,7 @@ export function MaintenancePlanTable({
             ),
           },
           {
-            title: "计划日期",
+            title: t("secondaryC.devComp.planDate"),
             dataIndex: "planDate",
             align: "center",
             render: (v: string) => {
@@ -526,7 +547,7 @@ export function MaintenancePlanTable({
             },
           },
           {
-            title: "保养类型",
+            title: t("secondaryC.devComp.planType"),
             dataIndex: "type",
             align: "center",
             render: (v: string) => (
@@ -555,14 +576,14 @@ export function MaintenancePlanTable({
             ),
           },
           {
-            title: "保养内容",
+            title: t("secondaryC.devComp.maintContent"),
             dataIndex: "content",
             render: (v: string) => (
               <span style={{ color: C.textDark }}>{v}</span>
             ),
           },
           {
-            title: "预计费用",
+            title: t("secondaryC.devComp.estimatedCost"),
             dataIndex: "estimatedCost",
             align: "center",
             render: (v: number | string) => (
@@ -572,7 +593,7 @@ export function MaintenancePlanTable({
             ),
           },
           {
-            title: "负责人",
+            title: t("secondaryC.devComp.assignee"),
             dataIndex: "assignee",
             align: "center",
             render: (v: string) => (
@@ -580,7 +601,7 @@ export function MaintenancePlanTable({
             ),
           },
           {
-            title: "操作",
+            title: t("secondaryC.devComp.action"),
             key: "actions",
             align: "center" as const,
             render: (_: unknown, plan: MaintPlan) => (
@@ -609,7 +630,7 @@ export function MaintenancePlanTable({
                     type="primary"
                     onClick={() => onCompletePlan(plan)}
                   >
-                    完成
+                    {t("secondaryC.devComp.complete")}
                   </Button>
                 )}
                 {onDeletePlan && (
@@ -618,7 +639,7 @@ export function MaintenancePlanTable({
                     danger
                     onClick={() => onDeletePlan(plan)}
                   >
-                    删除
+                    {t("secondaryC.common.delete")}
                   </Button>
                 )}
               </Space>

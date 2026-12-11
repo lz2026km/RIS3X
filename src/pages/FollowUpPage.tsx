@@ -37,6 +37,7 @@ import {
 import { reportApi } from "../services/api/reportApi";
 import { worklistApi } from "../services/api/worklistApi";
 import { t } from "../i18n/appI18n";
+// [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 
 const { Title } = Typography;
 
@@ -258,7 +259,10 @@ export default function FollowUpPage() {
       );
       setDataSource("demo");
       setLoadError(
-        `随访服务暂不可用，当前展示演示数据 (${(err as Error)?.message ?? "网络错误"})`,
+        t("secondaryC.followUp.serviceUnavailable", {
+          reason:
+            (err as Error)?.message ?? t("secondaryC.followUp.networkError"),
+        }),
       );
       return false;
     } finally {
@@ -846,8 +850,8 @@ export default function FollowUpPage() {
   // [v3.0.6.11-99 Wave3B] 失访 → POST /followups/:id/miss {reason}
   const handleMiss = async (item: FollowUpPatient) => {
     const reason = window.prompt(
-      `标记患者「${item.patientName}」失访，请填写失访原因：`,
-      "电话无法接通",
+      t("secondaryC.followUp.markMissed", { name: item.patientName }),
+      t("secondaryC.followUp.reasonPhoneUnreachable"),
     );
     if (reason === null) return;
     if (!reason.trim()) {
@@ -874,8 +878,8 @@ export default function FollowUpPage() {
   // [v3.0.6.11-99 Wave3B] 取消 → POST /followups/:id/cancel {reason}
   const handleCancel = async (item: FollowUpPatient) => {
     const reason = window.prompt(
-      `取消患者「${item.patientName}」的随访计划，请填写取消原因：`,
-      "患者拒绝随访",
+      t("secondaryC.followUp.cancelPlan", { name: item.patientName }),
+      t("secondaryC.followUp.reasonPatientRefused"),
     );
     if (reason === null) return;
     if (!reason.trim()) {
@@ -1818,7 +1822,11 @@ export default function FollowUpPage() {
                           background:
                             "linear-gradient(180deg, #1890ff, #69c0ff)",
                         }}
-                        title={`${b.month}: 共 ${b.total} · 完成 ${b.completed}`}
+                        title={t("secondaryC.followUp.chartTooltip", {
+                          month: b.month,
+                          total: b.total,
+                          completed: b.completed,
+                        })}
                       />
                       <span
                         style={{ fontSize: 10, color: "var(--text-secondary)" }}
@@ -1836,7 +1844,14 @@ export default function FollowUpPage() {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  {byMonth.map((b) => `${b.month}: ${b.total}条`).join(" · ")}
+                  {byMonth
+                    .map((b) =>
+                      t("secondaryC.followUp.monthCount", {
+                        month: b.month,
+                        total: b.total,
+                      }),
+                    )
+                    .join(" · ")}
                 </div>
               </div>
             );
@@ -2379,7 +2394,8 @@ export default function FollowUpPage() {
             .slice(0, 5)
             .map((p) => `${p.patientName}(${p.nextDate.slice(0, 10)})`)
             .join("、")}
-          {dueList.length > 5 && ` 等${dueList.length}项`}
+          {dueList.length > 5 &&
+            t("secondaryC.followUp.moreItems", { count: dueList.length })}
         </div>
       )}
 
@@ -2917,7 +2933,9 @@ export default function FollowUpPage() {
                               nextDate: item.nextFollowUpDate,
                             })}
                             {item.intervalDays
-                              ? ` · 间隔 ${item.intervalDays} 天`
+                              ? t("secondaryC.followUp.intervalDays", {
+                                  days: item.intervalDays,
+                                })
                               : ""}
                           </div>
                         </div>
