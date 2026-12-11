@@ -172,6 +172,26 @@ const STATUS_CONFIG: Record<
 };
 
 // 设备类型
+const EXAM_LABEL_KEYS: Record<string, string> = {
+  普通: "coreWorkflowC.exam.priorityNormal",
+  紧急: "coreWorkflowC.exam.priorityUrgent",
+  危重: "coreWorkflowC.exam.priorityCritical",
+  待检查: "coreWorkflowC.exam.statusPending",
+  检查中: "coreWorkflowC.exam.statusInProgress",
+  已报告: "coreWorkflowC.exam.statusReported",
+  已发布: "coreWorkflowC.exam.statusPublished",
+  待报告: "coreWorkflowC.exam.statusAwaitingReport",
+  门诊: "coreWorkflowC.exam.patientOutpatient",
+  住院: "coreWorkflowC.exam.patientInpatient",
+  急诊: "coreWorkflowC.exam.patientEmergency",
+  体检: "coreWorkflowC.exam.patientPhysical",
+  乳腺钼靶: "coreWorkflowC.exam.modalityMg",
+};
+const examLabel = (v: string): string => {
+  const key = EXAM_LABEL_KEYS[v];
+  return key ? t(key) : v;
+};
+
 const MODALITY_LIST = ["全部", "DR", "CT", "MR", "DSA", "乳腺钼靶"];
 const EXAM_MODALITY_TO_API: Record<string, string> = { 乳腺钼靶: "MG" };
 const toExamServerFilters = (status: string, modality: string, page = 1) => ({
@@ -716,7 +736,9 @@ export default function ExamPage() {
     } catch (e) {
       setAnalyticsSource("demo");
       setAnalyticsError(
-        `深度分析加载失败: ${(e as Error)?.message ?? t("examPage.networkError")}（回退本地派生）`,
+        t("coreWorkflowC.exam.deepAnalysisFailed", {
+          error: (e as Error)?.message ?? t("examPage.networkError"),
+        }),
       );
     } finally {
       setAnalyticsLoading(false);
@@ -840,7 +862,9 @@ export default function ExamPage() {
     } catch (e) {
       setStatSource("demo");
       setStatError(
-        `检查统计加载失败: ${(e as Error)?.message ?? t("examPage.networkError")}（回退本地派生）`,
+        t("coreWorkflowC.exam.statsFailed", {
+          error: (e as Error)?.message ?? t("examPage.networkError"),
+        }),
       );
     } finally {
       setStatLoading(false);
@@ -1677,7 +1701,7 @@ export default function ExamPage() {
         }}
         options={["全部", "普通", "紧急", "危重"].map((p) => ({
           value: p,
-          label: p === "全部" ? t("examPage.allPriorities") : p,
+          label: p === "全部" ? t("examPage.allPriorities") : examLabel(p),
         }))}
       />
 
@@ -1689,7 +1713,7 @@ export default function ExamPage() {
         options={["全部", "待检查", "检查中", "已报告", "已发布", "待报告"].map(
           (s) => ({
             value: s,
-            label: s === "全部" ? t("examPage.allStatuses") : s,
+            label: s === "全部" ? t("examPage.allStatuses") : examLabel(s),
           }),
         )}
       />
@@ -1701,7 +1725,7 @@ export default function ExamPage() {
         style={{ width: 130 }}
         options={MODALITY_LIST.map((m) => ({
           value: m,
-          label: m === "全部" ? t("examPage.allDevices") : m,
+          label: m === "全部" ? t("examPage.allDevices") : examLabel(m),
         }))}
       />
 
@@ -1712,7 +1736,7 @@ export default function ExamPage() {
         style={{ width: 130 }}
         options={PATIENT_TYPE_LIST.map((pt) => ({
           value: pt,
-          label: pt === "全部" ? t("examPage.allPatients") : pt,
+          label: pt === "全部" ? t("examPage.allPatients") : examLabel(pt),
         }))}
       />
 
@@ -3260,7 +3284,7 @@ export default function ExamPage() {
                     min: d.avgMin,
                   })}
                 />
-                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {d.modality} ({d.count})
                 </span>
               </div>
@@ -3527,7 +3551,7 @@ export default function ExamPage() {
                     </span>
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted)",
                         marginLeft: "var(--space-2, 8px)",
                       }}
@@ -3537,7 +3561,7 @@ export default function ExamPage() {
                   </div>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 600,
                       padding: "2px 10px",
                       borderRadius: 999,
@@ -3608,7 +3632,7 @@ export default function ExamPage() {
                           </span>
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               padding: "1px 8px",
                               borderRadius: 4,
                               fontWeight: 600,
@@ -3620,7 +3644,7 @@ export default function ExamPage() {
                           </span>
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               padding: "1px 8px",
                               borderRadius: 4,
                               background:
@@ -3636,7 +3660,7 @@ export default function ExamPage() {
                           {ex.priority === "危重" || ex.priority === "紧急" ? (
                             <span
                               style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 700,
                                 color: "var(--color-error)",
                               }}
@@ -3647,7 +3671,7 @@ export default function ExamPage() {
                         </div>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-muted)",
                             marginTop: 2,
                           }}
@@ -3676,7 +3700,7 @@ export default function ExamPage() {
                   {g.items.length > 6 && (
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted)",
                         textAlign: "center",
                         padding: "4px 0",
@@ -3768,7 +3792,7 @@ export default function ExamPage() {
                     >
                       <span
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: PRIMARY,
                           fontWeight: 600,
                         }}
@@ -3788,7 +3812,7 @@ export default function ExamPage() {
                         title={t("w9a.examPage.dayCountTip", { day, count })}
                       />
                       <span
-                        style={{ fontSize: 10, color: "var(--text-muted)" }}
+                        style={{ fontSize: 12, color: "var(--text-muted)" }}
                       >
                         {day.slice(5)}
                       </span>
@@ -3800,7 +3824,7 @@ export default function ExamPage() {
             <div
               style={{
                 marginTop: "var(--space-2, 8px)",
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-muted)",
               }}
             >
@@ -3870,7 +3894,7 @@ export default function ExamPage() {
                   <div style={{ marginBottom: 10 }}>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 600,
                         color: "var(--text-secondary)",
                         marginBottom: 6,
@@ -3890,7 +3914,7 @@ export default function ExamPage() {
                       >
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                             width: 62,
                             flexShrink: 0,
@@ -3918,7 +3942,7 @@ export default function ExamPage() {
                         </div>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 600,
                             color: "var(--text-primary)",
                             width: 34,
@@ -4767,7 +4791,7 @@ export default function ExamPage() {
                 </span>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowMergeModal(false)}
                 style={{
                   background: "rgba(255,255,255,0.15)",
@@ -4966,7 +4990,7 @@ export default function ExamPage() {
                 </span>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setSplitExam(null)}
                 style={{
                   background: "rgba(255,255,255,0.15)",
@@ -5130,7 +5154,7 @@ export default function ExamPage() {
                 </span>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowImportModal(false)}
                 style={{
                   background: "rgba(255,255,255,0.15)",

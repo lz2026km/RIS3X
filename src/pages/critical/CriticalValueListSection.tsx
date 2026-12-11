@@ -420,7 +420,7 @@ const CriticalItemsDirectory = () => {
                 </div>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowModal(false)}
                 style={{
                   width: 36,
@@ -608,7 +608,9 @@ const CriticalItemsDirectory = () => {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement("a");
                   link.href = url;
-                  link.download = "危急值目录.json";
+                  link.download =
+                    t("coreWorkflowC.critListSection.catalogDownload") +
+                    ".json";
                   link.click();
                   URL.revokeObjectURL(url);
                 }}

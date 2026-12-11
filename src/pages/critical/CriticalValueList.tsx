@@ -504,7 +504,9 @@ const CriticalValueRow = ({
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {displayOrDash(cv.gender)}
-          {cv.age ? `·${cv.age}岁` : ""}
+          {cv.age
+            ? `·${t("coreWorkflowC.common.yearsOld", { n: cv.age })}`
+            : ""}
         </div>
       </div>
       <div>
@@ -569,7 +571,7 @@ const CriticalValueRow = ({
         {(cv.notifyOverdue || cv.ackOverdue) && (
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 700,
               color: "var(--color-error-600)",
               background: "var(--color-error-bg)",

@@ -849,7 +849,7 @@ export const ClinicalReceiptModal = ({
             />
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-muted, #64748b)",
                 marginTop: "var(--space-1, 4px)",
               }}
@@ -1379,8 +1379,12 @@ export const RulesSettingsModal = ({
     }
     const summary =
       failed.length > 0
-        ? `规则设置已保存: ${synced} 项已同步至服务端, ${failed.length} 项失败 (${failed.join(", ")})`
-        : `规则设置已保存: ${synced} 项已同步至服务端`;
+        ? t("coreWorkflowC.critModals.rulesSavedWithFailures", {
+            synced,
+            failed: failed.length,
+            names: failed.join(", "),
+          })
+        : t("coreWorkflowC.critModals.rulesSaved", { synced });
     showToast(summary, failed.length > 0 ? "error" : "success");
     if (failed.length === 0) onClose();
   };
@@ -2033,7 +2037,9 @@ export const RulesSettingsModal = ({
                     </div>
                     <Switch
                       checked={enabled}
-                      aria-label={`${method.name}开关`}
+                      aria-label={t("coreWorkflowC.critModals.channelToggle", {
+                        name: method.name,
+                      })}
                       onChange={() =>
                         setNotifyChannels((prev) => ({
                           ...prev,

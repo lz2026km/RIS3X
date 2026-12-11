@@ -650,7 +650,9 @@ const findConflicts = (
     return {
       hasConflict: true,
       conflictingAppointments: conflicting,
-      message: `时间冲突: 该时段已有 ${conflicting.length} 个预约`,
+      message: t("coreWorkflowC.apptRes.timeConflict", {
+        count: conflicting.length,
+      }),
     };
   }
   return { hasConflict: false, conflictingAppointments: [], message: "" };
@@ -2194,7 +2196,8 @@ ${printKeyValueHtml(rows)}
                 gap: 5,
               }}
             >
-              <Building2 size={13} /> 诊室/候补/提醒
+              <Building2 size={13} />{" "}
+              {t("coreWorkflowC.apptRes.panelShortTitle")}
             </button>
             <ActionButton
               action={showForm ? "cancel" : "create"}
@@ -2557,7 +2560,7 @@ ${printKeyValueHtml(rows)}
                         <Settings size={15} /> {t("apptPage.rulesTitle")}
                       </div>
                       <button
-                        aria-label="关闭"
+                        aria-label={t("coreWorkflowC.common.close")}
                         onClick={() => setShowRules(false)}
                         style={{
                           background: "transparent",
@@ -3029,7 +3032,7 @@ ${printKeyValueHtml(rows)}
                         <Upload size={15} /> {t("apptPage.batchImportTitle")}
                       </div>
                       <button
-                        aria-label="关闭"
+                        aria-label={t("coreWorkflowC.common.close")}
                         onClick={() => setShowBatchImport(false)}
                         style={{
                           background: "transparent",
@@ -3169,7 +3172,9 @@ ${printKeyValueHtml(rows)}
                                 message.warning(
                                   errors.slice(0, 3).join("；") +
                                     (errors.length > 3
-                                      ? ` 等 ${errors.length} 条错误`
+                                      ? t("coreWorkflowC.apptRes.moreErrors", {
+                                          count: errors.length,
+                                        })
                                       : ""),
                                 );
                               }
@@ -3341,7 +3346,7 @@ ${printKeyValueHtml(rows)}
                         {waitlist.length})
                       </div>
                       <button
-                        aria-label="关闭"
+                        aria-label={t("coreWorkflowC.common.close")}
                         onClick={() => setShowWaitlist(false)}
                         style={{
                           background: "transparent",
@@ -3774,7 +3779,7 @@ ${printKeyValueHtml(rows)}
                 <Eye size={15} /> {t("apptPage.detailTitle")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowDetailModal(false)}
                 style={{
                   background: "transparent",
@@ -4673,20 +4678,23 @@ const MODALITY_OPTIONS = ["CT", "MR", "DR", "MG", "US", "DSA"].map((v) => ({
   value: v,
   label: v,
 }));
-const WAIT_PRIORITY_OPTIONS = [
-  { value: "normal", label: "普通" },
-  { value: "urgent", label: "加急" },
-  { value: "critical", label: "危急" },
+const getWaitPriorityOptions = () => [
+  { value: "normal", label: t("coreWorkflowC.apptRes.priorityNormal") },
+  { value: "urgent", label: t("coreWorkflowC.apptRes.priorityUrgent") },
+  { value: "critical", label: t("coreWorkflowC.apptRes.priorityCritical") },
 ];
-const REMINDER_CHANNEL_OPTIONS = [
-  { value: "SMS", label: "短信" },
-  { value: "WECHAT", label: "微信" },
-  { value: "PHONE", label: "电话" },
+const getReminderChannelOptions = () => [
+  { value: "SMS", label: t("coreWorkflowC.apptRes.channelSms") },
+  { value: "WECHAT", label: t("coreWorkflowC.apptRes.channelWechat") },
+  { value: "PHONE", label: t("coreWorkflowC.apptRes.channelPhone") },
 ];
-const ROOM_STATUS_OPTIONS = [
-  { value: "ACTIVE", label: "启用" },
-  { value: "MAINTENANCE", label: "维护中" },
-  { value: "CLOSED", label: "关闭" },
+const getRoomStatusOptions = () => [
+  { value: "ACTIVE", label: t("coreWorkflowC.apptRes.roomStatusActive") },
+  {
+    value: "MAINTENANCE",
+    label: t("coreWorkflowC.apptRes.roomStatusMaintenance"),
+  },
+  { value: "CLOSED", label: t("coreWorkflowC.apptRes.roomStatusClosed") },
 ];
 
 const RES_LABEL: CSSProperties = {
@@ -4818,7 +4826,7 @@ function AppointmentResourcePanel() {
   // [v3.0.6.16-4b] 诊室新建/编辑共用: PATCH /appointments/rooms/:id 更新
   const handleSaveRoom = async () => {
     if (!roomForm.name.trim() || !roomForm.modality) {
-      message.warning("请填写诊室名称与模态");
+      message.warning(t("coreWorkflowC.apptRes.roomNameModalityRequired"));
       return;
     }
     const payload = {
@@ -4837,12 +4845,14 @@ function AppointmentResourcePanel() {
           res.error?.message ??
             (editingRoomId
               ? t("stage4b.appt.roomUpdateFailed")
-              : "创建诊室失败"),
+              : t("coreWorkflowC.apptRes.roomCreateFailed")),
         );
         return;
       }
       message.success(
-        editingRoomId ? t("stage4b.appt.roomUpdated") : "诊室已创建",
+        editingRoomId
+          ? t("stage4b.appt.roomUpdated")
+          : t("coreWorkflowC.apptRes.roomCreated"),
       );
       setRoomOpen(false);
       setEditingRoomId(null);
@@ -4857,7 +4867,9 @@ function AppointmentResourcePanel() {
     } catch (err) {
       message.error(
         (err as Error)?.message ??
-          (editingRoomId ? t("stage4b.appt.roomUpdateFailed") : "创建诊室失败"),
+          (editingRoomId
+            ? t("stage4b.appt.roomUpdateFailed")
+            : t("coreWorkflowC.apptRes.roomCreateFailed")),
       );
     }
   };
@@ -4865,16 +4877,18 @@ function AppointmentResourcePanel() {
   const handleDeleteRoom = async (id: string) => {
     const res = await appointmentApi.deleteRoom(id);
     if (res.success) {
-      message.success("诊室已删除");
+      message.success(t("coreWorkflowC.apptRes.roomDeleted"));
       void load();
     } else {
-      message.error(res.error?.message ?? "删除诊室失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.roomDeleteFailed"),
+      );
     }
   };
 
   const handleAddWaitlist = async () => {
     if (!waitForm.patientName.trim()) {
-      message.warning("请填写患者姓名");
+      message.warning(t("coreWorkflowC.apptRes.patientNameRequired"));
       return;
     }
     const res = await appointmentApi.addWaitlist({
@@ -4885,7 +4899,7 @@ function AppointmentResourcePanel() {
       preferredDate: waitForm.preferredDate || undefined,
     });
     if (res.success) {
-      message.success("已加入候补队列");
+      message.success(t("coreWorkflowC.apptRes.waitAdded"));
       setWaitForm({
         patientName: "",
         phone: "",
@@ -4895,24 +4909,28 @@ function AppointmentResourcePanel() {
       });
       void load();
     } else {
-      message.error(res.error?.message ?? "加入候补失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.waitAddFailed"),
+      );
     }
   };
 
   const handleAssignWait = async (id: string) => {
     const res = await appointmentApi.assignWaitlist(id);
     if (res.success) {
-      message.success("候补患者已分配");
+      message.success(t("coreWorkflowC.apptRes.waitAssigned"));
       void load();
     } else {
-      message.error(res.error?.message ?? "分配失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.assignFailed"),
+      );
     }
   };
 
   const handleCreateReminder = async () => {
     const at = toIsoOrNull(remForm.scheduledAt);
     if (!remForm.patientName.trim() || !at) {
-      message.warning("请填写患者姓名与提醒时间");
+      message.warning(t("coreWorkflowC.apptRes.reminderNameTimeRequired"));
       return;
     }
     const res = await appointmentApi.createReminderPlan({
@@ -4924,7 +4942,7 @@ function AppointmentResourcePanel() {
       template: remForm.template || undefined,
     });
     if (res.success) {
-      message.success("提醒计划已创建");
+      message.success(t("coreWorkflowC.apptRes.reminderCreated"));
       setRemForm({
         patientName: "",
         phone: "",
@@ -4935,17 +4953,21 @@ function AppointmentResourcePanel() {
       setRemOpen(false);
       void load();
     } else {
-      message.error(res.error?.message ?? "创建提醒计划失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.reminderCreateFailed"),
+      );
     }
   };
 
   const handleFireOne = async (id: string) => {
     const res = await appointmentApi.fireReminderPlan(id);
     if (res.success) {
-      message.success("提醒已发送");
+      message.success(t("coreWorkflowC.apptRes.reminderSent"));
       void load();
     } else {
-      message.error(res.error?.message ?? "发送提醒失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.reminderSendFailed"),
+      );
     }
   };
 
@@ -4953,10 +4975,12 @@ function AppointmentResourcePanel() {
     const res = await appointmentApi.fireDueReminders();
     if (res.success) {
       const count = Array.isArray(res.data) ? res.data.length : 0;
-      message.success(`已发送 ${count} 条到期提醒`);
+      message.success(t("coreWorkflowC.apptRes.dueRemindersSent", { count }));
       void load();
     } else {
-      message.error(res.error?.message ?? "发送到期提醒失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.dueRemindersSendFailed"),
+      );
     }
   };
 
@@ -4967,7 +4991,7 @@ function AppointmentResourcePanel() {
       !greenForm.modality ||
       !greenForm.deviceId.trim()
     ) {
-      message.warning("请填写患者姓名、模态与设备");
+      message.warning(t("coreWorkflowC.apptRes.greenRequired"));
       return;
     }
     const res = await appointmentApi.createGreenChannel({
@@ -4979,7 +5003,7 @@ function AppointmentResourcePanel() {
       startAt: at,
     });
     if (res.success) {
-      message.success("绿色通道预约已创建");
+      message.success(t("coreWorkflowC.apptRes.greenCreated"));
       setGreenForm({
         patientName: "",
         patientId: "",
@@ -4991,34 +5015,45 @@ function AppointmentResourcePanel() {
       setGreenOpen(false);
       void load();
     } else {
-      message.error(res.error?.message ?? "创建绿色通道失败");
+      message.error(
+        res.error?.message ?? t("coreWorkflowC.apptRes.greenCreateFailed"),
+      );
     }
   };
 
   const roomColumns: TableColumnsType<RoomDto> = [
-    { title: "诊室", dataIndex: "name", key: "name" },
-    { title: "模态", dataIndex: "modality", key: "modality", width: 90 },
     {
-      title: "位置",
+      title: t("coreWorkflowC.apptRes.colRoom"),
+      dataIndex: "name",
+      key: "name",
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colModality"),
+      dataIndex: "modality",
+      key: "modality",
+      width: 90,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colLocation"),
       key: "location",
       render: (_v: unknown, r: RoomDto) => r.location || "-",
     },
     {
-      title: "单时段上限",
+      title: t("coreWorkflowC.apptRes.colMaxPerSlot"),
       dataIndex: "maxPerSlot",
       key: "maxPerSlot",
       width: 110,
       render: (v: unknown) => (v === undefined || v === null ? "-" : String(v)),
     },
     {
-      title: "开放时间",
+      title: t("coreWorkflowC.apptRes.colOpenTime"),
       key: "openTime",
       width: 150,
       render: (_v: unknown, r: RoomDto) =>
         `${r.openTime ?? "--:--"} ~ ${r.closeTime ?? "--:--"}`,
     },
     {
-      title: "状态",
+      title: t("coreWorkflowC.apptRes.colStatus"),
       dataIndex: "status",
       key: "status",
       width: 110,
@@ -5027,7 +5062,7 @@ function AppointmentResourcePanel() {
       ),
     },
     {
-      title: "操作",
+      title: t("coreWorkflowC.apptRes.colAction"),
       key: "action",
       width: 140,
       render: (_v: unknown, r: RoomDto) => (
@@ -5063,7 +5098,7 @@ function AppointmentResourcePanel() {
               if (r.id) void handleDeleteRoom(r.id);
             }}
           >
-            删除
+            t("coreWorkflowC.apptRes.delete")
           </Button>
         </Space>
       ),
@@ -5103,15 +5138,24 @@ function AppointmentResourcePanel() {
 
   const waitColumns: TableColumnsType<WaitlistEntryDto> = [
     {
-      title: "序号",
+      title: t("coreWorkflowC.apptRes.colSeq"),
       key: "seq",
       width: 70,
       render: (_v: unknown, r: WaitlistEntryDto) => r.seq ?? "-",
     },
-    { title: "患者", dataIndex: "patientName", key: "patientName" },
-    { title: "模态", dataIndex: "modality", key: "modality", width: 80 },
     {
-      title: "优先级",
+      title: t("coreWorkflowC.apptRes.colPatient"),
+      dataIndex: "patientName",
+      key: "patientName",
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colModality"),
+      dataIndex: "modality",
+      key: "modality",
+      width: 80,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colPriority"),
       dataIndex: "priority",
       key: "priority",
       width: 90,
@@ -5120,14 +5164,14 @@ function AppointmentResourcePanel() {
       ),
     },
     {
-      title: "期望时间",
+      title: t("coreWorkflowC.apptRes.colPreferred"),
       key: "preferred",
       width: 170,
       render: (_v: unknown, r: WaitlistEntryDto) =>
         `${r.preferredDate ?? "-"} ${r.preferredTime ?? ""}`.trim(),
     },
     {
-      title: "状态",
+      title: t("coreWorkflowC.apptRes.colStatus"),
       dataIndex: "status",
       key: "status",
       width: 100,
@@ -5136,29 +5180,40 @@ function AppointmentResourcePanel() {
       ),
     },
     {
-      title: "操作",
+      title: t("coreWorkflowC.apptRes.colAction"),
       key: "action",
       width: 90,
       render: (_v: unknown, r: WaitlistEntryDto) =>
         r.status === "ASSIGNED" ? (
-          <Tag color={toneToAntd("success")}>已分配</Tag>
+          <Tag color={toneToAntd("success")}>
+            t("coreWorkflowC.apptRes.assigned")
+          </Tag>
         ) : (
           <Button
             size="small"
             type="link"
             onClick={() => void handleAssignWait(r.id)}
           >
-            分配
+            t("coreWorkflowC.apptRes.assign")
           </Button>
         ),
     },
   ];
 
   const reminderColumns: TableColumnsType<ReminderPlanDto> = [
-    { title: "患者", dataIndex: "patientName", key: "patientName" },
-    { title: "渠道", dataIndex: "channel", key: "channel", width: 90 },
     {
-      title: "计划时间",
+      title: t("coreWorkflowC.apptRes.colPatient"),
+      dataIndex: "patientName",
+      key: "patientName",
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colChannel"),
+      dataIndex: "channel",
+      key: "channel",
+      width: 90,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colScheduled"),
       dataIndex: "scheduledAt",
       key: "scheduledAt",
       width: 170,
@@ -5166,7 +5221,7 @@ function AppointmentResourcePanel() {
         v ? new Date(String(v)).toLocaleString("zh-CN") : "-",
     },
     {
-      title: "状态",
+      title: t("coreWorkflowC.apptRes.colStatus"),
       dataIndex: "status",
       key: "status",
       width: 100,
@@ -5175,12 +5230,14 @@ function AppointmentResourcePanel() {
       ),
     },
     {
-      title: "操作",
+      title: t("coreWorkflowC.apptRes.colAction"),
       key: "action",
       width: 90,
       render: (_v: unknown, r: ReminderPlanDto) =>
         r.status === "SENT" ? (
-          <Tag color={toneToAntd("success")}>已发送</Tag>
+          <Tag color={toneToAntd("success")}>
+            t("coreWorkflowC.apptRes.sent")
+          </Tag>
         ) : (
           <Button
             size="small"
@@ -5188,29 +5245,38 @@ function AppointmentResourcePanel() {
             icon={<Send size={12} />}
             onClick={() => void handleFireOne(r.id)}
           >
-            发送
+            t("coreWorkflowC.apptRes.send")
           </Button>
         ),
     },
   ];
 
   const greenColumns: TableColumnsType<GreenChannelReservationDto> = [
-    { title: "患者", dataIndex: "patientName", key: "patientName" },
-    { title: "模态", dataIndex: "modality", key: "modality", width: 80 },
     {
-      title: "部位",
+      title: t("coreWorkflowC.apptRes.colPatient"),
+      dataIndex: "patientName",
+      key: "patientName",
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colModality"),
+      dataIndex: "modality",
+      key: "modality",
+      width: 80,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.colBodyPart"),
       dataIndex: "bodyPart",
       key: "bodyPart",
       render: (v: unknown) => String(v ?? "-"),
     },
     {
-      title: "设备",
+      title: t("coreWorkflowC.apptRes.colDevice"),
       key: "device",
       render: (_v: unknown, r: GreenChannelReservationDto) =>
         r.deviceName || r.deviceId,
     },
     {
-      title: "预留开始",
+      title: t("coreWorkflowC.apptRes.colReservedStart"),
       dataIndex: "reservedStartAt",
       key: "reservedStartAt",
       width: 170,
@@ -5218,7 +5284,7 @@ function AppointmentResourcePanel() {
         v ? new Date(String(v)).toLocaleString("zh-CN") : "-",
     },
     {
-      title: "优先级",
+      title: t("coreWorkflowC.apptRes.colPriority"),
       dataIndex: "priority",
       key: "priority",
       width: 90,
@@ -5229,10 +5295,26 @@ function AppointmentResourcePanel() {
   ];
 
   const kpis = [
-    { title: "诊室资源", value: rooms.length, color: "primary" as const },
-    { title: "候补队列", value: waitlist.length, color: "warning" as const },
-    { title: "提醒计划", value: reminders.length, color: "info" as const },
-    { title: "绿色通道", value: greenList.length, color: "error" as const },
+    {
+      title: t("coreWorkflowC.apptRes.kpiRooms"),
+      value: rooms.length,
+      color: "primary" as const,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.kpiWaitlist"),
+      value: waitlist.length,
+      color: "warning" as const,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.kpiReminders"),
+      value: reminders.length,
+      color: "info" as const,
+    },
+    {
+      title: t("coreWorkflowC.apptRes.kpiGreen"),
+      value: greenList.length,
+      color: "error" as const,
+    },
   ];
 
   return (
@@ -5266,15 +5348,15 @@ function AppointmentResourcePanel() {
             gap: "var(--space-1, 4px)",
           }}
         >
-          <Building2 size={14} /> 诊室 / 候补 / 提醒 / 绿色通道
+          <Building2 size={14} /> {t("coreWorkflowC.apptRes.panelTitle")}
         </span>
-        <Tooltip title="机房资源维护 (列表 + 新建)">
+        <Tooltip title={t("coreWorkflowC.apptRes.roomTooltip")}>
           <Button
             size="small"
             icon={<Settings size={13} />}
             onClick={() => setRoomOpen(true)}
           >
-            诊室管理
+            {t("coreWorkflowC.apptRes.roomMgmt")}
           </Button>
         </Tooltip>
         <div style={{ marginLeft: "auto" }}>
@@ -5284,7 +5366,7 @@ function AppointmentResourcePanel() {
             loading={busy}
             onClick={() => void load()}
           >
-            刷新
+            {t("coreWorkflowC.apptRes.refresh")}
           </Button>
         </div>
       </div>
@@ -5318,7 +5400,8 @@ function AppointmentResourcePanel() {
                 key: "waitlist",
                 label: (
                   <span>
-                    <ListChecks size={13} /> 候补队列
+                    <ListChecks size={13} />{" "}
+                    {t("coreWorkflowC.apptRes.tabWaitlist")}
                   </span>
                 ),
                 children: (
@@ -5344,7 +5427,9 @@ function AppointmentResourcePanel() {
                           gap: "var(--space-1, 4px)",
                         }}
                       >
-                        <span style={RES_LABEL}>患者姓名</span>
+                        <span style={RES_LABEL}>
+                          {t("coreWorkflowC.apptRes.patientName")}
+                        </span>
                         <Input
                           size="small"
                           style={{ width: 140 }}
@@ -5355,7 +5440,7 @@ function AppointmentResourcePanel() {
                               patientName: e.target.value,
                             })
                           }
-                          placeholder="必填"
+                          placeholder={t("coreWorkflowC.apptRes.required")}
                           data-testid="wait-add-name"
                         />
                       </div>
@@ -5366,7 +5451,9 @@ function AppointmentResourcePanel() {
                           gap: "var(--space-1, 4px)",
                         }}
                       >
-                        <span style={RES_LABEL}>联系电话</span>
+                        <span style={RES_LABEL}>
+                          {t("coreWorkflowC.apptRes.phone")}
+                        </span>
                         <Input
                           size="small"
                           style={{ width: 140 }}
@@ -5383,7 +5470,9 @@ function AppointmentResourcePanel() {
                           gap: "var(--space-1, 4px)",
                         }}
                       >
-                        <span style={RES_LABEL}>模态</span>
+                        <span style={RES_LABEL}>
+                          {t("coreWorkflowC.apptRes.modality")}
+                        </span>
                         <Select
                           aria-label={t("a11yB.appointment.modality")}
                           size="small"
@@ -5402,7 +5491,9 @@ function AppointmentResourcePanel() {
                           gap: "var(--space-1, 4px)",
                         }}
                       >
-                        <span style={RES_LABEL}>优先级</span>
+                        <span style={RES_LABEL}>
+                          {t("coreWorkflowC.apptRes.priority")}
+                        </span>
                         <Select
                           aria-label={t("a11yB.appointment.priority")}
                           size="small"
@@ -5411,7 +5502,7 @@ function AppointmentResourcePanel() {
                           onChange={(v) =>
                             setWaitForm({ ...waitForm, priority: v })
                           }
-                          options={WAIT_PRIORITY_OPTIONS}
+                          options={getWaitPriorityOptions()}
                         />
                       </div>
                       <div
@@ -5421,7 +5512,9 @@ function AppointmentResourcePanel() {
                           gap: "var(--space-1, 4px)",
                         }}
                       >
-                        <span style={RES_LABEL}>期望日期</span>
+                        <span style={RES_LABEL}>
+                          {t("coreWorkflowC.apptRes.preferredDate")}
+                        </span>
                         <DatePicker
                           size="small"
                           style={{ width: 150 }}
@@ -5444,7 +5537,7 @@ function AppointmentResourcePanel() {
                         icon={<Plus size={13} />}
                         onClick={() => void handleAddWaitlist()}
                       >
-                        加入候补
+                        {t("coreWorkflowC.apptRes.joinWaitlist")}
                       </Button>
                     </div>
 
@@ -5466,7 +5559,7 @@ function AppointmentResourcePanel() {
                           color: RES_BLUE,
                         }}
                       >
-                        下一位候补
+                        {t("coreWorkflowC.apptRes.nextWait")}
                       </span>
                       {nextWait ? (
                         <>
@@ -5490,19 +5583,20 @@ function AppointmentResourcePanel() {
                               fontWeight: 700,
                             }}
                           >
-                            {nextWait.phone || "未登记电话"}
+                            {nextWait.phone ||
+                              t("coreWorkflowC.apptRes.noPhone")}
                           </span>
                           <Button
                             size="small"
                             onClick={() => void handleAssignWait(nextWait.id)}
                           >
-                            立即分配
+                            {t("coreWorkflowC.apptRes.assignNow")}
                           </Button>
                         </>
                       ) : (
                         <Empty
                           image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description="暂无待分配候补"
+                          description={t("coreWorkflowC.apptRes.noPendingWait")}
                         />
                       )}
                     </div>
@@ -5512,7 +5606,7 @@ function AppointmentResourcePanel() {
                       rowKey="id"
                       columns={waitColumns}
                       exportFileName="appointment-waitlist"
-                      emptyText="暂无候补记录"
+                      emptyText={t("coreWorkflowC.apptRes.noWaitRecords")}
                     />
                   </div>
                 ),
@@ -5521,7 +5615,7 @@ function AppointmentResourcePanel() {
                 key: "reminder",
                 label: (
                   <span>
-                    <Bell size={13} /> 提醒计划
+                    <Bell size={13} /> {t("coreWorkflowC.apptRes.tabReminder")}
                   </span>
                 ),
                 children: (
@@ -5539,14 +5633,14 @@ function AppointmentResourcePanel() {
                         icon={<Plus size={13} />}
                         onClick={() => setRemOpen(true)}
                       >
-                        新建提醒计划
+                        {t("coreWorkflowC.apptRes.newReminder")}
                       </Button>
                       <Button
                         size="small"
                         icon={<Send size={13} />}
                         onClick={() => void handleFireDue()}
                       >
-                        发送全部到期提醒
+                        {t("coreWorkflowC.apptRes.sendAllDue")}
                       </Button>
                     </Space>
                     <DataTable<ReminderPlanDto>
@@ -5554,7 +5648,7 @@ function AppointmentResourcePanel() {
                       rowKey="id"
                       columns={reminderColumns}
                       exportFileName="appointment-reminders"
-                      emptyText="暂无提醒计划"
+                      emptyText={t("coreWorkflowC.apptRes.noReminders")}
                     />
                   </div>
                 ),
@@ -5563,7 +5657,7 @@ function AppointmentResourcePanel() {
                 key: "green",
                 label: (
                   <span>
-                    <Zap size={13} /> 绿色通道
+                    <Zap size={13} /> {t("coreWorkflowC.apptRes.tabGreen")}
                   </span>
                 ),
                 children: (
@@ -5581,7 +5675,7 @@ function AppointmentResourcePanel() {
                         icon={<Plus size={13} />}
                         onClick={() => setGreenOpen(true)}
                       >
-                        新建绿色通道
+                        {t("coreWorkflowC.apptRes.newGreen")}
                       </Button>
                     </Space>
                     <DataTable<GreenChannelReservationDto>
@@ -5589,7 +5683,7 @@ function AppointmentResourcePanel() {
                       rowKey="id"
                       columns={greenColumns}
                       exportFileName="appointment-green-channel"
-                      emptyText="暂无绿色通道预约"
+                      emptyText={t("coreWorkflowC.apptRes.noGreen")}
                     />
                   </div>
                 ),
@@ -5642,7 +5736,11 @@ function AppointmentResourcePanel() {
 
       {/* [W-D8] 诊室管理 Modal (列表 + 新建/编辑) */}
       <Modal
-        title={editingRoomId ? t("stage4b.appt.editRoomTitle") : "诊室管理"}
+        title={
+          editingRoomId
+            ? t("stage4b.appt.editRoomTitle")
+            : t("coreWorkflowC.apptRes.roomMgmt")
+        }
         open={roomOpen}
         onCancel={() => {
           setRoomOpen(false);
@@ -5673,14 +5771,16 @@ function AppointmentResourcePanel() {
                 gap: "var(--space-1, 4px)",
               }}
             >
-              <span style={RES_LABEL}>诊室名称 *</span>
+              <span style={RES_LABEL}>
+                {t("coreWorkflowC.apptRes.roomNameRequired")}
+              </span>
               <Input
                 size="small"
                 value={roomForm.name}
                 onChange={(e) =>
                   setRoomForm({ ...roomForm, name: e.target.value })
                 }
-                placeholder="如 CT-1 检查室"
+                placeholder={t("coreWorkflowC.apptRes.roomNamePlaceholder")}
                 data-testid="room-name"
               />
             </div>
@@ -5691,7 +5791,9 @@ function AppointmentResourcePanel() {
                 gap: "var(--space-1, 4px)",
               }}
             >
-              <span style={RES_LABEL}>模态 *</span>
+              <span style={RES_LABEL}>
+                {t("coreWorkflowC.apptRes.modalityRequired")}
+              </span>
               <Select
                 aria-label={t("a11yB.appointment.roomModality")}
                 size="small"
@@ -5707,7 +5809,9 @@ function AppointmentResourcePanel() {
                 gap: "var(--space-1, 4px)",
               }}
             >
-              <span style={RES_LABEL}>位置</span>
+              <span style={RES_LABEL}>
+                {t("coreWorkflowC.apptRes.colLocation")}
+              </span>
               <Input
                 size="small"
                 value={roomForm.location}
@@ -5723,7 +5827,9 @@ function AppointmentResourcePanel() {
                 gap: "var(--space-1, 4px)",
               }}
             >
-              <span style={RES_LABEL}>单时段上限</span>
+              <span style={RES_LABEL}>
+                {t("coreWorkflowC.apptRes.colMaxPerSlot")}
+              </span>
               <Input
                 size="small"
                 type="number"
@@ -5740,13 +5846,13 @@ function AppointmentResourcePanel() {
                 gap: "var(--space-1, 4px)",
               }}
             >
-              <span style={RES_LABEL}>状态</span>
+              <span style={RES_LABEL}>{t("coreWorkflowC.apptRes.status")}</span>
               <Select
                 aria-label={t("a11yB.appointment.roomStatus")}
                 size="small"
                 value={roomForm.status}
                 onChange={(v) => setRoomForm({ ...roomForm, status: v })}
-                options={ROOM_STATUS_OPTIONS}
+                options={getRoomStatusOptions()}
               />
             </div>
             <div style={{ display: "flex", alignItems: "flex-end" }}>
@@ -5756,7 +5862,9 @@ function AppointmentResourcePanel() {
                 icon={<Plus size={13} />}
                 onClick={() => void handleSaveRoom()}
               >
-                {editingRoomId ? t("stage4b.appt.saveRoom") : "新建诊室"}
+                {editingRoomId
+                  ? t("stage4b.appt.saveRoom")
+                  : t("coreWorkflowC.apptRes.newRoom")}
               </Button>
             </div>
           </div>
@@ -5766,18 +5874,18 @@ function AppointmentResourcePanel() {
             rowKey={(r) => r.id ?? `${r.name}-${r.modality}`}
             columns={roomColumns}
             exportFileName="appointment-rooms"
-            emptyText="暂无诊室资源"
+            emptyText={t("coreWorkflowC.apptRes.noRooms")}
           />
         </div>
       </Modal>
 
       {/* [W-D8] 新建提醒计划 Modal */}
       <Modal
-        title="新建提醒计划"
+        title={t("coreWorkflowC.apptRes.newReminder")}
         open={remOpen}
         onCancel={() => setRemOpen(false)}
         onOk={() => void handleCreateReminder()}
-        okText="创建"
+        okText={t("coreWorkflowC.apptRes.create")}
         width={480}
         destroyOnClose
       >
@@ -5796,7 +5904,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>患者姓名 *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.patientNameRequired")}
+            </span>
             <Input
               size="small"
               value={remForm.patientName}
@@ -5813,7 +5923,7 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>手机号</span>
+            <span style={RES_LABEL}>{t("coreWorkflowC.apptRes.mobile")}</span>
             <Input
               size="small"
               value={remForm.phone}
@@ -5829,7 +5939,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>提醒渠道 *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.reminderChannelRequired")}
+            </span>
             <Select
               aria-label={t("a11yB.appointment.reminderChannel")}
               size="small"
@@ -5841,7 +5953,7 @@ function AppointmentResourcePanel() {
                   template: "",
                 })
               }
-              options={REMINDER_CHANNEL_OPTIONS}
+              options={getReminderChannelOptions()}
             />
           </div>
           <div
@@ -5868,7 +5980,7 @@ function AppointmentResourcePanel() {
               placeholder={t("stage4b.appt.templatePlaceholder")}
             />
             {templateError && (
-              <span style={{ fontSize: 11, color: "var(--color-error-600)" }}>
+              <span style={{ fontSize: 12, color: "var(--color-error-600)" }}>
                 {templateError}
               </span>
             )}
@@ -5880,7 +5992,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>提醒时间 *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.reminderTimeRequired")}
+            </span>
             <DatePicker
               showTime
               format="YYYY-MM-DD HH:mm"
@@ -5900,11 +6014,11 @@ function AppointmentResourcePanel() {
 
       {/* [W-D8] 新建绿色通道 Modal */}
       <Modal
-        title="新建绿色通道预约"
+        title={t("coreWorkflowC.apptRes.newGreenTitle")}
         open={greenOpen}
         onCancel={() => setGreenOpen(false)}
         onOk={() => void handleCreateGreen()}
-        okText="创建"
+        okText={t("coreWorkflowC.apptRes.create")}
         width={520}
         destroyOnClose
       >
@@ -5923,7 +6037,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>患者姓名 *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.patientNameRequired")}
+            </span>
             <Input
               size="small"
               value={greenForm.patientName}
@@ -5940,7 +6056,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>患者 ID</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.patientId")}
+            </span>
             <Input
               size="small"
               value={greenForm.patientId}
@@ -5956,7 +6074,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>模态 *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.modalityRequired")}
+            </span>
             <Select
               aria-label={t("a11yB.appointment.modality")}
               size="small"
@@ -5972,7 +6092,7 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>检查部位</span>
+            <span style={RES_LABEL}>{t("coreWorkflowC.apptRes.bodyPart")}</span>
             <Input
               size="small"
               value={greenForm.bodyPart}
@@ -5988,14 +6108,16 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>设备 ID *</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.deviceIdRequired")}
+            </span>
             <Input
               size="small"
               value={greenForm.deviceId}
               onChange={(e) =>
                 setGreenForm({ ...greenForm, deviceId: e.target.value })
               }
-              placeholder="如 DEV-CT-01"
+              placeholder={t("coreWorkflowC.apptRes.deviceIdPlaceholder")}
             />
           </div>
           <div
@@ -6005,7 +6127,9 @@ function AppointmentResourcePanel() {
               gap: "var(--space-1, 4px)",
             }}
           >
-            <span style={RES_LABEL}>预留开始时间</span>
+            <span style={RES_LABEL}>
+              {t("coreWorkflowC.apptRes.reservedStart")}
+            </span>
             <DatePicker
               showTime
               format="YYYY-MM-DD HH:mm"

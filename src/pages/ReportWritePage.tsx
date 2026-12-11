@@ -4407,7 +4407,7 @@ export default function ReportWritePage() {
       <div className="v3-topbar no-print">
         <div className="v3-topbar-left">
           <Button
-            aria-label="返回"
+            aria-label={t("coreWorkflowC.common.back")}
             type="text"
             icon={<ChevronLeft className="w-4 h-4" />}
             onClick={() => navigate(-1)}
@@ -4471,7 +4471,7 @@ export default function ReportWritePage() {
           {/* [W2-2] 上下例导航 */}
           <Tooltip title={t("reportWrite.prevCase")}>
             <Button
-              aria-label="操作"
+              aria-label={t("coreWorkflowC.common.actions")}
               type="text"
               size="small"
               disabled={listIndex <= 0}
@@ -4481,7 +4481,7 @@ export default function ReportWritePage() {
           </Tooltip>
           <Tooltip title={t("reportWrite.nextCase")}>
             <Button
-              aria-label="操作"
+              aria-label={t("coreWorkflowC.common.actions")}
               type="text"
               size="small"
               disabled={listIndex >= reportList.length - 1}
@@ -4598,7 +4598,7 @@ export default function ReportWritePage() {
           {/* [v3.0.6.11-95 Wave2B P1] 快捷键提示 */}
           <Tooltip title={t("reportWrite.shortcuts2")}>
             <Button
-              aria-label="操作"
+              aria-label={t("coreWorkflowC.common.actions")}
               type="text"
               size="small"
               className="v3-topbar-hide-mobile"
@@ -4655,7 +4655,7 @@ export default function ReportWritePage() {
             }
           >
             <Button
-              aria-label="关闭"
+              aria-label={t("coreWorkflowC.common.close")}
               type="text"
               icon={
                 siderVisible ? (
@@ -5109,7 +5109,7 @@ export default function ReportWritePage() {
                       </Button>
                     </Tooltip>
                     <Button
-                      aria-label="删除"
+                      aria-label={t("coreWorkflowC.common.delete")}
                       size="small"
                       type="text"
                       danger
@@ -5160,7 +5160,7 @@ export default function ReportWritePage() {
                 <Tag color="blue">{fieldSpecs.length}</Tag>
                 {fieldSpecsMeta && (
                   <span
-                    style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                    style={{ fontSize: 12, color: "var(--text-secondary)" }}
                   >
                     {fieldSpecsMeta.source} · {fieldSpecsMeta.generatedAt}
                   </span>
@@ -5213,7 +5213,7 @@ export default function ReportWritePage() {
                     >
                       <strong style={{ fontSize: 12 }}>{spec.label}</strong>
                       <span
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {spec.labelEn}
                       </span>
@@ -5223,14 +5223,14 @@ export default function ReportWritePage() {
                         </Tag>
                       )}
                       <span
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {spec.field}
                       </span>
                     </div>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-secondary)",
                         marginBottom: 6,
                       }}
@@ -6721,7 +6721,7 @@ function TemplateLibraryModal({
           <span>{t("reportWrite.templateLibrary")}</span>
           <Tag color="cyan">
             {filteredTemplates.length} {t("reportWrite.templateDot")}{" "}
-            {filteredPhrases.length} 短语
+            {filteredPhrases.length} {t("coreWorkflowC.reportWrite.phrases")}
           </Tag>
           {phraseSource === "fallback" && (
             <Tag color="orange" title={t("reportWrite.snippetsPhraseFallback")}>

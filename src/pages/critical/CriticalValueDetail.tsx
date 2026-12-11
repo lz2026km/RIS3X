@@ -125,7 +125,7 @@ export const DetailPanel = ({
           </span>
         </div>
         <button
-          aria-label="关闭"
+          aria-label={t("coreWorkflowC.common.close")}
           onClick={onClose}
           style={{
             width: 32,
@@ -234,7 +234,9 @@ export const DetailPanel = ({
                     { label: t("critDetail.gender"), value: cv.gender },
                     {
                       label: t("critDetail.age"),
-                      value: cv.age ? cv.age + "岁" : "",
+                      value: cv.age
+                        ? t("coreWorkflowC.common.yearsOld", { n: cv.age })
+                        : "",
                     },
                     {
                       label: t("critDetail.patientType"),

@@ -120,6 +120,18 @@ const DEFAULT_PREP: PrepItemDto[] = [
   { key: "barcode", label: "条码 / 腕带打印", required: false, checked: false },
 ];
 
+const PREP_LABEL_KEYS: Record<string, string> = {
+  identity: "coreWorkflowC.reg.prep.identity",
+  order: "coreWorkflowC.reg.prep.order",
+  consent: "coreWorkflowC.reg.prep.consent",
+  allergy: "coreWorkflowC.reg.prep.allergy",
+  pregnancy: "coreWorkflowC.reg.prep.pregnancy",
+  renal: "coreWorkflowC.reg.prep.renal",
+  isolation: "coreWorkflowC.reg.prep.isolation",
+  prep: "coreWorkflowC.reg.prep.prep",
+  barcode: "coreWorkflowC.reg.prep.barcode",
+};
+
 const idTypeLabel: Record<string, string> = {
   ID_CARD: "w6Reg.identity.idCard",
   PASSPORT: "w6Reg.identity.passport",
@@ -857,8 +869,8 @@ const RegistrationWorkstationPage: React.FC = () => {
                 allowClear
                 style={{ width: 120 }}
                 options={[
-                  { value: "BARCODE", label: "条码" },
-                  { value: "QR", label: "二维码" },
+                  { value: "BARCODE", label: t("coreWorkflowC.reg.barcode") },
+                  { value: "QR", label: t("coreWorkflowC.reg.qrCode") },
                   { value: "ID_CARD", label: t("w6Reg.identity.idCard") },
                   { value: "EMPI", label: "EMPI" },
                   { value: "PHONE", label: t("w6Reg.identity.phone") },
@@ -1231,7 +1243,11 @@ const RegistrationWorkstationPage: React.FC = () => {
                           }
                           data-testid={`prep-${item.key}`}
                         >
-                          <span>{item.label}</span>
+                          <span>
+                            {PREP_LABEL_KEYS[item.key]
+                              ? t(PREP_LABEL_KEYS[item.key]!)
+                              : item.label}
+                          </span>
                           <Tag
                             style={{ marginLeft: "var(--space-2, 8px)" }}
                             color={item.required ? "red" : "default"}
@@ -1871,7 +1887,10 @@ const RegistrationWorkstationPage: React.FC = () => {
                             label: t("w6Reg.charge.insurancePay"),
                           },
                           { value: "WECHAT", label: t("w6Reg.charge.wechat") },
-                          { value: "ALIPAY", label: "支付宝" },
+                          {
+                            value: "ALIPAY",
+                            label: t("coreWorkflowC.reg.alipay"),
+                          },
                         ]}
                       />
                       <Button

@@ -155,6 +155,17 @@ const DEFECT_TYPE_OPTIONS = [
   "报告超时",
   "签名缺失",
 ];
+const DEFECT_TYPE_LABEL_KEYS: Record<string, string> = {
+  术语不规范: "coreWorkflowC.qc.defectTerm",
+  描述不完整: "coreWorkflowC.qc.defectDescription",
+  诊断不明确: "coreWorkflowC.qc.defectDiagnosis",
+  危急值漏报: "coreWorkflowC.qc.defectCriticalMiss",
+  "部位/侧别错误": "coreWorkflowC.qc.defectSide",
+  结论与描述不一致: "coreWorkflowC.qc.defectInconsistent",
+  图像质量不合格: "coreWorkflowC.qc.defectImage",
+  报告超时: "coreWorkflowC.qc.defectOverdue",
+  签名缺失: "coreWorkflowC.qc.defectSignature",
+};
 
 // 甲乙丙丁等级颜色 — [UI] sourced from @/theme/statusTokens (single source)
 const GRADE_COLORS: Record<
@@ -1501,7 +1512,7 @@ export default function QCPage() {
       };
     });
     setPeerReviewAssignments((prev) => [...newItems, ...prev]);
-    showToast(`已随机分配 ${n} 个新案例给盲审评审人`, "success");
+    showToast(t("coreWorkflowC.qc.casesAssigned", { n }), "success");
   };
 
   // [v3.0.6.18-6b] 评分: 已评分 → 查看详情; 待评分 → 指向真实双盲流程 (无落库接口, 不再生成随机分)
@@ -1716,7 +1727,10 @@ export default function QCPage() {
         x.id === d.id ? { ...x, consultationStarted: true } : x,
       ),
     );
-    showToast(`已为 ${d.patientName} 发起会诊讨论 (状态已更新)`, "success");
+    showToast(
+      t("coreWorkflowC.qc.consultationStarted", { patient: d.patientName }),
+      "success",
+    );
   };
 
   // [W3-C] 标记复查: 标记该病例需复查
@@ -1724,7 +1738,10 @@ export default function QCPage() {
     setRadPathData((prev) =>
       prev.map((x) => (x.id === d.id ? { ...x, needsReview: true } : x)),
     );
-    showToast(`已标记 ${d.patientName} 需复查`, "info");
+    showToast(
+      t("coreWorkflowC.qc.markedReview", { patient: d.patientName }),
+      "info",
+    );
   };
   // [v3.0.6.8-28] 趋势 - 来源: QUALITY_SCORE_PRE (90天按月聚合, 模拟 rad-path 一致率)
   const radPathTrend = (() => {
@@ -1996,26 +2013,35 @@ export default function QCPage() {
         : regionalReportType === "quarterly"
           ? reportSummaryData.quarterly
           : reportSummaryData.yearly;
-    const rows: Array<{ 指标: string; 数值: string | number }> = [
-      { 指标: "报告类型", 数值: type },
-      { 指标: "统计周期", 数值: summary.period },
-      { 指标: "报告总数", 数值: summary.totalReports },
-      { 指标: "平均分", 数值: summary.avgScore },
-      { 指标: "优良数", 数值: summary.excellentCount },
-      { 指标: "合格率(%)", 数值: summary.passRate },
-      { 指标: "超时数", 数值: summary.timeoutCount },
-      { 指标: "危急值上报", 数值: summary.criticalValueReported },
-      { 指标: "危急值及时", 数值: summary.criticalValueOnTime },
+    const rows: Array<Record<string, string | number>> = [
+      { [t("coreWorkflowC.qc.csvReportType")]: type },
+      { [t("coreWorkflowC.qc.csvPeriod")]: summary.period },
+      { [t("coreWorkflowC.qc.csvTotal")]: summary.totalReports },
+      { [t("coreWorkflowC.qc.csvAvgScore")]: summary.avgScore },
+      { [t("coreWorkflowC.qc.csvExcellent")]: summary.excellentCount },
+      { [t("coreWorkflowC.qc.csvPassRate")]: summary.passRate },
+      { [t("coreWorkflowC.qc.csvTimeout")]: summary.timeoutCount },
+      {
+        [t("coreWorkflowC.qc.csvCriticalReported")]:
+          summary.criticalValueReported,
+      },
+      {
+        [t("coreWorkflowC.qc.csvCriticalOnTime")]: summary.criticalValueOnTime,
+      },
     ];
     if (regionalReportType === "monthly") {
       reportSummaryData.monthly.issues.forEach((issue) =>
         rows.push({
-          指标: `问题-${issue.type}`,
-          数值: `${issue.count} (${issue.percentage}%)`,
+          [t("coreWorkflowC.qc.csvIssue")]: [
+            `t("coreWorkflowC.qc.csvIssuePrefix")`,
+            issue.type,
+          ].join(" "),
+          [t("coreWorkflowC.qc.csvIssueValue")]:
+            `${issue.count} (${issue.percentage}%)`,
         }),
       );
     }
-    exportRowsToCsv(rows, `质控${type}`);
+    exportRowsToCsv(rows, t("coreWorkflowC.qc.csvFileName", { type }));
   };
 
   const trendData =
@@ -2748,28 +2774,36 @@ export default function QCPage() {
                 },
                 {
                   label: t("qcPage.excellentDoctors"),
-                  value: `${doctorScoreStats.excellentCount}人`,
+                  value: t("coreWorkflowC.qc.unitPersons", {
+                    n: doctorScoreStats.excellentCount,
+                  }),
                   icon: <Award size={16} />,
                   color: SUCCESS,
                   bg: "#22c55e22",
                 },
                 {
                   label: t("qcPage.goodDoctors"),
-                  value: `${doctorScoreStats.goodCount}人`,
+                  value: t("coreWorkflowC.qc.unitPersons", {
+                    n: doctorScoreStats.goodCount,
+                  }),
                   icon: <ThumbsUp size={16} />,
                   color: WARNING,
                   bg: "#f59e0b22",
                 },
                 {
                   label: t("qcPage.passDoctors"),
-                  value: `${doctorScoreStats.fairCount}人`,
+                  value: t("coreWorkflowC.qc.unitPersons", {
+                    n: doctorScoreStats.fairCount,
+                  }),
                   icon: <CheckCircle size={16} />,
                   color: "#f97316",
                   bg: "#f9731622",
                 },
                 {
                   label: t("qcPage.needsImprovement"),
-                  value: `${doctorScoreStats.poorCount}人`,
+                  value: t("coreWorkflowC.qc.unitPersons", {
+                    n: doctorScoreStats.poorCount,
+                  }),
                   icon: <AlertTriangle size={16} />,
                   color: DANGER,
                   bg: "#ef444422",
@@ -3104,7 +3138,10 @@ export default function QCPage() {
                     width={70}
                   />
                   <Tooltip
-                    formatter={(v) => [`${v}例`, t("qcPage.quantity")]}
+                    formatter={(v) => [
+                      t("coreWorkflowC.qc.unitCases", { n: v }),
+                      t("qcPage.quantity"),
+                    ]}
                   />
                   <Bar dataKey="count" radius={[0, 4, 4, 0]}>
                     {qcIssueDistribution.map((entry) => (
@@ -3365,7 +3402,12 @@ export default function QCPage() {
                   tick={{ fontSize: 12, color: GRAY }}
                   width={20}
                 />
-                <Tooltip formatter={(v) => [`${v}份`, t("qcPage.quantity")]} />
+                <Tooltip
+                  formatter={(v) => [
+                    t("coreWorkflowC.qc.unitCopies", { n: v }),
+                    t("qcPage.quantity"),
+                  ]}
+                />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]}>
                   {gradeDistributionData.map((entry) => (
                     <Cell key={entry.grade} fill={entry.color} />
@@ -3648,7 +3690,7 @@ export default function QCPage() {
           >
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 padding: "2px 8px",
                 borderRadius: 10,
                 background: qcImageError
@@ -3922,7 +3964,11 @@ export default function QCPage() {
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `${value}例`} />
+                  <Tooltip
+                    formatter={(value) =>
+                      t("coreWorkflowC.qc.unitCases", { n: value })
+                    }
+                  />
                 </RechartsPie>
               </ChartContainer>
               <div
@@ -3993,7 +4039,7 @@ export default function QCPage() {
           >
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 padding: "2px 8px",
                 borderRadius: 10,
                 background: "var(--color-warning-bg, #fffbeb)",
@@ -4482,7 +4528,7 @@ export default function QCPage() {
           >
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 padding: "2px 8px",
                 borderRadius: 10,
                 background: qcKpiError
@@ -4686,7 +4732,11 @@ export default function QCPage() {
                       <Cell key={entry.grade} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(v) => `${v}份`} />
+                  <Tooltip
+                    formatter={(v) =>
+                      t("coreWorkflowC.qc.unitCopies", { n: v })
+                    }
+                  />
                 </RechartsPie>
               </ChartContainer>
             </div>
@@ -4720,7 +4770,7 @@ export default function QCPage() {
                 <span
                   style={{
                     marginLeft: 6,
-                    fontSize: 11,
+                    fontSize: 12,
                     padding: "2px 8px",
                     borderRadius: 10,
                     background: "var(--color-warning-bg, #fffbeb)",
@@ -5626,7 +5676,9 @@ export default function QCPage() {
                     tick={{ fontSize: 12, color: GRAY }}
                     width={80}
                   />
-                  <Tooltip formatter={(v) => `${v}例`} />
+                  <Tooltip
+                    formatter={(v) => t("coreWorkflowC.qc.unitCases", { n: v })}
+                  />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]}>
                     {dashboardData.issueDistribution.map((entry, _idx) => (
                       <Cell key={entry.name} fill={entry.color} />
@@ -5709,7 +5761,9 @@ export default function QCPage() {
                 <YAxis domain={[75, 95]} tick={{ fontSize: 12, color: GRAY }} />
                 <Tooltip
                   formatter={(v, name) => [
-                    name === "score" ? `${v}分` : `${v}份`,
+                    name === "score"
+                      ? t("coreWorkflowC.qc.unitPoints", { n: v })
+                      : t("coreWorkflowC.qc.unitCopies", { n: v }),
                     name === "score"
                       ? t("qcPage.score")
                       : t("qcPage.reportCount"),
@@ -6135,7 +6189,10 @@ export default function QCPage() {
                     <Tooltip
                       formatter={(v, name) => {
                         if (name === "avgScore")
-                          return [`${v}分`, t("qcPage.compositeScore")];
+                          return [
+                            t("coreWorkflowC.qc.unitPoints", { n: v }),
+                            t("qcPage.compositeScore"),
+                          ];
                         if (name === "excellentRate")
                           return [`${v}%`, t("qcPage.excellentGoodRate")];
                         if (name === "passRate")
@@ -6355,7 +6412,9 @@ export default function QCPage() {
                           </span>
                           <span style={{ fontSize: 12, color: GRAY }}>
                             {t("qcPage.rankPrefix")}
-                            {inst.ranking}名
+                            {t("coreWorkflowC.qc.unitRank", {
+                              n: inst.ranking,
+                            })}
                           </span>
                         </div>
                         <div
@@ -6463,7 +6522,10 @@ export default function QCPage() {
                           width={90}
                         />
                         <Tooltip
-                          formatter={(v) => [`${v}例`, t("qcPage.quantity")]}
+                          formatter={(v) => [
+                            t("coreWorkflowC.qc.unitCases", { n: v }),
+                            t("qcPage.quantity"),
+                          ]}
                         />
                         <Bar
                           dataKey="count"
@@ -7748,7 +7810,11 @@ export default function QCPage() {
                               ),
                             )}
                           </Pie>
-                          <Tooltip formatter={(v) => `${v}例`} />
+                          <Tooltip
+                            formatter={(v) =>
+                              t("coreWorkflowC.qc.unitCases", { n: v })
+                            }
+                          />
                         </PieChart>
                       </ChartContainer>
                       <div
@@ -8860,7 +8926,9 @@ export default function QCPage() {
                         value:
                           kappaData.totalCases === null
                             ? "--"
-                            : `${kappaData.totalCases}例`,
+                            : t("coreWorkflowC.qc.unitCases", {
+                                n: kappaData.totalCases,
+                              }),
                         color: PRIMARY,
                       },
                       {
@@ -8868,7 +8936,9 @@ export default function QCPage() {
                         value:
                           kappaData.agreedCases === null
                             ? "--"
-                            : `${kappaData.agreedCases}例`,
+                            : t("coreWorkflowC.qc.unitCases", {
+                                n: kappaData.agreedCases,
+                              }),
                         color: SUCCESS,
                       },
                       {
@@ -11241,13 +11311,13 @@ export default function QCPage() {
                 {[
                   {
                     level: t("qcPage.excellent"),
-                    range: `≥${qcRules.imageScoreExcellent}分`,
+                    range: `≥${t("coreWorkflowC.qc.unitPoints", { n: qcRules.imageScoreExcellent })}`,
                     color: SUCCESS,
                     bg: "#22c55e22",
                   },
                   {
                     level: t("qcPage.good"),
-                    range: `${qcRules.imageScoreGood}-${qcRules.imageScoreExcellent - 1}分`,
+                    range: `${qcRules.imageScoreGood}-${qcRules.imageScoreExcellent - 1}${t("coreWorkflowC.qc.pointsShort")}`,
                     color: WARNING,
                     bg: "#f59e0b22",
                   },
@@ -11611,7 +11681,7 @@ export default function QCPage() {
                 {t("dc.qualityScore")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowRatingModal(false)}
                 style={{
                   background: "none",
@@ -11819,7 +11889,7 @@ export default function QCPage() {
                 {detailModal.title}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setDetailModal((d) => ({ ...d, show: false }))}
                 style={{
                   background: "none",
@@ -11907,7 +11977,7 @@ export default function QCPage() {
                 {formModal.title}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setFormModal((f) => ({ ...f, show: false }))}
                 style={{
                   background: "none",
@@ -11951,7 +12021,9 @@ export default function QCPage() {
                     }
                     options={DEFECT_TYPE_OPTIONS.map((o) => ({
                       value: o,
-                      label: o,
+                      label: DEFECT_TYPE_LABEL_KEYS[o]
+                        ? t(DEFECT_TYPE_LABEL_KEYS[o])
+                        : o,
                     }))}
                     placeholder={t("qcPage.formSelectPlaceholder")}
                   />
@@ -12155,7 +12227,7 @@ export default function QCPage() {
                 {t("qcPage.blindReviewDetail")} {peerReviewDetail.id}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setPeerReviewDetail(null)}
                 style={{
                   background: "none",
@@ -12183,15 +12255,21 @@ export default function QCPage() {
                 },
                 {
                   label: t("qcPage.accuracy"),
-                  value: `${peerReviewDetail.accuracy} 分`,
+                  value: t("coreWorkflowC.qc.unitPoints", {
+                    n: peerReviewDetail.accuracy,
+                  }),
                 },
                 {
                   label: t("qcPage.completeness"),
-                  value: `${peerReviewDetail.completeness} 分`,
+                  value: t("coreWorkflowC.qc.unitPoints", {
+                    n: peerReviewDetail.completeness,
+                  }),
                 },
                 {
                   label: t("qcPage.timeliness"),
-                  value: `${peerReviewDetail.timeliness} 分`,
+                  value: t("coreWorkflowC.qc.unitPoints", {
+                    n: peerReviewDetail.timeliness,
+                  }),
                 },
               ].map((item) => (
                 <div

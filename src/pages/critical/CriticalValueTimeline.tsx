@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { CriticalValue, ClosedLoopStage5 } from "./types";
+import { t } from "../../i18n/appI18n";
 
 const stageConfig: Record<
   string,
@@ -84,7 +85,7 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
   const stages: ClosedLoopStage5[] = [
     {
       key: "发出",
-      label: "危急值发出",
+      label: t("coreWorkflowC.critTimeline.stageReported"),
       time: cv.reportedTime,
       user: cv.reportedByName,
       measure: cv.findingDetails?.substring(0, 30) + "...",
@@ -93,28 +94,31 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
     },
     {
       key: "确认",
-      label: "临床确认",
+      label: t("coreWorkflowC.critTimeline.stageAcknowledged"),
       time: cv.acknowledgedTime,
       user: cv.acknowledgedBy,
-      measure: cv.notificationMethod || "系统通知",
+      measure:
+        cv.notificationMethod || t("coreWorkflowC.critTimeline.systemNotify"),
       done: !!cv.acknowledgedTime,
       active: !!cv.reportedTime && !cv.acknowledgedTime,
     },
     {
       key: "处理",
-      label: "处理中",
+      label: t("coreWorkflowC.critTimeline.stageProcessing"),
       time: cv.processingTime,
       user: cv.processingDoctorName,
-      measure: cv.processingResult || "处理中",
+      measure:
+        cv.processingResult || t("coreWorkflowC.critTimeline.inProgress"),
       done: cv.status === "已处理",
       active: !!cv.acknowledgedTime && cv.status === "处理中",
     },
     {
       key: "完成",
-      label: "闭环完成",
+      label: t("coreWorkflowC.critTimeline.stageClosed"),
       time: cv.status === "已处理" ? cv.processingTime : undefined,
       user: cv.processingDoctorName,
-      measure: cv.processingResult || "处理完成",
+      measure:
+        cv.processingResult || t("coreWorkflowC.critTimeline.processDone"),
       done: cv.status === "已处理",
       active: cv.status === "已处理",
     },
@@ -139,7 +143,7 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
           marginBottom: "var(--space-4, 16px)",
         }}
       >
-        闭环状态追踪
+        {t("coreWorkflowC.critTimeline.trackingTitle")}
       </div>
       <div
         style={{
@@ -260,12 +264,14 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
         <div style={{ display: "flex", gap: "var(--space-4, 16px)" }}>
           {[
             {
-              label: "总耗时",
-              value: cv.processingDuration || "进行中",
+              label: t("coreWorkflowC.critTimeline.totalDuration"),
+              value:
+                cv.processingDuration ||
+                t("coreWorkflowC.critTimeline.inProgress"),
               color: "var(--color-primary-800)",
             },
             {
-              label: "确认耗时",
+              label: t("coreWorkflowC.critTimeline.ackDuration"),
               value:
                 cv.acknowledgedTime && cv.reportedTime
                   ? (() => {
@@ -273,14 +279,17 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
                       const t2 = new Date(cv.acknowledgedTime).getTime();
                       const mins = Math.round((t2 - t1) / 60000);
                       return mins < 60
-                        ? `${mins}分钟`
-                        : `${Math.floor(mins / 60)}小时${mins % 60}分钟`;
+                        ? t("coreWorkflowC.critTimeline.minutes", { n: mins })
+                        : t("coreWorkflowC.critTimeline.hoursMinutes", {
+                            h: Math.floor(mins / 60),
+                            m: mins % 60,
+                          });
                     })()
-                  : "待确认",
+                  : t("coreWorkflowC.critTimeline.pendingAck"),
               color: "var(--color-primary-600)",
             },
             {
-              label: "处理耗时",
+              label: t("coreWorkflowC.critTimeline.processDuration"),
               value:
                 cv.processingTime && cv.acknowledgedTime
                   ? (() => {
@@ -288,10 +297,13 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
                       const t2 = new Date(cv.processingTime).getTime();
                       const mins = Math.round((t2 - t1) / 60000);
                       return mins < 60
-                        ? `${mins}分钟`
-                        : `${Math.floor(mins / 60)}小时${mins % 60}分钟`;
+                        ? t("coreWorkflowC.critTimeline.minutes", { n: mins })
+                        : t("coreWorkflowC.critTimeline.hoursMinutes", {
+                            h: Math.floor(mins / 60),
+                            m: mins % 60,
+                          });
                     })()
-                  : "进行中",
+                  : t("coreWorkflowC.critTimeline.inProgress"),
               color: "var(--color-warning-600)",
             },
           ].map((item) => (
@@ -332,7 +344,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
   const stages: ClosedLoopStage5[] = [
     {
       key: "发现",
-      label: "发现",
+      label: t("coreWorkflowC.critTimeline.stageFound"),
       time: cv.createdAt || cv.reportedTime,
       user: cv.reportedByName || cv.notifiedBy,
       measure: cv.findingDetails?.substring(0, 20),
@@ -341,43 +353,49 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
     },
     {
       key: "电话通知",
-      label: "通知",
+      label: t("coreWorkflowC.critTimeline.stageNotified"),
       time: notifiedTime,
       user: cv.notifiedBy || cv.voiceCalledBy,
-      measure: cv.voiceCalledAt ? "电话通知临床" : "系统通知",
+      measure: cv.voiceCalledAt
+        ? t("coreWorkflowC.critTimeline.phoneNotified")
+        : t("coreWorkflowC.critTimeline.systemNotify"),
       done: Boolean(notifiedTime),
       active: false,
     },
     {
       key: "临床确认",
-      label: "确认",
+      label: t("coreWorkflowC.critTimeline.stageConfirmed"),
       time: ackTime,
       user: cv.ackedBy || cv.acknowledgedBy,
-      measure: "临床已确认",
+      measure: t("coreWorkflowC.critTimeline.clinicallyConfirmed"),
       done: Boolean(ackTime),
       active: false,
     },
     {
       key: "临床回执",
-      label: "复述回执",
+      label: t("coreWorkflowC.critTimeline.stageReadBack"),
       time: receiptTime,
       user: cv.readBackBy || cv.confirmedBy,
-      measure: cv.readBackText?.substring(0, 20) || "已签字回传",
+      measure:
+        cv.readBackText?.substring(0, 20) ||
+        t("coreWorkflowC.critTimeline.signedBack"),
       done: Boolean(receiptTime),
       active: false,
     },
     {
       key: isCancelled ? "已作废" : "闭环完成",
-      label: isCancelled ? "已作废" : "闭环完成",
+      label: isCancelled
+        ? t("coreWorkflowC.critTimeline.stageVoided")
+        : t("coreWorkflowC.critTimeline.stageClosed"),
       time: isCancelled ? finalTime : isClosed ? finalTime : cv.resolvedAt,
       user: isCancelled ? cv.closedBy : cv.closedBy || cv.resolvedBy,
       measure: isCancelled
-        ? "作废 (审计保留)"
+        ? t("coreWorkflowC.critTimeline.voidedAudit")
         : isClosed
-          ? "已闭环"
+          ? t("coreWorkflowC.critTimeline.closedLoop")
           : cv.resolvedAt
-            ? "已处理待闭环"
-            : "处理中",
+            ? t("coreWorkflowC.critTimeline.processedPendingClose")
+            : t("coreWorkflowC.critTimeline.inProgress"),
       done: isCancelled || isClosed,
       active: false,
     },
@@ -405,7 +423,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
           marginBottom: "var(--space-4, 16px)",
         }}
       >
-        5节点闭环追踪
+        {t("coreWorkflowC.critTimeline.tracking5Title")}
       </div>
       <div
         style={{
@@ -623,26 +641,39 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
             }}
           >
             {isCancelled
-              ? "已作废 (终态, 不可再流转)"
+              ? t("coreWorkflowC.critTimeline.voidedFinal")
               : isClosed
-                ? "已闭环"
+                ? t("coreWorkflowC.critTimeline.closedLoop")
                 : isEscalated
-                  ? "已升级"
+                  ? t("coreWorkflowC.critTimeline.escalated")
                   : cv.resolvedAt
-                    ? "已处理, 待闭环"
+                    ? t("coreWorkflowC.critTimeline.processedPendingClose")
                     : currentStageIndex >= 0
-                      ? `当前阶段：${stages[currentStageIndex]!.key}`
-                      : "未开始"}
+                      ? t("coreWorkflowC.critTimeline.currentStage", {
+                          stage: stages[currentStageIndex]!.label,
+                        })
+                      : t("coreWorkflowC.critTimeline.notStarted")}
           </span>
         </div>
         <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {isCancelled || isClosed
-            ? `${isCancelled ? "作废" : "闭环"}时间：${String(
-                finalTime ?? cv.resolvedAt ?? "-",
-              )
-                .replace("T", " ")
-                .slice(0, 16)}`
-            : `总耗时：${cv.elapsedMin !== undefined ? `${cv.elapsedMin} 分钟` : cv.processingDuration || "进行中"}`}
+            ? t("coreWorkflowC.critTimeline.closedTime", {
+                label: isCancelled
+                  ? t("coreWorkflowC.critTimeline.voidedShort")
+                  : t("coreWorkflowC.critTimeline.closedShort"),
+                time: String(finalTime ?? cv.resolvedAt ?? "-")
+                  .replace("T", " ")
+                  .slice(0, 16),
+              })
+            : t("coreWorkflowC.critTimeline.elapsedSummary", {
+                value:
+                  cv.elapsedMin !== undefined
+                    ? t("coreWorkflowC.critTimeline.minutes", {
+                        n: cv.elapsedMin,
+                      })
+                    : cv.processingDuration ||
+                      t("coreWorkflowC.critTimeline.inProgress"),
+              })}
         </div>
       </div>
     </div>

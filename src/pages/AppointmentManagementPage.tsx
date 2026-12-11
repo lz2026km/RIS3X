@@ -1091,7 +1091,9 @@ export default function AppointmentManagementPage() {
         [t("apptPage.apptNo"), apt.id],
         [
           t("exportPrint.status"),
-          STATUS_CONFIG[apt.status]?.label ?? apt.status,
+          STATUS_CONFIG[apt.status]
+            ? t(`coreWorkflowC.apptMgmt.status.${apt.status}`)
+            : apt.status,
         ],
         [t("exportPrint.priority"), t(`apptPage.priority.${apt.priority}`)],
         [t("exportPrint.patientName"), apt.patientName],
@@ -1266,7 +1268,11 @@ ${printKeyValueHtml(rows)}
     if (deviceConflict) {
       conflicts.push({
         type: "device",
-        message: `设备冲突：${deviceConflict.deviceName} 在 ${apt.examTime} 已有预约（${deviceConflict.patientName}）`,
+        message: t("coreWorkflowC.apptMgmt.deviceConflict", {
+          device: deviceConflict.deviceName,
+          time: apt.examTime,
+          patient: deviceConflict.patientName,
+        }),
         relatedAppointmentId: deviceConflict.id,
       });
     }
@@ -1284,7 +1290,9 @@ ${printKeyValueHtml(rows)}
     if (patientConflict) {
       conflicts.push({
         type: "patient",
-        message: `患者时间冲突：${patientConflict.patientName} 在此时段已有其他检查预约`,
+        message: t("coreWorkflowC.apptMgmt.patientConflict", {
+          patient: patientConflict.patientName,
+        }),
         relatedAppointmentId: patientConflict.id,
       });
     }
@@ -1896,7 +1904,15 @@ ${printKeyValueHtml(rows)}
               style={styles.select}
               value={filterModality}
               onChange={(v) => setFilterModality(String(v ?? ""))}
-              options={MODALITY_OPTIONS.map((m) => ({ value: m, label: m }))}
+              options={MODALITY_OPTIONS.map((m) => ({
+                value: m,
+                label:
+                  m === "全部"
+                    ? t("coreWorkflowC.apptMgmt.all")
+                    : m === "超声"
+                      ? t("coreWorkflowC.apptMgmt.us")
+                      : m,
+              }))}
             />
             <AppSelectField
               style={styles.select}
@@ -2272,13 +2288,13 @@ ${printKeyValueHtml(rows)}
                               style={{ marginRight: "4px" }}
                             />
                           )}
-                          {statusCfg.label}
+                          {t(`coreWorkflowC.apptMgmt.status.${apt.status}`)}
                         </span>
                       </div>
                       <div>
                         <span style={{ display: "flex", alignItems: "center" }}>
                           <span style={styles.priorityDot(priorityCfg.color)} />
-                          {priorityCfg.label}
+                          {t(`coreWorkflowC.apptMgmt.priority.${apt.priority}`)}
                         </span>
                       </div>
                       <div style={{ display: "flex", gap: "8px" }}>
@@ -2567,7 +2583,9 @@ ${printKeyValueHtml(rows)}
                       STATUS_CONFIG[selectedAppointment.status]?.color,
                     )}
                   >
-                    {STATUS_CONFIG[selectedAppointment.status]?.label}
+                    {t(
+                      `coreWorkflowC.apptMgmt.status.${selectedAppointment.status}`,
+                    )}
                   </span>
                 </div>
               </div>
@@ -2635,7 +2653,9 @@ ${printKeyValueHtml(rows)}
                         PRIORITY_CONFIG[selectedAppointment.priority]?.color,
                       )}
                     />
-                    {PRIORITY_CONFIG[selectedAppointment.priority]?.label}
+                    {t(
+                      `coreWorkflowC.apptMgmt.priority.${selectedAppointment.priority}`,
+                    )}
                   </span>
                 </div>
               </div>

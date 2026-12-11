@@ -804,7 +804,7 @@ const CriticalAlertPage: React.FC = () => {
             loading={chainsLoading}
             dataSource={chains}
             pagination={{ pageSize: 8, showSizeChanger: false }}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1200 }}
             columns={[
               {
                 title: tr("w4b.esc.thId"),
@@ -1044,9 +1044,10 @@ const CriticalAlertPage: React.FC = () => {
                 total: alerts.length,
                 onChange: setAlertPage,
                 showSizeChanger: false,
-                showTotal: (n) => `共 ${n} 条`,
+                showTotal: (n) =>
+                  t("coreWorkflowC.critAlert.totalItems", { n }),
               }}
-              scroll={{ x: "max-content" }}
+              scroll={{ x: 1200 }}
             />
           )}
         </Spin>

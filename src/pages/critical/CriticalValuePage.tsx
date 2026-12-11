@@ -440,35 +440,43 @@ export default function CriticalValuePage() {
       if (Number.isNaN(start) || Number.isNaN(end)) return null;
       return Math.round((end - start) / 60000);
     };
-    const line = {
-      登记时间: (cv: CriticalValue) =>
+    const line: Record<string, (cv: CriticalValue) => string> = {
+      [t("coreWorkflowC.critPage.csvRegisteredAt")]: (cv: CriticalValue) =>
         cv.createdAt || cv.reportedTime || cv.examTime || "",
-      患者: (cv: CriticalValue) => cv.patientName || cv.patientId || "",
-      "住院号/门诊号": (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvPatient")]: (cv: CriticalValue) =>
+        cv.patientName || cv.patientId || "",
+      [t("coreWorkflowC.critPage.csvPatientNo")]: (cv: CriticalValue) =>
         cv.inpatientNo || cv.outpatientNo || cv.patientNo || cv.patientId || "",
-      检查项目: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvExamItem")]: (cv: CriticalValue) =>
         cv.examItemName || cv.modality || cv.examId || "",
-      危急值内容: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvCriticalContent")]: (cv: CriticalValue) =>
         cv.criticalFinding || cv.findingDetails || "",
-      严重级别: (cv: CriticalValue) => severityLabel(String(cv.severity)),
-      发现时间: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvSeverity")]: (cv: CriticalValue) =>
+        severityLabel(String(cv.severity)),
+      [t("coreWorkflowC.critPage.csvFoundAt")]: (cv: CriticalValue) =>
         cv.createdAt || cv.reportedTime || cv.examTime || "",
-      通知时间: (cv: CriticalValue) => cv.notifiedAt || "",
-      通知人: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvNotifiedAt")]: (cv: CriticalValue) =>
+        cv.notifiedAt || "",
+      [t("coreWorkflowC.critPage.csvNotifiedBy")]: (cv: CriticalValue) =>
         cv.notifiedBy || cv.voiceCalledBy || cv.reportedByName || "",
-      接收人: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvReceiver")]: (cv: CriticalValue) =>
         cv.ackedBy || cv.confirmedBy || cv.receivingDoctorName || "",
-      接收时间: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvReceivedAt")]: (cv: CriticalValue) =>
         cv.acknowledgedAt || cv.ackedAt || cv.confirmedAt || "",
-      当前状态: (cv: CriticalValue) =>
+      [t("coreWorkflowC.critPage.csvStatus")]: (cv: CriticalValue) =>
         STATUS_CONFIG[toStoreStatus(String(cv.status))]?.label ?? cv.status,
-      闭环时间: (cv: CriticalValue) => cv.closedAt || cv.resolvedAt || "",
-      "是否 10 分钟内": (cv: CriticalValue) => {
+      [t("coreWorkflowC.critPage.csvClosedAt")]: (cv: CriticalValue) =>
+        cv.closedAt || cv.resolvedAt || "",
+      [t("coreWorkflowC.critPage.csvWithin10Min")]: (cv: CriticalValue) => {
         const mins = minutesBetween(
           cv.createdAt || cv.reportedTime,
           cv.notifiedAt,
         );
-        return mins === null ? "否" : mins <= 10 ? "是" : "否";
+        return mins === null
+          ? t("coreWorkflowC.critPage.no")
+          : mins <= 10
+            ? t("coreWorkflowC.critPage.yes")
+            : t("coreWorkflowC.critPage.no");
       },
     };
     const exported = rows.map((cv) => {
@@ -479,9 +487,13 @@ export default function CriticalValuePage() {
       return record;
     });
     const summary = [
-      statusFilter === "全部" ? "全部状态" : statusFilter,
-      severityFilter === "全部" ? "全部级别" : severityFilter,
-      dateRange || "全部日期",
+      statusFilter === "全部"
+        ? t("coreWorkflowC.critPage.allStatuses")
+        : statusFilter,
+      severityFilter === "全部"
+        ? t("coreWorkflowC.critPage.allSeverities")
+        : severityFilter,
+      dateRange || t("coreWorkflowC.critPage.allDates"),
     ].join("_");
     return { rows: exported, summary };
   };
@@ -491,7 +503,10 @@ export default function CriticalValuePage() {
     try {
       const result = await buildRegisterRows();
       if (!result) return;
-      exportRowsToCsv(result.rows, `危急值登记本_${result.summary}`);
+      exportRowsToCsv(
+        result.rows,
+        `${t("coreWorkflowC.critPage.exportFileName")}_${result.summary}`,
+      );
       log("export_register", "critical-value", { count: result.rows.length });
       message.success(
         t("criticalValuePage.exportRegisterSuccess", {
@@ -1441,7 +1456,7 @@ export default function CriticalValuePage() {
               </Tag>
             )}
             {nationalDiagnoses && (
-              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {nationalDiagnoses.standard} · {nationalDiagnoses.generatedAt}
               </span>
             )}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import dayjs from 'dayjs'
+import dayjs from "dayjs";
 import { message, DatePicker } from "antd";
+import { t } from "../../i18n/appI18n";
 import {
   Plus,
   PhoneOutgoing,
@@ -34,7 +35,7 @@ export const TransferToFollowUpModal = ({
   const [followUpDate, setFollowUpDate] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() + 30);
-    return date.toISOString().split("T")[0] ?? '';
+    return date.toISOString().split("T")[0] ?? "";
   });
 
   const containerRef = useFocusTrap(true);
@@ -52,7 +53,7 @@ export const TransferToFollowUpModal = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="确认转随访"
+      aria-label={t("coreWorkflowC.critFollowUp.confirmTitle")}
       style={{
         position: "fixed",
         inset: 0,
@@ -88,14 +89,15 @@ export const TransferToFollowUpModal = ({
             <ArrowUpRight size={20} style={{ color: "#fff" }} />
             <div>
               <div style={{ fontSize: 14, fontWeight: 800, color: "#fff" }}>
-                确认转随访
+                {t("coreWorkflowC.critFollowUp.confirmTitle")}
               </div>
               <div style={{ fontSize: 12, color: "rgba(255,255,255,0.8)" }}>
                 {cv.patientName} · {cv.id}
               </div>
             </div>
           </div>
-          <button aria-label="关闭"
+          <button
+            aria-label={t("coreWorkflowC.common.close")}
             onClick={onClose}
             style={{
               width: 32,
@@ -112,8 +114,8 @@ export const TransferToFollowUpModal = ({
             <X size={16} style={{ color: "#fff" }} />
           </button>
         </div>
-        <div style={{ padding: 'var(--space-6, 24px)' }}>
-          <div style={{ marginBottom: 'var(--space-5, 20px)' }}>
+        <div style={{ padding: "var(--space-6, 24px)" }}>
+          <div style={{ marginBottom: "var(--space-5, 20px)" }}>
             <div
               style={{
                 fontSize: 12,
@@ -122,7 +124,7 @@ export const TransferToFollowUpModal = ({
                 marginBottom: 6,
               }}
             >
-              患者信息
+              {t("coreWorkflowC.critFollowUp.patientInfo")}
             </div>
             <div
               style={{
@@ -136,36 +138,60 @@ export const TransferToFollowUpModal = ({
               }}
             >
               <div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>姓名</span>
+                <span
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
+                  {t("coreWorkflowC.critFollowUp.name")}
+                </span>
                 <div
-                  style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)" }}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: "var(--color-primary-800)",
+                  }}
                 >
                   {cv.patientName}
                 </div>
               </div>
               <div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>危急值</span>
+                <span
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
+                  {t("coreWorkflowC.critFollowUp.criticalValue")}
+                </span>
                 <div
-                  style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)" }}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: "var(--color-primary-800)",
+                  }}
                 >
                   {cv.findingDetails.substring(0, 30)}...
                 </div>
               </div>
               <div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>设备</span>
+                <span
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
+                  {t("coreWorkflowC.critFollowUp.device")}
+                </span>
                 <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
                   {cv.modality}
                 </div>
               </div>
               <div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>状态</span>
+                <span
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
+                  {t("coreWorkflowC.critFollowUp.status")}
+                </span>
                 <div style={{ fontSize: 12, color: "var(--text-primary)" }}>
                   {cv.status}
                 </div>
               </div>
             </div>
           </div>
-          <div style={{ marginBottom: 'var(--space-5, 20px)' }}>
+          <div style={{ marginBottom: "var(--space-5, 20px)" }}>
             <div
               style={{
                 fontSize: 12,
@@ -174,15 +200,19 @@ export const TransferToFollowUpModal = ({
                 marginBottom: 6,
               }}
             >
-              计划随访日期
+              {t("coreWorkflowC.critFollowUp.plannedDate")}
             </div>
-            <DatePicker size="small" value={followUpDate ? dayjs(followUpDate) : null} onChange={(d) => setFollowUpDate(d ? d.format('YYYY-MM-DD') : '')}
+            <DatePicker
+              size="small"
+              value={followUpDate ? dayjs(followUpDate) : null}
+              onChange={(d) => setFollowUpDate(d ? d.format("YYYY-MM-DD") : "")}
               style={{
                 width: "100%",
                 padding: "10px 14px",
                 borderRadius: 8,
                 border: "1px solid var(--border-color)",
-                fontSize: 14, boxSizing: "border-box",
+                fontSize: 14,
+                boxSizing: "border-box",
               }}
             />
           </div>
@@ -192,7 +222,7 @@ export const TransferToFollowUpModal = ({
               borderRadius: 10,
               padding: 14,
               border: "1px solid var(--color-warning-border)",
-              marginBottom: 'var(--space-5, 20px)',
+              marginBottom: "var(--space-5, 20px)",
             }}
           >
             <div
@@ -205,11 +235,17 @@ export const TransferToFollowUpModal = ({
             >
               <Clock size={14} style={{ color: "var(--color-warning-600)" }} />
               <span style={{ fontSize: 12, fontWeight: 700, color: "#92400e" }}>
-                随访提醒
+                {t("coreWorkflowC.critFollowUp.reminderTitle")}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted, #64748b)', lineHeight: 1.6 }}>
-              系统将在计划随访日期前一天发送提醒通知给责任医生，确保按时完成随访。如患者情况变化，可随时调整随访计划。
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted, #64748b)",
+                lineHeight: 1.6,
+              }}
+            >
+              {t("coreWorkflowC.critFollowUp.reminderHint")}
             </div>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
@@ -221,13 +257,13 @@ export const TransferToFollowUpModal = ({
                 borderRadius: 8,
                 border: "1px solid var(--border-color)",
                 background: "var(--bg-card)",
-                color: 'var(--text-muted, #64748b)',
+                color: "var(--text-muted, #64748b)",
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: "pointer",
               }}
             >
-              取消
+              {t("coreWorkflowC.common.cancel")}
             </button>
             <button
               onClick={() => onConfirm(followUpDate)}
@@ -248,7 +284,7 @@ export const TransferToFollowUpModal = ({
               }}
             >
               <ArrowUpRight size={14} />
-              确认转随访
+              {t("coreWorkflowC.critFollowUp.confirmTitle")}
             </button>
           </div>
         </div>
@@ -268,13 +304,19 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
       const result = await followUpService.create({
         patientId: cv.patientId,
         criticalValueId: cv.id,
-        followUpDate: new Date().toISOString().split("T")[0] ?? '',
+        followUpDate: new Date().toISOString().split("T")[0] ?? "",
         notes: cv.findingDetails.substring(0, 100),
       });
-      message.success(`回访记录已创建(ID: ${result.data?.id || "待同步"})`);
+      message.success(
+        t("coreWorkflowC.critFollowUp.recordCreatedSync", {
+          id: result.data?.id || t("coreWorkflowC.critFollowUp.pendingSync"),
+        }),
+      );
     } catch {
-      const fallbackId = uniqueId('FU');
-      message.success(`回访记录已创建(${fallbackId})`);
+      const fallbackId = uniqueId("FU");
+      message.success(
+        t("coreWorkflowC.critFollowUp.recordCreated", { id: fallbackId }),
+      );
     }
   };
 
@@ -284,7 +326,7 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
         style={{
           display: "flex",
           justifyContent: "flex-end",
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
         <button
@@ -304,10 +346,16 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
           }}
         >
           <Plus size={13} />
-          添加回访
+          {t("coreWorkflowC.critFollowUp.addFollowUp")}
         </button>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-3, 12px)' }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-3, 12px)",
+        }}
+      >
         {records
           .filter((r) => !r.relatedCVId || r.relatedCVId === cv.id)
           .slice(0, 3)
@@ -322,7 +370,11 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
               }}
             >
               <div
-                style={{ display: "flex", alignItems: "flex-start", gap: 'var(--space-3, 12px)' }}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: "var(--space-3, 12px)",
+                }}
               >
                 <div
                   style={{
@@ -344,11 +396,20 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                   }}
                 >
                   {record.type === "电话回访" ? (
-                    <PhoneOutgoing size={18} style={{ color: "var(--color-error-600)" }} />
+                    <PhoneOutgoing
+                      size={18}
+                      style={{ color: "var(--color-error-600)" }}
+                    />
                   ) : record.type === "短信确认" ? (
-                    <MessageSquare size={18} style={{ color: "var(--color-primary-600)" }} />
+                    <MessageSquare
+                      size={18}
+                      style={{ color: "var(--color-primary-600)" }}
+                    />
                   ) : record.type === "现场走访" ? (
-                    <PhoneCall size={18} style={{ color: "var(--color-warning-600)" }} />
+                    <PhoneCall
+                      size={18}
+                      style={{ color: "var(--color-warning-600)" }}
+                    />
                   ) : (
                     <MessageSquare size={18} style={{ color: "#059669" }} />
                   )}
@@ -358,8 +419,8 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 'var(--space-2, 8px)',
-                      marginBottom: 'var(--space-1, 4px)',
+                      gap: "var(--space-2, 8px)",
+                      marginBottom: "var(--space-1, 4px)",
                     }}
                   >
                     <span
@@ -371,7 +432,12 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                     >
                       {record.type}
                     </span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text-muted, #94a3b8)",
+                      }}
+                    >
                       {record.time}
                     </span>
                     <span
@@ -403,12 +469,24 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                     </span>
                   </div>
                   <div
-                    style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.5 }}
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-primary)",
+                      lineHeight: 1.5,
+                    }}
                   >
                     {record.content}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)', marginTop: 'var(--space-1, 4px)' }}>
-                    操作人：{record.operator}
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-muted, #94a3b8)",
+                      marginTop: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {t("coreWorkflowC.critFollowUp.operator", {
+                      operator: record.operator,
+                    })}
                   </div>
                 </div>
               </div>
@@ -437,11 +515,11 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
           file,
           name: file.name,
         });
-        message.success("文档已上传");
+        message.success(t("coreWorkflowC.critFollowUp.documentUploaded"));
       };
       fileInput.click();
     } catch {
-      message.success("文档已上传");
+      message.success(t("coreWorkflowC.critFollowUp.documentUploaded"));
     }
   };
 
@@ -452,11 +530,18 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
-        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)" }}>
-          相关文档 ({documents?.length || 0})
+        <div
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: "var(--color-primary-800)",
+          }}
+        >
+          {t("coreWorkflowC.critFollowUp.relatedDocuments")} (
+          {documents?.length || 0})
         </div>
         <button
           onClick={handleUpload}
@@ -468,14 +553,14 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
             borderRadius: 6,
             border: "1px solid var(--border-color)",
             background: "var(--bg-card)",
-            color: 'var(--text-muted, #64748b)',
+            color: "var(--text-muted, #64748b)",
             fontSize: 12,
             fontWeight: 600,
             cursor: "pointer",
           }}
         >
           <Upload size={12} />
-          上传
+          {t("coreWorkflowC.critFollowUp.upload")}
         </button>
       </div>
       {documents && documents.length > 0 ? (
@@ -486,8 +571,8 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-3, 12px)',
-                padding: 'var(--space-3, 12px)',
+                gap: "var(--space-3, 12px)",
+                padding: "var(--space-3, 12px)",
                 background: "var(--bg-card)",
                 borderRadius: 8,
                 border: "1px solid var(--border-color)",
@@ -499,29 +584,46 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
                   width: 40,
                   height: 40,
                   borderRadius: 8,
-                  background: doc.type.includes("pdf") ? "var(--color-error-bg)" : "var(--color-info-bg)",
+                  background: doc.type.includes("pdf")
+                    ? "var(--color-error-bg)"
+                    : "var(--color-info-bg)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
                 {doc.type.includes("pdf") ? (
-                  <FileText size={18} style={{ color: "var(--color-error-600)" }} />
+                  <FileText
+                    size={18}
+                    style={{ color: "var(--color-error-600)" }}
+                  />
                 ) : (
-                  <ImageIcon size={18} style={{ color: "var(--color-primary-600)" }} />
+                  <ImageIcon
+                    size={18}
+                    style={{ color: "var(--color-primary-600)" }}
+                  />
                 )}
               </div>
               <div style={{ flex: 1 }}>
                 <div
-                  style={{ fontSize: 12, fontWeight: 600, color: "var(--color-primary-800)" }}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: "var(--color-primary-800)",
+                  }}
                 >
                   {doc.name}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>
+                <div
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
                   {doc.type} · {doc.uploadTime}
                 </div>
               </div>
-              <Download size={16} style={{ color: 'var(--text-muted, #64748b)' }} />
+              <Download
+                size={16}
+                style={{ color: "var(--text-muted, #64748b)" }}
+              />
             </div>
           ))}
         </div>
@@ -535,10 +637,21 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
             border: "1px dashed var(--border-color)",
           }}
         >
-          <FileText size={32} style={{ color: "#cbd5e1", marginBottom: 'var(--space-2, 8px)' }} />
-          <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>暂无相关文档</div>
-          <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 'var(--space-1, 4px)' }}>
-            可上传检查报告、影像截图等
+          <FileText
+            size={32}
+            style={{ color: "#cbd5e1", marginBottom: "var(--space-2, 8px)" }}
+          />
+          <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+            {t("coreWorkflowC.critFollowUp.noDocuments")}
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              color: "#cbd5e1",
+              marginTop: "var(--space-1, 4px)",
+            }}
+          >
+            {t("coreWorkflowC.critFollowUp.uploadHint")}
           </div>
         </div>
       )}

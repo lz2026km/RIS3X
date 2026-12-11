@@ -417,7 +417,7 @@ export default function ReceiverPortalPage() {
             columns={columns}
             rowKey={(r) => String(r.id ?? r.criticalId ?? "")}
             pagination={listPagination.pagination}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1200 }}
           />
         )}
       </Card>
@@ -481,7 +481,7 @@ export default function ReceiverPortalPage() {
               />
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-muted, #64748b)",
                   marginTop: "var(--space-1, 4px)",
                 }}

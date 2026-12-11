@@ -299,6 +299,27 @@ function formatTime(seconds: number): string {
   return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
+const CONSULT_DIMENSION_KEYS: Record<string, string> = {
+  完整性: "coreWorkflowC.consult.dimCompleteness",
+  准确性: "coreWorkflowC.consult.dimAccuracy",
+  规范性: "coreWorkflowC.consult.dimStandard",
+  及时性: "coreWorkflowC.consult.dimTimeliness",
+};
+
+const CONSULT_STATUS_KEYS: Record<string, string> = {
+  待回复: "coreWorkflowC.consult.statusPendingReply",
+  已回复: "coreWorkflowC.consult.statusReplied",
+  已拒绝: "coreWorkflowC.consult.statusRejected",
+  已取消: "coreWorkflowC.consult.statusCancelled",
+  进行中: "coreWorkflowC.consult.statusInProgress",
+  已完成: "coreWorkflowC.consult.statusCompleted",
+  准备中: "coreWorkflowC.consult.statusPreparing",
+  录制中: "coreWorkflowC.consult.statusRecording",
+  已暂停: "coreWorkflowC.consult.statusPaused",
+};
+const consultStatusLabel = (v: string): string =>
+  CONSULT_STATUS_KEYS[v] ? t(CONSULT_STATUS_KEYS[v]!) : v;
+
 export default function ConsultationPage() {
   const [activeTab, setActiveTab] = useState<
     "会诊列表" | "录音录像会诊" | "登记与查询"
@@ -597,7 +618,7 @@ export default function ConsultationPage() {
           dot: STATUS_CONFIG[c.status]?.color ?? GRAY,
         }}
       >
-        {STATUS_CONFIG[c.status]?.label ?? c.status}
+        {consultStatusLabel(c.status)}
       </StatusTag>
     </div>
   );
@@ -899,10 +920,7 @@ export default function ConsultationPage() {
     if (!selected) return;
     const rows: Array<readonly [string, unknown]> = [
       [t("consultation.consultNo"), selected.id],
-      [
-        t("consultation.status"),
-        STATUS_CONFIG[selected.status]?.label ?? selected.status,
-      ],
+      [t("consultation.status"), consultStatusLabel(selected.status)],
       [t("consultation.patientName"), selected.patientName],
       [t("apptPage.labelModality"), selected.modality],
       [t("apptPage.labelBodyPart"), selected.bodyPart],
@@ -1824,7 +1842,7 @@ ${printKeyValueHtml(rows)}
                                 STATUS_CONFIG[selected.status]?.color ?? GRAY,
                             }}
                           >
-                            {STATUS_CONFIG[selected.status]?.label}
+                            {consultStatusLabel(selected.status)}
                           </StatusTag>
                           {selected.isRemote && (
                             <span
@@ -2202,7 +2220,9 @@ ${printKeyValueHtml(rows)}
                                 },
                                 {
                                   label: t("consultation.age"),
-                                  value: `${patient.age}岁`,
+                                  value: t("coreWorkflowC.consult.unitYears", {
+                                    n: patient.age,
+                                  }),
                                 },
                                 {
                                   label: t("consultation.patientType"),
@@ -2286,7 +2306,9 @@ ${printKeyValueHtml(rows)}
                                 },
                                 {
                                   label: t("consultation.imageCount"),
-                                  value: `${exam.imagesAcquired}幅`,
+                                  value: t("coreWorkflowC.consult.unitImages", {
+                                    n: exam.imagesAcquired,
+                                  }),
                                 },
                                 {
                                   label: t("consultation.accessionNumber"),
@@ -3030,7 +3052,7 @@ ${printKeyValueHtml(rows)}
                   {/* 录制按钮 */}
                   {recordingStatus === "准备中" && (
                     <button
-                      aria-label="开始录制"
+                      aria-label={t("coreWorkflowC.consult.startRecording")}
                       onClick={handleStartRecording}
                       style={{
                         width: 56,
@@ -3058,7 +3080,7 @@ ${printKeyValueHtml(rows)}
 
                   {recordingStatus === "录制中" && (
                     <button
-                      aria-label="重新录制"
+                      aria-label={t("coreWorkflowC.consult.rerecord")}
                       onClick={handleStartRecording}
                       style={{
                         width: 56,
@@ -3115,7 +3137,7 @@ ${printKeyValueHtml(rows)}
                   {(recordingStatus === "录制中" ||
                     recordingStatus === "已暂停") && (
                     <button
-                      aria-label="停止录制"
+                      aria-label={t("coreWorkflowC.consult.stopRecording")}
                       onClick={handleStopRecording}
                       style={{
                         width: 48,
@@ -3213,7 +3235,7 @@ ${printKeyValueHtml(rows)}
                   }}
                 >
                   {recordingStatus === "录制中" && "● "}
-                  {RECORDING_STATUS_CONFIG[recordingStatus]?.label}
+                  {consultStatusLabel(recordingStatus)}
                 </span>
               </div>
             </div>
@@ -3419,7 +3441,7 @@ ${printKeyValueHtml(rows)}
                               position: "absolute",
                               bottom: -14,
                               left: 0,
-                              fontSize: 10,
+                              fontSize: 12,
                               color: "rgba(255,255,255,0.4)",
                             }}
                           >
@@ -3486,7 +3508,7 @@ ${printKeyValueHtml(rows)}
               {t("consultation.archiveList")}
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   color: "var(--color-warning-600)",
                   background: "var(--color-warning-bg, #fffbeb)",
@@ -4193,7 +4215,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.detailRatingTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowRatingModal(false)}
                 style={{
                   background: "none",
@@ -4233,7 +4255,9 @@ ${printKeyValueHtml(rows)}
                     <span
                       style={{ fontSize: 12, fontWeight: 700, color: PRIMARY }}
                     >
-                      {item.dimension}
+                      {CONSULT_DIMENSION_KEYS[item.dimension]
+                        ? t(CONSULT_DIMENSION_KEYS[item.dimension]!)
+                        : item.dimension}
                     </span>
                     <span
                       style={{ fontSize: 14, fontWeight: 800, color: ACCENT }}
@@ -4251,7 +4275,7 @@ ${printKeyValueHtml(rows)}
                   >
                     {[1, 2, 3, 4, 5].map((s) => (
                       <button
-                        aria-label="评分"
+                        aria-label={t("coreWorkflowC.consult.rating")}
                         key={s}
                         onClick={() => {
                           const updated = [...ratingModalData];
@@ -4289,7 +4313,11 @@ ${printKeyValueHtml(rows)}
                       updated[idx]!.comment = e.target.value;
                       setRatingModalData(updated);
                     }}
-                    placeholder={`${item.dimension}评语（选填）`}
+                    placeholder={`${
+                      CONSULT_DIMENSION_KEYS[item.dimension]
+                        ? t(CONSULT_DIMENSION_KEYS[item.dimension]!)
+                        : item.dimension
+                    } ${t("coreWorkflowC.consult.commentPlaceholder")}`}
                     style={{
                       width: "100%",
                       padding: "6px 10px",
@@ -4390,7 +4418,7 @@ ${printKeyValueHtml(rows)}
                 </div>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => {
                   setVideoModalOpen(false);
                   setIsPlaying(false);
@@ -4510,7 +4538,7 @@ ${printKeyValueHtml(rows)}
                   </button>
 
                   <button
-                    aria-label="上一个"
+                    aria-label={t("coreWorkflowC.consult.previous")}
                     onClick={() =>
                       setVideoProgress(Math.max(0, videoProgress - 10))
                     }
@@ -4525,7 +4553,7 @@ ${printKeyValueHtml(rows)}
                   </button>
 
                   <button
-                    aria-label="下一个"
+                    aria-label={t("coreWorkflowC.consult.next")}
                     onClick={() =>
                       setVideoProgress(Math.min(100, videoProgress + 10))
                     }
@@ -4629,7 +4657,7 @@ ${printKeyValueHtml(rows)}
                             position: "absolute",
                             bottom: -16,
                             left: 0,
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "rgba(255,255,255,0.4)",
                           }}
                         >
@@ -4784,7 +4812,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.uploadTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowUploadModal(false)}
                 style={{
                   background: "none",
@@ -4896,7 +4924,7 @@ ${printKeyValueHtml(rows)}
                         {(f.size / 1024).toFixed(0)}KB
                       </span>
                       <button
-                        aria-label="删除"
+                        aria-label={t("coreWorkflowC.common.delete")}
                         onClick={() => handleRemoveUploadFile(f.name)}
                         style={{
                           background: "none",
@@ -4992,7 +5020,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.inviteTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowInviteModal(false)}
                 style={{
                   background: "none",
@@ -5118,7 +5146,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.registration.editTitle")} #{selected.id}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowEditModal(false)}
                 style={{
                   background: "none",
@@ -5321,7 +5349,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.confirmConclusionTitle")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => setShowConclusionModal(false)}
                 style={{
                   background: "none",
@@ -5503,7 +5531,7 @@ ${printKeyValueHtml(rows)}
                 {t("consultation.confirmDeleteArchive")}
               </Title>
               <button
-                aria-label="关闭"
+                aria-label={t("coreWorkflowC.common.close")}
                 onClick={() => {
                   setShowDeleteModal(false);
                   setDeleteTarget(null);

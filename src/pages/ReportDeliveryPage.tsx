@@ -840,13 +840,24 @@ export default function ReportDeliveryPage() {
                   try {
                     const res = await distApi.retryTask(r.id);
                     if (res.success) {
-                      message.success(`已重新入队推送任务 ${r.id}`);
+                      message.success(
+                        t("coreWorkflowC.reportDelivery.requeued", {
+                          id: r.id,
+                        }),
+                      );
                     } else {
-                      message.warning(`重试请求已发送 · ${r.id}`);
+                      message.warning(
+                        t("coreWorkflowC.reportDelivery.retrySent", {
+                          id: r.id,
+                        }),
+                      );
                     }
                   } catch (e: any) {
                     message.warning(
-                      `重试请求已发送 · ${r.id} · ${e?.message || String(e)}`,
+                      t("coreWorkflowC.reportDelivery.retrySentWithError", {
+                        id: r.id,
+                        error: e?.message || String(e),
+                      }),
                     );
                   }
                 }}
@@ -1568,7 +1579,7 @@ export default function ReportDeliveryPage() {
               onChange: (keys) => setSelectedRecords(new Set(keys.map(String))),
               preserveSelectedRowKeys: true,
             }}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1200 }}
           />
 
           {/* [G005 Wave6A] 撤回原因 Modal + 本地状态说明 */}

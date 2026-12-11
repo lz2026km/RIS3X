@@ -408,7 +408,7 @@ export default function CriticalValue5StepPage() {
                   </div>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #94a3b8)",
                       textAlign: "center",
                       maxWidth: 80,
@@ -503,7 +503,7 @@ export default function CriticalValue5StepPage() {
             columns={columns}
             rowKey="id"
             pagination={false}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1200 }}
           />
         )}
       </Card>

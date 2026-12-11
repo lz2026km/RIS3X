@@ -583,7 +583,7 @@ ${printKeyValueHtml(rows)}
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = url;
-          link.download = `审核任务_${task.reportId}.csv`;
+          link.download = `${t("coreWorkflowC.reportReview.reviewTaskExport")}_${task.reportId}.csv`;
           link.click();
           URL.revokeObjectURL(url);
         },
@@ -2451,7 +2451,7 @@ const ReviewTaskDetail: React.FC<{
                 <div style={{ marginTop: 6 }}>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                       marginBottom: "var(--space-1, 4px)",
                     }}
@@ -2466,7 +2466,7 @@ const ReviewTaskDetail: React.FC<{
                         style={{
                           padding: "4px 8px",
                           borderRadius: 12,
-                          fontSize: 11,
+                          fontSize: 12,
                           cursor: "pointer",
                           background:
                             auditSuggestion === r

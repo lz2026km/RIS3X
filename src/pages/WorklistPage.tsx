@@ -3839,7 +3839,7 @@ export default function WorklistPage() {
                     transition: "height 0.3s",
                   }}
                 />
-                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {b.name}
                 </span>
               </div>
@@ -3850,7 +3850,7 @@ export default function WorklistPage() {
               display: "flex",
               justifyContent: "space-between",
               marginTop: "var(--space-2, 8px)",
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--text-secondary)",
             }}
           >
@@ -3883,10 +3883,10 @@ export default function WorklistPage() {
                 marginBottom: 6,
               }}
             >
-              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {t("worklistPage.sla.last7days")}
               </span>
-              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {t("worklistPage.sla.peak")}{" "}
                 <b style={{ color: "var(--color-warning-600)" }}>
                   {slaTrendPeak.day}
@@ -3932,7 +3932,7 @@ export default function WorklistPage() {
                     }}
                   />
                   <span
-                    style={{ fontSize: 10, color: "var(--text-secondary)" }}
+                    style={{ fontSize: 12, color: "var(--text-secondary)" }}
                   >
                     {d.day}
                   </span>
@@ -4068,7 +4068,7 @@ export default function WorklistPage() {
               </div>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   marginTop: 2,
                 }}
@@ -4095,7 +4095,7 @@ export default function WorklistPage() {
               </div>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   marginTop: 2,
                 }}
@@ -4137,7 +4137,7 @@ export default function WorklistPage() {
               <div
                 style={{
                   marginTop: "var(--space-2, 8px)",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                 }}
               >
@@ -4241,7 +4241,7 @@ export default function WorklistPage() {
                     </div>
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-secondary)",
                         width: 110,
                         textAlign: "right",
@@ -4288,7 +4288,7 @@ export default function WorklistPage() {
               <span
                 style={{
                   marginLeft: "auto",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 400,
                 }}
@@ -4326,7 +4326,7 @@ export default function WorklistPage() {
                 >
                   <span
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       color:
                         h.count > 0
                           ? "var(--color-primary-800)"
@@ -4350,7 +4350,7 @@ export default function WorklistPage() {
                     }}
                   />
                   <span
-                    style={{ fontSize: 10, color: "var(--text-secondary)" }}
+                    style={{ fontSize: 12, color: "var(--text-secondary)" }}
                   >
                     {h.hour.replace("时", "")}
                   </span>
@@ -4439,7 +4439,7 @@ export default function WorklistPage() {
                     style={{
                       padding: "1px 6px",
                       borderRadius: 4,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 700,
                       whiteSpace: "nowrap",
                       background:
@@ -4483,7 +4483,7 @@ export default function WorklistPage() {
                   <span
                     style={{
                       color: "var(--text-secondary)",
-                      fontSize: 11,
+                      fontSize: 12,
                       whiteSpace: "nowrap",
                     }}
                   >
@@ -4608,7 +4608,7 @@ export default function WorklistPage() {
                 <span
                   style={{
                     marginLeft: "auto",
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-secondary)",
                     fontWeight: 400,
                   }}
@@ -4676,7 +4676,7 @@ export default function WorklistPage() {
                       </div>
                       <div
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                           marginTop: 2,
                         }}
@@ -4727,7 +4727,7 @@ export default function WorklistPage() {
                           borderRadius: 999,
                           background: "var(--content-bg)",
                           color: "var(--text-secondary)",
-                          fontSize: 11,
+                          fontSize: 12,
                         }}
                       >
                         {status}: <b>{count}</b>
@@ -4736,14 +4736,14 @@ export default function WorklistPage() {
                   )}
                   {Object.keys(overview.byStatus ?? {}).length === 0 && (
                     <span
-                      style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
                     >
                       {t("worklistPage.noStatusDist")}
                     </span>
                   )}
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                       marginLeft: "auto",
                     }}
@@ -4783,7 +4783,7 @@ export default function WorklistPage() {
               <span
                 style={{
                   marginLeft: "auto",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 400,
                 }}
@@ -4858,7 +4858,7 @@ export default function WorklistPage() {
                       </div>
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                           width: 150,
                           textAlign: "right",
@@ -4873,7 +4873,7 @@ export default function WorklistPage() {
                       </span>
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                           width: 60,
                           textAlign: "right",
@@ -4917,7 +4917,7 @@ export default function WorklistPage() {
               <span
                 style={{
                   marginLeft: "auto",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 400,
                 }}
@@ -4953,7 +4953,7 @@ export default function WorklistPage() {
                       borderRadius: 999,
                       background: "var(--color-success-bg)",
                       color: "#059669",
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                   >
                     {t("worklist.technicianStats.completed", {
@@ -4966,7 +4966,7 @@ export default function WorklistPage() {
                       borderRadius: 999,
                       background: "var(--color-warning-bg)",
                       color: "var(--color-warning-600)",
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                   >
                     {t("worklist.technicianStats.retake", {
@@ -4980,7 +4980,7 @@ export default function WorklistPage() {
                       borderRadius: 999,
                       background: "var(--color-info-bg)",
                       color: "var(--color-primary-600)",
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                   >
                     {t("worklist.technicianStats.avg", {
@@ -5044,7 +5044,7 @@ export default function WorklistPage() {
                         </div>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                             width: 130,
                             textAlign: "right",
@@ -6858,7 +6858,7 @@ export default function WorklistPage() {
                     {c.key === "actions" && (
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                           marginLeft: "auto",
                         }}
