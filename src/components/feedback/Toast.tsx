@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { t as tx } from "../../i18n/appI18n";
 import { App, Modal, type ModalFuncProps } from "antd";
 import { AlertCircle, CheckCircle2, Info, XCircle } from "lucide-react";
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 
 // ============= Toast 业务封装 =============
 export function useToast() {
@@ -251,7 +251,6 @@ export function AppSkeleton({
     height: 1,
     padding: 0,
     margin: -1,
-    overflow: "hidden",
     clip: "rect(0, 0, 0, 0)",
     whiteSpace: "nowrap",
     border: 0,
