@@ -252,7 +252,11 @@ export default function CriticalValue5StepPage() {
       title: t("cv5.colStep"),
       key: "step",
       render: (_: unknown, record: CriticalValue5Step) => (
-        <Tag color={STEP_CONFIG[record.currentStep]?.color || "#94a3b8"}>
+        <Tag
+          color={
+            STEP_CONFIG[record.currentStep]?.color || "var(--color-gray-600)"
+          }
+        >
           {t(STEP_CONFIG[record.currentStep]?.titleKey ?? "cv5.unknown")}
         </Tag>
       ),
@@ -495,7 +499,7 @@ export default function CriticalValue5StepPage() {
         ) : data.length === 0 ? (
           <Empty
             description={t("cv5.empty")}
-            image={<Inbox size={48} color="#94a3b8" />}
+            image={<Inbox size={48} color="var(--color-gray-600)" />}
           />
         ) : (
           <DataTable

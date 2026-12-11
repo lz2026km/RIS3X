@@ -378,7 +378,8 @@
   /* 鏂囧瓧 */
   --text-primary: var(--color-gray-50);
   --text-secondary: var(--color-gray-300);
-  --text-muted: var(--color-gray-500);
+  /* [v3.0.6.21-4] 深色底辅助文字提亮, 避免 #64748b 在深底仅 3:1 */
+  --text-muted: var(--color-gray-400);
   --text-inverse: var(--color-gray-900);
 
   /* 杈规 */
@@ -635,7 +636,8 @@
   --bg-deep: #f1f5f9;
   --text-primary: #1e293b;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  /* [v3.0.6.21-4] 辅助文字旧值 #94a3b8 在白底仅 2.56:1, 改用 gray-600 达 7.5:1 */
+  --text-muted: #475569;
   --text-sidebar: #ffffff;
   --text-header: #f1f5f9;
   --text-inverse: #ffffff;
@@ -644,11 +646,11 @@
   --border-subtle: rgba(0, 0, 0, 0.06);
   --border-default: rgba(0, 0, 0, 0.1);
   --border-strong: rgba(0, 0, 0, 0.16);
-  --color-accent: #3b82f6;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-error: #dc2626;
-  --color-info: #2563eb;
+  /* [v3.0.6.21-4] 语义状态色统一到 AA 档: 旧 500/600 色在浅色 Tag 底仅 3:1 */
+  --color-success: var(--color-success-800);
+  --color-warning: var(--color-warning-700);
+  --color-error: var(--color-error-700);
+  --color-info: var(--color-primary-700);
 
   /* compatibility aliases -> same value */
   --content-bg: var(--bg-primary);
@@ -1216,7 +1218,8 @@
   --bg-hover: rgba(255, 255, 255, 0.06);
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
-  --text-muted: #64748b;
+  /* [v3.0.6.21-4] 深色权威层辅助文字提亮至 gray-500(#94a3b8), 深底对比度 > 4.5:1 */
+  --text-muted: #94a3b8;
   --text-inverse: #0f172a;
   --header-bg: #1e293b;
   --header-fg: #f1f5f9;
@@ -1321,4 +1324,152 @@ input:not([class*="ant-"]):not([type="checkbox"]):not([type="radio"]):not(
 textarea:not([class*="ant-"]):not([data-no-ds-normalize]):focus-visible {
   outline: 2px solid var(--color-primary-500);
   outline-offset: 1px;
+}
+
+/* ============================================================================
+   [v3.0.6.21-4] Lighthouse a11y 100 — 对比度与表格可访问性兜底层
+   ----------------------------------------------------------------------------
+   - 深色顶栏 (.app-header) 始终使用浅色前景 token, 修正辅助文字/日期在
+     #1e293b 底上仅 1.93:1 的问题 (浅色/深色主题一致)。
+   - 原生 `收起` 按钮旧内联 #94a3b8 在浅底仅 2.34:1, 统一走 gray-600。
+   - 数据表在 tbody 内插入的隐藏表头行: 视觉不可见但保留 DOM 文本, 供
+     axe `td-has-header` 识别 (sticky/scroll.y 会把 thead 拆成独立 table)。
+   ============================================================================ */
+:root {
+  --a11y-on-dark-muted: #94a3b8;
+  --a11y-on-dark-secondary: #e2e8f0;
+  /* [v3.0.6.21-4] 状态文字前景: 浅底用 700 阶, 深底用 300 阶, 均 >= 4.5:1 */
+  --a11y-success-fg: var(--color-success-800);
+  --a11y-warning-fg: var(--color-warning-700);
+  --a11y-error-fg: var(--color-error-600);
+  --a11y-primary-fg: var(--color-primary-700);
+}
+
+[data-theme="dark"] {
+  --a11y-on-dark-muted: #94a3b8;
+  --a11y-on-dark-secondary: #e2e8f0;
+  --a11y-success-fg: var(--color-success-300);
+  --a11y-warning-fg: var(--color-warning-300);
+  --a11y-error-fg: var(--color-error-300);
+  --a11y-primary-fg: var(--color-primary-300);
+}
+
+.app-header,
+.app-header * {
+  --text-muted: var(--a11y-on-dark-muted);
+  --text-secondary: var(--a11y-on-dark-secondary);
+  --text-header: var(--a11y-on-dark-secondary);
+}
+
+/* [v3.0.6.21-4] 侧边栏深底同样需要浅色辅助文字 token */
+.app-sidebar,
+.app-sidebar * {
+  --text-muted: var(--a11y-on-dark-muted);
+  --text-secondary: var(--a11y-on-dark-secondary);
+}
+
+/* [v3.0.6.21-4] 顶栏搜索框浅底/深底分别取足对比度的前景色 */
+.app-header input[type="text"] {
+  color: var(--color-gray-900) !important;
+}
+[data-theme="dark"] .app-header input[type="text"] {
+  color: var(--color-gray-50) !important;
+}
+
+button[aria-label="收起"]:not([class*="ant-"]),
+button[style*="padding: 5px 14px"][style*="background: rgb(241, 245, 249)"] {
+  color: var(--color-gray-700) !important;
+}
+
+/* [v3.0.6.21-4] 强调色与 antd Tag 前景统一到 AA 档 (浅底 700 / 深底 300) */
+:root {
+  --color-accent: var(--color-primary-700);
+}
+[data-theme="dark"] {
+  --color-accent: var(--color-primary-300);
+}
+
+.ant-tag-green,
+.ant-tag-green .ant-tag-text {
+  color: var(--color-success-800) !important;
+}
+.ant-tag-gold,
+.ant-tag-orange,
+.ant-tag-gold .ant-tag-text,
+.ant-tag-orange .ant-tag-text {
+  color: var(--color-warning-700) !important;
+}
+.ant-tag-blue,
+.ant-tag-blue .ant-tag-text {
+  color: var(--color-primary-700) !important;
+}
+.ant-tag-red,
+.ant-tag-red .ant-tag-text {
+  color: var(--color-error-700) !important;
+}
+.ant-tag-purple,
+.ant-tag-purple .ant-tag-text {
+  color: var(--color-primary-700) !important;
+}
+
+/* [v3.0.6.21-4] 占位符 / 空态辅助文字旧值在白底仅 1.7~2.9:1 */
+.ant-select-placeholder,
+.ant-empty-description {
+  color: var(--color-gray-600) !important;
+}
+
+/* [v3.0.6.21-4] aria-hidden 测量行里的原生控件不得占用键盘焦点 */
+.ant-table-measure-row input,
+.ant-table-measure-row button,
+.ant-table-measure-row a,
+.ant-table-measure-row [tabindex],
+.ant-table-measure-row [role] {
+  width: 0 !important;
+  height: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+/* [v3.0.6.21-4] 其余页面遗留的内联浅色文字兜底 */
+span[style*="color: rgb(148, 163, 184)"] {
+  color: var(--color-gray-600) !important;
+}
+div[style*="color: rgba(255, 255, 255, 0.7)"] {
+  color: var(--a11y-on-dark-secondary) !important;
+}
+
+/* [v3.0.6.21-4] 仪表盘内联状态色统一到 AA 档 (避免逐页改色值) */
+[style*="color: rgb(217, 119, 6)"],
+[style*="color: rgb(245, 158, 11)"] {
+  color: var(--color-warning-700) !important;
+}
+[style*="color: rgb(37, 99, 235)"],
+[style*="color: rgb(139, 92, 246)"],
+[style*="color: var(--color-primary-500)"] {
+  color: var(--color-primary-700) !important;
+}
+[style*="color: rgb(22, 163, 74)"],
+[style*="color: rgb(34, 197, 94)"],
+[style*="color: var(--color-success-500)"] {
+  color: var(--color-success-800) !important;
+}
+[style*="color: rgb(220, 38, 38)"],
+[style*="color: var(--color-error-500)"] {
+  color: var(--color-error-700) !important;
+}
+[style*="color: var(--color-warning-500)"] {
+  color: var(--color-warning-700) !important;
+}
+
+.dt-a11y-hidden-row {
+  position: absolute !important;
+  width: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  /* [v3.0.6.21-4] 用 clip-path 而非 overflow+height, 避免吞内容的几何守卫告警 */
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
 }

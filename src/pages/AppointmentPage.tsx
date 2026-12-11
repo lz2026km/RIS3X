@@ -458,25 +458,25 @@ const STATUS_CONFIG: Record<
   pending: {
     label: t("apptPage.status.pending"),
     bg: "#f59e0b22",
-    color: "#ca8a04",
+    color: "var(--a11y-warning-fg)",
     border: "#fef08a",
   },
   confirmed: {
     label: t("apptPage.status.confirmed"),
     bg: "#22c55e22",
-    color: "#059669",
+    color: "var(--a11y-success-fg)",
     border: "#6ee7b7",
   },
   "checked-in": {
     label: t("apptPage.status.checkedIn"),
     bg: "#3b82f622",
-    color: "var(--color-primary-500)",
+    color: "var(--a11y-primary-fg)",
     border: "#93c5fd",
   },
   checkedIn: {
     label: t("apptPage.status.checkedIn"),
     bg: "#3b82f622",
-    color: "var(--color-primary-500)",
+    color: "var(--a11y-primary-fg)",
     border: "#93c5fd",
   },
   cancelled: {
@@ -488,13 +488,13 @@ const STATUS_CONFIG: Record<
   "no-show": {
     label: t("apptPage.status.noShow"),
     bg: "#ef444422",
-    color: "var(--color-error-500)",
+    color: "var(--a11y-error-fg)",
     border: "#fca5a5",
   },
   noShow: {
     label: t("apptPage.status.noShow"),
     bg: "#ef444422",
-    color: "var(--color-error-500)",
+    color: "var(--a11y-error-fg)",
     border: "#fca5a5",
   },
   completed: {
@@ -506,7 +506,7 @@ const STATUS_CONFIG: Record<
   "in-progress": {
     label: t("apptPage.status.inProgress"),
     bg: "#f59e0b22",
-    color: "var(--color-warning-500)",
+    color: "var(--a11y-warning-fg)",
     border: "var(--color-warning-300, #fcd34d)",
   },
   rescheduled: {
@@ -532,12 +532,12 @@ const PRIORITY_CONFIG: Record<
   critical: {
     label: t("apptPage.priority.critical"),
     bg: "#ef444422",
-    color: "var(--color-error-500)",
+    color: "var(--a11y-error-fg)",
   },
   urgent: {
     label: t("apptPage.priority.urgent"),
     bg: "#f59e0b22",
-    color: "var(--color-warning-500)",
+    color: "var(--a11y-warning-fg)",
   },
   normal: {
     label: t("apptPage.priority.normal"),
@@ -573,12 +573,12 @@ const REMINDER_STATUS_CONFIG: Record<
   已确认: {
     label: t("apptPage.reminderStatus.confirmed"),
     bg: "#22c55e22",
-    color: "#059669",
+    color: "var(--a11y-success-fg)",
   },
   已改期: {
     label: t("apptPage.reminderStatus.rescheduled"),
     bg: "#f59e0b22",
-    color: "var(--color-warning-500)",
+    color: "var(--a11y-warning-fg)",
   },
   已取消: {
     label: t("apptPage.reminderStatus.cancelled"),
@@ -606,12 +606,12 @@ const RESCHEDULE_REASON_CONFIG: Record<
   doctor: {
     label: t("apptPage.rescheduleReason.doctor"),
     bg: "#f59e0b22",
-    color: "var(--color-warning-500)",
+    color: "var(--a11y-warning-fg)",
   },
   device: {
     label: t("apptPage.rescheduleReason.device"),
     bg: "#ef444422",
-    color: "var(--color-error-500)",
+    color: "var(--a11y-error-fg)",
   },
   default: {
     label: t("apptPage.rescheduleReason.other"),
@@ -1402,10 +1402,10 @@ export default function AppointmentPage() {
                   : "var(--color-warning-bg)",
             color:
               v === "是"
-                ? "#059669"
+                ? "var(--a11y-success-fg)"
                 : v === "否"
-                  ? "#64748b"
-                  : "var(--color-warning-600)",
+                  ? "var(--color-gray-600)"
+                  : "var(--color-warning-700)",
           }}
         >
           {v}
@@ -1940,7 +1940,7 @@ ${printKeyValueHtml(rows)}
   const primaryBlue = "var(--color-primary-800)";
   const lightBlue = "var(--color-info-bg)";
   const borderGray = "var(--border-color)";
-  const textGray = "#64748b";
+  const textGray = "var(--color-gray-600)";
   const whiteBg = "var(--bg-card)";
   const selectedState = selectedAppointment
     ? appointmentStateOf(selectedAppointment)
@@ -2046,7 +2046,7 @@ ${printKeyValueHtml(rows)}
             icon={
               <CalendarClock
                 size={22}
-                style={{ color: "var(--color-warning-600)" }}
+                style={{ color: "var(--color-warning-700)" }}
               />
             }
             title={t("apptPage.title")}
@@ -2206,8 +2206,8 @@ ${printKeyValueHtml(rows)}
                 setShowRules(false);
               }}
               style={{
-                background: "var(--color-warning-600)",
-                borderColor: "var(--color-warning-600)",
+                background: "var(--color-warning-700)",
+                borderColor: "var(--color-warning-700)",
                 boxShadow: "0 2px 4px rgba(217,119,6,0.3)",
               }}
             >
@@ -2396,21 +2396,21 @@ ${printKeyValueHtml(rows)}
                           a.examDate === formatDateObj(new Date()) &&
                           a.status === "checked-in",
                       ).length,
-                      color: "#059669",
+                      color: "var(--a11y-success-fg)",
                       bg: "#22c55e22",
                     },
                     {
                       label: t("apptPage.pendingConfirm"),
                       value: appointments.filter((a) => a.status === "pending")
                         .length,
-                      color: "var(--color-warning-500)",
+                      color: "var(--a11y-warning-fg)",
                       bg: "#f59e0b22",
                     },
                     {
                       label: t("apptPage.noShow"),
                       value: appointments.filter((a) => a.status === "no-show")
                         .length,
-                      color: "var(--color-error-500)",
+                      color: "var(--a11y-error-fg)",
                       bg: "#ef444422",
                     },
                     {
@@ -2717,7 +2717,7 @@ ${printKeyValueHtml(rows)}
                                     as="span"
                                     style={{
                                       color: rule.enabled
-                                        ? "#059669"
+                                        ? "var(--a11y-success-fg)"
                                         : "#94a3b8",
                                     }}
                                   >
@@ -3064,7 +3064,7 @@ ${printKeyValueHtml(rows)}
                         onMouseEnter={(e) =>
                           ((
                             e.currentTarget as HTMLDivElement
-                          ).style.borderColor = "var(--color-primary-500)")
+                          ).style.borderColor = "var(--a11y-primary-fg)")
                         }
                         onMouseLeave={(e) =>
                           ((
@@ -3293,7 +3293,7 @@ ${printKeyValueHtml(rows)}
                           onClick={() => setShowBatchImport(false)}
                           style={{
                             padding: "6px 14px",
-                            background: "var(--color-warning-600)",
+                            background: "var(--color-warning-700)",
                             color: "#fff",
                             border: "none",
                             borderRadius: 6,
@@ -3409,8 +3409,8 @@ ${printKeyValueHtml(rows)}
                                   w.priority === "critical"
                                     ? "var(--color-error-600)"
                                     : w.priority === "urgent"
-                                      ? "var(--color-warning-600)"
-                                      : "#64748b",
+                                      ? "var(--color-warning-700)"
+                                      : "var(--color-gray-600)",
                               }}
                             >
                               {w.priority === "critical"
@@ -3450,7 +3450,7 @@ ${printKeyValueHtml(rows)}
                                     : "var(--color-info-bg)",
                                 color:
                                   waitlistNotifyLoading === w.id
-                                    ? "var(--color-warning-600)"
+                                    ? "var(--color-warning-700)"
                                     : "var(--color-primary-600)",
                                 fontSize: 12,
                                 fontWeight: 600,
@@ -3474,7 +3474,7 @@ ${printKeyValueHtml(rows)}
                                 borderRadius: 4,
                                 border: "1px solid var(--border-color)",
                                 background: "var(--bg-card)",
-                                color: "#059669",
+                                color: "var(--a11y-success-fg)",
                                 fontSize: 12,
                                 fontWeight: 600,
                                 cursor: "pointer",
@@ -3596,8 +3596,8 @@ ${printKeyValueHtml(rows)}
                                       stats.occupancy > 85
                                         ? "var(--color-error-600)"
                                         : stats.occupancy > 60
-                                          ? "var(--color-warning-600)"
-                                          : "var(--color-primary-500)",
+                                          ? "var(--color-warning-700)"
+                                          : "var(--a11y-primary-fg)",
                                     borderRadius: 3,
                                     transition: "width 0.3s",
                                   }}
@@ -3631,14 +3631,14 @@ ${printKeyValueHtml(rows)}
                                 label: t("apptPage.newAppointment"),
                                 icon: Plus,
                                 action: () => setShowForm(true),
-                                color: "var(--color-warning-500)",
+                                color: "var(--a11y-warning-fg)",
                                 bg: "#f59e0b22",
                               },
                               {
                                 label: t("apptPage.batchImport"),
                                 icon: Upload,
                                 action: () => setShowBatchImport(true),
-                                color: "var(--color-primary-500)",
+                                color: "var(--a11y-primary-fg)",
                                 bg: "#3b82f622",
                               },
                               {
@@ -3688,7 +3688,7 @@ ${printKeyValueHtml(rows)}
                                   URL.revokeObjectURL(url);
                                   message.success(t("apptPage.exportSuccess"));
                                 },
-                                color: "#059669",
+                                color: "var(--a11y-success-fg)",
                                 bg: "#22c55e22",
                               },
                             ].map((item, i) => (
@@ -4647,7 +4647,7 @@ ${printKeyValueHtml(rows)}
                   style={{
                     flex: 1,
                     padding: "8px",
-                    background: "var(--color-warning-600)",
+                    background: "var(--color-warning-700)",
                     color: "#fff",
                     border: "none",
                     borderRadius: 8,

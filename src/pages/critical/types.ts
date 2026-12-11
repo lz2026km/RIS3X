@@ -169,7 +169,7 @@ export const STATUS_CONFIG: Record<
     color: "var(--color-warning-600)",
     label: "处理中",
   },
-  resolved: { bg: "#d1fae5", color: "#059669", label: "已处理" },
+  resolved: { bg: "#d1fae5", color: "var(--a11y-success-fg)", label: "已处理" },
   closed_loop: { bg: "#dcfce7", color: "#047857", label: "已闭环" },
   escalated: { bg: "#ffedd5", color: "#ea580c", label: "已升级" },
   cancelled: {
@@ -181,7 +181,7 @@ export const STATUS_CONFIG: Record<
   // legacy Chinese keys → 兼容
   待处理: { bg: "#fee2e2", color: "var(--color-error-600)", label: "待处理" },
   处理中: { bg: "#fef3c7", color: "var(--color-warning-600)", label: "处理中" },
-  已处理: { bg: "#d1fae5", color: "#059669", label: "已处理" },
+  已处理: { bg: "#d1fae5", color: "var(--a11y-success-fg)", label: "已处理" },
   超时: { bg: "#fecaca", color: "#991b1b", label: "超时" },
 };
 

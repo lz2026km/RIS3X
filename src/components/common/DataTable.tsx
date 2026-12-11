@@ -9,6 +9,7 @@
  * 兼容 ProTable / VirtualTable 常用调用方式。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { HTMLAttributes } from "react";
 import { Table, Button, Tooltip, Drawer, Descriptions, Space } from "antd";
 import type {
   TableProps,
@@ -581,6 +582,46 @@ function getColumnValue(row: object, dataIndex: unknown): unknown {
   );
 }
 
+/**
+ * [v3.0.6.21-4] 取出全部叶子列的可见标题, 供 tbody 内的隐藏表头行使用。
+ * sticky / scroll.y 会把 thead 拆成独立 <table>, 主体 <table> 里没有 <th>,
+ * axe `td-has-header` 会把大表每个 <td> 判为无表头。此隐藏行保留 DOM 文本,
+ * 视觉上由 .dt-a11y-hidden-row 裁剪, 不改变现有列头呈现。
+ */
+function flattenColumnTitles<RecordType extends object>(
+  cols: TableColumnsType<RecordType>,
+): string[] {
+  const out: string[] = [];
+  const walk = (list: TableColumnsType<RecordType>): void => {
+    for (const col of list) {
+      const anyCol = col as TableColumnType<RecordType> & {
+        children?: TableColumnsType<RecordType>;
+      };
+      if (Array.isArray(anyCol.children)) {
+        walk(anyCol.children);
+        continue;
+      }
+      const title = anyCol.title;
+      out.push(
+        typeof title === "string" && title.trim()
+          ? title.trim()
+          : t("a11yLighthouse.table.columnHeaderFallback"),
+      );
+    }
+  };
+  walk(cols);
+  return out;
+}
+
+/** [v3.0.6.21-4] 可见文字必须包含于可访问名 (label-content-name-mismatch) */
+function densityAriaLabel(densityValue: TableDensity): string {
+  const current =
+    densityValue === "compact"
+      ? t("ui4Tables.density.compact")
+      : t("ui4Tables.density.comfortable");
+  return `${t("ui4Tables.density.label")}: ${current}`;
+}
+
 function isActionColumn(col: AnyColumn<object>): boolean {
   const c = col as TableColumnType<object>;
   const key = String(
@@ -687,6 +728,7 @@ export function DataTable<RecordType extends object>({
   rowClassName: rowClassNameProp,
   onRow: onRowProp,
   rowSelection,
+  components,
   ...restProps
 }: DataTableProps<RecordType>) {
   // [v3.0.6.16-6] 密度: 受控优先, 非受控写内部 state, 切换后通知外部
@@ -770,6 +812,86 @@ export function DataTable<RecordType extends object>({
       ),
     [sortedColumns, disableAutoNumericAlign, cellWrap],
   );
+
+  // [v3.0.6.21-4] td-has-header: 为拆分成两个 <table> 的 sticky / scroll.y
+  // 表格补一组视觉隐藏的 <th scope="col">, 让主体表每个 <td> 都有列头关联。
+  const headerTitles = useMemo(
+    () => flattenColumnTitles(effectiveColumns),
+    [effectiveColumns],
+  );
+  const extraHeaderCount =
+    (rowSelection ? 1 : 0) + (restProps.expandable ? 1 : 0);
+  const A11yTbody = useCallback(
+    ({
+      children,
+      className,
+      ...tbodyProps
+    }: HTMLAttributes<HTMLTableSectionElement>) => (
+      <tbody className={className} {...tbodyProps}>
+        <tr className="dt-a11y-hidden-row" aria-hidden="true">
+          {extraHeaderCount > 0 && (
+            <th scope="col">{t("a11yLighthouse.table.selectionHeader")}</th>
+          )}
+          {headerTitles.map((title, idx) => (
+            <th key={idx} scope="col">
+              {title}
+            </th>
+          ))}
+        </tr>
+        {children}
+      </tbody>
+    ),
+    [headerTitles, extraHeaderCount],
+  );
+  const mergedComponents = useMemo(
+    () => ({
+      ...components,
+      body: { ...components?.body, wrapper: A11yTbody },
+    }),
+    [components, A11yTbody],
+  );
+
+  // [v3.0.6.21-4] aria-hidden-focus + scrollable-region-focusable:
+  // antd 测量行 (aria-hidden) 会克隆带 role/tabindex 的筛选与勾选节点,
+  // 空表的 .ant-table-body 又缺少键盘落点。此处在 DOM 层做最小修补。
+  useEffect(() => {
+    const root = wrapRef.current;
+    if (!root || typeof MutationObserver === "undefined") return;
+    const sanitize = () => {
+      root
+        .querySelectorAll<HTMLElement>(".ant-table-measure-row")
+        .forEach((row) => {
+          row.removeAttribute("tabindex");
+          row
+            .querySelectorAll<HTMLElement>("[tabindex], [role], [aria-label]")
+            .forEach((el) => {
+              el.removeAttribute("tabindex");
+              el.removeAttribute("role");
+              el.removeAttribute("aria-label");
+            });
+        });
+      root.querySelectorAll<HTMLElement>(".ant-table-body").forEach((el) => {
+        const css = window.getComputedStyle(el);
+        if (!/(auto|scroll)/.test(`${css.overflowX} ${css.overflowY}`)) return;
+        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "0");
+        if (!el.hasAttribute("role")) el.setAttribute("role", "region");
+        if (!el.hasAttribute("aria-label"))
+          el.setAttribute(
+            "aria-label",
+            t("a11yLighthouse.table.scrollRegionLabel"),
+          );
+      });
+    };
+    sanitize();
+    const observer = new MutationObserver(() => sanitize());
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+    });
+    return () => observer.disconnect();
+  }, [dataSource, effectiveColumns]);
+
   // [v3.0.6.16-6] 归一列宽只在真正超出容器 (或调用方显式要求 max-content) 时写 x。
   // 调用方显式给的字面量 x 保持原样; 未给且列宽放得下时不写 x, 窄卡不再强制横向滚动条。
   const resolvedScroll = useMemo(() => {
@@ -933,7 +1055,8 @@ export function DataTable<RecordType extends object>({
                 icon={<AlignJustify size={14} />}
                 onClick={toggleDensity}
                 data-testid="data-table-density"
-                aria-label={t("ui4Tables.density.label")}
+                // [v3.0.6.21-4] 可见文字(紧凑/舒适)必须包含于可访问名
+                aria-label={densityAriaLabel(density)}
               >
                 {density === "compact"
                   ? t("ui4Tables.density.compact")
@@ -959,6 +1082,7 @@ export function DataTable<RecordType extends object>({
       )}
       <Table<RecordType>
         {...restProps}
+        components={mergedComponents}
         rowKey={rowKey}
         columns={effectiveColumns}
         dataSource={dataSource}

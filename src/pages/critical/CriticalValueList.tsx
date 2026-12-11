@@ -108,7 +108,7 @@ const filterBtnStyle = (isActive: boolean): React.CSSProperties => ({
   borderRadius: 8,
   border: `1px solid ${isActive ? "var(--color-primary-800)" : "var(--border-color)"}`,
   background: isActive ? "var(--color-primary-800)" : "var(--bg-card)",
-  color: isActive ? "#fff" : "#64748b",
+  color: isActive ? "#fff" : "var(--color-gray-600)",
   fontSize: 12,
   fontWeight: 600,
   cursor: "pointer",
@@ -384,7 +384,7 @@ export const FilterBar = ({
             borderRadius: 8,
             border: "1px solid #059669",
             background: "var(--color-success-bg)",
-            color: "#059669",
+            color: "var(--a11y-success-fg)",
             fontSize: 12,
             fontWeight: 600,
             cursor: "pointer",
@@ -477,7 +477,9 @@ const CriticalValueRow = ({
           onClick={onSelect}
           style={{
             cursor: "pointer",
-            color: isSelected ? "var(--color-primary-800)" : "#cbd5e1",
+            color: isSelected
+              ? "var(--color-primary-800)"
+              : "var(--color-gray-600)",
           }}
         >
           {isSelected ? <CheckSquare size={18} /> : <Square size={18} />}
@@ -684,7 +686,7 @@ const CriticalValueRow = ({
               fontSize: 12,
               fontWeight: 700,
               background: "var(--color-success-bg)",
-              color: "#059669",
+              color: "var(--a11y-success-fg)",
               border: "1px solid var(--color-success-border)",
             }}
           >
@@ -796,7 +798,13 @@ export const CriticalValueList = ({
         overflow: "hidden",
       }}
     >
-      <div style={{ overflowX: "auto" }}>
+      {/* [v3.0.6.21-4] 横向滚动容器补键盘落点与可访问名 (scrollable-region-focusable) */}
+      <div
+        style={{ overflowX: "auto" }}
+        tabIndex={0}
+        role="region"
+        aria-label={t("a11yLighthouse.table.scrollRegionLabel")}
+      >
         <div
           style={{
             padding: "10px 16px",
@@ -826,7 +834,9 @@ export const CriticalValueList = ({
                 onClick={onToggleSelectAll}
                 style={{
                   cursor: "pointer",
-                  color: allSelected ? "var(--color-primary-800)" : "#cbd5e1",
+                  color: allSelected
+                    ? "var(--color-primary-800)"
+                    : "var(--color-gray-600)",
                 }}
               >
                 {allSelected ? <CheckSquare size={16} /> : <Square size={16} />}
@@ -875,7 +885,10 @@ export const CriticalValueList = ({
         <div style={{ padding: "48px 24px", textAlign: "center" }}>
           <ShieldAlert
             size={40}
-            style={{ color: "#cbd5e1", marginBottom: "var(--space-3, 12px)" }}
+            style={{
+              color: "var(--color-gray-600)",
+              marginBottom: "var(--space-3, 12px)",
+            }}
           />
           <div
             style={{
@@ -889,7 +902,7 @@ export const CriticalValueList = ({
           <div
             style={{
               fontSize: 12,
-              color: "#cbd5e1",
+              color: "var(--color-gray-600)",
               marginTop: "var(--space-1, 4px)",
             }}
           >

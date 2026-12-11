@@ -411,7 +411,10 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                       style={{ color: "var(--color-warning-600)" }}
                     />
                   ) : (
-                    <MessageSquare size={18} style={{ color: "#059669" }} />
+                    <MessageSquare
+                      size={18}
+                      style={{ color: "var(--a11y-success-fg)" }}
+                    />
                   )}
                 </div>
                 <div style={{ flex: 1 }}>
@@ -457,7 +460,7 @@ export const FollowUpTab = ({ cv, records }: FollowUpTabProps) => {
                                 : "var(--color-warning-bg)",
                         color:
                           record.result === "已回复"
-                            ? "#059669"
+                            ? "var(--a11y-success-fg)"
                             : record.result === "无响应"
                               ? "var(--color-error-600)"
                               : record.result === "转接成功"
@@ -639,7 +642,10 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
         >
           <FileText
             size={32}
-            style={{ color: "#cbd5e1", marginBottom: "var(--space-2, 8px)" }}
+            style={{
+              color: "var(--color-gray-600)",
+              marginBottom: "var(--space-2, 8px)",
+            }}
           />
           <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
             {t("coreWorkflowC.critFollowUp.noDocuments")}
@@ -647,7 +653,7 @@ export const DocumentsTab = ({ documents, cvId }: DocumentsTabProps) => {
           <div
             style={{
               fontSize: 12,
-              color: "#cbd5e1",
+              color: "var(--color-gray-600)",
               marginTop: "var(--space-1, 4px)",
             }}
           >

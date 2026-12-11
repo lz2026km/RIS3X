@@ -33,8 +33,8 @@ const stageConfig: Record<
   },
   完成: {
     bg: "var(--color-success-bg)",
-    color: "#059669",
-    borderColor: "#059669",
+    color: "var(--a11y-success-fg)",
+    borderColor: "var(--a11y-success-fg)",
     icon: CheckCircle,
   },
 };
@@ -185,7 +185,9 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
                 >
                   <StageIcon
                     size={20}
-                    style={{ color: stage.done ? cfg.color : "#94a3b8" }}
+                    style={{
+                      color: stage.done ? cfg.color : "var(--color-gray-600)",
+                    }}
                   />
                   {stage.active && (
                     <div
@@ -208,7 +210,7 @@ export const ClosedLoopTracker = ({ cv }: { cv: CriticalValue }) => {
                     marginTop: "var(--space-2, 8px)",
                     fontSize: 12,
                     fontWeight: 700,
-                    color: stage.done ? cfg.color : "#94a3b8",
+                    color: stage.done ? cfg.color : "var(--color-gray-600)",
                   }}
                 >
                   {stage.label}
@@ -480,7 +482,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
                         width: 20,
                         height: 20,
                         borderRadius: "50%",
-                        background: "#059669",
+                        background: "var(--a11y-success-fg)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -510,7 +512,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
                       width: 18,
                       height: 18,
                       borderRadius: "50%",
-                      background: isDone ? cfg.color : "#cbd5e1",
+                      background: isDone ? cfg.color : "var(--color-gray-600)",
                       boxShadow: isDone ? `0 0 8px ${cfg.glowColor}` : "none",
                     }}
                   />
@@ -520,7 +522,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
                     marginTop: "var(--space-2, 8px)",
                     fontSize: 12,
                     fontWeight: 700,
-                    color: isDone ? cfg.color : "#94a3b8",
+                    color: isDone ? cfg.color : "var(--color-gray-600)",
                     textAlign: "center",
                     whiteSpace: "nowrap",
                   }}
@@ -555,7 +557,9 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
                   <div
                     style={{
                       fontSize: 12,
-                      color: isDone ? "#64748b" : "#cbd5e1",
+                      color: isDone
+                        ? "var(--color-gray-600)"
+                        : "var(--color-gray-600)",
                       marginTop: "var(--space-1, 4px)",
                       textAlign: "center",
                       maxWidth: 80,
@@ -618,7 +622,10 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
               style={{ color: "var(--text-muted, #64748b)" }}
             />
           ) : isClosed ? (
-            <CheckCircle size={16} style={{ color: "#059669" }} />
+            <CheckCircle
+              size={16}
+              style={{ color: "var(--a11y-success-fg)" }}
+            />
           ) : currentStageIndex >= 0 ? (
             <Activity size={16} style={{ color: "var(--color-primary-600)" }} />
           ) : (
@@ -634,7 +641,7 @@ export const ClosedLoopTracker5Nodes = ({ cv }: { cv: CriticalValue }) => {
               color: isCancelled
                 ? "var(--text-muted, #64748b)"
                 : isClosed
-                  ? "#059669"
+                  ? "var(--a11y-success-fg)"
                   : currentStageIndex >= 0
                     ? "var(--color-primary-600)"
                     : "var(--color-error-600)",

@@ -409,7 +409,7 @@ export default function ReceiverPortalPage() {
                 ? t("receiverPortal.loadFailed")
                 : t("receiverPortal.noPending")
             }
-            image={<Inbox size={48} color="#94a3b8" />}
+            image={<Inbox size={48} color="var(--color-gray-600)" />}
           />
         ) : (
           <DataTable

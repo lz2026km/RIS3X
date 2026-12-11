@@ -85,7 +85,9 @@ export const Toast = ({
         left: "50%",
         transform: "translateX(-50%)",
         background:
-          toast.type === "success" ? "#059669" : "var(--color-error-600)",
+          toast.type === "success"
+            ? "var(--a11y-success-fg)"
+            : "var(--color-error-600)",
         color: "#fff",
         padding: "12px 24px",
         borderRadius: 8,
@@ -147,9 +149,18 @@ export const ProcessModal = ({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <CheckCircle size={20} style={{ color: "#059669" }} />
+            <CheckCircle
+              size={20}
+              style={{ color: "var(--a11y-success-fg)" }}
+            />
             <div>
-              <div style={{ fontSize: 15, fontWeight: 800, color: "#059669" }}>
+              <div
+                style={{
+                  fontSize: 15,
+                  fontWeight: 800,
+                  color: "var(--a11y-success-fg)",
+                }}
+              >
                 {t("cvModals.processTitle")}
               </div>
               <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
@@ -1786,7 +1797,7 @@ export const RulesSettingsModal = ({
                     title: t("cvModals.thNormalRange"),
                     key: "normalRange",
                     render: (_: unknown, rule: CriticalValueRule) => (
-                      <span style={{ color: "#059669" }}>
+                      <span style={{ color: "var(--a11y-success-fg)" }}>
                         {rule.normalMin}~{rule.normalMax}
                       </span>
                     ),
@@ -1827,7 +1838,9 @@ export const RulesSettingsModal = ({
                           background: v
                             ? "var(--color-success-bg)"
                             : "var(--color-error-bg)",
-                          color: v ? "#059669" : "var(--color-error-600)",
+                          color: v
+                            ? "var(--a11y-success-fg)"
+                            : "var(--color-error-600)",
                         }}
                       >
                         {v ? t("cvModals.enabled") : t("cvModals.disabled")}
@@ -2135,7 +2148,7 @@ export const RulesSettingsModal = ({
                     "var(--color-error-600)",
                     "var(--color-warning-600)",
                     "var(--color-primary-600)",
-                    "#64748b",
+                    "var(--color-gray-600)",
                   ];
                   return (
                     <div
@@ -2217,7 +2230,7 @@ export const RulesSettingsModal = ({
                                   ? "var(--color-success-bg)"
                                   : "var(--border-light)",
                                 color: rule.enabled
-                                  ? "#059669"
+                                  ? "var(--a11y-success-fg)"
                                   : "var(--text-muted)",
                               }}
                             >

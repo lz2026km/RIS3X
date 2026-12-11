@@ -490,20 +490,20 @@ const getSLAInfo = (exam: RadiologyExam): SLAInfo => {
       return {
         elapsedMinutes,
         status: "warning",
-        color: "var(--color-warning-600)",
+        color: "var(--a11y-warning-fg)",
         label: "30-60min",
       };
     return {
       elapsedMinutes,
       status: "normal",
-      color: "#059669",
+      color: "var(--a11y-success-fg)",
       label: "<30min",
     };
   } catch {
     return {
       elapsedMinutes: 0,
       status: "normal",
-      color: "#059669",
+      color: "var(--a11y-success-fg)",
       label: "<30min",
     };
   }
@@ -1840,13 +1840,13 @@ export default function WorklistPage() {
         name: "<30min",
         value: buckets.lt30,
         pct: Math.round((buckets.lt30 / total) * 100),
-        color: "#059669",
+        color: "var(--a11y-success-fg)",
       },
       {
         name: "30-60min",
         value: buckets.m30to60,
         pct: Math.round((buckets.m30to60 / total) * 100),
-        color: "var(--color-warning-600)",
+        color: "var(--a11y-warning-fg)",
       },
       {
         name: ">60min",
@@ -3236,7 +3236,7 @@ export default function WorklistPage() {
               background: "var(--color-success-bg)",
               borderRadius: 8,
               fontSize: 12,
-              color: "#059669",
+              color: "var(--a11y-success-fg)",
               fontWeight: 500,
               border: "1px solid #d1fae5",
             }}
@@ -3295,7 +3295,7 @@ export default function WorklistPage() {
             {!allColumnsShown && (
               <span
                 style={{
-                  color: "var(--color-warning-600)",
+                  color: "var(--a11y-warning-fg)",
                   marginLeft: "var(--space-1, 4px)",
                 }}
               >
@@ -3410,16 +3410,14 @@ export default function WorklistPage() {
                 color:
                   prefetchStats.pending > 0
                     ? "var(--color-primary-600)"
-                    : "#059669",
+                    : "var(--a11y-success-fg)",
               }}
             >
               {prefetchStats.cached}
             </b>
             /{prefetchStats.total}
             {prefetchStats.pending > 0 && (
-              <span
-                style={{ color: "var(--color-warning-600)", marginLeft: 6 }}
-              >
+              <span style={{ color: "var(--a11y-warning-fg)", marginLeft: 6 }}>
                 {t("worklistPage.prefetch.queuing")} {prefetchStats.pending}
               </span>
             )}
@@ -3433,7 +3431,7 @@ export default function WorklistPage() {
                 padding: "2px 10px",
                 borderRadius: 999,
                 background: "#dcfce7",
-                color: "#059669",
+                color: "var(--a11y-success-fg)",
                 fontWeight: 700,
                 whiteSpace: "nowrap",
               }}
@@ -3658,7 +3656,7 @@ export default function WorklistPage() {
                 style={{
                   fontSize: 30,
                   fontWeight: 800,
-                  color: "var(--color-warning-600)",
+                  color: "var(--a11y-warning-fg)",
                   lineHeight: 1,
                 }}
               >
@@ -3683,10 +3681,7 @@ export default function WorklistPage() {
                 {t("worklistPage.stats.avgWait")}: {avgWaitMinutes}min
               </div>
             </div>
-            <MiniSparkline
-              data={sparkPending}
-              color="var(--color-warning-600)"
-            />
+            <MiniSparkline data={sparkPending} color="var(--a11y-warning-fg)" />
           </div>
         </Card>
         <Card
@@ -3720,7 +3715,7 @@ export default function WorklistPage() {
                 style={{
                   fontSize: 30,
                   fontWeight: 800,
-                  color: "#059669",
+                  color: "var(--a11y-success-fg)",
                   lineHeight: 1,
                 }}
               >
@@ -3746,7 +3741,10 @@ export default function WorklistPage() {
                 {t("worklistPage.stats.items")}
               </div>
             </div>
-            <MiniSparkline data={sparkCompleted} color="#059669" />
+            <MiniSparkline
+              data={sparkCompleted}
+              color="var(--a11y-success-fg)"
+            />
           </div>
         </Card>
       </div>
@@ -3797,8 +3795,8 @@ export default function WorklistPage() {
                 style={{
                   color:
                     avgWaitMinutes > 30
-                      ? "var(--color-warning-600)"
-                      : "#059669",
+                      ? "var(--a11y-warning-fg)"
+                      : "var(--a11y-success-fg)",
                 }}
               >
                 {avgWaitMinutes}
@@ -3859,7 +3857,9 @@ export default function WorklistPage() {
               <b
                 style={{
                   color:
-                    slaExceedRate > 30 ? "var(--color-error-600)" : "#059669",
+                    slaExceedRate > 30
+                      ? "var(--color-error-600)"
+                      : "var(--a11y-success-fg)",
                 }}
               >
                 {slaExceedRate}%
@@ -3888,7 +3888,7 @@ export default function WorklistPage() {
               </span>
               <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {t("worklistPage.sla.peak")}{" "}
-                <b style={{ color: "var(--color-warning-600)" }}>
+                <b style={{ color: "var(--a11y-warning-fg)" }}>
                   {slaTrendPeak.day}
                 </b>{" "}
                 {slaTrendPeak.rate}%
@@ -3927,7 +3927,7 @@ export default function WorklistPage() {
                         d.rate > 50
                           ? "var(--color-error-600)"
                           : d.rate > 25
-                            ? "var(--color-warning-600)"
+                            ? "var(--a11y-warning-fg)"
                             : "var(--color-success-500)",
                     }}
                   />
@@ -3970,7 +3970,7 @@ export default function WorklistPage() {
             style={{
               fontSize: 24,
               fontWeight: 800,
-              color: "#059669",
+              color: "var(--a11y-success-fg)",
               lineHeight: 1,
             }}
           >
@@ -3984,10 +3984,12 @@ export default function WorklistPage() {
             }}
           >
             {t("worklistPage.todayProgress.done")}{" "}
-            <b style={{ color: "#059669" }}>{todayProgress.done}</b> /{" "}
-            {todayProgress.total} {t("worklistPage.stats.items")}
+            <b style={{ color: "var(--a11y-success-fg)" }}>
+              {todayProgress.done}
+            </b>{" "}
+            / {todayProgress.total} {t("worklistPage.stats.items")}
             {todayProgress.pending > 0 && (
-              <span style={{ color: "var(--color-warning-600)" }}>
+              <span style={{ color: "var(--a11y-warning-fg)" }}>
                 {" "}
                 · {t("worklistPage.todayProgress.pending")}{" "}
                 {todayProgress.pending}
@@ -4087,7 +4089,7 @@ export default function WorklistPage() {
                 style={{
                   fontSize: 20,
                   fontWeight: 800,
-                  color: "#059669",
+                  color: "var(--a11y-success-fg)",
                   lineHeight: 1.2,
                 }}
               >
@@ -4142,7 +4144,7 @@ export default function WorklistPage() {
                 }}
               >
                 {t("worklistPage.todayBatch.serverCompleted")}:{" "}
-                <b style={{ color: "#059669" }}>
+                <b style={{ color: "var(--a11y-success-fg)" }}>
                   {todayBatchCounts.serverCompleted}
                 </b>
               </div>
@@ -4233,7 +4235,7 @@ export default function WorklistPage() {
                             rate > 50
                               ? "var(--color-error-600)"
                               : rate > 25
-                                ? "var(--color-warning-600)"
+                                ? "var(--a11y-warning-fg)"
                                 : "var(--color-success-500)",
                           transition: "width 0.4s",
                         }}
@@ -4294,7 +4296,7 @@ export default function WorklistPage() {
                 }}
               >
                 {t("worklistPage.hourly.peak")}{" "}
-                <b style={{ color: "var(--color-warning-600)" }}>
+                <b style={{ color: "var(--a11y-warning-fg)" }}>
                   {todayHourly.peakHour}
                 </b>{" "}
                 {t("worklistPage.itemsCount", { count: todayHourly.peakCount })}
@@ -4343,7 +4345,7 @@ export default function WorklistPage() {
                       borderRadius: "3px 3px 0 0",
                       background:
                         h.hour === todayHourly.peakHour && h.count > 0
-                          ? "var(--color-warning-600)"
+                          ? "var(--a11y-warning-fg)"
                           : "var(--color-primary-500)",
                       opacity:
                         h.count > 0 ? 0.75 + (h.count / max) * 0.25 : 0.25,
@@ -4448,8 +4450,8 @@ export default function WorklistPage() {
                           : "var(--color-warning-bg)",
                       color:
                         a.source === "api"
-                          ? "#059669"
-                          : "var(--color-warning-600)",
+                          ? "var(--a11y-success-fg)"
+                          : "var(--a11y-warning-fg)",
                     }}
                   >
                     {a.source === "api" ? "API" : t("worklistPage.local")}
@@ -4512,7 +4514,9 @@ export default function WorklistPage() {
           background: dataSourceIsReal
             ? "var(--color-success-bg)"
             : "var(--color-warning-bg)",
-          color: dataSourceIsReal ? "#059669" : "var(--color-warning-600)",
+          color: dataSourceIsReal
+            ? "var(--a11y-success-fg)"
+            : "var(--a11y-warning-fg)",
           border: `1px solid ${dataSourceIsReal ? "#bbf7d0" : "#fde68a"}`,
         }}
         data-testid="worklist-data-source-badge"
@@ -4850,7 +4854,7 @@ export default function WorklistPage() {
                             borderRadius: 999,
                             background:
                               m.inProgress > 0
-                                ? "var(--color-warning-600)"
+                                ? "var(--a11y-warning-fg)"
                                 : "var(--color-primary-500)",
                             transition: "width 0.4s",
                           }}
@@ -4952,7 +4956,7 @@ export default function WorklistPage() {
                       padding: "2px 10px",
                       borderRadius: 999,
                       background: "var(--color-success-bg)",
-                      color: "#059669",
+                      color: "var(--a11y-success-fg)",
                       fontSize: 12,
                     }}
                   >
@@ -4965,7 +4969,7 @@ export default function WorklistPage() {
                       padding: "2px 10px",
                       borderRadius: 999,
                       background: "var(--color-warning-bg)",
-                      color: "var(--color-warning-600)",
+                      color: "var(--a11y-warning-fg)",
                       fontSize: 12,
                     }}
                   >
@@ -6593,7 +6597,7 @@ export default function WorklistPage() {
                           </div>
                         </>
                       ) : (
-                        <span style={{ color: "var(--color-warning-600)" }}>
+                        <span style={{ color: "var(--a11y-warning-fg)" }}>
                           {id} · {t("stage6bUi.worklist.examNotFound")}
                         </span>
                       )}

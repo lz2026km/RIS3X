@@ -1245,7 +1245,7 @@ export default function CriticalValuePage() {
                 borderRadius: 8,
                 border: "none",
                 background: isActive ? "var(--color-error-600)" : "transparent",
-                color: isActive ? "#fff" : "#64748b",
+                color: isActive ? "#fff" : "var(--color-gray-600)",
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: "pointer",

@@ -63,7 +63,9 @@ const StatCard = ({
         <span
           style={{
             fontSize: 12,
-            color: trend.startsWith("+") ? "#059669" : "var(--color-error-600)",
+            color: trend.startsWith("+")
+              ? "var(--a11y-success-fg)"
+              : "var(--color-error-600)",
             background: trend.startsWith("+")
               ? "var(--color-success-bg)"
               : "var(--color-error-bg)",
@@ -149,7 +151,7 @@ const StatisticsCharts = ({
     {
       label: "DR",
       value: data.filter((d) => d.modality === "DR").length,
-      color: "#059669",
+      color: "var(--a11y-success-fg)",
     },
     {
       label: "DSA",
@@ -179,7 +181,7 @@ const StatisticsCharts = ({
     {
       label: t("criticalValueStats.within30m"),
       value: durationsMin.filter((m) => m <= 30).length,
-      color: "#059669",
+      color: "var(--a11y-success-fg)",
     },
     {
       label: t("criticalValueStats.within1h"),
@@ -273,16 +275,28 @@ const StatisticsCharts = ({
           <div
             style={{
               fontSize: 12,
-              color: "#059669",
+              color: "var(--a11y-success-fg)",
               marginBottom: "var(--space-1, 4px)",
             }}
           >
             {t("criticalValueStats.timelyRate")}
           </div>
-          <div style={{ fontSize: 30, fontWeight: 700, color: "#059669" }}>
+          <div
+            style={{
+              fontSize: 30,
+              fontWeight: 700,
+              color: "var(--a11y-success-fg)",
+            }}
+          >
             {timelyRate}
           </div>
-          <div style={{ fontSize: 12, color: "#059669", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--a11y-success-fg)",
+              marginTop: 2,
+            }}
+          >
             {t("criticalValueStats.target85")}
           </div>
         </div>
@@ -327,7 +341,7 @@ const StatisticsCharts = ({
               color:
                 overdueProcessingCount > 0
                   ? "var(--color-error-600)"
-                  : "#059669",
+                  : "var(--a11y-success-fg)",
               marginBottom: "var(--space-1, 4px)",
             }}
           >
@@ -340,7 +354,7 @@ const StatisticsCharts = ({
               color:
                 overdueProcessingCount > 0
                   ? "var(--color-error-600)"
-                  : "#059669",
+                  : "var(--a11y-success-fg)",
             }}
           >
             {overdueProcessingCount}
@@ -348,7 +362,10 @@ const StatisticsCharts = ({
           <div
             style={{
               fontSize: 12,
-              color: overdueProcessingCount > 0 ? "#f87171" : "#4ade80",
+              color:
+                overdueProcessingCount > 0
+                  ? "#f87171"
+                  : "var(--a11y-success-fg)",
               marginTop: 2,
             }}
           >
@@ -383,7 +400,8 @@ const StatisticsCharts = ({
                   activeChart === tab.key
                     ? "var(--color-primary-800)"
                     : "var(--bg-card)",
-                color: activeChart === tab.key ? "#fff" : "#64748b",
+                color:
+                  activeChart === tab.key ? "#fff" : "var(--color-gray-600)",
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -804,7 +822,11 @@ const StatisticsCharts = ({
                     {t("criticalValueStats.missedRateLabel")}
                   </div>
                   <div
-                    style={{ fontSize: 30, fontWeight: 700, color: "#059669" }}
+                    style={{
+                      fontSize: 30,
+                      fontWeight: 700,
+                      color: "var(--a11y-success-fg)",
+                    }}
                   >
                     {missedStats.missedRate}
                   </div>
@@ -844,7 +866,7 @@ const StatisticsCharts = ({
                     "var(--color-error-600)",
                     "var(--color-warning-600)",
                     "var(--color-primary-600)",
-                    "#64748b",
+                    "var(--color-gray-600)",
                   ];
                   return (
                     <div
@@ -1005,18 +1027,28 @@ const StatisticsCharts = ({
                   <div
                     style={{
                       fontSize: 12,
-                      color: "#059669",
+                      color: "var(--a11y-success-fg)",
                       marginBottom: "var(--space-1, 4px)",
                     }}
                   >
                     {t("criticalValueStats.completedWithin10Min")}
                   </div>
                   <div
-                    style={{ fontSize: 30, fontWeight: 700, color: "#059669" }}
+                    style={{
+                      fontSize: 30,
+                      fontWeight: 700,
+                      color: "var(--a11y-success-fg)",
+                    }}
                   >
                     {notificationStats.completedWithin10Min}
                   </div>
-                  <div style={{ fontSize: 12, color: "#059669", marginTop: 2 }}>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--a11y-success-fg)",
+                      marginTop: 2,
+                    }}
+                  >
                     {t("criticalValueStats.unitCases")}
                   </div>
                 </div>
@@ -1158,7 +1190,12 @@ const StatisticsCharts = ({
                       }}
                     >
                       <span>{t("criticalValueStats.completionProgress")}</span>
-                      <span style={{ fontWeight: 700, color: "#059669" }}>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: "var(--a11y-success-fg)",
+                        }}
+                      >
                         {notificationStats.todayCompleted}/
                         {notificationStats.todayCount}
                       </span>
@@ -1199,7 +1236,7 @@ const StatisticsCharts = ({
                         fontWeight: 700,
                         color:
                           parseFloat(notificationStats.todayRate) >= 90
-                            ? "#059669"
+                            ? "var(--a11y-success-fg)"
                             : "var(--color-warning-600)",
                       }}
                     >
@@ -1375,7 +1412,7 @@ export const CriticalValueStatsSection = ({
           label={t("criticalValueStats.resolved")}
           value={resolved}
           icon={CheckCircle}
-          color="#059669"
+          color="var(--a11y-success-fg)"
           bgColor="var(--color-success-bg)"
           trend="+3"
         />
@@ -1411,7 +1448,7 @@ export const CriticalValueStatsSection = ({
           label={t("criticalValueStats.timelyRate")}
           value={timelyRate}
           icon={Target}
-          color="#059669"
+          color="var(--a11y-success-fg)"
           bgColor="var(--color-success-bg)"
           suffix="%"
         />
@@ -1426,7 +1463,11 @@ export const CriticalValueStatsSection = ({
           label={t("criticalValueStats.overdueProcessingCount")}
           value={overdueProcessing}
           icon={Timer}
-          color={overdueProcessing > 0 ? "var(--color-error-600)" : "#059669"}
+          color={
+            overdueProcessing > 0
+              ? "var(--color-error-600)"
+              : "var(--a11y-success-fg)"
+          }
           bgColor={
             overdueProcessing > 0
               ? "var(--color-error-bg)"

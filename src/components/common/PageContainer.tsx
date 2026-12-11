@@ -8,6 +8,7 @@
  *   - 不同的 padding / minHeight
  *   - minHeight 默认 100%, 只跟随 #main-content 唯一滚动容器, 不再写死视口高度
  */
+import { useEffect, useRef } from "react";
 import type { ReactNode, CSSProperties } from "react";
 
 export type PageBackground =
@@ -81,8 +82,46 @@ export function PageContainer({
       ? padding + fabPaddingBottom
       : padding;
 
+  // [v3.0.6.21-4] label-content-name-mismatch: 保证显式 aria-label 包含可见文字。
+  // 部分页面在 role=button / 原生 button 上同时写了 aria-label 与可见文案,
+  // 二者不一致时 axe 判定可访问名与可见文字不匹配。这里在容器层做无损补齐:
+  // 保留原 aria-label 作为前缀, 再追加可见文字, 不改变任何点击行为。
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof MutationObserver === "undefined") return;
+    const normalize = (): void => {
+      root
+        .querySelectorAll<HTMLElement>(
+          "button, a[href], [role='button'], [role='link']",
+        )
+        .forEach((el) => {
+          const label = el.getAttribute("aria-label");
+          if (!label) return;
+          const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (!text) return;
+          const norm = (s: string): string =>
+            s
+              .toLowerCase()
+              .replace(/[\s\u3000·:：,，。.!！?？/\\()（）[\]【】-]/g, "");
+          if (norm(label).includes(norm(text))) return;
+          el.setAttribute("aria-label", `${label} ${text}`);
+        });
+    };
+    normalize();
+    const observer = new MutationObserver(() => normalize());
+    observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-label"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
+      ref={rootRef}
       data-testid={testId}
       className={className}
       style={{

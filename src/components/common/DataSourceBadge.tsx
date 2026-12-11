@@ -14,10 +14,10 @@
  *
  * 仅在非 `backend` 时渲染, 避免给正常页面增加噪音。
  */
-import { Tag, Tooltip } from 'antd';
-import { Info } from 'lucide-react';
+import { Tag, Tooltip } from "antd";
+import { Info } from "lucide-react";
 
-export type DataSourceKind = 'backend' | 'hybrid' | 'computed' | 'concept';
+export type DataSourceKind = "backend" | "hybrid" | "computed" | "concept";
 
 export interface DataSourceBadgeProps {
   kind: DataSourceKind;
@@ -27,24 +27,30 @@ export interface DataSourceBadgeProps {
   detail?: string;
   className?: string;
   style?: React.CSSProperties;
-  'data-testid'?: string;
+  "data-testid"?: string;
 }
 
-const META: Record<Exclude<DataSourceKind, 'backend'>, { label: string; detail: string; color: string }> = {
+const META: Record<
+  Exclude<DataSourceKind, "backend">,
+  { label: string; detail: string; color: string }
+> = {
   hybrid: {
-    label: '部分本地数据',
-    detail: '本页面部分指标为前端本地推导/演示数据, 非全部来自后端。用于功能演示, 不可直接用于生产决策。',
-    color: 'gold',
+    label: "部分本地数据",
+    detail:
+      "本页面部分指标为前端本地推导/演示数据, 非全部来自后端。用于功能演示, 不可直接用于生产决策。",
+    color: "gold",
   },
   computed: {
-    label: '本地计算',
-    detail: '本页面结果由浏览器端公式实时计算得出, 不依赖后端存储; 结果随输入参数变化。',
-    color: 'blue',
+    label: "本地计算",
+    detail:
+      "本页面结果由浏览器端公式实时计算得出, 不依赖后端存储; 结果随输入参数变化。",
+    color: "blue",
   },
   concept: {
-    label: '概念演示',
-    detail: '本页面为概念演示/连通性自检, 后端尚未提供对应业务端点, 展示内容不代表真实业务数据。',
-    color: 'orange',
+    label: "概念演示",
+    detail:
+      "本页面为概念演示/连通性自检, 后端尚未提供对应业务端点, 展示内容不代表真实业务数据。",
+    color: "orange",
   },
 };
 
@@ -54,16 +60,23 @@ export function DataSourceBadge({
   detail,
   className,
   style,
-  'data-testid': testId,
+  "data-testid": testId,
 }: DataSourceBadgeProps) {
-  if (kind === 'backend') return null;
+  if (kind === "backend") return null;
   const meta = META[kind];
   return (
     <Tooltip title={detail ?? meta.detail}>
       <Tag
         color={meta.color}
         className={className}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 4, ...style }}
+        // [v3.0.6.21-4] antd gold Tag 默认 #d97706 在 #fffbeb 仅 3.07:1
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          color: "var(--color-warning-700)",
+          ...style,
+        }}
         data-testid={testId ?? `data-source-${kind}`}
       >
         <Info size={12} aria-hidden />

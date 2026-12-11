@@ -174,7 +174,9 @@ export const DetailPanel = ({
                 size={14}
                 style={{
                   color:
-                    activeTab === idx ? "var(--color-primary-800)" : "#94a3b8",
+                    activeTab === idx
+                      ? "var(--color-primary-800)"
+                      : "var(--color-gray-600)",
                   marginBottom: 2,
                 }}
               />
@@ -183,7 +185,9 @@ export const DetailPanel = ({
                   fontSize: 12,
                   fontWeight: activeTab === idx ? 700 : 500,
                   color:
-                    activeTab === idx ? "var(--color-primary-800)" : "#94a3b8",
+                    activeTab === idx
+                      ? "var(--color-primary-800)"
+                      : "var(--color-gray-600)",
                 }}
               >
                 {tab.label}
@@ -407,7 +411,11 @@ export const DetailPanel = ({
                 <div>
                   <div style={labelStyle}>{t("critDetail.normalRange")}</div>
                   <div
-                    style={{ fontSize: 14, fontWeight: 600, color: "#059669" }}
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: "var(--a11y-success-fg)",
+                    }}
                   >
                     {cv.normalRange}
                   </div>
@@ -620,7 +628,7 @@ export const DetailPanel = ({
                         color:
                           item.value === t("critDetail.toNotify") ||
                           item.value === "-"
-                            ? "#94a3b8"
+                            ? "var(--color-gray-600)"
                             : "var(--color-primary-800)",
                       }}
                     >
@@ -695,7 +703,7 @@ export const DetailPanel = ({
                           item.value === t("critDetail.toAssign") ||
                           item.value === t("critDetail.toReply") ||
                           item.value === "-"
-                            ? "#94a3b8"
+                            ? "var(--color-gray-600)"
                             : "var(--color-primary-800)",
                       }}
                     >
@@ -769,7 +777,7 @@ export const DetailPanel = ({
                         color:
                           item.value === t("critDetail.toReceipt") ||
                           item.value === "-"
-                            ? "#94a3b8"
+                            ? "var(--color-gray-600)"
                             : "var(--color-primary-800)",
                       }}
                     >
@@ -830,7 +838,10 @@ export const DetailPanel = ({
                 }}
               >
                 {cv.status === "已处理" ? (
-                  <CheckCircle size={18} style={{ color: "#059669" }} />
+                  <CheckCircle
+                    size={18}
+                    style={{ color: "var(--a11y-success-fg)" }}
+                  />
                 ) : (
                   <Clock
                     size={18}
@@ -843,7 +854,7 @@ export const DetailPanel = ({
                     fontWeight: 800,
                     color:
                       cv.status === "已处理"
-                        ? "#059669"
+                        ? "var(--a11y-success-fg)"
                         : "var(--color-warning-600)",
                   }}
                 >

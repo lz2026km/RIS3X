@@ -130,7 +130,8 @@ export function PageHeader({
           fontSize: 12,
           flexWrap: "wrap",
           marginBottom: 6,
-          color: color ?? "var(--text-muted, #94a3b8)",
+          // [v3.0.6.21-4] 面包屑辅助文字改用 gray-600, 白底对比度 7.5:1
+          color: color ?? "var(--color-gray-600, #475569)",
         }}
       >
         {breadcrumb.map((item, i) => {
@@ -149,8 +150,9 @@ export function PageHeader({
                     cursor: "pointer",
                     fontSize: 12,
                     fontWeight: isLast ? 600 : 400,
-                    opacity: isLast ? 1 : 0.75,
-                    color: color ?? "var(--text-secondary, #475569)",
+                    // [v3.0.6.21-4] 去掉 opacity 混合, 防止有效前景色对比度掉到 3.9:1
+                    opacity: 1,
+                    color: color ?? "var(--color-gray-700, #334155)",
                     textDecoration: "none",
                   }}
                 >
@@ -160,7 +162,8 @@ export function PageHeader({
                 <span
                   style={{
                     fontWeight: isLast ? 600 : 400,
-                    opacity: isLast ? 1 : 0.75,
+                    // [v3.0.6.21-4] 同上: 面包屑静态节点不做透明度衰减
+                    opacity: 1,
                   }}
                 >
                   {item.label}
