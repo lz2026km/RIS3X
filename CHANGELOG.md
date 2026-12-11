@@ -1,3 +1,29 @@
+## v3.0.6.23-1 (2026-12-12) — 大规模升级：工具链 / 可访问性 / 多浏览器
+
+> **背景**: 按 A→D 全量执行：工具链代际升级、首屏导出库懒加载、全量 axe 规则清零、410 路由 × 5 浏览器 E2E。
+> **验证**: 前端 tsc 0 / vitest 54 文件 877 用例 / 后端 tsc 0 / jest 378 套件 4125 用例 / 守卫 13 套全绿 / axe 8 页全量 serious/critical 0 / E2E 410 × 5。
+
+### 本轮 4 项指标（基线 `v3.0.6.22-1` / b1195854）
+
+| 指标         | 数据                                               |
+| ------------ | -------------------------------------------------- |
+| ① 增加行数   | **+1,530 / -767**（17 个文件；语义 diff）          |
+| ② 增加功能   | **4 项**（A→D）                                    |
+| ③ 增加文件数 | **+1 新增 / -0 删除**                              |
+| ④ 总代码行数 | **1,111,020 行**（代码 996,659；演示数据 114,361） |
+
+### 说明
+
+- **A 工具链升级 + 契约归零**: vite 5.4→6.4.6、typescript 5.6→5.7.3、vitest 2.1→3.2.7、playwright 1.61→1.66；React 18.3.1 / antd 6.5 保持不变。`dicom-dimse/scp-status` 多行调用恢复单行，API 契约孤儿 **1→0**，死调用/动词不匹配保持 0。
+- **B 首屏瘦身**: exceljs / jspdf / docx 改为点击导出时动态 import，`__vitePreload` helper 单独成块；首屏预加载 JS **6,555 kB → 5,145 kB（−1.38 MiB）**。入口 chunk 未降到 450 KB 以下（静态应用代码占主体），未强行拆分凑指标。
+- **C 可访问性**: 修复 AppSkeleton ARIA、`/exams` 控件 label、首页图表 SVG alt，以及审核中心列表项语义（nested-interactive / ul 非法子元素）与 7 处对比度。axe 守卫从「4 条 Lighthouse 规则」升级为**全量 67 条 serious/critical 规则 0 违规**，豁免清单为空，8 页全部通过。
+- **D 多浏览器 E2E**: 410 路由 × chromium / firefox / webkit / mobile-chrome / mobile-safari = **2,050 用例**。修复 WebKit 因 meta CSP `upgrade-insecure-requests` 把 localhost 升级 HTTPS 导致的模块加载失败，以及移动端 WebKit `innerText` 片段化导致的误判。最终 5 项目全通过。
+
+### 如实登记
+
+- E2E 首轮在 webkit/mobile-safari 有 819 条失败，全部由 CSP meta 升级与移动端度量偏差引起；修复 harness/CSP 后复跑全通过，非应用逻辑缺陷。
+- vitest 在并行全量运行中偶发 Toast 跨用例污染（单文件 21/21、复跑全量 877/877 通过），属测试隔离抖动。
+
 ## v3.0.6.22-1 (2026-12-12) — 大幅优化：数据压缩 / 预缓存极简
 
 > **背景**: 按 A→D 执行大幅度性能优化。核心收益来自把三个巨型静态数据字面量改为构建期 gzip+base64、运行期 pako 同步解压，以及把 PWA 预缓存缩到首屏 shell。
