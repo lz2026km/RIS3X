@@ -95,6 +95,7 @@ export default function MwlManagerPage() {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      // [v3.0.6.23-1] 单行调用: api-contract-guard 的正则不跨行, 多行写法会漏检成孤儿端点
       const res = await api
         .get<ScpStatus>("/dicom-dimse/scp-status")
         .catch(() => null);

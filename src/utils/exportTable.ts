@@ -1,5 +1,5 @@
 // [v3.0.6.19-2] 统一表格导出: exceljs 真实 .xlsx + CSV 兜底。
-import ExcelJS from "exceljs";
+// [v3.0.6.23-1] exceljs 改为运行时动态 import, 不进入首屏静态依赖图。
 
 export interface ExportTableInput {
   fileName: string;
@@ -46,6 +46,8 @@ export async function exportTableToXlsx(
 ): Promise<ExportTableResult> {
   if (input.rows.length === 0) return { ok: false, reason: "empty" };
   try {
+    // [v3.0.6.23-1] exceljs 按需加载 (真实 .xlsx, 保持格式不变)
+    const { default: ExcelJS } = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "G005 RIS";
     workbook.created = new Date();

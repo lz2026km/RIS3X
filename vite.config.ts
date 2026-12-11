@@ -285,6 +285,10 @@ export default defineConfig({
         format: "es",
         // 手动分包(使用函数形式确保与Rollup解析的模块ID匹配)
         manualChunks(id) {
+          // [v3.0.6.23-1] Vite 的 __vitePreload 虚拟模块默认可能被归入 pdf-vendor;
+          // 入口与所有懒加载 chunk 都需要它, 结果首屏为拿这个 ~1KB helper 而静态下载
+          // 整包 389KB jsPDF。单独成块后 pdf-vendor 只在真正导出 PDF 时加载。
+          if (id.includes("vite/preload-helper")) return "vite-preload-helper";
           // [v3.0.6.21-1] 2.9MB 静态字典从入口剥离, 浏览器可与入口并行下载并长期缓存
           const normalizedId = id.replace(/\\/g, "/");
           if (normalizedId.includes("/src/i18n/appI18n.ts")) return "i18n-app";

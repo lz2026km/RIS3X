@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { jsPDF } from "jspdf";
-import ExcelJS from "exceljs";
-import { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType, AlignmentType } from 'docx';
+// [v3.0.6.23-1] 重导出库 (exceljs / jspdf / docx) 改为运行时动态 import:
+// 只有真正点击对应导出格式时才加载, 不再进入首屏静态依赖图。
 import { Download, FileSpreadsheet, FileText, FileCode } from "lucide-react";
 
 export type ExportFormat = "csv" | "json" | "xlsx" | "pdf" | "docx";
@@ -22,11 +21,36 @@ const FORMAT_META: Record<
   ExportFormat,
   { label: string; icon: React.ReactNode; mime: string; ext: string }
 > = {
-  csv: { label: "CSV", icon: <FileSpreadsheet size={14} />, mime: "text/csv;charset=utf-8", ext: ".csv" },
-  json: { label: "JSON", icon: <FileCode size={14} />, mime: "application/json", ext: ".json" },
-  xlsx: { label: "Excel", icon: <FileSpreadsheet size={14} />, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: ".xlsx" },
-  pdf: { label: "PDF", icon: <FileText size={14} />, mime: "application/pdf", ext: ".pdf" },
-  docx: { label: "Word", icon: <FileText size={14} />, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: ".docx" },
+  csv: {
+    label: "CSV",
+    icon: <FileSpreadsheet size={14} />,
+    mime: "text/csv;charset=utf-8",
+    ext: ".csv",
+  },
+  json: {
+    label: "JSON",
+    icon: <FileCode size={14} />,
+    mime: "application/json",
+    ext: ".json",
+  },
+  xlsx: {
+    label: "Excel",
+    icon: <FileSpreadsheet size={14} />,
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ext: ".xlsx",
+  },
+  pdf: {
+    label: "PDF",
+    icon: <FileText size={14} />,
+    mime: "application/pdf",
+    ext: ".pdf",
+  },
+  docx: {
+    label: "Word",
+    icon: <FileText size={14} />,
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ext: ".docx",
+  },
 };
 
 function toCSV(rows: any[]): string {
@@ -57,6 +81,8 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 async function exportXLSX(rows: any[], filename: string) {
+  // [v3.0.6.23-1] exceljs 按需加载 (真实 .xlsx, 保持格式不变)
+  const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Sheet1");
   if (!rows || rows.length === 0) {
@@ -66,7 +92,11 @@ async function exportXLSX(rows: any[], filename: string) {
     const headerRow = worksheet.addRow(keys);
     headerRow.eachCell((cell) => {
       cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1E3A5F" },
+      };
       cell.alignment = { horizontal: "center" };
     });
     rows.forEach((r) => {
@@ -75,10 +105,15 @@ async function exportXLSX(rows: any[], filename: string) {
     worksheet.columns = keys.map(() => ({ width: 18 }));
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  downloadBlob(new Blob([buffer], { type: FORMAT_META.xlsx.mime }), filename + FORMAT_META.xlsx.ext);
+  downloadBlob(
+    new Blob([buffer], { type: FORMAT_META.xlsx.mime }),
+    filename + FORMAT_META.xlsx.ext,
+  );
 }
 
-function exportPDF(rows: any[], filename: string) {
+async function exportPDF(rows: any[], filename: string) {
+  // [v3.0.6.23-1] jspdf 按需加载 (真实 .pdf, 保持格式不变)
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -105,7 +140,9 @@ function exportPDF(rows: any[], filename: string) {
   y += 8;
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
-  doc.text(new Date().toLocaleString("zh-CN"), pageW - margin, y, { align: "right" });
+  doc.text(new Date().toLocaleString("zh-CN"), pageW - margin, y, {
+    align: "right",
+  });
   y += 6;
 
   const drawTable = (startY: number, data: any[], maxY: number): number => {
@@ -141,14 +178,20 @@ function exportPDF(rows: any[], filename: string) {
         doc.setTextColor(0, 0, 0);
       }
       const row = data[r];
-      const bg: [number, number, number] = r % 2 === 0 ? [255, 255, 255] : [248, 250, 252];
+      const bg: [number, number, number] =
+        r % 2 === 0 ? [255, 255, 255] : [248, 250, 252];
       keys.forEach((k, i) => {
         const x = margin + i * (colW + colGap);
         doc.setFillColor(...bg);
         doc.rect(x, curY, colW, rowH, "F");
-        const val = row[k] === null || row[k] === undefined ? "-" : String(row[k]);
+        const val =
+          row[k] === null || row[k] === undefined ? "-" : String(row[k]);
         doc.setTextColor(51, 65, 85);
-        doc.text(val.substring(0, Math.floor(colW / 1.5)), x + 0.5, curY + rowH - 1.5);
+        doc.text(
+          val.substring(0, Math.floor(colW / 1.5)),
+          x + 0.5,
+          curY + rowH - 1.5,
+        );
       });
       curY += rowH;
     }
@@ -161,14 +204,41 @@ function exportPDF(rows: any[], filename: string) {
 }
 
 async function exportDOCX(rows: any[], filename: string) {
+  // [v3.0.6.23-1] docx 按需加载 (真实 .docx, 保持格式不变)
+  const {
+    Document,
+    Packer,
+    Paragraph,
+    Table,
+    TableRow,
+    TableCell,
+    TextRun,
+    WidthType,
+    AlignmentType,
+  } = await import("docx");
   if (!rows || rows.length === 0) {
-    const emptyDoc = new Document({ sections: [{ children: [new Paragraph("无数据")] }] });
+    const emptyDoc = new Document({
+      sections: [{ children: [new Paragraph("无数据")] }],
+    });
     const buffer = await Packer.toBuffer(emptyDoc);
-    downloadBlob(new Blob([buffer], { type: FORMAT_META.docx.mime }), filename + FORMAT_META.docx.ext);
+    downloadBlob(
+      new Blob([buffer], { type: FORMAT_META.docx.mime }),
+      filename + FORMAT_META.docx.ext,
+    );
     return;
   }
   const keys = Object.keys(rows[0]);
-  const headerCells = keys.map((k) => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: k, bold: true, color: "FFFFFF" })], alignment: AlignmentType.CENTER })] }));
+  const headerCells = keys.map(
+    (k) =>
+      new TableCell({
+        children: [
+          new Paragraph({
+            children: [new TextRun({ text: k, bold: true, color: "FFFFFF" })],
+            alignment: AlignmentType.CENTER,
+          }),
+        ],
+      }),
+  );
   const headerRow = new TableRow({ children: headerCells, tableHeader: true });
   const dataRows = rows.map(
     (r) =>
@@ -176,7 +246,9 @@ async function exportDOCX(rows: any[], filename: string) {
         children: keys.map(
           (k) =>
             new TableCell({
-              children: [new Paragraph({ children: [new TextRun(String(r[k] ?? ""))] })],
+              children: [
+                new Paragraph({ children: [new TextRun(String(r[k] ?? ""))] }),
+              ],
             }),
         ),
       }),
@@ -189,15 +261,36 @@ async function exportDOCX(rows: any[], filename: string) {
     sections: [
       {
         children: [
-          new Paragraph({ children: [new TextRun({ text: filename || "导出报表", bold: true, size: 28 })], alignment: AlignmentType.CENTER }),
-          new Paragraph({ children: [new TextRun({ text: new Date().toLocaleString("zh-CN"), size: 16, color: "888888" })], alignment: AlignmentType.RIGHT }),
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: filename || "导出报表",
+                bold: true,
+                size: 28,
+              }),
+            ],
+            alignment: AlignmentType.CENTER,
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: new Date().toLocaleString("zh-CN"),
+                size: 16,
+                color: "888888",
+              }),
+            ],
+            alignment: AlignmentType.RIGHT,
+          }),
           table,
         ],
       },
     ],
   });
   const buffer = await Packer.toBuffer(doc);
-  downloadBlob(new Blob([buffer], { type: FORMAT_META.docx.mime }), filename + FORMAT_META.docx.ext);
+  downloadBlob(
+    new Blob([buffer], { type: FORMAT_META.docx.mime }),
+    filename + FORMAT_META.docx.ext,
+  );
 }
 
 export function ExportButton({
@@ -219,19 +312,28 @@ export function ExportButton({
     if (onBeforeExport) rows = onBeforeExport(rows);
     if (onExport) onExport(fmt, rows);
     if (fmt === "csv") {
-      downloadBlob(new Blob([toCSV(rows)], { type: FORMAT_META.csv.mime }), filename + FORMAT_META.csv.ext);
+      downloadBlob(
+        new Blob([toCSV(rows)], { type: FORMAT_META.csv.mime }),
+        filename + FORMAT_META.csv.ext,
+      );
     } else if (fmt === "json") {
-      downloadBlob(new Blob([JSON.stringify(rows, null, 2)], { type: FORMAT_META.json.mime }), filename + FORMAT_META.json.ext);
+      downloadBlob(
+        new Blob([JSON.stringify(rows, null, 2)], {
+          type: FORMAT_META.json.mime,
+        }),
+        filename + FORMAT_META.json.ext,
+      );
     } else if (fmt === "xlsx") {
       await exportXLSX(rows, filename);
     } else if (fmt === "pdf") {
-      exportPDF(rows, filename);
+      await exportPDF(rows, filename);
     } else if (fmt === "docx") {
       await exportDOCX(rows, filename);
     }
   };
 
-  const padding = size === "small" ? "4px 10px" : size === "large" ? "8px 18px" : "6px 14px";
+  const padding =
+    size === "small" ? "4px 10px" : size === "large" ? "8px 18px" : "6px 14px";
   const fSize = size === "small" ? 12 : size === "large" ? 14 : 13;
 
   return (
@@ -270,7 +372,7 @@ export function ExportButton({
             border: "1px solid var(--border-color)",
             borderRadius: 8,
             boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
-            padding: 'var(--space-1, 4px)',
+            padding: "var(--space-1, 4px)",
             minWidth: 140,
             zIndex: 200,
           }}
@@ -285,7 +387,7 @@ export function ExportButton({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 'var(--space-2, 8px)',
+                  gap: "var(--space-2, 8px)",
                   width: "100%",
                   padding: "8px 12px",
                   background: "transparent",
@@ -296,8 +398,12 @@ export function ExportButton({
                   color: "#1e293b",
                   textAlign: "left",
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "#f1f5f9")}
-                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.background = "#f1f5f9")
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.background = "transparent")
+                }
               >
                 {meta.icon}
                 导出为 {meta.label}
