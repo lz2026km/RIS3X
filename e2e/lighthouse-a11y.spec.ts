@@ -85,6 +85,8 @@ test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.21-4]", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       try {
+        // [v3.0.6.21-4] 固定浅色主题, 避免系统深色偏好让对比度结果不稳定
+        window.localStorage.setItem("g005-ris-theme", "light");
         window.localStorage.setItem(
           "ris_current_user",
           JSON.stringify({

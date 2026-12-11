@@ -1473,3 +1473,17 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   white-space: nowrap !important;
   border: 0 !important;
 }
+
+/* [v3.0.6.21-4] 错误 Alert 显式 AA 配色 (StateView 的错误态由暗色 token 派生出深底深字) */
+.ant-alert-error,
+.ant-alert-error .ant-alert-title,
+.ant-alert-error .ant-alert-description {
+  background: var(--state-error-bg, #fef2f2) !important;
+  color: var(--color-error-800) !important;
+}
+[data-theme="dark"] .ant-alert-error,
+[data-theme="dark"] .ant-alert-error .ant-alert-title,
+[data-theme="dark"] .ant-alert-error .ant-alert-description {
+  background: rgba(248, 113, 113, 0.14) !important;
+  color: var(--color-error-300) !important;
+}

@@ -76,32 +76,76 @@ function tone(color: string, bg: string, border: string): StatusTone {
 
 /** Light-theme tones. */
 export const SEVERITY_TONES_LIGHT: Record<SeverityLevel, StatusTone> = {
-  life_threatening: tone("var(--color-error-600)", "#fef2f2", "rgba(220, 38, 38, 0.35)"),
-  critical: tone("var(--color-error-600)", "#fef2f2", "rgba(220, 38, 38, 0.35)"),
-  high: tone("#ea580c", "#fff7ed", "rgba(234, 88, 12, 0.35)"),
-  urgent: tone("#ea580c", "#fff7ed", "rgba(234, 88, 12, 0.35)"),
-  warning: tone("var(--color-warning-600)", "#fffbeb", "rgba(217, 119, 6, 0.35)"),
-  info: tone("var(--color-primary-600)", "#eff6ff", "rgba(37, 99, 235, 0.32)"),
-  normal: tone("#059669", "#ecfdf5", "rgba(5, 150, 105, 0.32)"),
-  success: tone("#059669", "#ecfdf5", "rgba(5, 150, 105, 0.32)"),
-  neutral: tone("#64748b", "#f8fafc", "rgba(100, 116, 139, 0.28)"),
+  // [v3.0.6.21-4] 浅底前景统一加深到 AA 档 (600/500 在 tinted 底仅 3:1)
+  critical: tone(
+    "var(--color-error-700)",
+    "#fef2f2",
+    "rgba(220, 38, 38, 0.35)",
+  ),
+  life_threatening: tone(
+    "var(--color-error-700)",
+    "#fef2f2",
+    "rgba(220, 38, 38, 0.35)",
+  ),
+  high: tone("#c2410c", "#fff7ed", "rgba(234, 88, 12, 0.35)"),
+  urgent: tone("#c2410c", "#fff7ed", "rgba(234, 88, 12, 0.35)"),
+  warning: tone(
+    "var(--color-warning-700)",
+    "#fffbeb",
+    "rgba(217, 119, 6, 0.35)",
+  ),
+  info: tone("var(--color-primary-700)", "#eff6ff", "rgba(37, 99, 235, 0.32)"),
+  normal: tone("#047857", "#ecfdf5", "rgba(5, 150, 105, 0.32)"),
+  success: tone("#047857", "#ecfdf5", "rgba(5, 150, 105, 0.32)"),
+  neutral: tone("#475569", "#f8fafc", "rgba(100, 116, 139, 0.28)"),
 };
 
 /** Dark-theme tones (lightened foregrounds, translucent tinted backgrounds). */
 export const SEVERITY_TONES_DARK: Record<SeverityLevel, StatusTone> = {
-  life_threatening: tone("#f87171", "rgba(248, 113, 113, 0.14)", "rgba(248, 113, 113, 0.42)"),
-  critical: tone("#f87171", "rgba(248, 113, 113, 0.14)", "rgba(248, 113, 113, 0.42)"),
+  life_threatening: tone(
+    "#f87171",
+    "rgba(248, 113, 113, 0.14)",
+    "rgba(248, 113, 113, 0.42)",
+  ),
+  critical: tone(
+    "#f87171",
+    "rgba(248, 113, 113, 0.14)",
+    "rgba(248, 113, 113, 0.42)",
+  ),
   high: tone("#fb923c", "rgba(251, 146, 60, 0.14)", "rgba(251, 146, 60, 0.42)"),
-  urgent: tone("#fb923c", "rgba(251, 146, 60, 0.14)", "rgba(251, 146, 60, 0.42)"),
-  warning: tone("var(--color-warning-400)", "rgba(251, 191, 36, 0.14)", "rgba(251, 191, 36, 0.42)"),
+  urgent: tone(
+    "#fb923c",
+    "rgba(251, 146, 60, 0.14)",
+    "rgba(251, 146, 60, 0.42)",
+  ),
+  warning: tone(
+    "var(--color-warning-400)",
+    "rgba(251, 191, 36, 0.14)",
+    "rgba(251, 191, 36, 0.42)",
+  ),
   info: tone("#60a5fa", "rgba(96, 165, 250, 0.14)", "rgba(96, 165, 250, 0.42)"),
-  normal: tone("#4ade80", "rgba(74, 222, 128, 0.14)", "rgba(74, 222, 128, 0.42)"),
-  success: tone("#4ade80", "rgba(74, 222, 128, 0.14)", "rgba(74, 222, 128, 0.42)"),
-  neutral: tone("#94a3b8", "rgba(148, 163, 184, 0.14)", "rgba(148, 163, 184, 0.38)"),
+  normal: tone(
+    "#4ade80",
+    "rgba(74, 222, 128, 0.14)",
+    "rgba(74, 222, 128, 0.42)",
+  ),
+  success: tone(
+    "#4ade80",
+    "rgba(74, 222, 128, 0.14)",
+    "rgba(74, 222, 128, 0.42)",
+  ),
+  neutral: tone(
+    "#94a3b8",
+    "rgba(148, 163, 184, 0.14)",
+    "rgba(148, 163, 184, 0.38)",
+  ),
 };
 
 /** Severity tone lookup by theme. */
-export const SEVERITY_TONES: Record<StatusMode, Record<SeverityLevel, StatusTone>> = {
+export const SEVERITY_TONES: Record<
+  StatusMode,
+  Record<SeverityLevel, StatusTone>
+> = {
   light: SEVERITY_TONES_LIGHT,
   dark: SEVERITY_TONES_DARK,
 };
@@ -161,12 +205,18 @@ export function normalizeSeverity(level: unknown): SeverityLevel {
 }
 
 /** Resolve an arbitrary severity label to its tone for the given theme. */
-export function severityTone(level: unknown, mode: StatusMode = "light"): StatusTone {
+export function severityTone(
+  level: unknown,
+  mode: StatusMode = "light",
+): StatusTone {
   return SEVERITY_TONES[mode][normalizeSeverity(level)];
 }
 
 /** Canonical hex color for a severity level (defaults to light theme). */
-export function severityColor(level: unknown, mode: StatusMode = "light"): string {
+export function severityColor(
+  level: unknown,
+  mode: StatusMode = "light",
+): string {
   return severityTone(level, mode).color;
 }
 
@@ -261,12 +311,18 @@ export function statusLevel(status: unknown): SeverityLevel {
 }
 
 /** Resolve a generic status to a tone for the given theme. */
-export function statusTone(status: unknown, mode: StatusMode = "light"): StatusTone {
+export function statusTone(
+  status: unknown,
+  mode: StatusMode = "light",
+): StatusTone {
   return severityTone(statusLevel(status), mode);
 }
 
 /** Canonical hex color for a generic status (defaults to light theme). */
-export function statusColor(status: unknown, mode: StatusMode = "light"): string {
+export function statusColor(
+  status: unknown,
+  mode: StatusMode = "light",
+): string {
   return statusTone(status, mode).color;
 }
 
@@ -279,9 +335,11 @@ function buildToneMap(mode: StatusMode): Record<string, StatusTone> {
 }
 
 /** Ready-made generic status tones (light) for direct object access. */
-export const STATUS_TONES_LIGHT: Record<string, StatusTone> = buildToneMap("light");
+export const STATUS_TONES_LIGHT: Record<string, StatusTone> =
+  buildToneMap("light");
 /** Ready-made generic status tones (dark) for direct object access. */
-export const STATUS_TONES_DARK: Record<string, StatusTone> = buildToneMap("dark");
+export const STATUS_TONES_DARK: Record<string, StatusTone> =
+  buildToneMap("dark");
 /** Generic status tones by theme. */
 export const STATUS_TONES: Record<StatusMode, Record<string, StatusTone>> = {
   light: STATUS_TONES_LIGHT,
