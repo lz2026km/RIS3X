@@ -291,9 +291,13 @@ async function runRouteTest(page: Page, route: string): Promise<RouteResult> {
         () => {
           const t = document.body?.innerText?.length ?? 0;
           const btns = document.querySelectorAll("button").length;
-          return t > 80 || btns > 0;
+          const root = document.getElementById("root");
+          const rendered =
+            root && root.children.length > 0 && root.innerHTML.length > 200;
+          return t > 80 || btns > 0 || !!rendered;
         },
-        { timeout: 15000 },
+        // [v3.0.6.23-1] 移动端 WebKit 冷启动 + MSW + 运行期解压显著慢于桌面
+        { timeout: 60000 },
       )
       .catch(() => undefined);
     await page.waitForTimeout(800);
@@ -302,7 +306,11 @@ async function runRouteTest(page: Page, route: string): Promise<RouteResult> {
       .evaluate(() => {
         const root = document.getElementById("root");
         return {
-          textLen: document.body?.innerText?.length ?? 0,
+          // [v3.0.6.23-1] 移动端 WebKit 的 innerText 可能只返回可见片段, 用 textContent 兜底
+          textLen: Math.max(
+            document.body?.innerText?.length ?? 0,
+            document.body?.textContent?.length ?? 0,
+          ),
           rootChildren: root?.children?.length ?? 0,
           rootHTML: root?.innerHTML?.length ?? 0,
         };
@@ -591,12 +599,10 @@ for (let i = 0; i < ROUTES.length; i++) {
       if (r.alerted) parts.push(`alert=${r.alertText}`);
       if (r.finalUrl.includes("/forbidden"))
         parts.push(`final_url=${r.finalUrl}`);
-      test
-        .info()
-        .annotations.push({
-          type: "FAIL",
-          description: `${route} | ${r.passReason}`,
-        });
+      test.info().annotations.push({
+        type: "FAIL",
+        description: `${route} | ${r.passReason}`,
+      });
       expect.soft(r.pass, parts.join(" | ")).toBe(true);
     }
   });
