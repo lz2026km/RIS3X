@@ -747,7 +747,6 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
               showTotal: (total) =>
                 `${t("criticalValueV2.totalPrefix")} ${total} ${t("criticalValueV2.rulesUnit")}`,
             }}
-            scroll={{ x: 1200 }}
             locale={{
               emptyText: <Empty description={t("criticalValueV2.noRules")} />,
             }}
@@ -1010,7 +1009,6 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
                     ? "ant-table-row-selected"
                     : ""
                 }
-                scroll={{ x: 1200 }}
                 locale={{
                   emptyText: (
                     <Empty
@@ -1135,7 +1133,6 @@ const CriticalValuePanelV2: React.FC<CriticalValuePanelV2Props> = ({
                     dataSource={selectedNotifications}
                     columns={notifColumns}
                     pagination={false}
-                    scroll={{ x: 1200 }}
                     locale={{
                       emptyText: (
                         <Empty

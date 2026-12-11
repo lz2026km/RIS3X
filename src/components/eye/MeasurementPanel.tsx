@@ -105,7 +105,6 @@ const MeasurementPanel: React.FC<{
         dataSource={filteredMeasurements}
         rowKey="id"
         pagination={false}
-        scroll={{ x: 1200 }}
         columns={[
           { title: "参数", dataIndex: "type", key: "type", width: 100 },
           {

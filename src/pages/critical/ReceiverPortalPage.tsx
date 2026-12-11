@@ -417,7 +417,6 @@ export default function ReceiverPortalPage() {
             columns={columns}
             rowKey={(r) => String(r.id ?? r.criticalId ?? "")}
             pagination={listPagination.pagination}
-            scroll={{ x: 1200 }}
           />
         )}
       </Card>

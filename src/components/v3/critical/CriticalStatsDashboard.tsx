@@ -385,7 +385,6 @@ export const CriticalStatsDashboard: React.FC<CriticalStatsDashboardProps> = ({
               dataSource={data.byRecipient.map((r, i) => ({ ...r, key: i }))}
               rowKey="key"
               pagination={false}
-              scroll={{ x: 1200 }}
               columns={[
                 {
                   title: t("w9e.criticalStats.physician"),

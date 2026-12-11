@@ -501,7 +501,6 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
         rowKey="formula"
         pagination={false}
         bordered
-        scroll={{ x: 1200 }}
       />
 
       {calcSource === "api" && (
@@ -533,7 +532,6 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
             dataSource={constants.slice(0, 12)}
             rowKey="model"
             pagination={false}
-            scroll={{ x: 1200 }}
             onRow={(l: any) => ({
               style: {
                 background:

@@ -1579,7 +1579,6 @@ export default function ReportDeliveryPage() {
               onChange: (keys) => setSelectedRecords(new Set(keys.map(String))),
               preserveSelectedRowKeys: true,
             }}
-            scroll={{ x: 1200 }}
           />
 
           {/* [G005 Wave6A] 撤回原因 Modal + 本地状态说明 */}

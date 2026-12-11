@@ -717,7 +717,6 @@ const TemplateApprovalPanelV2: React.FC<TemplateApprovalPanelV2Props> = ({
               showTotal: (total) =>
                 t("templateApproval.showTotal", { count: total }),
             }}
-            scroll={{ x: 1200 }}
             locale={{
               emptyText: (
                 <Empty description={t("templateApproval.noTemplates")} />
@@ -746,7 +745,6 @@ const TemplateApprovalPanelV2: React.FC<TemplateApprovalPanelV2Props> = ({
             dataSource={favoriteTemplates}
             columns={columns}
             pagination={{ pageSize: 8, showSizeChanger: false }}
-            scroll={{ x: 1200 }}
             locale={{
               emptyText: (
                 <Empty description={t("templateApproval.noFavorites")} />
