@@ -291,15 +291,6 @@ export default defineConfig({
           // [v3.0.6.21-1] 105 个 <10KB 的 API 微块合并, 降低懒加载请求数
           if (normalizedId.includes("/src/services/api/"))
             return "api-services";
-          // [v3.0.6.22-1] 页面按业务域合并, 496 个碎片块收敛到百级, 降低请求数
-          const pageDir = /\/src\/pages\/([^/]+)\//.exec(normalizedId);
-          if (pageDir) return `pages-${pageDir[1]}`;
-          // 根目录页面数量极多, 按文件首字母分 6 桶, 避免合出一个超大块
-          const rootPage = /\/src\/pages\/([^/]+\.tsx?)$/.exec(normalizedId);
-          if (rootPage) {
-            const first = rootPage[1].charCodeAt(0) || 65;
-            return `pages-root-${String.fromCharCode(65 + (first % 6))}`;
-          }
           // node_modules 内的模块按包名分组
           if (id.includes("node_modules")) {
             // 核心 React 栈
