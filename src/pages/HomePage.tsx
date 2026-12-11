@@ -1919,7 +1919,13 @@ const HomePage: FC = () => {
       <div style={cardStyle}>
         <div style={headerStyle}>
           <span style={cardTitleStyle}>
-            <BarChart3 size={16} color={COLORS.primary} />
+            <BarChart3
+              size={16}
+              color={COLORS.primary}
+              // [v3.0.6.23-1] 装饰性图标不进入可访问树
+              aria-hidden="true"
+              focusable="false"
+            />
             {t("homePage.weekStats")}
           </span>
           <span
@@ -3073,7 +3079,8 @@ const HomePage: FC = () => {
               state={qualityData.length === 0 ? "empty" : "ready"}
               emptyDescription={t("homePage.noQualityData")}
             >
-              <PieChart>
+              {/* [v3.0.6.23-1] 信息性图表: role=img + title 提供可访问名 */}
+              <PieChart role="img" title={t("a11yRemaining.home.qualityChart")}>
                 <Pie
                   data={qualityData}
                   cx="50%"
@@ -3084,7 +3091,15 @@ const HomePage: FC = () => {
                   dataKey="value"
                 >
                   {qualityData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
+                    <Cell
+                      key={`cell-${index}`}
+                      fill={entry.color}
+                      // [v3.0.6.23-1] recharts 扇区 path role=img, 逐片补可访问名
+                      aria-label={t("a11yRemaining.home.qualitySlice", {
+                        name: entry.name,
+                        value: entry.value,
+                      })}
+                    />
                   ))}
                 </Pie>
                 <Tooltip
@@ -4096,7 +4111,13 @@ const HomePage: FC = () => {
       <div style={{ ...cardStyle, marginBottom: "var(--space-6, 24px)" }}>
         <div style={headerStyle}>
           <span style={cardTitleStyle}>
-            <BarChart3 size={16} color={COLORS.primary} />
+            <BarChart3
+              size={16}
+              color={COLORS.primary}
+              // [v3.0.6.23-1] 装饰性图标不进入可访问树
+              aria-hidden="true"
+              focusable="false"
+            />
             {t("homePage.modalTrendTitle")}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -4132,7 +4153,13 @@ const HomePage: FC = () => {
                 fontSize: 12,
               }}
             >
-              <RefreshCcw size={12} /> {t("homePage.refresh")}
+              <RefreshCcw
+                size={12}
+                // [v3.0.6.23-1] 装饰性图标不进入可访问树
+                aria-hidden="true"
+                focusable="false"
+              />{" "}
+              {t("homePage.refresh")}
             </button>
           </div>
         </div>

@@ -57,6 +57,7 @@ function injectUser(): void {
 }
 
 // [v3.0.6.21-2] 所有页面统一按 axe 默认规则检查 0 违规, 无规则例外。
+// [v3.0.6.23-1] Round C 已清除剩余 serious/critical 例外 (骨架屏/表单标签/图表), 仍无规则例外。
 async function expectPageNoViolations(
   modulePath: string,
   options?: Parameters<typeof axe>[1],
@@ -145,6 +146,38 @@ describe("V3 业务组件 a11y", () => {
     expect(bar).toHaveAttribute("aria-label", "加载中");
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
+  });
+
+  it("AppSkeleton 用 role=status + 可读文本, 装饰块无 aria-label", async () => {
+    const { AppSkeleton } = await lazyImport("../components/feedback/Toast");
+    const { container, getByRole } = render(
+      <TestWrapper>
+        <AppSkeleton rows={2} columns={2} />
+      </TestWrapper>,
+    );
+    const status = getByRole("status");
+    expect(status.textContent).toContain("正在加载内容");
+    // [v3.0.6.23-1] aria-prohibited-attr 回归: 任何元素都不应再带 aria-label
+    expect(container.querySelector("[aria-label]")).toBeNull();
+    const results = await axe(container as Element);
+    expect(results).toHaveNoViolations();
+  });
+
+  it("antd Select aria-label 透传到 combobox 输入框", async () => {
+    const { Select } = await import("antd");
+    const { container } = render(
+      <TestWrapper>
+        <Select
+          aria-label="测试筛选"
+          value="全部"
+          options={[{ value: "全部", label: "全部" }]}
+        />
+      </TestWrapper>,
+    );
+    const input = container.querySelector(
+      'input[role="combobox"]',
+    ) as HTMLElement;
+    expect(input).toHaveAttribute("aria-label", "测试筛选");
   });
 
   it("AppAlert role 正确(error→alert,success→status)", async () => {

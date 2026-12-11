@@ -1,31 +1,36 @@
-/**
- * [v3.0.6.21-4] Lighthouse a11y 100 回归守卫
- * ----------------------------------------------------------------------------
- * 扫描 8 个核心页, 对基线 Lighthouse 实际报出的 4 条失败规则
- * (color-contrast / aria-hidden-focus / label-content-name-mismatch /
- * td-has-header) 断言 serious + critical 违规为 0。
- *
- * 说明: 严格的 pass/fail 只锁定这 4 条 Lighthouse 审计规则 —— 它们正是本轮
- * a11y 100 的验收口径。完整 axe 扫描仍会执行并将其他 serious/critical 规则
- * 打到日志, 便于发现非本轮范围的回归, 但不会因 axe 新增规则
- * (如 aria-prohibited-attr) 在非本 Agent 独占页面上误报而阻断。
- *
- * 沿用仓库既有 e2e 口径: localStorage 注入登录态 + E2E_BASE_URL (默认 5191)。
- */
+// [v3.0.6.23-1] Lighthouse a11y 100 回归守卫 — 升级为全量 serious/critical 0
+// ---------------------------------------------------------------------------
+// 8 个核心页统一执行完整 axe 扫描, 断言全部 serious + critical 违规为 0。
+// 原「只锁 4 条 Lighthouse 规则」的口径降级为诊断信息: LH_RULES 仍会在日志中
+// 单独留痕, 但不再作为唯一 pass/fail 依据。
+// ---------------------------------------------------------------------------
+// 豁免纪律: 本轮全部遗留提示已修复, SERIOUS_CRITICAL_EXEMPTIONS 为空。
+// 若后续确有个别规则无法修复, 只允许在此逐条登记 { id, reason }, 命中时按
+// 规则 id 精确豁免, 禁止整体放宽 serious/critical 断言。
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const BASE = process.env["E2E_BASE_URL"] ?? "http://localhost:5191";
 
-// [v3.0.6.21-4] Lighthouse 实际报出的 4 条失败规则 (均为 serious/critical)
+// [v3.0.6.23-1] 原 Lighthouse 实际报出的 4 条失败规则, 仅用于诊断留痕
 const LH_RULES = [
   "color-contrast",
   "aria-hidden-focus",
   "label-content-name-mismatch",
   "td-has-header",
 ] as const;
+const LH_RULE_SET: ReadonlySet<string> = new Set<string>(LH_RULES);
 
-// [v3.0.6.21-4] 核心页清单 (与主 agent 的 Lighthouse 采集口径一致)
+// [v3.0.6.23-1] 全量 serious/critical 豁免清单 (本轮为空)
+const SERIOUS_CRITICAL_EXEMPTIONS: ReadonlyArray<{
+  id: string;
+  reason: string;
+}> = [];
+const EXEMPT_IDS: ReadonlySet<string> = new Set(
+  SERIOUS_CRITICAL_EXEMPTIONS.map((e) => e.id),
+);
+
+// [v3.0.6.23-1] 核心页清单 (与主 agent 的 Lighthouse 采集口径一致)
 const CORE_ROUTES = [
   { name: "首页", path: "/" },
   { name: "检查工作列表", path: "/worklist" },
@@ -75,8 +80,8 @@ async function openPage(
   await page.waitForTimeout(2500);
 }
 
-test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.21-4]", () => {
-  // 8 页 x 2 次 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
+test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.23-1]", () => {
+  // 8 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
   test.describe.configure({ timeout: 120_000 });
 
   // 避免旧 service worker 缓存页面掩盖真实 DOM (dev / preview 都适用)
@@ -85,7 +90,7 @@ test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.21-4]", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       try {
-        // [v3.0.6.21-4] 固定浅色主题, 避免系统深色偏好让对比度结果不稳定
+        // [v3.0.6.23-1] 固定浅色主题, 避免系统深色偏好让对比度结果不稳定
         window.localStorage.setItem("g005-ris-theme", "light");
         window.localStorage.setItem(
           "ris_current_user",
@@ -113,31 +118,51 @@ test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.21-4]", () => {
   });
 
   for (const route of CORE_ROUTES) {
-    test(`${route.name} (${route.path}) 4 条 Lighthouse 规则 serious/critical 违规为 0`, async ({
+    test(`${route.name} (${route.path}) 全量 serious/critical axe 违规为 0`, async ({
       page,
     }) => {
       await openPage(page, route.path);
 
-      // [v3.0.6.21-4] 显式检查上述 4 条规则 (含 serious/critical 断言)
-      const results = await new AxeBuilder({ page })
-        .withRules([...LH_RULES])
-        .analyze();
-      const serious = results.violations.filter(
+      // [v3.0.6.23-1] 完整 axe 扫描: 所有 serious/critical 均纳入断言
+      const full = await new AxeBuilder({ page }).analyze();
+      const seriousCritical = full.violations.filter(
         (v) => v.impact === "serious" || v.impact === "critical",
       );
+
+      // [v3.0.6.23-1] 诊断信息: 原 Lighthouse 4 规则命中情况
+      const lhHits = seriousCritical.filter((v) => LH_RULE_SET.has(v.id));
+      if (lhHits.length > 0) {
+        console.info(
+          `[a11y-guard] ${route.path} Lighthouse 规则提示:\n${formatViolations(lhHits)}`,
+        );
+      }
+
+      // [v3.0.6.23-1] 诊断信息: 逐条登记的豁免 (正常应为空)
+      const exempted = seriousCritical.filter((v) => EXEMPT_IDS.has(v.id));
+      if (exempted.length > 0) {
+        const detail = SERIOUS_CRITICAL_EXEMPTIONS.filter((e) =>
+          exempted.some((v) => v.id === e.id),
+        )
+          .map((e) => `${e.id}: ${e.reason}`)
+          .join("\n");
+        console.info(
+          `[a11y-guard] ${route.path} 已登记豁免:\n${detail}\n${formatViolations(exempted)}`,
+        );
+      }
+
+      const blocking = seriousCritical.filter((v) => !EXEMPT_IDS.has(v.id));
       expect(
-        serious,
-        `Lighthouse 规则违规:\n${formatViolations(serious)}`,
+        blocking,
+        `全量 serious/critical axe 违规:\n${formatViolations(blocking)}`,
       ).toEqual([]);
 
-      // 完整 axe 扫描留痕 (非本轮范围的规则只记录, 不阻断)
-      const full = await new AxeBuilder({ page }).analyze();
-      const otherSerious = full.violations.filter(
-        (v) => v.impact === "serious" || v.impact === "critical",
+      // [v3.0.6.23-1] 非阻断提示仅留痕 (minor/moderate/best-practice)
+      const informational = full.violations.filter(
+        (v) => v.impact !== "serious" && v.impact !== "critical",
       );
-      if (otherSerious.length > 0) {
+      if (informational.length > 0) {
         console.info(
-          `[a11y-guard] ${route.path} 非 Lighthouse 规则 serious/critical 提示:\n${formatViolations(otherSerious)}`,
+          `[a11y-guard] ${route.path} 非阻断提示 (${informational.length} 条规则):\n${formatViolations(informational)}`,
         );
       }
     });

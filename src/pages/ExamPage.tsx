@@ -1673,6 +1673,8 @@ export default function ExamPage() {
         />
         <input
           type="text"
+          // [v3.0.6.23-1] 输入框补可访问名
+          aria-label={t("a11yRemaining.exam.search")}
           placeholder={t("examPage.searchPlaceholder")}
           value={filters.search}
           onChange={(e) => handleFilterChange("search", e.target.value)}
@@ -1691,6 +1693,8 @@ export default function ExamPage() {
 
       {/* 优先级筛选 */}
       <Select
+        // [v3.0.6.23-1] Select 补可访问名
+        aria-label={t("a11yRemaining.exam.priority")}
         value={filters.priority}
         onChange={(value) => handleFilterChange("priority", value)}
         style={{
@@ -1707,6 +1711,8 @@ export default function ExamPage() {
 
       {/* 状态筛选 */}
       <Select
+        // [v3.0.6.23-1] Select 补可访问名
+        aria-label={t("a11yRemaining.exam.status")}
         value={filters.status}
         onChange={(value) => handleFilterChange("status", value)}
         style={{ width: 120 }}
@@ -1720,6 +1726,8 @@ export default function ExamPage() {
 
       {/* 设备类型筛选 */}
       <Select
+        // [v3.0.6.23-1] Select 补可访问名
+        aria-label={t("a11yRemaining.exam.modality")}
         value={filters.modality}
         onChange={(value) => handleFilterChange("modality", value)}
         style={{ width: 130 }}
@@ -1731,6 +1739,8 @@ export default function ExamPage() {
 
       {/* 患者类型筛选 */}
       <Select
+        // [v3.0.6.23-1] Select 补可访问名
+        aria-label={t("a11yRemaining.exam.patientType")}
         value={filters.patientType}
         onChange={(value) => handleFilterChange("patientType", value)}
         style={{ width: 130 }}
@@ -2438,6 +2448,10 @@ export default function ExamPage() {
                   />
                   <input
                     type="number"
+                    // [v3.0.6.23-1] 数字输入框补可访问名
+                    aria-label={t("a11yRemaining.exam.imageCount", {
+                      name: execution.patientName,
+                    })}
                     value={execution.imagesAcquired}
                     onChange={(e) =>
                       handleImageCountChange(
@@ -4307,6 +4321,8 @@ export default function ExamPage() {
             {/* 备注 */}
             <div>
               <label
+                // [v3.0.6.23-1] 可见 label 与 textarea 显式关联
+                htmlFor="exam-action-notes"
                 style={{
                   fontSize: 12,
                   fontWeight: 600,
@@ -4318,6 +4334,7 @@ export default function ExamPage() {
                 {t("examPage.opNote")}
               </label>
               <textarea
+                id="exam-action-notes"
                 value={actionNotes}
                 onChange={(e) => setActionNotes(e.target.value)}
                 placeholder={t("examPage.opNotePlaceholder")}
@@ -4697,6 +4714,8 @@ export default function ExamPage() {
           {t("examPage.assignDeviceFor")}
         </div>
         <Select
+          // [v3.0.6.23-1] Select 补可访问名
+          aria-label={t("a11yRemaining.exam.assignDevice")}
           style={{ width: "100%" }}
           placeholder={t("examPage.selectDevice")}
           value={batchAssignModal.deviceId || undefined}
@@ -5025,6 +5044,8 @@ export default function ExamPage() {
                 {t("examPage.splitNote")}
               </div>
               <textarea
+                // [v3.0.6.23-1] textarea 补可访问名
+                aria-label={t("a11yRemaining.exam.splitReportIds")}
                 value={splitReportIds}
                 onChange={(e) => setSplitReportIds(e.target.value)}
                 rows={4}
@@ -5190,6 +5211,8 @@ export default function ExamPage() {
                 <strong>CSV</strong> {t("examPage.importHeaderNote")}
               </div>
               <textarea
+                // [v3.0.6.23-1] textarea 补可访问名
+                aria-label={t("a11yRemaining.exam.importData")}
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder={t("examPage.importExample")}
