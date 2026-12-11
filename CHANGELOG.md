@@ -1,3 +1,28 @@
+## v3.0.6.21-4 (2026-12-11) — 可访问性 / 多浏览器 / i18n 扩展
+
+> **背景**: 按 A→C 执行: 把核心页 Lighthouse a11y 问题修到 axe 0 违规并加回归守卫，多浏览器关键路由 E2E 抽样，二级管理页英文模式补齐。
+> **验证**: 前端 tsc 0 / vitest 54 文件 875 用例 / 后端 tsc 0 / jest 378 套件 4125 用例 / 守卫 13 套全绿。
+
+### 本轮 4 项指标（基线 `v3.0.6.21-3` / adcee544）
+
+| 指标         | 数据                                                 |
+| ------------ | ---------------------------------------------------- |
+| ① 增加行数   | **+8,017 / -1,983**（37 个文件；语义 diff）          |
+| ② 增加功能   | **3 项**（见下）                                     |
+| ③ 增加文件数 | **+3 新增 / -0 删除**                                |
+| ④ 总代码行数 | **1,763,076 行**（代码 1,056,079；演示数据 706,997） |
+
+### 说明
+
+- **A 可访问性**: Lighthouse 实测 `/worklist` 0.93、`/appointments` 0.96、`/critical-value` 0.96、`/write-report` 1.0。本轮修复 `color-contrast`（设计令牌提升到 AA 档）、`aria-hidden-focus`（清理 antd 测量行可聚焦后代）、`label-content-name-mismatch`（可访问名含可见文字）、`td-has-header`（大表补视觉隐藏 `th scope=col`）、`scrollable-region-focusable`。新增 `e2e/lighthouse-a11y.spec.ts` 对 8 页的 4 条 Lighthouse 规则断言 serious/critical 0 违规，8/8 通过。
+- **B 多浏览器 E2E**: 11 条关键放射流程路由 × firefox / webkit / mobile-chrome / mobile-safari，共 **43 passed / 0 failed**；结果产物 410 条全部 `pass=true`，无隐藏交互错误。
+- **C i18n 扩展**: 新增 `secondaryI18nC` 命名空间（zh/en），设备、打印、设备生命周期、国家上报、统计、模板、术语库、临床数据、排班、随访及其子模块共约 **174 处** UI 标签改渲染时 `t()`；医疗数据与状态键保留中文，不改变筛选逻辑。
+
+### 如实登记
+
+- 非 Lighthouse 规则的少量 axe 提示（`aria-prohibited-attr` 骨架屏、`/exams` 的 `label`、首页图表 `svg-img-alt`）在守卫中记录但不阻断，属后续清理项。
+- 本轮多浏览器只抽样 11 条关键路由；chromium 全量 410 路由已在 v3.0.6.21-3 通过。
+
 ## v3.0.6.21-3 (2026-12-11) — 全量 E2E / UI 预算 / i18n 补齐
 
 > **背景**: 按 A→C 执行: 全量 410 路由点击 E2E 审查、UI 几何预算回退留出余量、核心放射流程页英文模式 i18n 补齐。
