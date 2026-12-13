@@ -13,8 +13,8 @@ export const C = {
   textDark: "var(--color-primary-800)",
   textMid: "var(--text-secondary)",
   textLight: "var(--text-muted)",
-  success: "#059669",
-  warning: "var(--color-warning-600)",
+  success: "#047857",
+  warning: "var(--color-warning-700)",
   danger: "var(--color-error-600)",
   info: "var(--color-primary-600)",
 };
@@ -33,7 +33,7 @@ export const MODALITY_LABELS: Record<string, { label: string; color: string }> =
     MR: { label: "MR", color: "var(--color-primary-600)" },
     DR: { label: "DR", color: "#059669" },
     DSA: { label: "DSA", color: "var(--color-error-600)" },
-    MG: { label: "MG", color: "var(--color-warning-600)" },
+    MG: { label: "MG", color: "var(--color-warning-700)" },
     GI: { label: "GI", color: "var(--color-info-600)" },
     骨密度: { label: "骨密度", color: "#4f46e5" },
   };
@@ -61,7 +61,7 @@ export const DEVICE_STATUSES = [
 export const PIE_COLORS = [
   "var(--color-primary-500)",
   "#059669",
-  "var(--color-warning-600)",
+  "var(--color-warning-700)",
   "var(--color-error-600)",
   "#60a5fa",
   "var(--color-info-600)",

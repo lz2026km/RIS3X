@@ -85,13 +85,13 @@ const STEP_CONFIG = [
   {
     titleKey: "cv5.stepConfirmed",
     icon: CheckCircle,
-    color: "#ca8a04",
+    color: "var(--color-warning-700)",
     descKey: "cv5.stepConfirmedDesc",
   },
   {
     titleKey: "cv5.stepReceipt",
     icon: FileCheck,
-    color: "var(--color-success-600)",
+    color: "var(--color-success-800)",
     descKey: "cv5.stepReceiptDesc",
   },
   {

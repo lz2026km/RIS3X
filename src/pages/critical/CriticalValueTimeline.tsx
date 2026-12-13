@@ -57,8 +57,8 @@ const stageColors: Record<
   },
   临床确认: {
     bg: "var(--color-warning-bg)",
-    color: "#ca8a04",
-    borderColor: "#ca8a04",
+    color: "var(--color-warning-700)",
+    borderColor: "var(--color-warning-700)",
     glowColor: "rgba(202,138,4,0.4)",
   },
   临床回执: {

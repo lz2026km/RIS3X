@@ -115,7 +115,7 @@ import ReportQcV2Panel from "../components/report/v3/R3.QUALITY/ReportQcV2Panel"
 const { Title } = Typography;
 
 const PRIMARY = "var(--color-primary-800)";
-const ACCENT = "var(--color-primary-500)";
+const ACCENT = "var(--color-primary-700)";
 const SUCCESS = severityColor("success");
 const WARNING = severityColor("warning");
 const DANGER = severityColor("critical");
@@ -322,7 +322,7 @@ const gradeDistributionData = (() => {
       label: t("qcPage.gradeAExcellent"),
       count: counts["甲"],
       percentage: Math.round((counts["甲"] / total) * 100),
-      color: "#059669",
+      color: "#047857",
       bg: "#22c55e22",
       description: t("qcPage.descExcellent"),
     },
@@ -340,7 +340,7 @@ const gradeDistributionData = (() => {
       label: t("qcPage.gradeCPass"),
       count: counts["丙"],
       percentage: Math.round((counts["丙"] / total) * 100),
-      color: "var(--color-warning-500)",
+      color: "var(--color-warning-700)",
       bg: "#f59e0b22",
       description: t("qcPage.descPass"),
     },
@@ -349,7 +349,7 @@ const gradeDistributionData = (() => {
       label: t("qcPage.gradeDFail"),
       count: counts["丁"],
       percentage: Math.round((counts["丁"] / total) * 100),
-      color: "var(--color-error-500)",
+      color: "var(--color-error-700)",
       bg: "#ef444422",
       description: t("qcPage.descFail"),
     },
@@ -363,7 +363,7 @@ const reportDefectData = [
     count: 28,
     percentage: 25,
     trend: t("qcPage.down"),
-    color: "#f97316",
+    color: "#9a3412",
   },
   {
     defectType: t("qcPage.defectUnclearDiagnosis"),
@@ -515,19 +515,19 @@ const SCORE_MATRIX = [
     dimension: t("qcPage.dimFormat"),
     weight: "30%",
     indicators: t("qcPage.dimFormatDesc"),
-    color: "var(--color-primary-500)",
+    color: "var(--color-primary-700)",
   },
   {
     dimension: t("qcPage.dimAccuracy"),
     weight: "50%",
     indicators: t("qcPage.dimAccuracyDesc"),
-    color: "#059669",
+    color: "#047857",
   },
   {
     dimension: t("qcPage.dimTimeliness"),
     weight: "20%",
     indicators: t("qcPage.dimTimelinessDesc"),
-    color: "var(--color-warning-500)",
+    color: "var(--color-warning-700)",
   },
 ];
 
@@ -598,7 +598,7 @@ const qcIssueDistribution = [
     issueType: t("qcPage.defectDescription"),
     count: 24,
     percentage: 28,
-    color: "var(--color-warning-600)",
+    color: "var(--color-warning-700)",
     trend: t("qcPage.down"),
   },
   {
@@ -656,7 +656,7 @@ const dashboardData = {
       value: 28,
       color: "var(--color-error-500)",
     },
-    { name: t("qcPage.imageExposure"), value: 22, color: "#f97316" },
+    { name: t("qcPage.imageExposure"), value: 22, color: "#9a3412" },
     { name: t("qcPage.imagePositioning"), value: 18, color: "#eab308" },
     {
       name: t("qcPage.defectContrast"),
@@ -2139,7 +2139,7 @@ export default function QCPage() {
         : pct >= 80
           ? WARNING
           : pct >= 70
-            ? "#f97316"
+            ? "#9a3412"
             : DANGER;
     return (
       <div
@@ -2796,8 +2796,8 @@ export default function QCPage() {
                     n: doctorScoreStats.fairCount,
                   }),
                   icon: <CheckCircle size={16} />,
-                  color: "#f97316",
-                  bg: "#f9731622",
+                  color: "#9a3412",
+                  bg: "#9a341222",
                 },
                 {
                   label: t("qcPage.needsImprovement"),
@@ -2923,7 +2923,7 @@ export default function QCPage() {
                         : value >= 80
                           ? WARNING
                           : value >= 70
-                            ? "#f97316"
+                            ? "#9a3412"
                             : DANGER;
                     return (
                       <span
@@ -2978,7 +2978,7 @@ export default function QCPage() {
                         : doctor.totalScore >= 80
                           ? WARNING
                           : doctor.totalScore >= 70
-                            ? "#f97316"
+                            ? "#9a3412"
                             : DANGER;
                     const gradeLabel =
                       doctor.totalScore >= 90
@@ -3203,7 +3203,7 @@ export default function QCPage() {
                     label: t("qcPage.dimTimeliness"),
                     score: doctorScoreStats.avgTimelinessScore,
                     weight: "20%",
-                    color: "var(--color-warning-600)",
+                    color: "var(--color-warning-700)",
                   },
                 ].map((item) => (
                   <div key={item.label}>
@@ -4043,7 +4043,7 @@ export default function QCPage() {
                 padding: "2px 8px",
                 borderRadius: 10,
                 background: "var(--color-warning-bg, #fffbeb)",
-                color: "var(--color-warning-600)",
+                color: "var(--color-warning-700)",
                 border: "1px solid var(--color-warning-300, #fcd34d)",
                 fontWeight: 600,
               }}
@@ -4774,7 +4774,7 @@ export default function QCPage() {
                     padding: "2px 8px",
                     borderRadius: 10,
                     background: "var(--color-warning-bg, #fffbeb)",
-                    color: "var(--color-warning-600)",
+                    color: "var(--color-warning-700)",
                     border: "1px solid var(--color-warning-300, #fcd34d)",
                     fontWeight: 600,
                     verticalAlign: "middle",
@@ -7055,8 +7055,8 @@ export default function QCPage() {
                       level: t("qcPage.fair"),
                       min: t("qcPage.score70to79"),
                       desc: qcStandards.imageQuality.fair.desc,
-                      color: "#f97316",
-                      bg: "#f9731622",
+                      color: "#9a3412",
+                      bg: "#9a341222",
                     },
                     {
                       level: t("qcPage.poor"),
@@ -7167,8 +7167,8 @@ export default function QCPage() {
                       level: t("qcPage.fair"),
                       min: t("qcPage.score70to79"),
                       desc: qcStandards.reportQuality.fair.desc,
-                      color: "#f97316",
-                      bg: "#f9731622",
+                      color: "#9a3412",
+                      bg: "#9a341222",
                     },
                     {
                       level: t("qcPage.poor"),
@@ -11324,8 +11324,8 @@ export default function QCPage() {
                   {
                     level: t("qcPage.fair"),
                     range: t("qcPage.score70to79"),
-                    color: "#c2410c",
-                    bg: "#f9731622",
+                    color: "#9a3412",
+                    bg: "#9a341222",
                   },
                   {
                     level: t("qcPage.poor"),

@@ -97,7 +97,7 @@ const s = {
   },
   roiLabel: {
     fontSize: 12,
-    color: "var(--text-muted)",
+    color: "var(--text-secondary)",
     fontWeight: 600,
     marginRight: "var(--space-1, 4px)",
     whiteSpace: "nowrap" as const,
@@ -2298,10 +2298,21 @@ export default function ViewportArea(props: Props) {
             >
               <Layers size={16} />
             </div>
-            <span style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
+            <span
+              style={{
+                fontSize: 12,
+                color: "var(--a11y-on-dark-muted, #94a3b8)",
+                marginTop: 2,
+              }}
+            >
               {sItem.seriesNumber}
             </span>
-            <span style={{ fontSize: 10, color: "#6b7280" }}>
+            <span
+              style={{
+                fontSize: 10,
+                color: "var(--a11y-on-dark-muted, #94a3b8)",
+              }}
+            >
               {t("dcmView.framesUnit", { count: sItem.imageCount })}
             </span>
           </div>
@@ -2314,7 +2325,12 @@ export default function ViewportArea(props: Props) {
             gap: "var(--space-2, 8px)",
           }}
         >
-          <span style={{ fontSize: 12, color: "#6b7280" }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: "var(--a11y-on-dark-muted, #94a3b8)",
+            }}
+          >
             {exam.modality} · {exam.bodyPart}
           </span>
           <button

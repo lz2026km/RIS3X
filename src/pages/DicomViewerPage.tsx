@@ -96,7 +96,8 @@ const s = {
     background: "#1e293b",
     borderTop: "1px solid #334155",
     fontSize: 12,
-    color: "var(--text-muted, #94a3b8)",
+    // [v3.0.6.24-2] 深色状态栏固定用浅色前景, 不随浅色主题变成深灰
+    color: "#94a3b8",
     flexShrink: 0,
   },
   layoutBtn: {
@@ -1848,16 +1849,16 @@ export default function DicomViewerPage() {
           <span>
             {t("dicomViewer.device")} {exam.deviceName?.split("（")[0]}
           </span>
-          <span style={{ color: "var(--color-primary-500)" }}>
+          <span style={{ color: "var(--color-primary-300)" }}>
             {t("dicomViewer.window")} {ww}/{wl}
           </span>
-          <span style={{ color: "var(--color-success-500)" }}>
+          <span style={{ color: "var(--color-success-300)" }}>
             {t("dicomViewer.zoomLabel")} {zoom}%
           </span>
-          <span style={{ color: "var(--color-warning-500)" }}>
+          <span style={{ color: "var(--color-warning-300)" }}>
             {t("dicomViewer.rotationLabel")} {rotation}°
           </span>
-          <span style={{ color: "#a855f7" }}>
+          <span style={{ color: "#c4b5fd" }}>
             {activeSeries.seriesDescription}
           </span>
           <span
