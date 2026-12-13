@@ -15,6 +15,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SCRIPT_DIR, '..', '..');
@@ -116,6 +117,20 @@ function loadFromSource(srcPath, exportName) {
   return new Function('return (' + literal + ');')();
 }
 
+// [v3.0.6.24-1] 漂移检查专用: 只读当前工作树的真实字面量, 不做 git HEAD 回退。
+// 源模块已改为 shim (re-export generated) 时返回 null, 调用方回退到 generated 做幂等往返比对。
+// 若源码里又出现了字面量且与 generated 不一致, 这里会以字面量为准, 从而在 --check 中报漂移。
+function tryLoadFromSource(srcPath, exportName) {
+  if (!existsSync(srcPath)) return null;
+  try {
+    const text = readFileSync(srcPath, 'utf-8');
+    const start = findLiteralStart(text, exportName);
+    return new Function('return (' + extractLiteral(text, start) + ');')();
+  } catch {
+    return null;
+  }
+}
+
 function encode(obj) {
   const json = JSON.stringify(obj);
   const gz = gzipSync(Buffer.from(json, 'utf-8'), { level: 9 });
@@ -123,11 +138,12 @@ function encode(obj) {
 }
 
 // 生成文件内容模板。运行期同步解压, 无 top-level await / 异步竞态。
-function renderGenerated({ header, dataType, raw, exportName }) {
+function renderGenerated({ header, dataType, raw, exportName, typeImport, tag }) {
   return [
-    `// [v3.0.6.22-1] 自动生成, 请勿手工编辑。生成命令: node scripts/seed/compress-data-modules.mjs`,
+    `// [${tag ?? 'v3.0.6.22-1'}] 自动生成, 请勿手工编辑。生成命令: node scripts/seed/compress-data-modules.mjs`,
     `// ${header}`,
     `import { inflate } from "pako";`,
+    ...(typeImport ? [`import type ${typeImport};`] : []),
     ``,
     `const RAW = "${raw}";`,
     ``,
@@ -163,27 +179,134 @@ const SPECS = [
     header: '源: src/data/financeMock.ts (GENERATED_INVOICES 全量发票记录, invoiceId 与内容逐条等价)',
     dataType: 'Array<{ invoiceId: string; patientId: string; patientName: string; siteId: string; items: Array<{ itemCode: string; itemName: string; quantity: number; unitPrice: number; totalPrice: number }>; totalAmount: number; insurancePaid: number; selfPaid: number; status: "PAID" | "UNPAID" | "REFUNDED"; issuedAt: string; paidAt?: string }>',
   },
+  // [v3.0.6.24-1] 统一危急值: 500 条逐条等价, 与前三块共用 gzip+base64 + pako.inflate 方案
+  {
+    key: 'criticalValues',
+    srcRel: ['data', 'unifiedCriticalValues.ts'],
+    genRel: ['data', 'criticalValuesData.generated.ts'],
+    exportName: 'GENERATED_CRITICAL_VALUES',
+    header: '源: src/data/unifiedCriticalValues.ts (GENERATED_CRITICAL_VALUES 全量 500 条危急值, 逐条逐键等价)',
+    dataType: 'CriticalValue[]',
+    typeImport: '{ CriticalValue } from "../pages/critical/types"',
+    tag: 'v3.0.6.24-1',
+  },
 ];
 
+// [v3.0.6.24-1] 生成块在提交前会经 prettier 折行 / CRLF 转换, 直接逐字节比对会产生假漂移。
+// 归一化只在字符串字面量之外去掉空白, RAW base64 与全部数据字节原样保留 =>
+// 数据变了必然漂移, 仅排版/换行变了不会误报。
+function normalizeGenerated(text) {
+  let out = '';
+  let inStr = false;
+  let strChar = '';
+  let esc = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (inStr) {
+      out += c;
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === strChar) inStr = false;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      inStr = true;
+      strChar = c;
+      out += c;
+      continue;
+    }
+    if (/\s/.test(c)) continue;
+    out += c;
+  }
+  // prettier 会在多行调用尾部补 trailing comma (`..., }),`), 并在多行类型成员后补分号
+  // (`{ x: string; }`), 生成模板不带; 一并抹平
+  return out.replace(/,([)\]}])/g, '$1').replace(/;(\})/g, '$1');
+}
+
+const checkOnly = process.argv.includes('--check');
+const sha256 = (text) => createHash('sha256').update(normalizeGenerated(text)).digest('hex');
+const kb = (n) => (n / 1024).toFixed(1);
+
 let changed = 0;
+const drifts = [];
 for (const spec of SPECS) {
   const srcPath = join(SRC, ...spec.srcRel);
   const genPath = join(SRC, ...spec.genRel);
-  const fromGenerated = existsSync(genPath);
-  const data = fromGenerated ? loadFromGenerated(genPath) : loadFromSource(srcPath, spec.exportName);
+  const genExists = existsSync(genPath);
+
+  // [v3.0.6.24-1] --check: 源码若仍有字面量则以它为准 (可抓出「改了源没重生成」),
+  // 否则以现存的 generated 为准做幂等往返比对, 两者都不存在即为缺失漂移。
+  let data;
+  let source;
+  if (checkOnly) {
+    const fromSource = tryLoadFromSource(srcPath, spec.exportName);
+    if (fromSource !== null) {
+      data = fromSource;
+      source = 'source(字面量)';
+    } else if (genExists) {
+      data = loadFromGenerated(genPath);
+      source = 'generated(往返)';
+    } else {
+      drifts.push({ key: spec.key, reason: 'generated 文件缺失且源码无字面量' });
+      console.log(`[compress-data][check] ${spec.key}: DRIFT 缺失`);
+      continue;
+    }
+  } else {
+    const fromGenerated = genExists;
+    data = fromGenerated ? loadFromGenerated(genPath) : loadFromSource(srcPath, spec.exportName);
+    source = fromGenerated ? 'generated(往返)' : 'source(引导)';
+  }
+
   const { base64, jsonBytes, gzBytes } = encode(data);
   const out = renderGenerated({ ...spec, raw: base64 });
-  const prev = fromGenerated ? readFileSync(genPath, 'utf-8') : '';
-  if (prev !== out) {
+  const expectedHash = sha256(out);
+
+  if (checkOnly) {
+    const actual = genExists ? readFileSync(genPath, 'utf-8') : '';
+    const actualHash = genExists ? sha256(actual) : '(missing)';
+    const ok = genExists && actualHash === expectedHash;
+    console.log(
+      `[compress-data][check] ${spec.key}: 来源=${source} ` +
+        `JSON ${kb(jsonBytes)}KB -> gzip ${kb(gzBytes)}KB -> base64 ${kb(base64.length)}KB ` +
+        `-> 文件 ${kb(Buffer.byteLength(out))}KB sha256=${expectedHash.slice(0, 12)} ` +
+        `${ok ? '一致' : `DRIFT (实际=${actualHash.slice(0, 12)})`}`,
+    );
+    if (!ok) {
+      drifts.push({
+        key: spec.key,
+        reason: genExists ? '内容 sha256 不一致' : 'generated 文件缺失',
+        expected: expectedHash,
+        actual: actualHash,
+      });
+    }
+    continue;
+  }
+
+  const prev = genExists ? readFileSync(genPath, 'utf-8') : '';
+  const unchanged = normalizeGenerated(prev) === normalizeGenerated(out);
+  if (!unchanged) {
     writeFileSync(genPath, out, 'utf-8');
     changed += 1;
   }
-  const kb = (n) => (n / 1024).toFixed(1);
   console.log(
-    `[compress-data] ${spec.key}: 来源=${fromGenerated ? 'generated(往返)' : 'source(引导)'} ` +
+    `[compress-data] ${spec.key}: 来源=${source} ` +
       `JSON ${kb(jsonBytes)}KB -> gzip ${kb(gzBytes)}KB -> base64 ${kb(base64.length)}KB ` +
-      `-> 文件 ${kb(Buffer.byteLength(out))}KB${prev === out ? ' (未变化)' : ' (已写入)'}`,
+      `-> 文件 ${kb(Buffer.byteLength(out))}KB${unchanged ? ' (未变化)' : ' (已写入)'}`,
   );
 }
 
-console.log(`[compress-data] 完成: ${changed} 个文件写入, ${SPECS.length - changed} 个保持不变。`);
+if (checkOnly) {
+  if (drifts.length > 0) {
+    console.error(`[compress-data][check] FAIL: ${drifts.length}/${SPECS.length} 个生成块漂移:`);
+    for (const d of drifts) {
+      console.error(
+        `  - ${d.key}: ${d.reason}` +
+          (d.expected ? ` (期望 sha256=${d.expected.slice(0, 16)}, 实际=${d.actual.slice(0, 16)})` : ''),
+      );
+    }
+    process.exit(1);
+  }
+  console.log(`[compress-data][check] PASS: ${SPECS.length}/${SPECS.length} 个生成块一致, 漂移 0`);
+} else {
+  console.log(`[compress-data] 完成: ${changed} 个文件写入, ${SPECS.length - changed} 个保持不变。`);
+}
