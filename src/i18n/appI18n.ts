@@ -4,7 +4,7 @@
  * 对外导出:t(key, params) / getCurrentLocale() / onLocaleChange() / notifyLocaleChange()
  */
 import type { ReactNode } from "react";
-import { translations as baseTranslations } from "./appI18nData.generated";
+import { zhTranslations } from "./appI18nData.generated";
 
 export type Locale = "zh-CN" | "en-US";
 
@@ -16,7 +16,12 @@ export const SUPPORTED_LOCALES: ReadonlyArray<Locale> = ["zh-CN", "en-US"];
 export const DEFAULT_LOCALE: Locale = "zh-CN";
 
 // [v3.0.6.22-1] 巨型字典已迁移至 appI18nData.generated.ts (gzip+base64, pako.inflate 同步解压)
-export const translations: Translations = baseTranslations;
+// [v3.0.6.24-2] 按语言懒加载: 首屏只解压 zh-CN; en-US 初始为空对象, 切语言时才加载
+//   appI18nData.en.generated.ts 并解压填充。translations 对象引用始终保持不变。
+export const translations: Translations = {
+  "zh-CN": zhTranslations,
+  "en-US": {},
+};
 
 // [v3.0.6.11-106] 分命名空间字典自动合并 (src/i18n/namespaces/*.ts)
 // 目的: 新命名空间各自独立文件, 避免多人/多 agent 并发整文件覆写导致的键丢失。
@@ -28,11 +33,14 @@ interface NamespaceModule {
 const nsModules = import.meta.glob("./namespaces/*.ts", {
   eager: true,
 }) as Record<string, NamespaceModule>;
+// [v3.0.6.24-2] en 命名空间字典延迟到 en 基础字典加载完成后再合并, 保持
+//   「基础字典 -> 命名空间覆盖」的优先级; 首屏 translations["en-US"] 保持空对象。
+const enNamespaceDicts: TranslationDict[] = [];
 for (const mod of Object.values(nsModules)) {
   const dict = mod?.default;
   if (!dict) continue;
   if (dict.zh) Object.assign(translations["zh-CN"], dict.zh);
-  if (dict.en) Object.assign(translations["en-US"], dict.en);
+  if (dict.en) enNamespaceDicts.push(dict.en);
 }
 
 let currentLocale: Locale = DEFAULT_LOCALE;
@@ -50,9 +58,47 @@ export const onLocaleChange = (
   };
 };
 
-export const notifyLocaleChange = (locale: Locale): void => {
+// [v3.0.6.24-2] en-US 基础字典懒加载: 只在真正切到 en-US 时解压一次;
+// 加载期间 t() 走既有回退逻辑显示 zh-CN。
+let enLoaded = false;
+let enLoadPromise: Promise<void> | null = null;
+
+const ensureEnTranslations = (): Promise<void> => {
+  if (enLoaded) return Promise.resolve();
+  if (!enLoadPromise) {
+    enLoadPromise = import("./appI18nData.en.generated")
+      .then((mod) => {
+        Object.assign(translations["en-US"], mod.enTranslations);
+        for (const dict of enNamespaceDicts) {
+          Object.assign(translations["en-US"], dict);
+        }
+        enLoaded = true;
+      })
+      .catch((error: unknown) => {
+        // 失败时保持 zh 回退, 下次切换可重试
+        enLoadPromise = null;
+        throw error;
+      });
+  }
+  return enLoadPromise;
+};
+
+// [v3.0.6.24-2] 切到 en-US 且字典未加载时, 先异步加载, 完成后只通知一次;
+// 返回值可 await, 旧的同步调用方式 (忽略返回值) 保持兼容。
+let localeNotifyToken = 0;
+export const notifyLocaleChange = (locale: Locale): Promise<void> => {
   currentLocale = locale;
-  localeChangeHandlers.forEach((h) => h(locale));
+  const token = (localeNotifyToken += 1);
+  const emit = () => {
+    if (token === localeNotifyToken) {
+      localeChangeHandlers.forEach((h) => h(locale));
+    }
+  };
+  if (locale === "en-US" && !enLoaded) {
+    return ensureEnTranslations().then(emit, emit);
+  }
+  emit();
+  return Promise.resolve();
 };
 
 /** [v3.0.6.11-106] 缺失键人性化兜底: 'cloudStorage.alertsTitle' -> 'Alerts Title' (避免直接显示原始键名) */
