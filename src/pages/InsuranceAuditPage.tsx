@@ -78,6 +78,21 @@ import { autoInterval } from "../utils/chartUtils";
 import { t } from "../i18n/appI18n";
 import { t as appT } from "../i18n/appI18n";
 
+// [v3.0.6.24-1] 状态文案按值映射到 secondaryD 键 (数据键不变, 渲染时求值)
+const statusText = (v: string): string => {
+  const key: Record<string, string> = {
+    已开票: "voucherInvoiced",
+    待开票: "voucherPending",
+    已支付: "claimPaid",
+    待提交: "claimPending",
+    被拒: "claimRejected",
+    正常: "balanceNormal",
+    警告: "balanceWarning",
+    超限: "balanceCritical",
+  };
+  return key[v] ? t(`secondaryD.insurance.${key[v]}`) : v;
+};
+
 // ---------- 类型定义 ----------
 interface PendingAudit {
   id: string;
@@ -3014,7 +3029,7 @@ export default function InsuranceAuditPage() {
           />
           <StatCard
             title={t("insuranceAudit.fundBalanceWarning")}
-            value={fundMonitorKPI.balanceWarning}
+            value={statusText(fundMonitorKPI.balanceWarning)}
             icon={<AlertTriangle size={22} />}
             color={
               fundMonitorKPI.balanceWarning === "正常"
@@ -4144,7 +4159,7 @@ export default function InsuranceAuditPage() {
                   }}
                   onClick={() => setVoucherFilterStatus(status)}
                 >
-                  {status}
+                  {status === "全部" ? t("secondaryD.common.all") : status}
                 </button>
               ))}
             </div>
@@ -4222,7 +4237,7 @@ export default function InsuranceAuditPage() {
                       {voucher.status === "已开票" && <CheckCircle size={14} />}
                       {voucher.status === "待开票" && <Clock size={14} />}
                       {voucher.status === "已作废" && <XCircle size={14} />}
-                      {voucher.status}
+                      {statusText(voucher.status)}
                     </StatusTag>
                   ),
                 },
@@ -4454,7 +4469,7 @@ export default function InsuranceAuditPage() {
                               : "info"
                       }
                     >
-                      {c.status}
+                      {statusText(c.status)}
                     </StatusTag>
                   ),
                 },
@@ -5560,7 +5575,7 @@ export default function InsuranceAuditPage() {
                 </div>
                 <div style={styles.btnGroup}>
                   <button
-                    aria-label="查看详情"
+                    aria-label={t("secondaryD.common.viewDetail")}
                     type="button"
                     onClick={() =>
                       window.open(`/api/rules/${rule.id}/detail`, "_blank")

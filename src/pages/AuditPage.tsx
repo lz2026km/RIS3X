@@ -374,7 +374,9 @@ export default function AuditPage() {
       a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      message.success(`审计日志已导出 (${logs.length}+ 条)`);
+      message.success(
+        t("secondaryD.audit.exported", { count: `${logs.length}+` }),
+      );
     } catch (e) {
       message.error((e as Error)?.message || t("auditPage.exportFailed"));
     } finally {

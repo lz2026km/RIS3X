@@ -1707,7 +1707,7 @@ export default function PrintManagementPage() {
     setSavingCustomTemplate(true);
     try {
       const res = await templatesApi.create({
-        name: `自定义 ${customCols}×${customRows} ${customOrientation === "PORTRAIT" ? t("printMgmt.portrait") : t("printMgmt.landscape")}`,
+        name: `${t("printMgmt.custom")} ${customCols}×${customRows} ${customOrientation === "PORTRAIT" ? t("printMgmt.portrait") : t("printMgmt.landscape")}`,
         category: "print-layout",
         bodyPart: t("printMgmt.general"),
         body: JSON.stringify({
@@ -2683,7 +2683,9 @@ export default function PrintManagementPage() {
             (it) =>
               (it as any).studyDesc ??
               (it as any).studyType ??
-              `${(it as any).modality ?? t("printMgmt.images")} 检查`,
+              t("secondaryD.print.modalityExam", {
+                modality: (it as any).modality ?? t("printMgmt.images"),
+              }),
           )
         : [
             t("printMgmt.imageChestAP"),
@@ -2712,7 +2714,7 @@ export default function PrintManagementPage() {
     ctx.fillStyle = "#94a3b8";
     ctx.font = '13px "Microsoft YaHei", sans-serif';
     ctx.fillText(
-      `${new Date().toLocaleString("zh-CN")} · ${customCols}x${customRows} 布局 · ${previewSources.length > 0 ? t("printMgmt.labelSourceQueue") : t("printMgmt.labelPlaceholderNote")}`,
+      `${new Date().toLocaleString("zh-CN")} · ${customCols}x${customRows} ${t("secondaryD.print.layoutUnit")} · ${previewSources.length > 0 ? t("printMgmt.labelSourceQueue") : t("printMgmt.labelPlaceholderNote")}`,
       canvas.width / 2,
       776,
     );
@@ -2724,7 +2726,7 @@ export default function PrintManagementPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `胶片布局预览_${new Date().toISOString().slice(0, 10)}.png`;
+      a.download = `${t("secondaryD.print.filmLayoutPreview")}_${new Date().toISOString().slice(0, 10)}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -4927,7 +4929,7 @@ export default function PrintManagementPage() {
     >
       {/* 打印机状态看板 */}
       <Card
-        title={`打印机状态看板${printersApi.length > 0 ? t("printMgmt.listPrintersLive2") : ""}`}
+        title={`${t("secondaryD.print.printerBoard")}${printersApi.length > 0 ? t("printMgmt.listPrintersLive2") : ""}`}
         icon={<Monitor size={16} />}
         style={{ gridColumn: "span 2" }}
       >
@@ -6593,7 +6595,7 @@ export default function PrintManagementPage() {
                     fontSize: 12,
                   }}
                   formatter={(value: number) => [
-                    `${value} 张`,
+                    t("secondaryD.print.unitSheet", { count: value }),
                     t("printMgmt.usage"),
                   ]}
                 />
@@ -6660,7 +6662,9 @@ export default function PrintManagementPage() {
                 }}
                 labelStyle={{ color: C.textDark }}
                 formatter={(value: number, name: string) => [
-                  name === "avgTime" ? `${value}秒` : `${value}份`,
+                  name === "avgTime"
+                    ? t("secondaryD.print.unitSecond", { count: value })
+                    : t("secondaryD.print.unitCopy", { count: value }),
                   name === "avgTime"
                     ? t("printMgmt.avgDuration")
                     : t("printMgmt.completedCount"),
@@ -6723,7 +6727,7 @@ export default function PrintManagementPage() {
                   fontSize: 12,
                 }}
                 formatter={(value: number) => [
-                  `${value} 次`,
+                  t("secondaryD.print.unitTimes", { count: value }),
                   t("printMgmt.printCount"),
                 ]}
               />
@@ -7117,7 +7121,10 @@ export default function PrintManagementPage() {
       { label: t("printMgmt.filmSize"), value: t("printMgmt.size14x17Cm2") },
       {
         label: t("printMgmt.layout"),
-        value: `${cols} 列 × ${Math.ceil(cells / cols)} 行`,
+        value: t("secondaryD.print.layoutDetail", {
+          cols,
+          rows: Math.ceil(cells / cols),
+        }),
       },
       {
         label: t("printMgmt.imageArea"),
@@ -7389,7 +7396,9 @@ export default function PrintManagementPage() {
                 },
                 {
                   label: t("printMgmt.printCopies"),
-                  value: `${previewItem.copies} 份`,
+                  value: t("secondaryD.print.copiesValue", {
+                    count: previewItem.copies,
+                  }),
                 },
               ].map((item) => (
                 <div

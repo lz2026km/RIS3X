@@ -10,7 +10,6 @@
  *   GET  /research/export/stats     导出统计
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
 import {
   Card,
@@ -53,21 +52,24 @@ import {
   type ExportTaskContentDto,
 } from "../../services/api/researchExportApi";
 import { DataTable, StatCard, StatCardGrid } from "../../components/common";
+// [v3.0.6.24-1] 二级页面 UI 文案接入 secondaryD 命名空间
+import { t as tD } from "../../i18n/appI18n";
 
 const { RangePicker } = DatePicker;
 
 const MODALITIES = ["全部", "CT", "MR", "DR", "DSA", "XR", "MG"];
+// [v3.0.6.24-1] 选项/状态文案改为 i18n 键, 渲染时求值 (数据键不变)
 const FORMATS: Array<{ value: ExportFormat; label: string }> = [
-  { value: "CSV", label: "CSV" },
-  { value: "JSON", label: "JSON" },
-  { value: "EXCEL", label: "Excel (概念)" },
+  { value: "CSV", label: "secondaryD.research.formatCsv" },
+  { value: "JSON", label: "secondaryD.research.formatJson" },
+  { value: "EXCEL", label: "secondaryD.research.formatExcel" },
 ];
 
 const STATUS_META: Record<string, { color: string; label: string }> = {
-  pending: { color: "orange", label: "排队中" },
-  running: { color: "blue", label: "生成中" },
-  done: { color: "green", label: "已完成" },
-  failed: { color: "red", label: "失败" },
+  pending: { color: "orange", label: "secondaryD.research.statusPending" },
+  running: { color: "blue", label: "secondaryD.research.statusRunning" },
+  done: { color: "green", label: "secondaryD.research.statusDone" },
+  failed: { color: "red", label: "secondaryD.research.statusFailed" },
 };
 
 const GROUP_COLORS: Record<string, string> = {
@@ -79,7 +81,6 @@ const GROUP_COLORS: Record<string, string> = {
 };
 
 export default function ResearchExportCenterPage() {
-  const { t } = useTranslation("v3researchExport");
   const [activeTab, setActiveTab] = useState("build");
 
   // ── 数据集构建 ──
@@ -162,14 +163,16 @@ export default function ResearchExportCenterPage() {
       const res = await researchExportApi.buildDataset(criteria, dataset?.name);
       if (res.success && res.data) {
         setDataset(res.data as DatasetInfoDto);
-        message.success(t("buildSuccess", "数据集构建完成"));
+        message.success(tD("secondaryD.research.buildSuccess"));
         void fetchDatasets();
       } else {
-        message.error(res.error?.message ?? t("buildFailed", "数据集构建失败"));
+        message.error(
+          res.error?.message ?? tD("secondaryD.research.buildFailed"),
+        );
       }
     } catch (e) {
       message.error(
-        (e as Error)?.message || t("buildFailed", "数据集构建失败"),
+        (e as Error)?.message || tD("secondaryD.research.buildFailed"),
       );
     }
     setBuilding(false);
@@ -183,7 +186,7 @@ export default function ResearchExportCenterPage() {
   // ── 创建导出任务 ──
   const handleCreateTask = async () => {
     if (!dataset) {
-      message.warning(t("needDataset", "请先构建数据集"));
+      message.warning(tD("secondaryD.research.needDataset"));
       return;
     }
     setLoading(true);
@@ -197,15 +200,19 @@ export default function ResearchExportCenterPage() {
         fields: selectedFields,
       });
       if (res.success && res.data) {
-        message.success(t("taskCreated", "导出任务已创建"));
+        message.success(tD("secondaryD.research.taskCreated"));
         setTaskName("");
         void fetchTasks();
         void fetchStats();
       } else {
-        message.error(res.error?.message ?? t("taskFailed", "任务创建失败"));
+        message.error(
+          res.error?.message ?? tD("secondaryD.research.taskFailed"),
+        );
       }
     } catch (e) {
-      message.error((e as Error)?.message || t("taskFailed", "任务创建失败"));
+      message.error(
+        (e as Error)?.message || tD("secondaryD.research.taskFailed"),
+      );
     }
     setLoading(false);
   };
@@ -215,9 +222,12 @@ export default function ResearchExportCenterPage() {
     try {
       const res = await researchExportApi.getTaskContent(id);
       if (res.success && res.data) setPreview(res.data as ExportTaskContentDto);
-      else message.error(res.error?.message ?? t("previewFailed", "预览失败"));
+      else
+        message.error(
+          res.error?.message ?? tD("secondaryD.research.previewFailed"),
+        );
     } catch {
-      message.error(t("previewFailed", "预览失败"));
+      message.error(tD("secondaryD.research.previewFailed"));
     } finally {
       setPreviewingId(null);
     }
@@ -234,7 +244,7 @@ export default function ResearchExportCenterPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      message.success(t("downloadStarted", "已开始下载"));
+      message.success(tD("secondaryD.research.downloadStarted"));
       return;
     }
     setDownloadingId(task.id);
@@ -264,12 +274,16 @@ export default function ResearchExportCenterPage() {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        message.success(t("downloadStarted", "已开始下载"));
+        message.success(tD("secondaryD.research.downloadStarted"));
       } else {
-        message.error(res.error?.message ?? t("downloadFailed", "下载失败"));
+        message.error(
+          res.error?.message ?? tD("secondaryD.research.downloadFailed"),
+        );
       }
     } catch (e) {
-      message.error((e as Error)?.message || t("downloadFailed", "下载失败"));
+      message.error(
+        (e as Error)?.message || tD("secondaryD.research.downloadFailed"),
+      );
     } finally {
       setDownloadingId(null);
     }
@@ -337,7 +351,7 @@ export default function ResearchExportCenterPage() {
             }}
           >
             <Database size={20} color="#1677ff" />
-            {t("title", "科研数据导出中心")}
+            {tD("secondaryD.research.title")}
           </div>
           <div
             style={{
@@ -346,10 +360,7 @@ export default function ResearchExportCenterPage() {
               marginTop: 2,
             }}
           >
-            {t(
-              "subtitle",
-              "数据集构建 / 字段选择 / CSV·JSON·Excel 导出 / 任务历史与统计",
-            )}
+            {tD("secondaryD.research.subtitle")}
           </div>
         </div>
         <Button
@@ -360,7 +371,7 @@ export default function ResearchExportCenterPage() {
             void fetchDatasets();
           }}
         >
-          {t("refresh", "刷新")}
+          {tD("secondaryD.research.refresh")}
         </Button>
       </div>
 
@@ -369,28 +380,28 @@ export default function ResearchExportCenterPage() {
         {[
           {
             icon: <FileText size={18} />,
-            label: t("statTotal", "导出任务"),
+            label: tD("secondaryD.research.statTotal"),
             value: stats?.totalTasks ?? 0,
             color: "#1677ff",
             bg: "#e6f4ff",
           },
           {
             icon: <BarChart3 size={18} />,
-            label: t("statRecords", "累计导出记录"),
+            label: tD("secondaryD.research.statRecords"),
             value: stats?.totalRecords ?? 0,
             color: "#52c41a",
             bg: "#f6ffed",
           },
           {
             icon: <FileJson size={18} />,
-            label: t("statJson", "JSON"),
+            label: tD("secondaryD.research.statJson"),
             value: stats?.byFormat?.JSON ?? 0,
             color: "#722ed1",
             bg: "#f9f0ff",
           },
           {
             icon: <FileSpreadsheet size={18} />,
-            label: t("statExcel", "Excel"),
+            label: tD("secondaryD.research.statExcel"),
             value: stats?.byFormat?.EXCEL ?? 0,
             color: "#fa8c16",
             bg: "#fff7e6",
@@ -448,11 +459,19 @@ export default function ResearchExportCenterPage() {
         >
           {tabButton(
             "build",
-            t("tabBuild", "数据集构建"),
+            tD("secondaryD.research.tabBuild"),
             <Settings2 size={14} />,
           )}
-          {tabButton("tasks", t("tabTasks", "导出任务"), <History size={14} />)}
-          {tabButton("stats", t("tabStats", "统计"), <BarChart3 size={14} />)}
+          {tabButton(
+            "tasks",
+            tD("secondaryD.research.tabTasks"),
+            <History size={14} />,
+          )}
+          {tabButton(
+            "stats",
+            tD("secondaryD.research.tabStats"),
+            <BarChart3 size={14} />,
+          )}
         </div>
 
         {/* ═══ 数据集构建 ═══ */}
@@ -463,7 +482,7 @@ export default function ResearchExportCenterPage() {
                 size="small"
                 title={
                   <span style={{ fontSize: 12 }}>
-                    {t("criteria", "筛选条件")}
+                    {tD("secondaryD.research.criteria")}
                   </span>
                 }
               >
@@ -476,7 +495,7 @@ export default function ResearchExportCenterPage() {
                         marginBottom: "var(--space-1, 4px)",
                       }}
                     >
-                      {t("modality", "检查模态")}
+                      {tD("secondaryD.research.modality")}
                     </div>
                     <Select
                       style={{ width: "100%" }}
@@ -484,7 +503,10 @@ export default function ResearchExportCenterPage() {
                       onChange={(v) =>
                         setCriteria((prev) => ({ ...prev, modality: v }))
                       }
-                      options={MODALITIES.map((m) => ({ value: m, label: m }))}
+                      options={MODALITIES.map((m) => ({
+                        value: m,
+                        label: m === "全部" ? tD("secondaryD.research.all") : m,
+                      }))}
                     />
                   </div>
                   <div>
@@ -495,13 +517,10 @@ export default function ResearchExportCenterPage() {
                         marginBottom: "var(--space-1, 4px)",
                       }}
                     >
-                      {t("disease", "病种")}
+                      {tD("secondaryD.research.disease")}
                     </div>
                     <Input
-                      placeholder={t(
-                        "diseasePlaceholder",
-                        "如: 肺结节 / 脑梗死",
-                      )}
+                      placeholder={tD("secondaryD.research.diseasePlaceholder")}
                       value={criteria.disease}
                       onChange={(e) =>
                         setCriteria((prev) => ({
@@ -519,7 +538,7 @@ export default function ResearchExportCenterPage() {
                         marginBottom: "var(--space-1, 4px)",
                       }}
                     >
-                      {t("dateRange", "检查时间范围")}
+                      {tD("secondaryD.research.dateRange")}
                     </div>
                     <RangePicker
                       style={{ width: "100%" }}
@@ -549,10 +568,10 @@ export default function ResearchExportCenterPage() {
                         marginBottom: "var(--space-1, 4px)",
                       }}
                     >
-                      {t("doctor", "检查医生")}
+                      {tD("secondaryD.research.doctor")}
                     </div>
                     <Input
-                      placeholder={t("doctorPlaceholder", "如: 李明辉")}
+                      placeholder={tD("secondaryD.research.doctorPlaceholder")}
                       value={criteria.doctor}
                       onChange={(e) =>
                         setCriteria((prev) => ({
@@ -570,7 +589,7 @@ export default function ResearchExportCenterPage() {
                         marginBottom: "var(--space-1, 4px)",
                       }}
                     >
-                      {t("result", "检查结果")}
+                      {tD("secondaryD.research.result")}
                     </div>
                     <Radio.Group
                       value={criteria.result ?? "全部"}
@@ -582,7 +601,12 @@ export default function ResearchExportCenterPage() {
                       }
                       options={["全部", "阳性", "阴性"].map((r) => ({
                         value: r,
-                        label: r,
+                        label:
+                          r === "全部"
+                            ? tD("secondaryD.research.all")
+                            : r === "阳性"
+                              ? tD("secondaryD.research.positive")
+                              : tD("secondaryD.research.negative"),
                       }))}
                     />
                   </div>
@@ -593,7 +617,7 @@ export default function ResearchExportCenterPage() {
                     icon={<Database size={14} />}
                     onClick={() => void handleBuild()}
                   >
-                    {t("buildDataset", "构建数据集")}
+                    {tD("secondaryD.research.buildDataset")}
                   </Button>
                 </Space>
                 {datasets.length > 0 && (
@@ -605,7 +629,7 @@ export default function ResearchExportCenterPage() {
                         marginBottom: 6,
                       }}
                     >
-                      {t("recentDatasets", "历史数据集")}
+                      {tD("secondaryD.research.recentDatasets")}
                     </div>
                     <Space
                       direction="vertical"
@@ -634,7 +658,7 @@ export default function ResearchExportCenterPage() {
                 size="small"
                 title={
                   <span style={{ fontSize: 12 }}>
-                    {t("datasetResult", "数据集结果")}
+                    {tD("secondaryD.research.datasetResult")}
                   </span>
                 }
                 extra={
@@ -644,18 +668,13 @@ export default function ResearchExportCenterPage() {
                       color: "var(--text-secondary, #475569)",
                     }}
                   >
-                    {t("matched", "匹配记录")}:{" "}
+                    {tD("secondaryD.research.matched")}:{" "}
                     <b>{dataset?.recordCount ?? 0}</b>
                   </span>
                 }
               >
                 {!dataset ? (
-                  <Empty
-                    description={t(
-                      "buildFirst",
-                      "设置筛选条件后点击「构建数据集」",
-                    )}
-                  />
+                  <Empty description={tD("secondaryD.research.buildFirst")} />
                 ) : (
                   <Spin spinning={building}>
                     <DataTable
@@ -664,14 +683,22 @@ export default function ResearchExportCenterPage() {
                       pagination={false}
                       columns={[
                         {
-                          title: "患者",
+                          title: tD("secondaryD.research.colPatient"),
                           dataIndex: "patientNameMasked",
                           key: "patientNameMasked",
                         },
-                        { title: "性别", dataIndex: "gender", key: "gender" },
-                        { title: "年龄", dataIndex: "age", key: "age" },
                         {
-                          title: "模态",
+                          title: tD("secondaryD.research.colGender"),
+                          dataIndex: "gender",
+                          key: "gender",
+                        },
+                        {
+                          title: tD("secondaryD.research.colAge"),
+                          dataIndex: "age",
+                          key: "age",
+                        },
+                        {
+                          title: tD("secondaryD.research.colModality"),
                           dataIndex: "modality",
                           key: "modality",
                           render: (v: string) => (
@@ -679,18 +706,22 @@ export default function ResearchExportCenterPage() {
                           ),
                         },
                         {
-                          title: "部位",
+                          title: tD("secondaryD.research.colBodyPart"),
                           dataIndex: "bodyPart",
                           key: "bodyPart",
                         },
                         {
-                          title: "检查日期",
+                          title: tD("secondaryD.research.colExamDate"),
                           dataIndex: "examDate",
                           key: "examDate",
                         },
-                        { title: "病种", dataIndex: "disease", key: "disease" },
                         {
-                          title: "诊断",
+                          title: tD("secondaryD.research.disease"),
+                          dataIndex: "disease",
+                          key: "disease",
+                        },
+                        {
+                          title: tD("secondaryD.research.colDiagnosis"),
                           dataIndex: "diagnosis",
                           key: "diagnosis",
                           ellipsis: true,
@@ -705,7 +736,7 @@ export default function ResearchExportCenterPage() {
                         marginBottom: 6,
                       }}
                     >
-                      {t("selectFields", "选择导出字段 (按组)")}:
+                      {tD("secondaryD.research.selectFields")}:
                       <span style={{ marginLeft: 6, color: "#1677ff" }}>
                         {selectedFields.length}/{fields.length}
                       </span>
@@ -751,7 +782,7 @@ export default function ResearchExportCenterPage() {
                           color: "var(--text-secondary, #475569)",
                         }}
                       >
-                        {t("format", "导出格式")}
+                        {tD("secondaryD.research.format")}
                       </span>
                       <Radio.Group
                         value={format}
@@ -765,15 +796,14 @@ export default function ResearchExportCenterPage() {
                             value={f.value}
                             style={{ fontSize: 12 }}
                           >
-                            {f.label}
+                            {tD(f.label)}
                           </Radio>
                         ))}
                       </Radio.Group>
                       <Input
                         style={{ width: 220 }}
-                        placeholder={t(
-                          "taskNamePlaceholder",
-                          "任务名称 (可选)",
+                        placeholder={tD(
+                          "secondaryD.research.taskNamePlaceholder",
                         )}
                         value={taskName}
                         onChange={(e) => setTaskName(e.target.value)}
@@ -784,7 +814,7 @@ export default function ResearchExportCenterPage() {
                         icon={<Download size={14} />}
                         onClick={() => void handleCreateTask()}
                       >
-                        {t("createTask", "创建导出任务")}
+                        {tD("secondaryD.research.createTask")}
                       </Button>
                     </div>
                   </Spin>
@@ -802,7 +832,7 @@ export default function ResearchExportCenterPage() {
             dataSource={tasks}
             columns={[
               {
-                title: t("taskName", "任务名称"),
+                title: tD("secondaryD.research.taskName"),
                 dataIndex: "name",
                 key: "name",
                 ellipsis: true,
@@ -821,7 +851,7 @@ export default function ResearchExportCenterPage() {
                 ),
               },
               {
-                title: t("format", "格式"),
+                title: tD("secondaryD.research.formatShort"),
                 dataIndex: "format",
                 key: "format",
                 width: 90,
@@ -837,13 +867,13 @@ export default function ResearchExportCenterPage() {
                 ),
               },
               {
-                title: t("recordCount", "记录数"),
+                title: tD("secondaryD.research.recordCount"),
                 dataIndex: "recordCount",
                 key: "recordCount",
                 width: 90,
               },
               {
-                title: t("status", "状态"),
+                title: tD("secondaryD.research.status"),
                 dataIndex: "status",
                 key: "status",
                 width: 90,
@@ -852,24 +882,24 @@ export default function ResearchExportCenterPage() {
                     color={STATUS_META[v]?.color ?? "default"}
                     style={{ fontSize: 11 }}
                   >
-                    {STATUS_META[v]?.label ?? v}
+                    {STATUS_META[v] ? tD(STATUS_META[v].label) : v}
                   </Tag>
                 ),
               },
               {
-                title: t("createdAt", "创建时间"),
+                title: tD("secondaryD.research.createdAt"),
                 dataIndex: "createdAt",
                 key: "createdAt",
                 width: 150,
               },
               {
-                title: t("createdBy", "创建人"),
+                title: tD("secondaryD.research.createdBy"),
                 dataIndex: "createdBy",
                 key: "createdBy",
                 width: 110,
               },
               {
-                title: t("actions", "操作"),
+                title: tD("secondaryD.research.actions"),
                 key: "actions",
                 width: 140,
                 render: (_, r) => (
@@ -881,7 +911,7 @@ export default function ResearchExportCenterPage() {
                       disabled={previewingId === r.id}
                       onClick={() => void handlePreview(r.id)}
                     >
-                      {t("preview", "预览")}
+                      {tD("secondaryD.research.preview")}
                     </Button>
                     <Button
                       size="small"
@@ -891,12 +921,12 @@ export default function ResearchExportCenterPage() {
                       disabled={r.status === "failed" || downloadingId === r.id}
                       title={
                         r.status === "failed"
-                          ? t("downloadUnavailable", "任务失败，无可用导出文件")
+                          ? tD("secondaryD.research.downloadUnavailable")
                           : undefined
                       }
                       onClick={() => void handleDownload(r)}
                     >
-                      {t("download", "下载")}
+                      {tD("secondaryD.research.download")}
                     </Button>
                   </Space>
                 ),
@@ -913,19 +943,19 @@ export default function ResearchExportCenterPage() {
               {stats && (
                 <>
                   <StatCard
-                    title={t("statTotal", "导出任务")}
+                    title={tD("secondaryD.research.statTotal")}
                     value={stats.totalTasks}
                   />
                   <StatCard
-                    title={t("statDone", "已完成")}
+                    title={tD("secondaryD.research.statDone")}
                     value={stats.doneTasks}
                   />
                   <StatCard
-                    title={t("statRecords", "累计导出记录")}
+                    title={tD("secondaryD.research.statRecords")}
                     value={stats.totalRecords}
                   />
                   <StatCard
-                    title={t("statRunning", "生成中")}
+                    title={tD("secondaryD.research.statRunning")}
                     value={stats.byStatus?.running ?? 0}
                   />
                 </>
@@ -937,7 +967,7 @@ export default function ResearchExportCenterPage() {
                   size="small"
                   title={
                     <span style={{ fontSize: 12 }}>
-                      {t("formatDistribution", "格式分布")}
+                      {tD("secondaryD.research.formatDistribution")}
                     </span>
                   }
                 >
@@ -988,7 +1018,7 @@ export default function ResearchExportCenterPage() {
                   size="small"
                   title={
                     <span style={{ fontSize: 12 }}>
-                      {t("last7Days", "近 7 天导出趋势")}
+                      {tD("secondaryD.research.last7Days")}
                     </span>
                   }
                 >
@@ -1054,7 +1084,7 @@ export default function ResearchExportCenterPage() {
                       marginTop: "var(--space-2, 8px)",
                     }}
                   >
-                    {t("last7DaysRecords", "近 7 天共导出记录数")}:{" "}
+                    {tD("secondaryD.research.last7DaysRecords")}:{" "}
                     <b>
                       {(stats?.last7Days ?? []).reduce(
                         (s, d) => s + d.records,
@@ -1086,8 +1116,8 @@ export default function ResearchExportCenterPage() {
                 color: "var(--text-secondary, #475569)",
               }}
             >
-              {t("previewHint", "内容预览 (前 100 条, 实际下载将包含全部")}{" "}
-              {preview.task.recordCount} {t("recordsUnit", "条记录)")}
+              {tD("secondaryD.research.previewHint")} {preview.task.recordCount}{" "}
+              {tD("secondaryD.research.recordsUnit")}
             </div>
             <pre
               style={{

@@ -468,7 +468,7 @@ export default function CostDrgPage() {
         <StatCard
           title={t("w11Device.drg.title")}
           value={drg?.totals.cases ?? 0}
-          suffix="例"
+          suffix={t("secondaryD.cost.caseUnit")}
           loading={loading}
         />
         <StatCard

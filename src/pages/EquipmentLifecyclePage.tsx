@@ -1449,7 +1449,7 @@ export default function EquipmentLifecyclePage() {
     return Array.from({ length: 14 }, (_, i) => {
       const wave = Math.sin((i + 1) / 3) * 4;
       return {
-        day: `${Math.floor(i / 2) + 1}日`,
+        day: t("secondaryD.equip.dayLabel", { n: Math.floor(i / 2) + 1 }),
         OEE: Math.round(dev.oee + wave),
         可用性: Math.round(dev.availability + wave * 0.5),
         性能: Math.round(dev.performance - wave * 0.6),

@@ -1147,12 +1147,16 @@ export default function TemplateManagementPage() {
               ? {
                   ...v,
                   status: "review" as const,
-                  changeLog: "已提交审核：等待审核人确认",
+                  changeLog: t9("secondaryD.template.submittedReviewLog"),
                 }
               : v,
           ),
         );
-        showToast(`已提交审核版本 ${draftVersion.version}，等待审核人确认`);
+        showToast(
+          t9("secondaryD.template.submitReviewVersion", {
+            version: draftVersion.version,
+          }),
+        );
         loadApiTemplates();
       } catch (e) {
         showToast(
@@ -1180,21 +1184,31 @@ export default function TemplateManagementPage() {
             return {
               ...x,
               status: "published" as const,
-              changeLog: `已回滚: 恢复至 ${v.version} (${new Date().toLocaleDateString("zh-CN")})`,
+              changeLog: t9("secondaryD.template.rollbackLog", {
+                version: v.version,
+                date: new Date().toLocaleDateString("zh-CN"),
+              }),
             };
           }
           if (x.status === "draft" || x.status === "review") {
             return {
               ...x,
               status: "archived" as const,
-              changeLog: `${x.changeLog || "历史版本"} · 已被回滚操作归档`,
+              changeLog: t9("secondaryD.template.archivedLog", {
+                log: x.changeLog || t9("secondaryD.template.historyVersion"),
+              }),
             };
           }
           return x;
         }),
       );
       showToast(
-        `已回滚至 ${v.version}（模板内容已恢复${apiOk ? "，已同步后端" : "，后端同步失败·本地快照生效"}）`,
+        t9("secondaryD.template.rolledBack", {
+          version: v.version,
+          syncPart: apiOk
+            ? t9("secondaryD.template.syncedBackend")
+            : t9("secondaryD.template.syncFailed"),
+        }),
       );
     };
 
@@ -1848,7 +1862,10 @@ export default function TemplateManagementPage() {
           },
         ]);
         showToast(
-          `已将「${tpl?.name ?? shareForm.templateId}」分享给 ${shareForm.sharedWith.trim()}`,
+          t9("secondaryD.template.shared", {
+            name: tpl?.name ?? shareForm.templateId,
+            user: shareForm.sharedWith.trim(),
+          }),
         );
         setShowShareModal(false);
         setShareForm({

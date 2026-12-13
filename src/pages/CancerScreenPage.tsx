@@ -53,6 +53,56 @@ import { severityColor, severityTone } from "../theme/statusTokens";
 
 const { Title } = Typography;
 
+// [v3.0.6.24-1] 中文 UI 文案按值映射到 secondaryD 键 (数据键不变, 渲染时求值)
+const unitText = (u: string): string =>
+  u === "人"
+    ? t("secondaryD.cancer.unitPerson")
+    : u === "例"
+      ? t("secondaryD.cancer.unitCase")
+      : u === "月"
+        ? t("secondaryD.cancer.unitMonth")
+        : u;
+const coverageText = (v: string): string =>
+  v === "已覆盖"
+    ? t("secondaryD.cancer.covered")
+    : v === "覆盖中"
+      ? t("secondaryD.cancer.covering")
+      : v === "未覆盖"
+        ? t("secondaryD.cancer.uncovered")
+        : v;
+const riskText = (v: string): string =>
+  v === "低危"
+    ? t("secondaryD.cancer.riskLow")
+    : v === "中危"
+      ? t("secondaryD.cancer.riskMedium")
+      : v === "高危"
+        ? t("secondaryD.cancer.riskHigh")
+        : v === "极高危"
+          ? t("secondaryD.cancer.riskVeryHigh")
+          : v;
+const statusText = (v: string): string => {
+  const key: Record<string, string> = {
+    已登记: "statusRegistered",
+    筛查中: "statusScreening",
+    已完成: "statusDone",
+    异常: "statusAbnormal",
+    待审核: "statusPendingReview",
+    招募中: "statusRecruiting",
+    进行中: "statusOngoing",
+    已终止: "statusTerminated",
+    失访: "statusLost",
+    随访中: "statusFollowing",
+    待定: "statusTbd",
+  };
+  return key[v] ? t(`secondaryD.cancer.${key[v]}`) : v;
+};
+const resultText = (v: string): string =>
+  v === "阳性"
+    ? t("secondaryD.cancer.positive")
+    : v === "阴性"
+      ? t("secondaryD.cancer.negative")
+      : v;
+
 // ---------- 统计数据 ----------
 const statsData = [
   {
@@ -407,7 +457,7 @@ const StatCard = ({
   <CommonStatCard
     title={label}
     value={value}
-    suffix={unit}
+    suffix={unitText(unit)}
     sub={
       sub || trend ? (
         <span
@@ -454,7 +504,7 @@ const StatusBadge = ({ status }: { status: string }) => (
     status={status}
     tone={severityTone(TASK_STATUS_LEVEL[status] ?? "neutral")}
   >
-    {status}
+    {statusText(status)}
   </StatusTag>
 );
 
@@ -1497,7 +1547,8 @@ const CancerScreenPage = () => {
     ]);
     // [v3.0.6.21-1] 接口未返回统计时导出空值, 不把内置演示数值写成正式报表
     (liveStats ?? statsData.map((st) => ({ ...st, value: "—" }))).forEach(
-      (st) => csvRows.push([st.label, st.value + (st.unit || "")]),
+      (st) =>
+        csvRows.push([st.label, st.value + (st.unit ? unitText(st.unit) : "")]),
     );
     csvRows.push([]);
     csvRows.push([
@@ -1807,14 +1858,14 @@ const CancerScreenPage = () => {
                 render: (_v, task) => (
                   <div style={{ display: "flex", gap: "var(--space-1, 4px)" }}>
                     <button
-                      aria-label="查看"
+                      aria-label={t("secondaryD.cancer.view")}
                       style={{ ...s.btn, padding: "4px 8px", fontSize: 12 }}
                       onClick={() => setShowDetailModal(true)}
                     >
                       <Eye size={12} />
                     </button>
                     <button
-                      aria-label="编辑"
+                      aria-label={t("secondaryD.cancer.edit")}
                       style={{ ...s.btn, padding: "4px 8px", fontSize: 12 }}
                       onClick={() => {
                         setEditTaskForm({
@@ -1919,7 +1970,7 @@ const CancerScreenPage = () => {
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
-                  {currentRisk}
+                  {riskText(currentRisk)}
                 </div>
                 <div
                   style={{
@@ -2200,7 +2251,7 @@ const CancerScreenPage = () => {
                           color: coveredTone(value).color,
                         }}
                       >
-                        {value}
+                        {coverageText(value)}
                       </span>
                     ),
                   },
@@ -2510,7 +2561,8 @@ const CancerScreenPage = () => {
                   onChange={(v) => setFilterForm({ ...filterForm, region: v })}
                   options={["全部地区", ...regions].map((v) => ({
                     value: v,
-                    label: v,
+                    label:
+                      v === "全部地区" ? t("secondaryD.cancer.allRegions") : v,
                   }))}
                 />
               </div>
@@ -3178,7 +3230,7 @@ const CancerScreenPage = () => {
                         QUEUE_STATUS_LEVEL[item.status] ?? "neutral",
                       )}
                     >
-                      {item.status}
+                      {statusText(item.status)}
                     </StatusTag>
                   ),
                 },
@@ -3190,7 +3242,7 @@ const CancerScreenPage = () => {
                       <SeverityTag
                         level={item.result === "阳性" ? "critical" : "normal"}
                       >
-                        {item.result}
+                        {resultText(item.result)}
                       </SeverityTag>
                     ) : (
                       <span style={{ color: "var(--text-secondary)" }}>-</span>
@@ -3401,7 +3453,7 @@ const CancerScreenPage = () => {
                     >
                       {item.value}
                       <span style={{ fontSize: 12, fontWeight: 400 }}>
-                        {item.unit}
+                        {unitText(item.unit)}
                       </span>
                     </div>
                   </div>
@@ -3562,13 +3614,13 @@ const CancerScreenPage = () => {
                       ),
                     },
                     {
-                      title: `${t("w3b.screenCount")} (人)`,
+                      title: `${t("w3b.screenCount")} (${t("secondaryD.cancer.unitPerson")})`,
                       dataIndex: "screenings",
                       align: "right",
                       render: (value?: number) => value ?? 0,
                     },
                     {
-                      title: `${t("w3b.screenDetections")} (例)`,
+                      title: `${t("w3b.screenDetections")} (${t("secondaryD.cancer.unitCase")})`,
                       dataIndex: "detections",
                       align: "right",
                       render: (value?: number) => value ?? 0,

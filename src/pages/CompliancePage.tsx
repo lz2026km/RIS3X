@@ -20,6 +20,8 @@ import type {
 import { THEME_TOKENS } from "../components/common/ThemeTokens";
 import { DataTable } from "../components/common";
 import { FilterBar } from "../components/common/FilterBar";
+// [v3.0.6.24-1] 二级页面 UI 文案接入 secondaryD 命名空间
+import { t } from "../i18n/appI18n";
 
 const COLORS = {
   primary: "var(--color-primary-800)",
@@ -58,7 +60,8 @@ export default function CompliancePage() {
       if (cancelled) return;
       if (repRes.success && repRes.data) setReport(repRes.data);
       if (docRes.success && docRes.data) setDocs(docRes.data);
-      if (!repRes.success && !docRes.success) setLoadError("API 不可用");
+      if (!repRes.success && !docRes.success)
+        setLoadError(t("secondaryD.compliance.apiUnavailable"));
       setLoading(false);
     })();
     return () => {
@@ -117,7 +120,12 @@ export default function CompliancePage() {
         .filter(Boolean)
         .map((v) => ({
           value: v,
-          label: v === "PASS" ? "通过" : v === "FAIL" ? "未通过" : "警告",
+          label:
+            v === "PASS"
+              ? t("secondaryD.compliance.statusPass")
+              : v === "FAIL"
+                ? t("secondaryD.compliance.statusFail")
+                : t("secondaryD.compliance.statusWarn"),
         })),
     [report],
   );
@@ -127,7 +135,12 @@ export default function CompliancePage() {
         .filter(Boolean)
         .map((v) => ({
           value: v,
-          label: v === "CRITICAL" ? "严重" : v === "MAJOR" ? "主要" : "轻微",
+          label:
+            v === "CRITICAL"
+              ? t("secondaryD.compliance.sevCritical")
+              : v === "MAJOR"
+                ? t("secondaryD.compliance.sevMajor")
+                : t("secondaryD.compliance.sevMinor"),
         })),
     [report],
   );
@@ -135,7 +148,8 @@ export default function CompliancePage() {
   const handleExport = () => {
     if (!report) return;
     const csv =
-      "模块,检查项,状态,严重级别,描述,检查时间\n" +
+      t("secondaryD.compliance.csvHeader") +
+      "\n" +
       report.details
         .map(
           (d) =>
@@ -146,7 +160,7 @@ export default function CompliancePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `合规报告_${report.generatedAt.slice(0, 10)}.csv`;
+    a.download = `${t("secondaryD.compliance.exportFileName")}_${report.generatedAt.slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -163,7 +177,9 @@ export default function CompliancePage() {
         }}
       >
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 14 }}>加载中...</div>
+          <div style={{ fontSize: 14 }}>
+            {t("secondaryD.compliance.loading")}
+          </div>
         </div>
       </div>
     );
@@ -189,7 +205,7 @@ export default function CompliancePage() {
             size={32}
             style={{ marginBottom: "var(--space-2, 8px)" }}
           />
-          <div>无法加载合规数据，请稍后重试</div>
+          <div>{t("secondaryD.compliance.loadError")}</div>
         </div>
       </div>
     );
@@ -234,10 +250,10 @@ export default function CompliancePage() {
           </div>
           <div>
             <Title level={4} style={{ margin: 0 }}>
-              合规管理
+              {t("secondaryD.compliance.title")}
             </Title>
             <span style={{ color: COLORS.textLight, fontSize: 12 }}>
-              合规检查与文档管理
+              {t("secondaryD.compliance.subtitle")}
             </span>
           </div>
         </div>
@@ -257,7 +273,7 @@ export default function CompliancePage() {
               color: COLORS.textMid,
             }}
           >
-            <Download size={14} /> 导出报告
+            <Download size={14} /> {t("secondaryD.compliance.export")}
           </button>
         )}
       </div>
@@ -273,12 +289,12 @@ export default function CompliancePage() {
         {[
           {
             key: "report" as const,
-            label: "合规报告",
+            label: t("secondaryD.compliance.tabReport"),
             icon: <Shield size={14} />,
           },
           {
             key: "docs" as const,
-            label: "合规文档",
+            label: t("secondaryD.compliance.tabDocs"),
             icon: <FileText size={14} />,
           },
         ].map((tab) => (
@@ -316,25 +332,25 @@ export default function CompliancePage() {
           >
             {[
               {
-                label: "审计总数",
+                label: t("secondaryD.compliance.statTotal"),
                 value: reportStats?.totalAudits ?? "--",
                 color: COLORS.primary,
                 bg: "#3b82f622",
               },
               {
-                label: "通过",
+                label: t("secondaryD.compliance.statusPass"),
                 value: reportStats?.passed ?? "--",
                 color: COLORS.success,
                 bg: "#22c55e22",
               },
               {
-                label: "未通过",
+                label: t("secondaryD.compliance.statusFail"),
                 value: reportStats?.failed ?? "--",
                 color: COLORS.danger,
                 bg: "#ef444422",
               },
               {
-                label: "合规率",
+                label: t("secondaryD.compliance.statRate"),
                 value: `${passedRate}%`,
                 color: COLORS.warning,
                 bg: "#f59e0b22",
@@ -390,32 +406,37 @@ export default function CompliancePage() {
                 color: COLORS.primary,
               }}
             >
-              审计明细 ({report.details.length})
+              {t("secondaryD.compliance.detailTitle", {
+                count: report.details.length,
+              })}
             </div>
             <div style={{ padding: "12px 20px 0" }}>
               <FilterBar
-                searchPlaceholder="搜索模块 / 检查项 / 描述…"
+                searchPlaceholder={t("secondaryD.compliance.searchPlaceholder")}
                 searchValue={keyword}
                 onSearchChange={setKeyword}
                 dateRange={{
                   value: dateRange,
                   onChange: setDateRange,
-                  placeholder: ["检查开始", "检查结束"],
+                  placeholder: [
+                    t("secondaryD.compliance.dateStart"),
+                    t("secondaryD.compliance.dateEnd"),
+                  ],
                 }}
                 filters={[
                   {
                     key: "module",
-                    label: "模块",
+                    label: t("secondaryD.compliance.filterModule"),
                     options: detailModuleOptions,
                   },
                   {
                     key: "status",
-                    label: "状态",
+                    label: t("secondaryD.compliance.filterStatus"),
                     options: detailStatusOptions,
                   },
                   {
                     key: "severity",
-                    label: "级别",
+                    label: t("secondaryD.compliance.filterSeverity"),
                     options: detailSeverityOptions,
                   },
                 ]}
@@ -428,7 +449,10 @@ export default function CompliancePage() {
                   setFilterValues({});
                   setDateRange(null);
                 }}
-                summary={`共 ${filteredDetails.length} / ${report.details.length} 条`}
+                summary={t("secondaryD.compliance.summary", {
+                  shown: filteredDetails.length,
+                  total: report.details.length,
+                })}
               />
             </div>
             <div style={{ overflowX: "auto" }}>
@@ -438,16 +462,20 @@ export default function CompliancePage() {
                 showPagination={false}
                 columns={[
                   {
-                    title: "模块",
+                    title: t("secondaryD.compliance.colModule"),
                     dataIndex: "module",
                     key: "module",
                     render: (v: string) => (
                       <span style={{ fontWeight: 600 }}>{v}</span>
                     ),
                   },
-                  { title: "检查项", dataIndex: "checkItem", key: "checkItem" },
                   {
-                    title: "状态",
+                    title: t("secondaryD.compliance.colCheckItem"),
+                    dataIndex: "checkItem",
+                    key: "checkItem",
+                  },
+                  {
+                    title: t("secondaryD.compliance.colStatus"),
                     dataIndex: "status",
                     key: "status",
                     render: (v: string) => (
@@ -482,15 +510,15 @@ export default function CompliancePage() {
                           <AlertTriangle size={10} />
                         )}
                         {v === "PASS"
-                          ? "通过"
+                          ? t("secondaryD.compliance.statusPass")
                           : v === "FAIL"
-                            ? "未通过"
-                            : "警告"}
+                            ? t("secondaryD.compliance.statusFail")
+                            : t("secondaryD.compliance.statusWarn")}
                       </span>
                     ),
                   },
                   {
-                    title: "严重级别",
+                    title: t("secondaryD.compliance.colSeverity"),
                     dataIndex: "severity",
                     key: "severity",
                     render: (v: string) => (
@@ -515,15 +543,15 @@ export default function CompliancePage() {
                         }}
                       >
                         {v === "CRITICAL"
-                          ? "严重"
+                          ? t("secondaryD.compliance.sevCritical")
                           : v === "MAJOR"
-                            ? "主要"
-                            : "轻微"}
+                            ? t("secondaryD.compliance.sevMajor")
+                            : t("secondaryD.compliance.sevMinor")}
                       </span>
                     ),
                   },
                   {
-                    title: "描述",
+                    title: t("secondaryD.compliance.colDescription"),
                     dataIndex: "description",
                     key: "description",
                     render: (v: string) => (
@@ -531,7 +559,7 @@ export default function CompliancePage() {
                     ),
                   },
                   {
-                    title: "检查时间",
+                    title: t("secondaryD.compliance.colCheckedAt"),
                     dataIndex: "checkedAt",
                     key: "checkedAt",
                     render: (v: string) => (
@@ -597,10 +625,10 @@ export default function CompliancePage() {
                   }}
                 >
                   {doc.status === "CURRENT"
-                    ? "当前版本"
+                    ? t("secondaryD.compliance.docCurrent")
                     : doc.status === "DRAFT"
-                      ? "草稿"
-                      : "已归档"}
+                      ? t("secondaryD.compliance.docDraft")
+                      : t("secondaryD.compliance.docArchived")}
                 </span>
                 <span style={{ fontSize: 12, color: COLORS.textLight }}>
                   v{doc.version}
@@ -626,7 +654,8 @@ export default function CompliancePage() {
                 {doc.category}
               </div>
               <div style={{ fontSize: 12, color: COLORS.textLight }}>
-                更新于 {new Date(doc.updatedAt).toLocaleDateString("zh-CN")}
+                {t("secondaryD.compliance.updatedAt")}{" "}
+                {new Date(doc.updatedAt).toLocaleDateString("zh-CN")}
               </div>
             </Card>
           ))}
@@ -639,7 +668,7 @@ export default function CompliancePage() {
                 color: COLORS.textLight,
               }}
             >
-              暂无合规文档
+              {t("secondaryD.compliance.noDocs")}
             </div>
           )}
         </div>
