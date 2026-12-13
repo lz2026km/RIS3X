@@ -1220,20 +1220,21 @@ const NR_STATUS_LEVEL: Record<string, string> = {
   待审核: "warning",
   已通过: "success",
 };
-const NR_STATUS_LABEL: Record<string, string> = {
-  待上报: t("nationalReportPage.statusPendingSubmit"),
-  已上报: t("nationalReportPage.statusSubmitted"),
-  已确认: t("nationalReportPage.statusConfirmed"),
-  已驳回: t("nationalReportPage.statusRejected"),
-  待审核: t("nationalReportPage.statusPendingReview"),
-  已通过: t("nationalReportPage.statusPassed"),
+// [v3.0.6.24-2] 模块级只存键名, 渲染时再 t() 求值 (避免导入时冻结文案)
+const NR_STATUS_LABEL_KEY: Record<string, string> = {
+  待上报: "nationalReportPage.statusPendingSubmit",
+  已上报: "nationalReportPage.statusSubmitted",
+  已确认: "nationalReportPage.statusConfirmed",
+  已驳回: "nationalReportPage.statusRejected",
+  待审核: "nationalReportPage.statusPendingReview",
+  已通过: "nationalReportPage.statusPassed",
 };
 const getStatusBadge = (status: string) => (
   <StatusTag
     status={status}
     tone={severityTone(NR_STATUS_LEVEL[status] ?? "neutral")}
   >
-    {NR_STATUS_LABEL[status] ?? status}
+    {NR_STATUS_LABEL_KEY[status] ? t(NR_STATUS_LABEL_KEY[status]) : status}
   </StatusTag>
 );
 

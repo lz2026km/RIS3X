@@ -5796,7 +5796,7 @@ export default function FindingLibraryPage() {
               )}
             </button>
             <button
-              aria-label="查看详情"
+              aria-label={t("secondaryD.common.viewDetail")}
               onClick={(e) => {
                 e.stopPropagation();
                 openDetail(finding);
@@ -5917,7 +5917,7 @@ export default function FindingLibraryPage() {
                 {isFav ? tv3("favored") : tv3("favorite")}
               </button>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowDetailModal(false)}
                 style={{
                   width: 36,
@@ -6635,7 +6635,7 @@ export default function FindingLibraryPage() {
               />
               {searchText && (
                 <button
-                  aria-label="关闭"
+                  aria-label={t("secondaryC.common.close")}
                   onClick={() => setSearchText("")}
                   style={{
                     position: "absolute",

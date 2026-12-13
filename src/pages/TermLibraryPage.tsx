@@ -884,7 +884,7 @@ export default function TermLibraryPage() {
       const category =
         String(
           row["所属分类"] ?? row["分类"] ?? row["category"] ?? "",
-        ).trim() || "未分类";
+        ).trim() || t9("secondaryE.term.uncategorized");
       const standardReport = String(row["标准报告模板"] ?? "").trim();
       const modality = String(row["适用设备类型"] ?? "")
         .split(",")

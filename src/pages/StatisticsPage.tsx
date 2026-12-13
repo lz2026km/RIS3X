@@ -286,6 +286,16 @@ function getQualityDistribution() {
     color: item.color,
   }));
 }
+
+// [v3.0.6.24-2] 质控等级 UI 标签映射: 数据键保持中文, 渲染时再 t() 求值
+const QUALITY_GRADE_I18N: Record<string, string> = {
+  优秀: "secondaryE.stats.gradeExcellent",
+  良好: "secondaryE.stats.gradeGood",
+  合格: "secondaryE.stats.gradeQualified",
+  不合格: "secondaryE.stats.gradeUnqualified",
+};
+const qualityGradeLabel = (name: string): string =>
+  QUALITY_GRADE_I18N[name] ? appT(QUALITY_GRADE_I18N[name]) : name;
 const qualityDistribution = getQualityDistribution();
 
 const overtimeData = {
@@ -1416,7 +1426,7 @@ function ExamVolumeTab() {
                       }}
                     />
                     <span style={{ fontSize: 12, color: C.text }}>
-                      {item.name}
+                      {qualityGradeLabel(item.name)}
                     </span>
                   </div>
                   <div
@@ -2208,7 +2218,12 @@ function RevenueTab({ onExport }: { onExport?: () => void }) {
                   </Pie>
                   <Tooltip
                     contentStyle={{ borderRadius: 8, fontSize: 12 }}
-                    formatter={(v: number) => `¥${(v / 10000).toFixed(0)}万`}
+                    formatter={(v: number) =>
+                      appT("secondaryE.stats.revenueWan", {
+                        value: (v / 10000).toFixed(0),
+                        amount: v.toLocaleString(),
+                      })
+                    }
                   />
                 </StatPieChart>
               </ChartContainer>
@@ -2237,7 +2252,7 @@ function RevenueTab({ onExport }: { onExport?: () => void }) {
                       }}
                     />
                     <span style={{ fontSize: 12, color: C.text }}>
-                      {item.name}
+                      {qualityGradeLabel(item.name)}
                     </span>
                   </div>
                   <span
@@ -2535,7 +2550,7 @@ function QualityControlTab() {
                       }}
                     />
                     <span style={{ fontSize: 12, color: C.text }}>
-                      {item.name}
+                      {qualityGradeLabel(item.name)}
                     </span>
                   </div>
                   <span
@@ -2574,7 +2589,7 @@ function QualityControlTab() {
                 }}
               >
                 <div style={{ width: 50, fontSize: 12, color: C.textMuted }}>
-                  {item.name}
+                  {qualityGradeLabel(item.name)}
                 </div>
                 <div
                   style={{
@@ -3289,7 +3304,7 @@ function DeviceEfficiencyTab() {
           onChange={(v) => setDeviceFilter(v)}
           options={["全部", "CT", "MR", "DR", "DSA", "MG", "GI"].map((m) => ({
             value: m,
-            label: m,
+            label: m === "全部" ? appT("secondaryD.common.all") : m,
           }))}
         />
       </div>
@@ -5346,7 +5361,7 @@ function BusinessAnalysisTab({
                       }}
                     />
                     <span style={{ fontSize: 12, color: C.text }}>
-                      {item.name}
+                      {qualityGradeLabel(item.name)}
                     </span>
                   </div>
                   <div style={{ textAlign: "right" }}>
@@ -6222,11 +6237,22 @@ const DeepAnalysisTab: React.FC = () => {
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar
                   dataKey="初核"
+                  name={appT("statsPage.initialReviewLabel")}
                   stackId="w"
                   fill="var(--color-primary-500)"
                 />
-                <Bar dataKey="终核" stackId="w" fill="#8b5cf6" />
-                <Bar dataKey="双签" stackId="w" fill="#ec4899" />
+                <Bar
+                  dataKey="终核"
+                  name={appT("statsPage.finalReviewLabel")}
+                  stackId="w"
+                  fill="#8b5cf6"
+                />
+                <Bar
+                  dataKey="双签"
+                  name={appT("statsPage.cosignLabel")}
+                  stackId="w"
+                  fill="#ec4899"
+                />
               </StatBarChart>
             </ChartContainer>
             <div
@@ -6522,18 +6548,19 @@ const DeepAnalysisTab: React.FC = () => {
               <Tooltip formatter={(v: any) => [`${v}%`, "OEE"]} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               {[
-                appT("statsPage.day1"),
-                appT("statsPage.day2"),
-                appT("statsPage.day3"),
-                appT("statsPage.day4"),
-                appT("statsPage.day5"),
-                appT("statsPage.day6"),
-                appT("statsPage.day7"),
+                "第1天",
+                "第2天",
+                "第3天",
+                "第4天",
+                "第5天",
+                "第6天",
+                "第7天",
               ].map((day, i) => (
                 <Line
                   key={day}
                   type="monotone"
                   dataKey={day}
+                  name={appT(`statsPage.day${i + 1}`)}
                   stroke={RAD_COLORS[i % RAD_COLORS.length]}
                   strokeWidth={1.6}
                   dot={false}

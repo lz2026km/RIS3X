@@ -79,19 +79,38 @@ import { t } from "../i18n/appI18n";
 import { t as appT } from "../i18n/appI18n";
 
 // [v3.0.6.24-1] 状态文案按值映射到 secondaryD 键 (数据键不变, 渲染时求值)
+// [v3.0.6.24-2] 改为完整键名映射, 新增键可指向 secondaryE
 const statusText = (v: string): string => {
   const key: Record<string, string> = {
-    已开票: "voucherInvoiced",
-    待开票: "voucherPending",
-    已支付: "claimPaid",
-    待提交: "claimPending",
-    被拒: "claimRejected",
-    正常: "balanceNormal",
-    警告: "balanceWarning",
-    超限: "balanceCritical",
+    已开票: "secondaryD.insurance.voucherInvoiced",
+    待开票: "secondaryD.insurance.voucherPending",
+    已支付: "secondaryD.insurance.claimPaid",
+    待提交: "secondaryD.insurance.claimPending",
+    被拒: "secondaryD.insurance.claimRejected",
+    正常: "secondaryD.insurance.balanceNormal",
+    警告: "secondaryD.insurance.balanceWarning",
+    超限: "secondaryD.insurance.balanceCritical",
+    已作废: "secondaryE.insurance.voucherCancelled",
   };
-  return key[v] ? t(`secondaryD.insurance.${key[v]}`) : v;
+  return key[v] ? t(key[v]) : v;
 };
+
+// [v3.0.6.24-2] 票据类型 UI 标签映射 (数据值不变, 渲染时求值)
+const VOUCHER_TYPE_I18N: Record<string, string> = {
+  检查费: "secondaryE.insurance.voucherTypeExam",
+  药品费: "secondaryE.insurance.voucherTypeDrug",
+  材料费: "secondaryE.insurance.voucherTypeMaterial",
+};
+const voucherTypeText = (v: string): string =>
+  VOUCHER_TYPE_I18N[v] ? t(VOUCHER_TYPE_I18N[v]) : v;
+
+// [v3.0.6.24-2] 对比剂类别 UI 标签映射 (数据值不变, 渲染时求值)
+const DRUG_CATEGORY_I18N: Record<string, string> = {
+  CT对比剂: "secondaryE.insurance.drugCatCt",
+  MRI对比剂: "secondaryE.insurance.drugCatMri",
+};
+const drugCategoryText = (v: string): string =>
+  DRUG_CATEGORY_I18N[v] ? t(DRUG_CATEGORY_I18N[v]) : v;
 
 // ---------- 类型定义 ----------
 interface PendingAudit {
@@ -2998,7 +3017,9 @@ export default function InsuranceAuditPage() {
         />
         <StatCard
           title={t("insuranceAudit.avgAuditTime")}
-          value={statsData.avgReviewTime}
+          value={t("secondaryE.insurance.avgReviewMinutes", {
+            value: statsData.avgReviewTime.replace("分钟", ""),
+          })}
           icon={<Clock size={22} />}
           color="primary"
         />
@@ -4206,7 +4227,7 @@ export default function InsuranceAuditPage() {
                             : "warning"
                       }
                     >
-                      {voucher.voucherType}
+                      {voucherTypeText(voucher.voucherType)}
                     </StatusTag>
                   ),
                 },
@@ -4990,7 +5011,7 @@ export default function InsuranceAuditPage() {
                       ? t("insuranceAudit.preauthApproved")
                       : s === "denied"
                         ? t("insuranceAudit.statusRejected")
-                        : "全部"}
+                        : t("secondaryD.common.all")}
                 </button>
               ))}
             </div>
@@ -5670,7 +5691,7 @@ export default function InsuranceAuditPage() {
                     key: "category",
                     render: (_v, drug) => (
                       <StatusTag status="info" bordered={false}>
-                        {drug.category}
+                        {drugCategoryText(drug.category)}
                       </StatusTag>
                     ),
                   },

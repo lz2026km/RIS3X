@@ -1088,6 +1088,19 @@ const WEEKLY_TREND_DATA = deviceStatsData.dates.map((date, i) => {
   return entry;
 });
 
+// [v3.0.6.24-2] 星期标签映射: 数据键保持中文, 渲染时再 t() 求值
+const WEEKDAY_I18N: Record<string, string> = {
+  周一: "secondaryE.common.weekdayMon",
+  周二: "secondaryE.common.weekdayTue",
+  周三: "secondaryE.common.weekdayWed",
+  周四: "secondaryE.common.weekdayThu",
+  周五: "secondaryE.common.weekdayFri",
+  周六: "secondaryE.common.weekdaySat",
+  周日: "secondaryE.common.weekdaySun",
+};
+const weekdayLabel = (day: string): string =>
+  WEEKDAY_I18N[day] ? t(WEEKDAY_I18N[day]) : day;
+
 // 使用时段热力图数据
 const HEATMAP_DATA = Array.from({ length: 7 }, (_, dayIdx) => {
   const dayNames = [
@@ -2411,7 +2424,7 @@ export default function DevicePage() {
         ids.includes(d.id),
       );
       const csv = [
-        "设备ID,名称,模态,状态,利用率(%)",
+        t("secondaryE.device.csvHeader"),
         ...rows.map((d) =>
           [d.id, d.name, d.modality, d.status, d.utilization].join(","),
         ),
@@ -2422,7 +2435,9 @@ export default function DevicePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `设备批量导出_${ids.length}.csv`;
+      a.download = `${t("secondaryE.device.exportFileName", {
+        count: ids.length,
+      })}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -3904,7 +3919,7 @@ export default function DevicePage() {
                     alignItems: "center",
                   }}
                 >
-                  {row.day}
+                  {weekdayLabel(String(row.day ?? ""))}
                 </div>
                 {Array.from({ length: 11 }, (_, i) => {
                   const hourKey = "h" + (8 + i);
@@ -4590,22 +4605,34 @@ export default function DevicePage() {
           {[
             {
               label: t("devicePage.downtimeDevices"),
-              value: `${DOWNTIME_DATA.filter((d) => d.faultCount > 0).length} 台`,
+              value: t("secondaryE.device.unitDevices", {
+                count: DOWNTIME_DATA.filter((d) => d.faultCount > 0).length,
+              }),
               color: C.danger,
             },
             {
               label: t("devicePage.totalDowntime"),
-              value: `${totalDowntimeHours} 小时`,
+              value: t("secondaryE.device.unitHours", {
+                count: totalDowntimeHours,
+              }),
               color: C.warning,
             },
             {
               label: t("devicePage.totalLoss"),
-              value: `¥${(totalDowntimeLoss / 10000).toFixed(1)} 万`,
+              value: t("secondaryE.device.unitWan", {
+                value: (totalDowntimeLoss / 10000).toFixed(1),
+                amount: totalDowntimeLoss.toLocaleString(),
+              }),
               color: C.danger,
             },
             {
               label: t("devicePage.avgMtbfShort"),
-              value: `${Math.round(DOWNTIME_DATA.reduce((s, d) => s + d.mtbf, 0) / DOWNTIME_DATA.length)} 天`,
+              value: t("secondaryE.device.unitDays", {
+                count: Math.round(
+                  DOWNTIME_DATA.reduce((s, d) => s + d.mtbf, 0) /
+                    DOWNTIME_DATA.length,
+                ),
+              }),
               color: C.info,
             },
           ].map((item) => (

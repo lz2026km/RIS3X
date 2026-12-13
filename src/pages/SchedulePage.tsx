@@ -450,9 +450,22 @@ const getWeekStart = (date: Date): Date => {
 // 格式化日期为 YYYY-MM-DD
 
 // 获取日期的中文表示
+const WEEKDAY_I18N = [
+  "secondaryE.schedule.weekdaySun",
+  "secondaryE.schedule.weekdayMon",
+  "secondaryE.schedule.weekdayTue",
+  "secondaryE.schedule.weekdayWed",
+  "secondaryE.schedule.weekdayThu",
+  "secondaryE.schedule.weekdayFri",
+  "secondaryE.schedule.weekdaySat",
+];
 const formatDateCht = (d: Date): string => {
-  const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-  return `${d.getMonth() + 1}月${d.getDate()}日${weekdays[d.getDay()]}`;
+  const weekdayKey = WEEKDAY_I18N[d.getDay()];
+  return t("secondaryE.schedule.dateCht", {
+    month: d.getMonth() + 1,
+    day: d.getDate(),
+    weekday: weekdayKey ? t(weekdayKey) : "",
+  });
 };
 
 // 判断是否为周末
@@ -666,27 +679,27 @@ const generateScheduleStats = (schedules: ScheduleRecord[]) => {
   // 班次分布统计
   const shiftDistribution = [
     {
-      name: "上午班",
+      name: t("schedulePage.shiftMorning"),
       value: schedules.filter((s) => s.shift === "morning").length,
       color: "var(--color-warning-500)",
     },
     {
-      name: "下午班",
+      name: t("schedulePage.shiftAfternoon"),
       value: schedules.filter((s) => s.shift === "afternoon").length,
       color: "var(--color-primary-500)",
     },
     {
-      name: "夜班",
+      name: t("schedulePage.shiftNight"),
       value: schedules.filter((s) => s.shift === "night").length,
       color: "var(--color-primary-500)",
     },
     {
-      name: "全天班",
+      name: t("schedulePage.shiftFullDay"),
       value: schedules.filter((s) => s.shift === "fullday").length,
       color: "#059669",
     },
     {
-      name: "休息",
+      name: t("schedulePage.shiftOff"),
       value: schedules.filter((s) => s.shift === "off").length,
       color: "var(--text-secondary)",
     },
@@ -850,9 +863,18 @@ function WeekNavigator({
     const endDay = weekEnd.getDate();
 
     if (startMonth === endMonth) {
-      return `${startMonth}月${startDay}日 - ${endDay}日`;
+      return t("secondaryE.schedule.rangeSameMonth", {
+        sm: startMonth,
+        sd: startDay,
+        ed: endDay,
+      });
     }
-    return `${startMonth}月${startDay}日 - ${endMonth}月${endDay}日`;
+    return t("secondaryE.schedule.rangeCrossMonth", {
+      sm: startMonth,
+      sd: startDay,
+      em: endMonth,
+      ed: endDay,
+    });
   };
 
   return (
@@ -1086,7 +1108,9 @@ export default function SchedulePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `排班表-${formatDateObj(currentWeekStart)}.csv`;
+    a.download = `${t("secondaryE.schedule.exportFileName", {
+      date: formatDateObj(currentWeekStart),
+    })}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

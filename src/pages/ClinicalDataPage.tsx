@@ -70,6 +70,37 @@ type SyncStatus = "同步中" | "已同步" | "失败" | "待同步";
 type QualityLevel = "优" | "良" | "中" | "差";
 type DataSource = "HIS" | "LIS" | "RIS" | "PACS" | "EMR";
 
+// [v3.0.6.24-2] UI 标签映射: 数据键保持中文, 渲染时再 t() 求值
+const SYNC_STATUS_I18N: Record<SyncStatus, string> = {
+  同步中: "clinicalData.syncing",
+  已同步: "clinicalData.synced",
+  失败: "clinicalData.failed",
+  待同步: "clinicalData.pending",
+};
+const QUALITY_LEVEL_I18N: Record<QualityLevel, string> = {
+  优: "clinicalData.qualityExcellent",
+  良: "clinicalData.qualityGood",
+  中: "clinicalData.qualityMedium",
+  差: "clinicalData.qualityPoor",
+};
+const QUALITY_DIM_I18N: Record<string, string> = {
+  完整性: "secondaryE.clinical.dimCompleteness",
+  及时性: "secondaryE.clinical.dimTimeliness",
+  准确性: "secondaryE.clinical.dimAccuracy",
+  一致性: "secondaryE.clinical.dimConsistency",
+  完整度: "secondaryE.clinical.subCompleteness",
+  及时度: "secondaryE.clinical.subTimeliness",
+  准确度: "secondaryE.clinical.subAccuracy",
+  一致度: "secondaryE.clinical.subConsistency",
+  数据完整性: "clinicalData.catCompleteness",
+  数据准确性: "clinicalData.catAccuracy",
+  数据时效性: "clinicalData.catTimeliness",
+  数据一致性: "clinicalData.catConsistency",
+  数据标准化: "clinicalData.catStandardization",
+};
+const uiLabel = (map: Record<string, string>, key: string): string =>
+  map[key] ? t(map[key]) : key;
+
 interface SyncRecord {
   id: string;
   systemName: string;
@@ -974,7 +1005,7 @@ const StatusBadge = ({ status }: { status: SyncStatus }) => {
   return (
     <span style={styles.badge(c.color, c.bg)}>
       {c.icon}
-      {status}
+      {uiLabel(SYNC_STATUS_I18N, status)}
     </span>
   );
 };
@@ -987,7 +1018,11 @@ const QualityBadge = ({ level }: { level: QualityLevel }) => {
     差: { color: COLORS.danger, bg: COLORS.dangerLight },
   };
   const c = config[level];
-  return <span style={styles.badge(c.color, c.bg)}>{level}</span>;
+  return (
+    <span style={styles.badge(c.color, c.bg)}>
+      {uiLabel(QUALITY_LEVEL_I18N, level)}
+    </span>
+  );
 };
 
 const TrendIcon = ({ trend }: { trend: "up" | "down" | "stable" }) => {
@@ -2907,10 +2942,26 @@ const DataQualityMonitor = () => {
   }, [qualityMetrics, categoryFilter, levelFilter]);
 
   const pieData = [
-    { name: "优", value: levelCounts.excellent, color: COLORS.success },
-    { name: "良", value: levelCounts.good, color: COLORS.primaryLight },
-    { name: "中", value: levelCounts.medium, color: COLORS.warning },
-    { name: "差", value: levelCounts.poor, color: COLORS.danger },
+    {
+      name: t(QUALITY_LEVEL_I18N["优"]),
+      value: levelCounts.excellent,
+      color: COLORS.success,
+    },
+    {
+      name: t(QUALITY_LEVEL_I18N["良"]),
+      value: levelCounts.good,
+      color: COLORS.primaryLight,
+    },
+    {
+      name: t(QUALITY_LEVEL_I18N["中"]),
+      value: levelCounts.medium,
+      color: COLORS.warning,
+    },
+    {
+      name: t(QUALITY_LEVEL_I18N["差"]),
+      value: levelCounts.poor,
+      color: COLORS.danger,
+    },
   ];
 
   const radarData = categoryStats.map((c) => ({
@@ -2978,10 +3029,10 @@ const DataQualityMonitor = () => {
                       marginBottom: "4px",
                     }}
                   >
-                    {dim.dimension}
+                    {uiLabel(QUALITY_DIM_I18N, dim.dimension)}
                   </div>
                   <div style={{ fontSize: "12px", color: COLORS.textMuted }}>
-                    {dim.subDimension}
+                    {uiLabel(QUALITY_DIM_I18N, dim.subDimension)}
                   </div>
                 </div>
                 <div
@@ -3001,7 +3052,7 @@ const DataQualityMonitor = () => {
                     fontWeight: 600,
                   }}
                 >
-                  {dim.level}
+                  {uiLabel(QUALITY_LEVEL_I18N, dim.level)}
                 </div>
               </div>
 
@@ -3269,7 +3320,7 @@ const DataQualityMonitor = () => {
                   marginBottom: "8px",
                 }}
               >
-                {cat.category}
+                {uiLabel(QUALITY_DIM_I18N, cat.category)}
               </div>
               <div
                 style={{
@@ -3387,7 +3438,7 @@ const DataQualityMonitor = () => {
               key: "category",
               render: (_, metric) => (
                 <span style={styles.badge(COLORS.primary, "#eff6ff")}>
-                  {metric.category}
+                  {uiLabel(QUALITY_DIM_I18N, metric.category)}
                 </span>
               ),
             },
