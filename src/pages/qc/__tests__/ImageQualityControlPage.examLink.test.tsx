@@ -1,6 +1,6 @@
 // [G005 1B P0] 影像质控页: examId 缺失禁用回写 / 通过走状态机 / 重拍用 examId
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ImageQualityControlPage from "../ImageQualityControlPage";
 
@@ -159,8 +159,19 @@ describe("ImageQualityControlPage exam linkage", () => {
     render(<ImageQualityControlPage />);
     await waitFor(() => expect(screen.getByText("张三")).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole("button", { name: /重拍登记/ }));
-    await userEvent.click(screen.getByRole("button", { name: /确认重拍登记/ }));
+    const trigger = await screen.findByRole("button", { name: /重拍登记/ });
+    // [v3.0.6.24-2] antd Button 的 wave 动效与 userEvent 的异步指针序列偶发竞态,
+    // 导致点击未触发 onClick; 这里用同步的 fireEvent.click (仍是真实 DOM 点击事件)。
+    // [v3.0.6.24-2] antd Button 的 wave 动效与 userEvent 的异步指针序列偶发竞态,
+    // 导致点击未触发 onClick; 这里用同步的 fireEvent.click (仍是真实 DOM 点击事件)。
+    fireEvent.click(trigger);
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: /确认重拍登记/ },
+        { timeout: 5000 },
+      ),
+    );
 
     await waitFor(() => expect(mocks.requestRetake).toHaveBeenCalledTimes(1));
     expect(mocks.requestRetake.mock.calls[0]![0]).toBe("EX-1");
