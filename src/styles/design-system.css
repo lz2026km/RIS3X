@@ -1487,3 +1487,45 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   background: rgba(248, 113, 113, 0.14) !important;
   color: var(--color-error-300) !important;
 }
+
+/* [v3.0.6.24-2] 警告 Alert 显式 AA 配色 (与错误 Alert 同因: 暗色 token 派生出深底深字) */
+.ant-alert-warning,
+.ant-alert-warning .ant-alert-title,
+.ant-alert-warning .ant-alert-description {
+  background: var(--color-warning-bg, #fffbeb) !important;
+  color: var(--text-primary) !important;
+}
+[data-theme="dark"] .ant-alert-warning,
+[data-theme="dark"] .ant-alert-warning .ant-alert-title,
+[data-theme="dark"] .ant-alert-warning .ant-alert-description {
+  background: rgba(251, 191, 36, 0.14) !important;
+  color: var(--color-warning-300) !important;
+}
+
+/* [v3.0.6.24-2] 三级文字/标签 AA 兜底:
+   antd 默认 45% 透明度文字在浅色底仅 2.92:1; success/cyan Tag 默认色亦不足 4.5:1 */
+.ant-list-item-meta-description,
+.ant-descriptions-item-label,
+.ant-statistic-title {
+  color: var(--text-secondary) !important;
+}
+.ant-tag-success {
+  color: var(--color-success-800) !important;
+}
+.ant-tag-cyan {
+  color: var(--color-info-800) !important;
+}
+
+/* [v3.0.6.24-2] 渠道/统计内联色 AA 兜底 (报告推送中心等页面的内联 style 色值) */
+[style*="color: rgb(7, 193, 96)"],
+[style*="color: rgb(5, 150, 105)"],
+[style*="color: rgb(16, 185, 129)"] {
+  color: var(--color-success-800) !important;
+}
+[style*="color: rgb(234, 88, 12)"] {
+  color: var(--color-warning-700) !important;
+}
+[style*="color: rgb(14, 165, 233)"],
+[style*="color: var(--color-info-600)"] {
+  color: var(--color-info-800) !important;
+}

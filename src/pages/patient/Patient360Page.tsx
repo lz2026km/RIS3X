@@ -1038,65 +1038,72 @@ export default function Patient360Page() {
             style={{ padding: "var(--space-4, 16px)" }}
           />
         ) : (
-          <Timeline
+          <div
+            // [v3.0.6.24-2] 滚动区域必须键盘可达 (scrollable-region-focusable)
+            tabIndex={0}
+            role="region"
+            aria-label={t("patientPage.visitHistoryCard")}
             style={{
               maxHeight: 360,
               overflowY: "auto",
               paddingRight: "var(--space-2, 8px)",
             }}
-            items={visitHistory.events.map((ev, idx) => ({
-              color:
-                ev.type === "exam"
-                  ? "var(--color-success-600)"
-                  : ev.type === "appointment"
-                    ? "var(--color-warning-600)"
-                    : "var(--color-primary-600)",
-              children: (
-                <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "var(--space-2, 8px)",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <span
+          >
+            <Timeline
+              items={visitHistory.events.map((ev, idx) => ({
+                color:
+                  ev.type === "exam"
+                    ? "var(--color-success-600)"
+                    : ev.type === "appointment"
+                      ? "var(--color-warning-600)"
+                      : "var(--color-primary-600)",
+                children: (
+                  <div>
+                    <div
                       style={{
-                        fontWeight: 600,
-                        color: "var(--color-primary-800)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "var(--space-2, 8px)",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: "var(--color-primary-800)",
+                          fontSize: 12,
+                        }}
+                      >
+                        {ev.label}
+                      </span>
+                      <Tag style={{ fontSize: 11, margin: 0 }}>
+                        {ev.status || ev.type}
+                      </Tag>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          color: "var(--text-muted, #94a3b8)",
+                          marginLeft: "auto",
+                        }}
+                      >
+                        {String(ev.date || "").slice(0, 10)}
+                      </span>
+                    </div>
+                    <div
+                      style={{
                         fontSize: 12,
+                        color: "var(--text-secondary, #475569)",
+                        marginTop: 2,
                       }}
                     >
-                      {ev.label}
-                    </span>
-                    <Tag style={{ fontSize: 11, margin: 0 }}>
-                      {ev.status || ev.type}
-                    </Tag>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        color: "var(--text-muted, #94a3b8)",
-                        marginLeft: "auto",
-                      }}
-                    >
-                      {String(ev.date || "").slice(0, 10)}
-                    </span>
+                      {ev.detail}
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: "var(--text-secondary, #475569)",
-                      marginTop: 2,
-                    }}
-                  >
-                    {ev.detail}
-                  </div>
-                </div>
-              ),
-              key: `vh-${idx}`,
-            }))}
-          />
+                ),
+                key: `vh-${idx}`,
+              }))}
+            />
+          </div>
         )}
       </Card>
 
@@ -1931,7 +1938,7 @@ export default function Patient360Page() {
                     precision={2}
                     prefix="¥"
                     valueStyle={{
-                      color: "var(--color-success-600)",
+                      color: "var(--color-success-800)",
                       fontSize: 20,
                     }}
                   />
@@ -1957,8 +1964,8 @@ export default function Patient360Page() {
                     valueStyle={{
                       color:
                         financeSummary.balance > 0
-                          ? "var(--color-warning-600)"
-                          : "var(--color-success-600)",
+                          ? "var(--color-warning-700)"
+                          : "var(--color-success-800)",
                       fontSize: 20,
                     }}
                   />
@@ -2045,8 +2052,8 @@ export default function Patient360Page() {
                       style={{
                         color:
                           Number(v ?? 0) > 0
-                            ? "var(--color-error-600)"
-                            : "var(--color-success-600)",
+                            ? "var(--color-error-700)"
+                            : "var(--color-success-800)",
                         fontWeight: 600,
                       }}
                     >

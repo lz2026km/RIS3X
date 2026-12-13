@@ -761,6 +761,7 @@ const CriticalAlertPage: React.FC = () => {
             <Select
               size="small"
               allowClear
+              aria-label={tr("w4b.esc.filterStatus")}
               placeholder={tr("w4b.esc.filterStatus")}
               style={{ width: 140 }}
               value={chainStatusFilter}
@@ -983,6 +984,7 @@ const CriticalAlertPage: React.FC = () => {
             <Select
               size="small"
               allowClear
+              aria-label={tr("criticalAlert.severityFilter")}
               placeholder={tr("criticalAlert.severityFilter")}
               style={{ width: 130 }}
               value={severityFilter}
@@ -997,6 +999,7 @@ const CriticalAlertPage: React.FC = () => {
             <Select
               size="small"
               allowClear
+              aria-label={tr("criticalAlert.statusFilter")}
               placeholder={tr("criticalAlert.statusFilter")}
               style={{ width: 130 }}
               value={statusFilter}

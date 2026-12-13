@@ -1046,6 +1046,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                       {t("w6RegFlow.appointment")}
                     </Text>
                     <Select
+                      aria-label={t("w6RegFlow.appointment")}
                       style={{ width: "100%" }}
                       loading={candidatesLoading}
                       value={appointmentId}
@@ -1074,6 +1075,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                   <Col xs={24} md={12}>
                     <Text style={{ fontSize: 12 }}>{t("w6RegFlow.exam")}</Text>
                     <Select
+                      aria-label={t("w6RegFlow.exam")}
                       style={{ width: "100%" }}
                       loading={candidatesLoading}
                       value={examId}
@@ -1301,6 +1303,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                           {t("w6RegFlow.consentExam")}
                         </Text>
                         <Select
+                          aria-label={t("w6RegFlow.consentExam")}
                           style={{ width: "100%" }}
                           value={examId}
                           placeholder={t("w6RegFlow.selectExam")}
@@ -1339,6 +1342,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                           {t("w6Reg.consent.procedure")}
                         </Text>
                         <Input
+                          aria-label={t("w6Reg.consent.procedure")}
                           value={consentProcedure}
                           onChange={(e) => setConsentProcedure(e.target.value)}
                         />
@@ -1359,6 +1363,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6Reg.consent.witness")}
                           </Text>
                           <Input
+                            aria-label={t("w6Reg.consent.witness")}
                             value={consentWitness}
                             onChange={(e) => setConsentWitness(e.target.value)}
                           />
@@ -1622,6 +1627,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                         </Button>
                       </Space.Compact>
                       <Select
+                        aria-label={t("w6RegFlow.allergyDisplay")}
                         style={{ width: "100%" }}
                         placeholder={t("w6RegFlow.allergyDisplay")}
                         value={undefined}
@@ -1660,6 +1666,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                           {t("w6RegFlow.implant")}
                         </Text>
                         <Input
+                          aria-label={t("w6RegFlow.implant")}
                           value={profile?.implantHistory ?? ""}
                           onChange={(e) =>
                             setProfile((p) =>
@@ -1714,6 +1721,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.egfr")}
                           </Text>
                           <InputNumber
+                            aria-label={t("w6RegFlow.egfr")}
                             style={{ width: "100%" }}
                             min={0}
                             max={300}
@@ -1738,6 +1746,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.creatinine")}
                           </Text>
                           <InputNumber
+                            aria-label={t("w6RegFlow.creatinine")}
                             style={{ width: "100%" }}
                             min={0}
                             max={3000}
@@ -1764,6 +1773,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.height")}
                           </Text>
                           <InputNumber
+                            aria-label={t("w6RegFlow.height")}
                             style={{ width: "100%" }}
                             min={30}
                             max={250}
@@ -1780,6 +1790,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                             {t("w6RegFlow.weight")}
                           </Text>
                           <InputNumber
+                            aria-label={t("w6RegFlow.weight")}
                             style={{ width: "100%" }}
                             min={1}
                             max={400}
@@ -1949,6 +1960,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                         <Col span={12} key={f.key}>
                           <Text style={{ fontSize: 12 }}>{f.label}</Text>
                           <InputNumber
+                            aria-label={f.label}
                             style={{ width: "100%" }}
                             min={f.min}
                             max={f.max}
@@ -1968,6 +1980,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                           分诊派发的 nurseId 在系统中并不存在) */}
                       <AppStaffField
                         role="NURSE"
+                        aria-label={t("w6Reg.triage.selectNurse")}
                         style={{ width: 200 }}
                         placeholder={t("w6Reg.triage.selectNurse")}
                         value={nurseId || undefined}

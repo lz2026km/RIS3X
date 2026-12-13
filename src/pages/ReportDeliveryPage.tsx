@@ -1476,6 +1476,7 @@ export default function ReportDeliveryPage() {
             <Filter size={12} color="var(--text-secondary)" />
             <AppSelectField
               value={filterStatus}
+              aria-label={t("reportDelivery.fStatus")}
               onChange={(v) => setFilterStatus(String(v ?? ""))}
               options={[
                 { value: "all", label: t("reportDelivery.allStatus") },

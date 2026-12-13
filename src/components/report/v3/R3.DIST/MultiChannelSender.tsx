@@ -780,6 +780,7 @@ export const MultiChannelSender: React.FC<Props> = ({
               </span>
               <Select
                 size="small"
+                aria-label={t("reportDist.recipientLabel")}
                 value="李医生"
                 style={{ width: 120 }}
                 options={[
@@ -807,6 +808,7 @@ export const MultiChannelSender: React.FC<Props> = ({
           <Space>
             <Select
               size="small"
+              aria-label={t("reportDist.allChannels")}
               value={filterChannel}
               onChange={setFilterChannel}
               style={{ width: 110 }}
@@ -820,6 +822,7 @@ export const MultiChannelSender: React.FC<Props> = ({
             />
             <Select
               size="small"
+              aria-label={t("reportDist.allStatuses")}
               value={filterStatus}
               onChange={setFilterStatus}
               style={{ width: 110 }}

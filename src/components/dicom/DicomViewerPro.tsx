@@ -568,6 +568,7 @@ export default function DicomViewerPro({
         {showWindowPresets && (
           <AppSelectField
             value={presetKey}
+            aria-label={t("a11yC.dicom.windowPreset")}
             onChange={(v) => setPresetKey(String(v ?? ""))}
             style={selectStyle}
             options={applicablePresets.map((p) => ({
@@ -580,6 +581,7 @@ export default function DicomViewerPro({
           W:{ww} L:{wc}
         </span>
         <input
+          aria-label={t("w9d.viewerPro.windowWidth")}
           type="range"
           min="1"
           max="3000"
@@ -589,6 +591,7 @@ export default function DicomViewerPro({
           title={t("w9d.viewerPro.windowWidth")}
         />
         <input
+          aria-label={t("w9d.viewerPro.windowLevel")}
           type="range"
           min="-1000"
           max="1000"
@@ -600,6 +603,7 @@ export default function DicomViewerPro({
         <div style={{ width: 1, height: 16, background: "#333" }} />
         <AppSelectField
           value={currentSample?.id || ""}
+          aria-label={t("a11yC.dicom.sampleImage")}
           onChange={(v) => setSelectedSampleId(String(v ?? ""))}
           style={selectStyle}
           options={DICOM_SAMPLES.map((s) => ({
@@ -640,6 +644,7 @@ export default function DicomViewerPro({
           <ChevronRight size={12} />
         </button>
         <input
+          aria-label={t("a11yC.dicom.frameSlider")}
           type="range"
           min="0"
           max={Math.max(0, imageIds.length - 1)}
@@ -671,6 +676,7 @@ export default function DicomViewerPro({
         </button>
         <AppSelectField
           value={String(cineSpeed)}
+          aria-label={t("w9d.viewerPro.playbackSpeed")}
           onChange={(v) => setCineSpeed(Number(v) as 1 | 2 | 4)}
           options={[
             { value: "1", label: "1x" },

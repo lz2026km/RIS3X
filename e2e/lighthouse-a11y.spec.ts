@@ -1,6 +1,7 @@
 // [v3.0.6.23-1] Lighthouse a11y 100 回归守卫 — 升级为全量 serious/critical 0
 // ---------------------------------------------------------------------------
-// 8 个核心页统一执行完整 axe 扫描, 断言全部 serious + critical 违规为 0。
+// [v3.0.6.24-2] Round C: 核心页从 8 页扩到 16 页, 统一执行完整 axe 扫描,
+// 断言全部 serious + critical 违规为 0。
 // 原「只锁 4 条 Lighthouse 规则」的口径降级为诊断信息: LH_RULES 仍会在日志中
 // 单独留痕, 但不再作为唯一 pass/fail 依据。
 // ---------------------------------------------------------------------------
@@ -31,6 +32,9 @@ const EXEMPT_IDS: ReadonlySet<string> = new Set(
 );
 
 // [v3.0.6.23-1] 核心页清单 (与主 agent 的 Lighthouse 采集口径一致)
+// [v3.0.6.24-2] Round C 扩至 16 页: 新增 /qc /patients /dicom-viewer-classic
+// /critical-value?tab=alert /report-delivery /patients/:id/360
+// /critical-value?tab=5step /device-fault
 const CORE_ROUTES = [
   { name: "首页", path: "/" },
   { name: "检查工作列表", path: "/worklist" },
@@ -40,6 +44,14 @@ const CORE_ROUTES = [
   { name: "书写报告", path: "/write-report?reportId=R001" },
   { name: "审核中心", path: "/review-center" },
   { name: "危急值管理", path: "/critical-value" },
+  { name: "质控中心", path: "/qc" },
+  { name: "患者管理", path: "/patients" },
+  { name: "DICOM 经典查看器", path: "/dicom-viewer-classic" },
+  { name: "危急值告警", path: "/critical-value?tab=alert" },
+  { name: "报告推送中心", path: "/report-delivery" },
+  { name: "患者 360 视图", path: "/patients/P000001/360" },
+  { name: "危急值 5 步闭环", path: "/critical-value?tab=5step" },
+  { name: "设备故障", path: "/device-fault" },
 ] as const;
 
 interface ViolationLike {
@@ -80,8 +92,8 @@ async function openPage(
   await page.waitForTimeout(2500);
 }
 
-test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.23-1]", () => {
-  // 8 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
+test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.24-2]", () => {
+  // 16 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
   test.describe.configure({ timeout: 120_000 });
 
   // 避免旧 service worker 缓存页面掩盖真实 DOM (dev / preview 都适用)
