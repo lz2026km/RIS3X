@@ -98,6 +98,17 @@ export function columnKeyOf(col: ColumnLike, index: number): string {
   return `__col_${index}`;
 }
 
+// [v3.0.6.24-4] 稳定的空数组默认值: 参数默认值 `= []` 每次渲染都是新身份,
+// 会让 visibleColumns 的 useMemo 失效并诱发下游组件身份抖动。
+const EMPTY_KEYS: string[] = [];
+
+// [v3.0.6.24-4] 列 key 内容比较 (内容未变时保持原引用, 避免无意义重渲染)
+function sameKeys(a: string[], b: string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  return a.every((k, i) => k === b[i]);
+}
+
 function readStorage(key: string): PersistShape {
   if (typeof window === "undefined") return {};
   try {
@@ -127,7 +138,7 @@ export function useTableColumnConfig<T extends ColumnLike>(
     storageKey,
     getKey = columnKeyOf,
     getTitle,
-    alwaysVisible = [],
+    alwaysVisible = EMPTY_KEYS,
     getViewState,
     applyViewState,
   } = options;
@@ -168,16 +179,25 @@ export function useTableColumnConfig<T extends ColumnLike>(
   const [viewName, setViewName] = useState("");
 
   // 列集合变化时, 合并新列 (additive, 不丢失既有配置)
+  // [v3.0.6.24-4] 内容未变时返回原引用: 挂载后的首次 effect 不再触发无意义重渲染,
+  // 下游列数组/组件身份保持稳定。
   useEffect(() => {
     setOrder((prev) => {
       const next = prev.filter((k) => keys.includes(k));
       for (const k of keys) if (!next.includes(k)) next.push(k);
-      return next.length ? next : keys;
+      const resolved = next.length ? next : keys;
+      return sameKeys(prev, resolved) ? prev : resolved;
     });
     setVisibility((prev) => {
+      let changed = false;
       const next = { ...prev };
-      for (const k of keys) if (!(k in next)) next[k] = true;
-      return next;
+      for (const k of keys) {
+        if (!(k in next)) {
+          next[k] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys.join("|")]);

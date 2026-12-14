@@ -821,27 +821,36 @@ export function DataTable<RecordType extends object>({
   );
   const extraHeaderCount =
     (rowSelection ? 1 : 0) + (restProps.expandable ? 1 : 0);
-  const A11yTbody = useCallback(
-    ({
-      children,
-      className,
-      ...tbodyProps
-    }: HTMLAttributes<HTMLTableSectionElement>) => (
-      <tbody className={className} {...tbodyProps}>
-        <tr className="dt-a11y-hidden-row" aria-hidden="true">
-          {extraHeaderCount > 0 && (
-            <th scope="col">{t("a11yLighthouse.table.selectionHeader")}</th>
-          )}
-          {headerTitles.map((title, idx) => (
-            <th key={idx} scope="col">
-              {title}
-            </th>
-          ))}
-        </tr>
-        {children}
-      </tbody>
-    ),
-    [headerTitles, extraHeaderCount],
+  // [v3.0.6.24-4] tbody 身份必须跨渲染稳定: antd 把 components.body.wrapper 的
+  // 组件类型当作 tbody 元素类型, 类型一变 React 就卸载重建整个 tbody
+  // (行内状态丢失 + 测试抖动)。隐藏表头行内容经 ref 读取最新值, 组件类型只创建一次。
+  const a11yTbodyLatestRef = useRef({ headerTitles, extraHeaderCount });
+  a11yTbodyLatestRef.current = { headerTitles, extraHeaderCount };
+  const A11yTbody = useMemo(
+    () =>
+      function A11yTbodyImpl({
+        children,
+        className,
+        ...tbodyProps
+      }: HTMLAttributes<HTMLTableSectionElement>) {
+        const latest = a11yTbodyLatestRef.current;
+        return (
+          <tbody className={className} {...tbodyProps}>
+            <tr className="dt-a11y-hidden-row" aria-hidden="true">
+              {latest.extraHeaderCount > 0 && (
+                <th scope="col">{t("a11yLighthouse.table.selectionHeader")}</th>
+              )}
+              {latest.headerTitles.map((title, idx) => (
+                <th key={idx} scope="col">
+                  {title}
+                </th>
+              ))}
+            </tr>
+            {children}
+          </tbody>
+        );
+      },
+    [],
   );
   const mergedComponents = useMemo(
     () => ({
