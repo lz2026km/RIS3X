@@ -9,29 +9,34 @@
  *   - 实时公告(aria-live)
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from "react";
+import type { JSX } from "react";
 
 /** 跳过链接(无障碍) */
-export function SkipLink({ targetId = 'main-content' }: { targetId?: string }): JSX.Element {
+export function SkipLink({
+  targetId = "main-content",
+}: {
+  targetId?: string;
+}): JSX.Element {
   return (
     <a
       href={`#${targetId}`}
       style={{
-        position: 'absolute',
-        left: '-9999px',
-        top: '0',
+        position: "absolute",
+        left: "-9999px",
+        top: "0",
         zIndex: 9999,
-        padding: '12px 24px',
-        background: 'var(--color-primary-800)',
-        color: 'white',
-        textDecoration: 'none',
-        borderRadius: '0 0 4px 0',
+        padding: "12px 24px",
+        background: "var(--color-primary-800)",
+        color: "white",
+        textDecoration: "none",
+        borderRadius: "0 0 4px 0",
       }}
       onFocus={(e) => {
-        e.currentTarget.style.left = '0';
+        e.currentTarget.style.left = "0";
       }}
       onBlur={(e) => {
-        e.currentTarget.style.left = '-9999px';
+        e.currentTarget.style.left = "-9999px";
       }}
     >
       跳到主内容
@@ -40,25 +45,31 @@ export function SkipLink({ targetId = 'main-content' }: { targetId?: string }): 
 }
 
 /** 主内容ID(配合 SkipLink) */
-export const MAIN_CONTENT_ID = 'main-content';
+export const MAIN_CONTENT_ID = "main-content";
 
 /** 实时公告(aria-live) - 视觉隐藏但屏幕阅读器可读 */
-export function LiveRegion({ message, politeness = 'polite' }: { message: string; politeness?: 'polite' | 'assertive' }): JSX.Element {
+export function LiveRegion({
+  message,
+  politeness = "polite",
+}: {
+  message: string;
+  politeness?: "polite" | "assertive";
+}): JSX.Element {
   return (
     <div
       role="status"
       aria-live={politeness}
       aria-atomic="true"
       style={{
-        position: 'absolute',
-        width: '1px',
-        height: '1px',
+        position: "absolute",
+        width: "1px",
+        height: "1px",
         padding: 0,
-        margin: '-1px',
-        overflow: 'hidden',
-        clip: 'rect(0, 0, 0, 0)',
-        clipPath: 'inset(50%)',
-        whiteSpace: 'nowrap',
+        margin: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        clipPath: "inset(50%)",
+        whiteSpace: "nowrap",
         border: 0,
       }}
     >
@@ -68,7 +79,9 @@ export function LiveRegion({ message, politeness = 'polite' }: { message: string
 }
 
 /** 焦点陷阱 hook(用于 Modal / Drawer) */
-export function useFocusTrap(active = true): React.RefObject<HTMLDivElement> {
+export function useFocusTrap(
+  active = true,
+): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,13 +89,13 @@ export function useFocusTrap(active = true): React.RefObject<HTMLDivElement> {
 
     const container = ref.current;
     const focusable = container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== "Tab") return;
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last?.focus();
@@ -92,26 +105,30 @@ export function useFocusTrap(active = true): React.RefObject<HTMLDivElement> {
       }
     };
 
-    container.addEventListener('keydown', handleKey);
+    container.addEventListener("keydown", handleKey);
     first?.focus();
 
-    return () => container.removeEventListener('keydown', handleKey);
+    return () => container.removeEventListener("keydown", handleKey);
   }, [active]);
 
   return ref;
 }
 
 /** 全局快捷键 hook */
-export function useGlobalShortcuts(shortcuts: Record<string, () => void>): void {
+export function useGlobalShortcuts(
+  shortcuts: Record<string, () => void>,
+): void {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const key = [
-        e.ctrlKey && 'Ctrl',
-        e.metaKey && 'Meta',
-        e.altKey && 'Alt',
-        e.shiftKey && 'Shift',
+        e.ctrlKey && "Ctrl",
+        e.metaKey && "Meta",
+        e.altKey && "Alt",
+        e.shiftKey && "Shift",
         e.key.toUpperCase(),
-      ].filter(Boolean).join('+');
+      ]
+        .filter(Boolean)
+        .join("+");
 
       const handler = shortcuts[key];
       if (handler) {
@@ -120,8 +137,8 @@ export function useGlobalShortcuts(shortcuts: Record<string, () => void>): void 
       }
     };
 
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
   }, [shortcuts]);
 }
 
@@ -145,22 +162,26 @@ export function useCommandPalette(items: CommandItem[]): {
   filtered: CommandItem[];
 } {
   const [isOpen, setIsOpen] = useState(false);
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState("");
 
   useGlobalShortcuts({
-    'Ctrl+K': () => setIsOpen(true),
-    'Meta+K': () => setIsOpen(true),
+    "Ctrl+K": () => setIsOpen(true),
+    "Meta+K": () => setIsOpen(true),
   });
 
-  const filtered = items.filter((item) =>
-    item.label.toLowerCase().includes(filter.toLowerCase()) ||
-    item.description?.toLowerCase().includes(filter.toLowerCase())
+  const filtered = items.filter(
+    (item) =>
+      item.label.toLowerCase().includes(filter.toLowerCase()) ||
+      item.description?.toLowerCase().includes(filter.toLowerCase()),
   );
 
   return {
     isOpen,
     open: () => setIsOpen(true),
-    close: () => { setIsOpen(false); setFilter(''); },
+    close: () => {
+      setIsOpen(false);
+      setFilter("");
+    },
     filter,
     setFilter,
     filtered,
@@ -169,22 +190,28 @@ export function useCommandPalette(items: CommandItem[]): {
 
 /** 屏幕阅读器友好动态内容通知 */
 export function useScreenReaderAnnouncer(): {
-  announce: (message: string, priority?: 'polite' | 'assertive') => void;
+  announce: (message: string, priority?: "polite" | "assertive") => void;
   Announcement: () => JSX.Element;
 } {
-  const [message, setMessage] = useState('');
-  const [priority, setPriority] = useState<'polite' | 'assertive'>('polite');
+  const [message, setMessage] = useState("");
+  const [priority, setPriority] = useState<"polite" | "assertive">("polite");
 
-  const announce = useCallback((msg: string, pri: 'polite' | 'assertive' = 'polite') => {
-    setMessage('');
-    // 短暂清空再设置,确保屏幕阅读器重新读
-    setTimeout(() => {
-      setMessage(msg);
-      setPriority(pri);
-    }, 50);
-  }, []);
+  const announce = useCallback(
+    (msg: string, pri: "polite" | "assertive" = "polite") => {
+      setMessage("");
+      // 短暂清空再设置,确保屏幕阅读器重新读
+      setTimeout(() => {
+        setMessage(msg);
+        setPriority(pri);
+      }, 50);
+    },
+    [],
+  );
 
-  const Announcement = useCallback(() => <LiveRegion message={message} politeness={priority} />, [message, priority]);
+  const Announcement = useCallback(
+    () => <LiveRegion message={message} politeness={priority} />,
+    [message, priority],
+  );
 
   return { announce, Announcement };
 }

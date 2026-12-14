@@ -5,7 +5,7 @@
  *   - 保留 icon 自定义覆盖 + 默认 Inbox 回退 (不破坏既有用法)
  */
 import { Inbox } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, JSX, ReactNode } from "react";
 
 export type EmptyStateType = "nodata" | "nopermission" | "noresult" | "loading";
 
@@ -35,14 +35,32 @@ const DEFAULT_DESCRIPTION: Record<EmptyStateType, string> = {
 function NoDataArt(): JSX.Element {
   return (
     <svg width={120} height={84} viewBox="0 0 200 140" aria-hidden="true">
-      <g fill="none" stroke="#cbd5e1" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M38 52l62-26 62 26v58l-62 26-62-26z" />
         <path d="M38 52l62 26 62-26" />
         <path d="M100 78v32" />
       </g>
-      <g fill="none" stroke="var(--color-primary-600)" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="var(--color-primary-600)"
+        strokeWidth={4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M91 106c0-7 10-7 10-13 0-5-5-7-9-4" />
-        <circle cx="91.5" cy="116" r={2.5} fill="var(--color-primary-600)" stroke="none" />
+        <circle
+          cx="91.5"
+          cy="116"
+          r={2.5}
+          fill="var(--color-primary-600)"
+          stroke="none"
+        />
       </g>
     </svg>
   );
@@ -52,12 +70,33 @@ function NoDataArt(): JSX.Element {
 function NoPermissionArt(): JSX.Element {
   return (
     <svg width={120} height={84} viewBox="0 0 200 140" aria-hidden="true">
-      <g fill="none" stroke="var(--color-primary-600)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+      <g
+        fill="none"
+        stroke="var(--color-primary-600)"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M100 24l46 18v30c0 28-21 43-46 52-25-9-46-24-46-52V42z" />
-        <rect x="86" y="80" width="28" height="20" rx={4} fill="var(--color-primary-600)" opacity={0.12} stroke="var(--color-primary-600)" />
+        <rect
+          x="86"
+          y="80"
+          width="28"
+          height="20"
+          rx={4}
+          fill="var(--color-primary-600)"
+          opacity={0.12}
+          stroke="var(--color-primary-600)"
+        />
         <path d="M90 80v-7a10 10 0 0 1 20 0v7" />
         <path d="M100 88v6" />
-        <circle cx={100} cy={97.5} r={2} fill="var(--color-primary-600)" stroke="none" />
+        <circle
+          cx={100}
+          cy={97.5}
+          r={2}
+          fill="var(--color-primary-600)"
+          stroke="none"
+        />
       </g>
     </svg>
   );
@@ -67,11 +106,42 @@ function NoPermissionArt(): JSX.Element {
 function NoResultArt(): JSX.Element {
   return (
     <svg width={120} height={84} viewBox="0 0 200 140" aria-hidden="true">
-      <circle cx="86" cy="86" r="34" fill="none" stroke="#cbd5e1" strokeWidth={4} />
-      <circle cx="86" cy="86" r="22" fill="none" stroke="#cbd5e1" strokeWidth={2.5} opacity={0.6} />
-      <path d="M112 112l30 30" stroke="var(--color-primary-600)" strokeWidth={6} strokeLinecap="round" />
-      <path d="M72 84l28-28M100 84l-28 28" stroke="var(--color-primary-600)" strokeWidth={5} strokeLinecap="round" />
-      <circle cx="86" cy="86" r="6" fill="var(--color-primary-600)" opacity={0.15} />
+      <circle
+        cx="86"
+        cy="86"
+        r="34"
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={4}
+      />
+      <circle
+        cx="86"
+        cy="86"
+        r="22"
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={2.5}
+        opacity={0.6}
+      />
+      <path
+        d="M112 112l30 30"
+        stroke="var(--color-primary-600)"
+        strokeWidth={6}
+        strokeLinecap="round"
+      />
+      <path
+        d="M72 84l28-28M100 84l-28 28"
+        stroke="var(--color-primary-600)"
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+      <circle
+        cx="86"
+        cy="86"
+        r="6"
+        fill="var(--color-primary-600)"
+        opacity={0.15}
+      />
     </svg>
   );
 }
@@ -81,15 +151,59 @@ function LoadingArt(): JSX.Element {
   return (
     <svg width={120} height={84} viewBox="0 0 200 140" aria-hidden="true">
       <style>{`@keyframes radsSweep { to { transform: rotate(360deg); } }`}</style>
-      <circle cx="100" cy="66" r="42" fill="none" stroke="#cbd5e1" strokeWidth={3} />
-      <circle cx="100" cy="66" r="28" fill="none" stroke="#cbd5e1" strokeWidth={2.5} opacity={0.6} />
-      <circle cx="100" cy="66" r="14" fill="none" stroke="var(--color-primary-600)" strokeWidth={2} opacity={0.35} />
-      <g style={{ transformOrigin: "100px 66px", animation: "radsSweep 2s linear infinite" }}>
-        <path d="M100 66l30-22" stroke="var(--color-primary-600)" strokeWidth={4} strokeLinecap="round" />
+      <circle
+        cx="100"
+        cy="66"
+        r="42"
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={3}
+      />
+      <circle
+        cx="100"
+        cy="66"
+        r="28"
+        fill="none"
+        stroke="#cbd5e1"
+        strokeWidth={2.5}
+        opacity={0.6}
+      />
+      <circle
+        cx="100"
+        cy="66"
+        r="14"
+        fill="none"
+        stroke="var(--color-primary-600)"
+        strokeWidth={2}
+        opacity={0.35}
+      />
+      <g
+        style={{
+          transformOrigin: "100px 66px",
+          animation: "radsSweep 2s linear infinite",
+        }}
+      >
+        <path
+          d="M100 66l30-22"
+          stroke="var(--color-primary-600)"
+          strokeWidth={4}
+          strokeLinecap="round"
+        />
       </g>
       <circle cx="100" cy="66" r="4" fill="var(--color-primary-600)" />
-      <circle cx="118" cy="44" r="3.5" fill="var(--color-primary-600)" opacity={0.5} />
-      <path d="M62 122h76" stroke="#cbd5e1" strokeWidth={3} strokeLinecap="round" />
+      <circle
+        cx="118"
+        cy="44"
+        r="3.5"
+        fill="var(--color-primary-600)"
+        opacity={0.5}
+      />
+      <path
+        d="M62 122h76"
+        stroke="#cbd5e1"
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -122,7 +236,7 @@ export function EmptyState({
         alignItems: "center",
         justifyContent: "center",
         padding: "40px 16px",
-        gap: 'var(--space-3, 12px)',
+        gap: "var(--space-3, 12px)",
         textAlign: "center",
         ...style,
       }}
@@ -135,7 +249,12 @@ export function EmptyState({
           color: "var(--text-secondary, #475569)",
         }}
       >
-        {icon ?? (type ? <Art /> : <Inbox size={48} strokeWidth={1.5} style={{ opacity: 0.4 }} />)}
+        {icon ??
+          (type ? (
+            <Art />
+          ) : (
+            <Inbox size={48} strokeWidth={1.5} style={{ opacity: 0.4 }} />
+          ))}
       </div>
       <div
         style={{
@@ -147,7 +266,9 @@ export function EmptyState({
       >
         {desc}
       </div>
-      {action && <div style={{ marginTop: 'var(--space-1, 4px)' }}>{action}</div>}
+      {action && (
+        <div style={{ marginTop: "var(--space-1, 4px)" }}>{action}</div>
+      )}
     </div>
   );
 }

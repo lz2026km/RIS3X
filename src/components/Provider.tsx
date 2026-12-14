@@ -17,6 +17,7 @@ import {
   useContext,
   useEffect,
   useState,
+  type JSX,
   type ReactNode,
 } from "react";
 import { ConfigProvider, App as AntdApp, theme } from "antd";
@@ -194,12 +195,22 @@ const HIGH_CONTRAST_TOKENS: ThemeTokens = {
  * object so component-token keys stay decoupled from antd's mapped type.
  */
 function buildThemeComponents(isDark: boolean, isHighContrast: boolean) {
-  const rad = isDark ? RADIOLOGY_COMPONENT_TOKENS_DARK : RADIOLOGY_COMPONENT_TOKENS;
+  const rad = isDark
+    ? RADIOLOGY_COMPONENT_TOKENS_DARK
+    : RADIOLOGY_COMPONENT_TOKENS;
   const primary = isHighContrast ? "#ffff00" : "var(--color-primary-700)";
   const border = isHighContrast ? "#ffffff" : isDark ? "#334155" : "#e2e8f0";
   const text = isHighContrast ? "#ffffff" : isDark ? "#f1f5f9" : "#0f172a";
-  const textSecondary = isHighContrast ? "#f0f0f0" : isDark ? "#cbd5e1" : "#475569";
-  const containerBg = isHighContrast ? "#1a1a1a" : isDark ? "#1e293b" : "#ffffff";
+  const textSecondary = isHighContrast
+    ? "#f0f0f0"
+    : isDark
+      ? "#cbd5e1"
+      : "#475569";
+  const containerBg = isHighContrast
+    ? "#1a1a1a"
+    : isDark
+      ? "#1e293b"
+      : "#ffffff";
   const layoutBg = isHighContrast ? "#000000" : isDark ? "#0f172a" : "#f1f5f9";
   const headerBg = isHighContrast ? "#0a0a0a" : isDark ? "#1e293b" : "#ffffff";
   const selectedBg = isHighContrast
@@ -211,7 +222,11 @@ function buildThemeComponents(isDark: boolean, isHighContrast: boolean) {
   return {
     Layout: {
       headerBg,
-      siderBg: isHighContrast ? "#000000" : isDark ? "#0f172a" : "var(--color-primary-800)",
+      siderBg: isHighContrast
+        ? "#000000"
+        : isDark
+          ? "#0f172a"
+          : "var(--color-primary-800)",
       bodyBg: layoutBg,
       footerBg: isHighContrast ? "#0a0a0a" : isDark ? "#1e293b" : "#f8fafc",
       headerHeight: 56,
@@ -220,7 +235,9 @@ function buildThemeComponents(isDark: boolean, isHighContrast: boolean) {
     Menu: {
       darkItemBg: rad.Menu.darkItemBg,
       darkSubMenuItemBg: rad.Menu.darkSubMenuItemBg,
-      darkItemSelectedBg: isHighContrast ? "#ffff00" : rad.Menu.darkItemSelectedBg,
+      darkItemSelectedBg: isHighContrast
+        ? "#ffff00"
+        : rad.Menu.darkItemSelectedBg,
       darkItemColor: rad.Menu.darkItemColor,
       itemHeight: 36,
       itemMarginBlock: 2,
@@ -359,28 +376,35 @@ function ErrorFallback({
   return (
     <div
       role="alert"
-      style={{ display: "flex",
+      style={{
+        display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: 'var(--space-6, 24px)',
+        padding: "var(--space-6, 24px)",
         background: "var(--color-error-bg, #fef2f2)",
         color: "var(--text-primary, #0f172a)",
         fontFamily: "system-ui, sans-serif",
       }}
     >
-      <h1 style={{ color: "var(--color-error, var(--color-error-600))", fontSize: 24, marginBottom: 'var(--space-4, 16px)' }}>
+      <h1
+        style={{
+          color: "var(--color-error, var(--color-error-600))",
+          fontSize: 24,
+          marginBottom: "var(--space-4, 16px)",
+        }}
+      >
         出现错误
       </h1>
       <pre
         style={{
           background: THEME_TOKENS.bgCard,
-          padding: 'var(--space-4, 16px)',
+          padding: "var(--space-4, 16px)",
           borderRadius: 8,
           maxWidth: 800,
           overflow: "auto",
           fontSize: 12,
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
         {error.message}
