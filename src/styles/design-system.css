@@ -1529,3 +1529,53 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 [style*="color: var(--color-info-600)"] {
   color: var(--color-info-800) !important;
 }
+
+/* [v3.0.6.24-3] 工作列表/统计卡内联小标签 AA 兜底:
+   优先级/患者类型/状态 Tag 与统计卡副标题由组件内联 style 直出, 浅色底上的
+   400/500 阶前景仅 3.0~4.4:1 (Lighthouse/axe 4.13 可捕获)。此处只提升前景,
+   背景保持不变; 深色主题回落到 300 阶, 避免深底深字。 */
+:root {
+  --a11y-tag-error-fg: var(--color-error-800);
+  --a11y-tag-warning-fg: var(--color-warning-800);
+  --a11y-tag-pink-fg: #be185d;
+}
+[data-theme="dark"] {
+  --a11y-tag-error-fg: var(--color-error-300);
+  --a11y-tag-warning-fg: var(--color-warning-300);
+  --a11y-tag-pink-fg: #f9a8d4;
+}
+.ant-table span[style*="background: var(--color-error-bg)"],
+.ant-table span[style*="background: rgba(239, 68, 68, 0.133)"] {
+  color: var(--a11y-tag-error-fg) !important;
+}
+.ant-table span[style*="background: rgba(245, 158, 11, 0.133)"] {
+  color: var(--a11y-tag-warning-fg) !important;
+}
+.ant-table
+  span[style*="background: var(--bg-deep)"][style*="color: rgb(100, 116, 139)"] {
+  color: var(--text-secondary) !important;
+}
+.ant-table span[style*="color: rgb(203, 213, 225)"] {
+  color: var(--text-secondary) !important;
+}
+.ant-table span[style*="color: rgb(219, 39, 119)"] {
+  color: var(--a11y-tag-pink-fg) !important;
+}
+.ant-table span[style*="color: rgb(202, 138, 4)"] {
+  color: var(--a11y-tag-warning-fg) !important;
+}
+/* antd 预设状态 Tag (color="error"/"warning"/"processing") 同步 AA 档 */
+.ant-tag-error {
+  color: var(--a11y-tag-error-fg) !important;
+}
+.ant-tag-warning {
+  color: var(--a11y-tag-warning-fg) !important;
+}
+.ant-tag-processing {
+  color: var(--a11y-primary-fg) !important;
+}
+/* 统计卡副标题 (StatCard sub) 使用 --color-gray-400, 白底仅 3.35:1 */
+[style^="color: var(--color-gray-400"],
+[style*="; color: var(--color-gray-400"] {
+  color: var(--text-secondary) !important;
+}

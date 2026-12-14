@@ -3204,9 +3204,9 @@ export default function WorklistPage() {
           subtitle={
             <>
               <span>{t("worklistPage.header.subtitle.dicom")}</span>
-              <span style={{ color: "#cbd5e1" }}>·</span>
+              <span style={{ color: "var(--text-muted)" }}>·</span>
               <span>{t("worklistPage.header.subtitle.his")}</span>
-              <span style={{ color: "#cbd5e1" }}>·</span>
+              <span style={{ color: "var(--text-muted)" }}>·</span>
               <span>{t("worklistPage.header.subtitle.realtime")}</span>
             </>
           }

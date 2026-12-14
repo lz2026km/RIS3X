@@ -577,7 +577,7 @@ export default function DicomViewerPro({
             }))}
           />
         )}
-        <span style={{ color: "#64748b" }}>
+        <span style={{ color: "var(--a11y-on-dark-muted)" }}>
           W:{ww} L:{wc}
         </span>
         <input
@@ -717,7 +717,7 @@ export default function DicomViewerPro({
             <div
               style={{
                 fontSize: 12,
-                color: "#64748b",
+                color: "var(--a11y-on-dark-muted)",
                 padding: "4px 0",
                 fontWeight: 700,
               }}
@@ -777,7 +777,7 @@ export default function DicomViewerPro({
                 <div style={{ fontWeight: 600 }}>
                   {s.modality} {s.bodyPart}
                 </div>
-                <div style={{ color: "#64748b" }}>
+                <div style={{ color: "var(--a11y-on-dark-muted)" }}>
                   {t("w9d.viewerPro.slicesCount", { count: s.sliceCount })}
                 </div>
               </div>
@@ -1130,7 +1130,7 @@ export default function DicomViewerPro({
             </div>
             <div
               style={{
-                color: "#64748b",
+                color: "var(--a11y-on-dark-muted)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1221,7 +1221,13 @@ export default function DicomViewerPro({
                 >
                   {m.value.toFixed(2)} {m.unit}
                 </div>
-                <div style={{ color: "#64748b", fontSize: 12, marginTop: 2 }}>
+                <div
+                  style={{
+                    color: "var(--a11y-on-dark-muted)",
+                    fontSize: 12,
+                    marginTop: 2,
+                  }}
+                >
                   {new Date(m.createdAt).toLocaleTimeString()}
                 </div>
               </div>
@@ -1230,7 +1236,7 @@ export default function DicomViewerPro({
               style={{
                 marginTop: "var(--space-3, 12px)",
                 fontSize: 12,
-                color: "#64748b",
+                color: "var(--a11y-on-dark-muted)",
               }}
             >
               {t("w9d.viewerPro.toolLabel")}{" "}

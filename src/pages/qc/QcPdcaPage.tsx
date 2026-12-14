@@ -397,7 +397,7 @@ export default function QcPdcaPage() {
       render: (v: string, r) => (
         <Space direction="vertical" size={2}>
           <span style={{ fontWeight: 600 }}>{v}</span>
-          <span style={{ color: "var(--text-muted, #94a3b8)", fontSize: 12 }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
             {r.id}
           </span>
         </Space>
@@ -427,7 +427,8 @@ export default function QcPdcaPage() {
       dataIndex: "target",
       key: "target",
       ellipsis: true,
-      render: (v: string) => v || <span style={{ color: "#cbd5e1" }}>-</span>,
+      render: (v: string) =>
+        v || <span style={{ color: "var(--text-muted)" }}>-</span>,
     },
     {
       title: t("qcPdca.owner"),
@@ -463,7 +464,7 @@ export default function QcPdcaPage() {
             <CalendarClock size={12} color="#64748b" /> {fmtDate(v)}
           </span>
           {r.completedAt && (
-            <span style={{ color: "#10b981", fontSize: 12 }}>
+            <span style={{ color: "var(--a11y-success-fg)", fontSize: 12 }}>
               {t("qcPdca.closedAt")} {fmtDate(r.completedAt)}
             </span>
           )}
@@ -593,7 +594,7 @@ export default function QcPdcaPage() {
         label: t("qcPdca.statCompleted"),
         value: byPhase.completed ?? 0,
         icon: <CheckCircle2 size={20} />,
-        color: "#10b981",
+        color: "var(--a11y-success-fg)",
         sub: `完成率 ${stats?.completionRate ?? 0}%`,
       },
     ];
@@ -838,7 +839,7 @@ export default function QcPdcaPage() {
                   <b>{t("qcPdca.detailDue")}</b> {fmtDate(detail.dueDate)}
                 </div>
                 {detail.summary && (
-                  <div style={{ color: "#10b981" }}>
+                  <div style={{ color: "var(--a11y-success-fg)" }}>
                     <b>{t("qcPdca.detailSummary")}</b> {detail.summary}
                   </div>
                 )}
@@ -903,7 +904,7 @@ export default function QcPdcaPage() {
                           <div style={{ fontSize: 12 }}>{p.content}</div>
                           <div
                             style={{
-                              color: "var(--text-muted, #94a3b8)",
+                              color: "var(--text-secondary)",
                               fontSize: 11,
                               marginTop: 2,
                             }}
@@ -1019,7 +1020,7 @@ export default function QcPdcaPage() {
                       <Tag color={STATUS_COLORS[d.status] ?? "default"}>
                         {STATUS_LABELS[d.status] ?? d.status}
                       </Tag>
-                      <span style={{ color: "var(--text-muted, #94a3b8)" }}>
+                      <span style={{ color: "var(--text-secondary)" }}>
                         {d.reportedBy}
                       </span>
                     </div>
@@ -1119,7 +1120,7 @@ export default function QcPdcaPage() {
               maxLength={300}
             />
           </Form.Item>
-          <div style={{ color: "var(--text-muted, #94a3b8)", fontSize: 12 }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
             {t("qcPdca.completeHint")}
           </div>
         </Form>

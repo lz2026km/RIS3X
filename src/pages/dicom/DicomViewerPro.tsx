@@ -833,7 +833,7 @@ const DicomViewerProPage: React.FC = () => {
                             bottom: 8,
                             right: 10,
                             fontSize: 11,
-                            color: "var(--text-muted, #64748b)",
+                            color: "var(--a11y-on-dark-muted)",
                           }}
                         >
                           {t("dicomViewer.frames", {
