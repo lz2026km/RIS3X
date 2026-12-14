@@ -1,6 +1,12 @@
 // [G005 1B P0] 影像质控页: examId 缺失禁用回写 / 通过走状态机 / 重拍用 examId
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ImageQualityControlPage from "../ImageQualityControlPage";
 
@@ -66,6 +72,13 @@ const stats = {
 };
 
 describe("ImageQualityControlPage exam linkage", () => {
+  // [v3.0.6.24-3] DataTable 挂载后列配置 effect 会 setState 重建 tbody;
+  // 若点击落在重建前的旧按钮节点上, React 收不到 onClick。先冲刷挂起渲染再交互。
+  const flushPendingRenders = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
   beforeEach(() => {
     mocks.getStatsV2.mockResolvedValue({ success: true, data: stats });
     mocks.updateState.mockResolvedValue({ success: true });
@@ -94,6 +107,7 @@ describe("ImageQualityControlPage exam linkage", () => {
 
     render(<ImageQualityControlPage />);
     await waitFor(() => expect(screen.getByText("张三")).toBeInTheDocument());
+    await flushPendingRenders();
 
     const passButtons = screen.getAllByRole("button", { name: /通过/ });
     const rejectButtons = screen.getAllByRole("button", { name: /驳回/ });
@@ -115,6 +129,7 @@ describe("ImageQualityControlPage exam linkage", () => {
 
     render(<ImageQualityControlPage />);
     await waitFor(() => expect(screen.getByText("张三")).toBeInTheDocument());
+    await flushPendingRenders();
 
     await userEvent.click(screen.getByRole("button", { name: /通过/ }));
 
@@ -158,13 +173,9 @@ describe("ImageQualityControlPage exam linkage", () => {
 
     render(<ImageQualityControlPage />);
     await waitFor(() => expect(screen.getByText("张三")).toBeInTheDocument());
+    await flushPendingRenders();
 
-    const trigger = await screen.findByRole("button", { name: /重拍登记/ });
-    // [v3.0.6.24-2] antd Button 的 wave 动效与 userEvent 的异步指针序列偶发竞态,
-    // 导致点击未触发 onClick; 这里用同步的 fireEvent.click (仍是真实 DOM 点击事件)。
-    // [v3.0.6.24-2] antd Button 的 wave 动效与 userEvent 的异步指针序列偶发竞态,
-    // 导致点击未触发 onClick; 这里用同步的 fireEvent.click (仍是真实 DOM 点击事件)。
-    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /重拍登记/ }));
     await userEvent.click(
       await screen.findByRole(
         "button",
