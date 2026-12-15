@@ -91,6 +91,7 @@ import {
 } from "../services/api/deptApi";
 import { criticalApi } from "../services/api/criticalApi";
 import { PageTemplate } from "../components/common/PageTemplate";
+import { DeferredSection } from "../components/dashboard/DeferredSection";
 import { t } from "../i18n/appI18n";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { ChartContainer } from "../components/charts";
@@ -409,6 +410,11 @@ const PriorityBadge: React.FC<{ priority: string }> = ({ priority }) => {
 const HomePage: FC = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+  // [v3.0.6.24-4] useAuth 每次渲染都从 localStorage 重新解析并返回新对象,
+  // 直接把它放进 useEffect/useCallback 依赖会导致渲染→请求→setState→再渲染的死循环。
+  // 这里只取稳定的标量值参与依赖比较。
+  const currentUserId = currentUser?.id ?? "";
+  const currentUserName = currentUser?.name ?? "";
 
   // 数据初始化
   const [exams] = useState(initialRadiologyExams);
@@ -593,7 +599,7 @@ const HomePage: FC = () => {
     const reports = list<any>("reports");
     const myReports = reports.filter(
       (r: any) =>
-        r.radiologistId === currentUser?.id || r.doctorId === currentUser?.id,
+        r.radiologistId === currentUserId || r.doctorId === currentUserId,
     );
     return {
       todayReports:
@@ -607,7 +613,7 @@ const HomePage: FC = () => {
       ),
       qualityScore: 0,
       timelinessMin: 0,
-      doctorName: currentUser?.name ?? "当前用户",
+      doctorName: currentUserName || "当前用户",
     };
   });
   const [perfLoading, setPerfLoading] = useState(false);
@@ -968,7 +974,7 @@ const HomePage: FC = () => {
       const perf = settled(perfRes);
       const timing = settled(timingRes);
       const wl = settled(wlRes);
-      const me = currentUser?.name ?? "";
+      const me = currentUserName;
       const myRow = Array.isArray((perf as any)?.byPhysician)
         ? (perf as any).byPhysician.find(
             (p: any) =>
@@ -1028,7 +1034,7 @@ const HomePage: FC = () => {
       setPerfLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]);
+  }, [currentUserId, currentUserName]);
 
   useEffect(() => {
     void loadPerfCard();
@@ -4601,58 +4607,71 @@ const HomePage: FC = () => {
       {/* 区块3：今日概况 */}
       {renderTodayStats()}
 
+      {/* [v3.0.6.24-4] 首屏以下区块延迟挂载: 进入视口/空闲后再渲染, 不阻塞首屏 */}
       {/* 区块4：检查量趋势图 */}
-      {renderExamTrendCharts()}
+      <DeferredSection minHeight={340}>
+        {renderExamTrendCharts()}
+      </DeferredSection>
 
       {/* 区块5：设备状态监控 & 区块6：待处理检查 */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-          gap: "var(--space-5, 20px)",
-          marginBottom: "var(--space-6, 24px)",
-        }}
-      >
-        {renderDeviceStatus()}
-        {renderPendingExams()}
-      </div>
+      <DeferredSection minHeight={420}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+            gap: "var(--space-5, 20px)",
+            marginBottom: "var(--space-6, 24px)",
+          }}
+        >
+          {renderDeviceStatus()}
+          {renderPendingExams()}
+        </div>
+      </DeferredSection>
 
       {/* 区块7：危急值预警面板 */}
-      {renderCriticalValuePanel()}
+      <DeferredSection minHeight={320}>
+        {renderCriticalValuePanel()}
+      </DeferredSection>
 
       {/* 区块8：医生排班表 & 区块9：影像质量统计 */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-          gap: "var(--space-5, 20px)",
-          marginBottom: "var(--space-6, 24px)",
-        }}
-      >
-        {renderDoctorSchedule()}
-        {renderImageQuality()}
-      </div>
+      <DeferredSection minHeight={420}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+            gap: "var(--space-5, 20px)",
+            marginBottom: "var(--space-6, 24px)",
+          }}
+        >
+          {renderDoctorSchedule()}
+          {renderImageQuality()}
+        </div>
+      </DeferredSection>
 
       {/* 区块10：收入统计 */}
-      {renderRevenueStats()}
+      <DeferredSection minHeight={340}>{renderRevenueStats()}</DeferredSection>
 
       {/* [v3.0.6.11-99 Wave10B] 区块16：数据源徽标 */}
       {renderDataSourceBadges()}
 
       {/* [v3.0.6.11-99 Wave10B] 区块11：今日工作清单（个人待办） */}
-      {renderMyWorkList()}
+      <DeferredSection minHeight={380}>{renderMyWorkList()}</DeferredSection>
 
       {/* [v3.0.6.11-99 Wave10B] 区块12：科室动态（公告 + 今日值班） */}
-      {renderDeptNews()}
+      <DeferredSection minHeight={380}>{renderDeptNews()}</DeferredSection>
 
       {/* [v3.0.6.11-99 Wave10B] 区块13：快捷操作增强 */}
-      {renderQuickActionsEnhanced()}
+      <DeferredSection minHeight={200}>
+        {renderQuickActionsEnhanced()}
+      </DeferredSection>
 
       {/* [v3.0.6.11-99 Wave10B] 区块14：检查量趋势细化（近7日按模态堆叠） */}
-      {renderModalStackTrend()}
+      <DeferredSection minHeight={360}>
+        {renderModalStackTrend()}
+      </DeferredSection>
 
       {/* [v3.0.6.11-99 Wave10B] 区块15：个人绩效卡 */}
-      {renderPerfCard()}
+      <DeferredSection minHeight={280}>{renderPerfCard()}</DeferredSection>
 
       {/* 页脚 */}
       <div
