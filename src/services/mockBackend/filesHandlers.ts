@@ -71,10 +71,7 @@ async function mockChecksum(buffer: Uint8Array): Promise<string> {
     if (globalThis.crypto?.subtle) {
       const digest = await globalThis.crypto.subtle.digest(
         "SHA-256",
-        buffer.buffer.slice(
-          buffer.byteOffset,
-          buffer.byteOffset + buffer.byteLength,
-        ),
+        new Uint8Array(buffer),
       );
       return Array.from(new Uint8Array(digest))
         .map((b) => b.toString(16).padStart(2, "0"))

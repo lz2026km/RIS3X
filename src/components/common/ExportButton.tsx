@@ -222,7 +222,7 @@ async function exportDOCX(rows: any[], filename: string) {
     });
     const buffer = await Packer.toBuffer(emptyDoc);
     downloadBlob(
-      new Blob([buffer], { type: FORMAT_META.docx.mime }),
+      new Blob([new Uint8Array(buffer)], { type: FORMAT_META.docx.mime }),
       filename + FORMAT_META.docx.ext,
     );
     return;
@@ -288,7 +288,7 @@ async function exportDOCX(rows: any[], filename: string) {
   });
   const buffer = await Packer.toBuffer(doc);
   downloadBlob(
-    new Blob([buffer], { type: FORMAT_META.docx.mime }),
+    new Blob([new Uint8Array(buffer)], { type: FORMAT_META.docx.mime }),
     filename + FORMAT_META.docx.ext,
   );
 }

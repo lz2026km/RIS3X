@@ -989,7 +989,7 @@ const SegmentationPage: React.FC = () => {
           if (b64)
             setPostImageData(
               new ImageData(
-                decodeRgbaBase64(b64),
+                new Uint8ClampedArray(decodeRgbaBase64(b64)),
                 res.data.width,
                 res.data.height,
               ),

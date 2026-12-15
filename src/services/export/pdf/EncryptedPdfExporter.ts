@@ -40,7 +40,9 @@ export class EncryptedPdfExporter {
       const fileName = `${reportId}.epdf`;
       return {
         success: true,
-        blob: new Blob([encrypted], { type: "application/x-epdf" }),
+        blob: new Blob([new Uint8Array(encrypted)], {
+          type: "application/x-epdf",
+        }),
         fileName,
       };
     } catch (e) {
@@ -56,7 +58,7 @@ export class EncryptedPdfExporter {
     password: string,
   ): Promise<Blob> {
     const decrypted = await this.decryptBuffer(buffer, password);
-    return new Blob([decrypted], { type: "application/pdf" });
+    return new Blob([new Uint8Array(decrypted)], { type: "application/pdf" });
   }
 
   private async buildStandardPdf(
@@ -198,7 +200,12 @@ export class EncryptedPdfExporter {
       ["deriveKey"],
     );
     return crypto.subtle.deriveKey(
-      { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+      {
+        name: "PBKDF2",
+        salt: new Uint8Array(salt),
+        iterations: PBKDF2_ITERATIONS,
+        hash: "SHA-256",
+      },
       baseKey,
       { name: "AES-GCM", length: 256 },
       false,

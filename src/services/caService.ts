@@ -7,17 +7,18 @@
 // 类型定义
 // ============================================================
 
-export type CaUserRole = 'doctor' | 'resident' | 'attending' | 'tech' | 'reviewer' | 'admin';
+export type CaUserRole =
+  "doctor" | "resident" | "attending" | "tech" | "reviewer" | "admin";
 
 export interface CertificateSubject {
-  commonName: string;          // CN
-  organization?: string;       // O
+  commonName: string; // CN
+  organization?: string; // O
   organizationalUnit?: string; // OU
-  country?: string;            // C
-  email?: string;              // emailAddress
-  userId: string;              // 自定义
+  country?: string; // C
+  email?: string; // emailAddress
+  userId: string; // 自定义
   role: CaUserRole;
-  licenseNumber?: string;      // 医师执照号
+  licenseNumber?: string; // 医师执照号
 }
 
 export interface Certificate {
@@ -26,66 +27,80 @@ export interface Certificate {
   subject: CertificateSubject;
   issuer: { commonName: string; organization?: string; userId: string };
   publicKeyJwk: JsonWebKey;
-  notBefore: string;           // ISO
-  notAfter: string;            // ISO
-  signatureAlgorithm: 'RSA-SHA256';
-  signature: string;           // base64
+  notBefore: string; // ISO
+  notAfter: string; // ISO
+  signatureAlgorithm: "RSA-SHA256";
+  signature: string; // base64
   // 应用扩展
-  keyUsage: Array<'digitalSignature' | 'nonRepudiation' | 'keyEncipherment' | 'dataEncipherment' | 'keyCertSign'>;
-  extendedKeyUsage?: Array<'clientAuth' | 'emailProtection' | 'codeSigning'>;
+  keyUsage: Array<
+    | "digitalSignature"
+    | "nonRepudiation"
+    | "keyEncipherment"
+    | "dataEncipherment"
+    | "keyCertSign"
+  >;
+  extendedKeyUsage?: Array<"clientAuth" | "emailProtection" | "codeSigning">;
   fingerprint: { sha256: string; sha1: string };
 }
 
 export interface SignedReportPayload {
   reportId: string;
-  contentHash: string;          // SHA-256 of report content (base64)
-  timestamp: string;            // ISO
+  contentHash: string; // SHA-256 of report content (base64)
+  timestamp: string; // ISO
   authorId: string;
   certSerial: string;
-  signature: string;            // base64
-  certChain?: string[];         // base64 cert JSONs
-  action: 'created' | 'updated' | 'signed' | 'finalized' | 'amended' | 'cancelled';
+  signature: string; // base64
+  certChain?: string[]; // base64 cert JSONs
+  action:
+    "created" | "updated" | "signed" | "finalized" | "amended" | "cancelled";
   reason?: string;
 }
 
 export interface CaConfig {
-  name: string;                  // CA 名称
+  name: string; // CA 名称
   organization: string;
   country?: string;
-  validityDays: number;          // 证书有效期
+  validityDays: number; // 证书有效期
 }
 
 export interface IssuedCertificate {
   cert: Certificate;
-  privateKey: CryptoKey | null;  // null 表示外部导入
+  privateKey: CryptoKey | null; // null 表示外部导入
 }
 
 // ============================================================
 // SHA-256 helper
 // ============================================================
 
-export async function sha256(data: string | Uint8Array | ArrayBuffer): Promise<string> {
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data)
-    : data instanceof ArrayBuffer ? new Uint8Array(data)
-    : data;
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
+export async function sha256(
+  data: string | Uint8Array | ArrayBuffer,
+): Promise<string> {
+  const bytes =
+    typeof data === "string"
+      ? new TextEncoder().encode(data)
+      : new Uint8Array(data);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
   return arrayBufferToBase64(hash);
 }
 
 export async function sha1(data: string | Uint8Array): Promise<string> {
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  const hash = await crypto.subtle.digest('SHA-1', bytes);
+  const bytes =
+    typeof data === "string"
+      ? new TextEncoder().encode(data)
+      : new Uint8Array(data);
+  const hash = await crypto.subtle.digest("SHA-1", bytes);
   return arrayBufferToBase64(hash);
 }
 
 function arrayBufferToBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i] ?? 0);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++)
+    bin += String.fromCharCode(bytes[i] ?? 0);
   return btoa(bin);
 }
 
-function arrayBufferFromBase64(b64: string): Uint8Array {
+function arrayBufferFromBase64(b64: string): Uint8Array<ArrayBuffer> {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -98,17 +113,29 @@ function arrayBufferFromBase64(b64: string): Uint8Array {
 
 export async function generateKeyPair(): Promise<CryptoKeyPair> {
   return crypto.subtle.generateKey(
-    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
-    true, ['sign', 'verify'],
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"],
   );
 }
 
 export async function exportPublicKeyJwk(key: CryptoKey): Promise<JsonWebKey> {
-  return crypto.subtle.exportKey('jwk', key);
+  return crypto.subtle.exportKey("jwk", key);
 }
 
 export async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
-  return crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
+  return crypto.subtle.importKey(
+    "jwk",
+    jwk,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    true,
+    ["verify"],
+  );
 }
 
 // ============================================================
@@ -118,9 +145,11 @@ export async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
 let ROOT_CA_KEY_PAIR: CryptoKeyPair | null = null;
 let ROOT_CA_CERT: Certificate | null = null;
 
-const ROOT_CA_KEY_STORAGE = 'g005.rootCa.privateKey.jwk';
+const ROOT_CA_KEY_STORAGE = "g005.rootCa.privateKey.jwk";
 
-export async function ensureRootCa(config: CaConfig): Promise<{ cert: Certificate; keyPair: CryptoKeyPair }> {
+export async function ensureRootCa(
+  config: CaConfig,
+): Promise<{ cert: Certificate; keyPair: CryptoKeyPair }> {
   if (ROOT_CA_CERT && ROOT_CA_KEY_PAIR) {
     return { cert: ROOT_CA_CERT, keyPair: ROOT_CA_KEY_PAIR };
   }
@@ -129,44 +158,81 @@ export async function ensureRootCa(config: CaConfig): Promise<{ cert: Certificat
     const stored = localStorage.getItem(ROOT_CA_KEY_STORAGE);
     if (stored) {
       const jwk = JSON.parse(stored) as JsonWebKey;
-      const priv = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['sign', 'verify']);
-      const pub = await crypto.subtle.importKey('jwk', { ...jwk, d: undefined, p: undefined, q: undefined }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
+      const priv = await crypto.subtle.importKey(
+        "jwk",
+        jwk,
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+        true,
+        ["sign", "verify"],
+      );
+      const pub = await crypto.subtle.importKey(
+        "jwk",
+        { ...jwk, d: undefined, p: undefined, q: undefined },
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+        true,
+        ["verify"],
+      );
       ROOT_CA_KEY_PAIR = { privateKey: priv, publicKey: pub };
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 
   if (!ROOT_CA_KEY_PAIR) {
     ROOT_CA_KEY_PAIR = await generateKeyPair();
-    const exported = await crypto.subtle.exportKey('jwk', ROOT_CA_KEY_PAIR.privateKey);
-    try { localStorage.setItem(ROOT_CA_KEY_STORAGE, JSON.stringify(exported)); } catch { /* quota */ }
+    const exported = await crypto.subtle.exportKey(
+      "jwk",
+      ROOT_CA_KEY_PAIR.privateKey,
+    );
+    try {
+      localStorage.setItem(ROOT_CA_KEY_STORAGE, JSON.stringify(exported));
+    } catch {
+      /* quota */
+    }
   }
 
   // 自签证书
-  const pubJwk = await crypto.subtle.exportKey('jwk', ROOT_CA_KEY_PAIR.publicKey);
+  const pubJwk = await crypto.subtle.exportKey(
+    "jwk",
+    ROOT_CA_KEY_PAIR.publicKey,
+  );
   const now = new Date();
   const notAfter = new Date(now.getTime() + 365 * 24 * 3600 * 1000 * 10); // CA 10 年
   const subject: CertificateSubject = {
     commonName: config.name,
     organization: config.organization,
-    country: config.country ?? 'CN',
-    userId: 'root-ca',
-    role: 'admin',
+    country: config.country ?? "CN",
+    userId: "root-ca",
+    role: "admin",
   };
-  const tbs = canonicalJson({ subject, pubJwk, notBefore: now.toISOString(), notAfter: notAfter.toISOString() });
-  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', ROOT_CA_KEY_PAIR.privateKey, new TextEncoder().encode(tbs));
+  const tbs = canonicalJson({
+    subject,
+    pubJwk,
+    notBefore: now.toISOString(),
+    notAfter: notAfter.toISOString(),
+  });
+  const sig = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    ROOT_CA_KEY_PAIR.privateKey,
+    new TextEncoder().encode(tbs),
+  );
   const cert: Certificate = {
     version: 1,
     serialNumber: await genSerial(),
     subject,
-    issuer: { commonName: config.name, organization: config.organization, userId: 'root-ca' },
+    issuer: {
+      commonName: config.name,
+      organization: config.organization,
+      userId: "root-ca",
+    },
     publicKeyJwk: pubJwk,
     notBefore: now.toISOString(),
     notAfter: notAfter.toISOString(),
-    signatureAlgorithm: 'RSA-SHA256',
+    signatureAlgorithm: "RSA-SHA256",
     signature: arrayBufferToBase64(sig),
-    keyUsage: ['keyCertSign', 'digitalSignature'],
-    extendedKeyUsage: ['clientAuth'],
-    fingerprint: { sha256: '', sha1: '' },
+    keyUsage: ["keyCertSign", "digitalSignature"],
+    extendedKeyUsage: ["clientAuth"],
+    fingerprint: { sha256: "", sha1: "" },
   };
   cert.fingerprint = {
     sha256: await sha256(JSON.stringify(cert)),
@@ -183,7 +249,11 @@ export function getRootCaCert(): Certificate | null {
 export async function resetRootCa(): Promise<void> {
   ROOT_CA_CERT = null;
   ROOT_CA_KEY_PAIR = null;
-  try { localStorage.removeItem(ROOT_CA_KEY_STORAGE); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(ROOT_CA_KEY_STORAGE);
+  } catch {
+    /* ignore */
+  }
 }
 
 // ============================================================
@@ -199,7 +269,7 @@ export async function issueCertificate(opts: {
   const { subject, userKeyPair, caConfig, validityDays = 365 } = opts;
   const { keyPair: caKey, cert: caCert } = await ensureRootCa(caConfig);
 
-  const pubJwk = await crypto.subtle.exportKey('jwk', userKeyPair.publicKey);
+  const pubJwk = await crypto.subtle.exportKey("jwk", userKeyPair.publicKey);
   const now = new Date();
   const notAfter = new Date(now.getTime() + validityDays * 24 * 3600 * 1000);
 
@@ -218,7 +288,11 @@ export async function issueCertificate(opts: {
     notAfter: notAfter.toISOString(),
     issuer,
   });
-  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', caKey.privateKey, new TextEncoder().encode(tbs));
+  const sig = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    caKey.privateKey,
+    new TextEncoder().encode(tbs),
+  );
 
   const cert: Certificate = {
     version: 1,
@@ -228,11 +302,11 @@ export async function issueCertificate(opts: {
     publicKeyJwk: pubJwk,
     notBefore: now.toISOString(),
     notAfter: notAfter.toISOString(),
-    signatureAlgorithm: 'RSA-SHA256',
+    signatureAlgorithm: "RSA-SHA256",
     signature: arrayBufferToBase64(sig),
-    keyUsage: ['digitalSignature', 'nonRepudiation'],
-    extendedKeyUsage: ['clientAuth', 'emailProtection'],
-    fingerprint: { sha256: '', sha1: '' },
+    keyUsage: ["digitalSignature", "nonRepudiation"],
+    extendedKeyUsage: ["clientAuth", "emailProtection"],
+    fingerprint: { sha256: "", sha1: "" },
   };
   cert.fingerprint = {
     sha256: await sha256(JSON.stringify(cert)),
@@ -251,14 +325,19 @@ export interface VerificationResult {
   trustChain?: Certificate[];
 }
 
-export async function verifyCertificate(cert: Certificate, caCert?: Certificate): Promise<VerificationResult> {
+export async function verifyCertificate(
+  cert: Certificate,
+  caCert?: Certificate,
+): Promise<VerificationResult> {
   const ca = caCert ?? ROOT_CA_CERT;
-  if (!ca) return { valid: false, reason: 'No CA cert available' };
+  if (!ca) return { valid: false, reason: "No CA cert available" };
 
   // 1) 有效期
   const now = new Date();
-  if (new Date(cert.notBefore) > now) return { valid: false, reason: 'Certificate not yet valid' };
-  if (new Date(cert.notAfter) < now) return { valid: false, reason: 'Certificate expired' };
+  if (new Date(cert.notBefore) > now)
+    return { valid: false, reason: "Certificate not yet valid" };
+  if (new Date(cert.notAfter) < now)
+    return { valid: false, reason: "Certificate expired" };
 
   // 2) 签名
   const caKey = await importPublicKey(ca.publicKeyJwk);
@@ -271,12 +350,17 @@ export async function verifyCertificate(cert: Certificate, caCert?: Certificate)
     issuer: cert.issuer,
   });
   const sigBytes = arrayBufferFromBase64(cert.signature);
-  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', caKey, sigBytes, new TextEncoder().encode(tbs));
-  if (!ok) return { valid: false, reason: 'Invalid CA signature' };
+  const ok = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5",
+    caKey,
+    sigBytes,
+    new TextEncoder().encode(tbs),
+  );
+  if (!ok) return { valid: false, reason: "Invalid CA signature" };
 
   // 3) 发行者匹配
   if (cert.issuer.userId !== ca.subject.userId) {
-    return { valid: false, reason: 'Issuer mismatch' };
+    return { valid: false, reason: "Issuer mismatch" };
   }
 
   return { valid: true, trustChain: [ca, cert] };
@@ -292,14 +376,27 @@ export async function signReport(opts: {
   authorId: string;
   privateKey: CryptoKey;
   cert: Certificate;
-  action: SignedReportPayload['action'];
+  action: SignedReportPayload["action"];
   reason?: string;
 }): Promise<SignedReportPayload> {
-  const { reportId, content, authorId, privateKey, cert, action, reason } = opts;
+  const { reportId, content, authorId, privateKey, cert, action, reason } =
+    opts;
   const contentHash = await sha256(content);
   const timestamp = new Date().toISOString();
-  const tbs = canonicalJson({ reportId, contentHash, timestamp, authorId, certSerial: cert.serialNumber, action, reason });
-  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(tbs));
+  const tbs = canonicalJson({
+    reportId,
+    contentHash,
+    timestamp,
+    authorId,
+    certSerial: cert.serialNumber,
+    action,
+    reason,
+  });
+  const sig = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    privateKey,
+    new TextEncoder().encode(tbs),
+  );
   return {
     reportId,
     contentHash,
@@ -307,23 +404,30 @@ export async function signReport(opts: {
     authorId,
     certSerial: cert.serialNumber,
     signature: arrayBufferToBase64(sig),
-    certChain: ROOT_CA_CERT ? [JSON.stringify(ROOT_CA_CERT), JSON.stringify(cert)] : [JSON.stringify(cert)],
+    certChain: ROOT_CA_CERT
+      ? [JSON.stringify(ROOT_CA_CERT), JSON.stringify(cert)]
+      : [JSON.stringify(cert)],
     action,
     reason,
   };
 }
 
-export async function verifyReportSignature(payload: SignedReportPayload, expectedContent: string): Promise<VerificationResult> {
+export async function verifyReportSignature(
+  payload: SignedReportPayload,
+  expectedContent: string,
+): Promise<VerificationResult> {
   // 1) 验证内容哈希
   const expectedHash = await sha256(expectedContent);
   if (expectedHash !== payload.contentHash) {
-    return { valid: false, reason: 'Content hash mismatch' };
+    return { valid: false, reason: "Content hash mismatch" };
   }
   // 2) 解析证书
   if (!payload.certChain || payload.certChain.length === 0) {
-    return { valid: false, reason: 'No certificate chain' };
+    return { valid: false, reason: "No certificate chain" };
   }
-  const cert: Certificate = JSON.parse(payload.certChain[payload.certChain.length - 1] as string);
+  const cert: Certificate = JSON.parse(
+    payload.certChain[payload.certChain.length - 1] as string,
+  );
   const ca: Certificate = JSON.parse(payload.certChain[0] as string);
 
   // 3) 验证证书
@@ -342,8 +446,13 @@ export async function verifyReportSignature(payload: SignedReportPayload, expect
     reason: payload.reason,
   });
   const sigBytes = arrayBufferFromBase64(payload.signature);
-  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, sigBytes, new TextEncoder().encode(tbs));
-  if (!ok) return { valid: false, reason: 'Invalid signature' };
+  const ok = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5",
+    pubKey,
+    sigBytes,
+    new TextEncoder().encode(tbs),
+  );
+  if (!ok) return { valid: false, reason: "Invalid signature" };
 
   return { valid: true, trustChain: [ca, cert] };
 }
@@ -369,12 +478,20 @@ async function genSerial(): Promise<string> {
   return arrayBufferToBase64(buf.buffer);
 }
 
-export function isExpired(cert: Certificate, atDate: Date = new Date()): boolean {
+export function isExpired(
+  cert: Certificate,
+  atDate: Date = new Date(),
+): boolean {
   return new Date(cert.notAfter) < atDate;
 }
 
-export function daysUntilExpiry(cert: Certificate, atDate: Date = new Date()): number {
-  return Math.floor((new Date(cert.notAfter).getTime() - atDate.getTime()) / (24 * 3600 * 1000));
+export function daysUntilExpiry(
+  cert: Certificate,
+  atDate: Date = new Date(),
+): number {
+  return Math.floor(
+    (new Date(cert.notAfter).getTime() - atDate.getTime()) / (24 * 3600 * 1000),
+  );
 }
 
 // ============================================================
@@ -386,10 +503,14 @@ export function canonicalJson(value: unknown): string {
 }
 
 function canonicalize(v: unknown): unknown {
-  if (v === null || typeof v !== 'object') return v;
+  if (v === null || typeof v !== "object") return v;
   if (Array.isArray(v)) return v.map(canonicalize);
   const obj = v as Record<string, unknown>;
   const sorted: Record<string, unknown> = {};
-  Object.keys(obj).sort().forEach(k => { sorted[k] = canonicalize(obj[k]); });
+  Object.keys(obj)
+    .sort()
+    .forEach((k) => {
+      sorted[k] = canonicalize(obj[k]);
+    });
   return sorted;
 }

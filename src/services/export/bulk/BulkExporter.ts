@@ -292,7 +292,7 @@ class BulkExporterImpl {
     edv.setUint16(10, successful.length, true);
     edv.setUint32(12, cdConcat.length, true);
     edv.setUint32(16, local.length, true);
-    return new Blob([concat([local, cdConcat, end])], {
+    return new Blob([new Uint8Array(concat([local, cdConcat, end]))], {
       type: "application/zip",
     });
   }
