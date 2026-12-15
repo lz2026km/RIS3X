@@ -2275,7 +2275,7 @@ export default function ViewportArea(props: Props) {
             key={sItem.id}
             role="button"
             tabIndex={0}
-            aria-label={`${sItem.seriesDescription} (${t("w9d.viewport.imageCountUnit", { count: sItem.imageCount })})`}
+            aria-label={`${sItem.seriesNumber}${t("w9d.viewport.imageCountUnit", { count: sItem.imageCount })} ${sItem.seriesDescription}`}
             style={{
               ...s.seriesThumb,
               ...(activeSeriesIdx === idx ? s.seriesThumbActive : {}),
@@ -2287,7 +2287,7 @@ export default function ViewportArea(props: Props) {
                 handleSeriesSelect(idx);
               }
             }}
-            title={`${sItem.seriesDescription} (${t("w9d.viewport.imageCountUnit", { count: sItem.imageCount })})`}
+            title={`${sItem.seriesNumber} ${t("w9d.viewport.imageCountUnit", { count: sItem.imageCount })} ${sItem.seriesDescription}`}
           >
             <div
               style={{
