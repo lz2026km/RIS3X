@@ -61,23 +61,27 @@ type TatLevel = "excellent" | "normal" | "warning" | "critical";
 
 const TAT_LEVEL_CONFIG: Record<
   TatLevel,
-  { color: string; bg: string; label: string }
+  { color: string; bg: string; labelKey: string }
 > = {
-  excellent: { color: "#059669", bg: "#d1fae5", label: "优秀 (≤15min)" },
+  excellent: {
+    color: "#059669",
+    bg: "#d1fae5",
+    labelKey: "secondaryF.tat.levelExcellent",
+  },
   normal: {
     color: "var(--color-primary-600)",
     bg: "#dbeafe",
-    label: "正常 (15-30min)",
+    labelKey: "secondaryF.tat.levelNormal",
   },
   warning: {
     color: "var(--color-warning-600)",
     bg: "#fef3c7",
-    label: "预警 (30-60min)",
+    labelKey: "secondaryF.tat.levelWarning",
   },
   critical: {
     color: "var(--color-error-600)",
     bg: "#fee2e2",
-    label: "超时 (>60min)",
+    labelKey: "secondaryF.tat.levelCritical",
   },
 };
 
@@ -337,7 +341,7 @@ export default function TatDashboardPage() {
         const s = String(v ?? "");
         return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
-      const lines: string[] = ["设备,检查数,报告数,平均TAT(min),按时完成率(%)"];
+      const lines: string[] = [t("secondaryF.tat.csvModalityHeader")];
       for (const r of filteredModalityRows) {
         lines.push(
           [
@@ -352,7 +356,7 @@ export default function TatDashboardPage() {
         );
       }
       lines.push("");
-      lines.push("医生,检查数,平均TAT(min),按时完成率(%)");
+      lines.push(t("secondaryF.tat.csvDoctorHeader"));
       for (const r of filteredDoctorRows) {
         lines.push(
           [r.doctor, r.count, r.avgTatMinutes, r.timelyRate].map(esc).join(","),
@@ -364,11 +368,16 @@ export default function TatDashboardPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `TAT报表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = t("secondaryF.tat.exportFileName", {
+        date: new Date().toISOString().slice(0, 10),
+      });
       a.click();
       URL.revokeObjectURL(url);
       message.success(
-        `已导出 ${filteredModalityRows.length} 设备 + ${filteredDoctorRows.length} 医生 TAT 数据`,
+        t("secondaryF.tat.exportLocalDone", {
+          modalities: filteredModalityRows.length,
+          doctors: filteredDoctorRows.length,
+        }),
       );
     };
     try {
@@ -387,11 +396,15 @@ export default function TatDashboardPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `TAT报表_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = t("secondaryF.tat.exportFileName", {
+          date: new Date().toISOString().slice(0, 10),
+        });
         a.click();
         URL.revokeObjectURL(url);
         message.success(
-          `已通过 /olap/export/csv 导出 (${(blob.size / 1024).toFixed(1)} KB)`,
+          t("secondaryF.tat.exportApiDone", {
+            kb: (blob.size / 1024).toFixed(1),
+          }),
         );
         return;
       }
@@ -994,7 +1007,7 @@ export default function TatDashboardPage() {
                       const label = String(
                         r[drillColumns[0]?.code ?? "dimension"] ??
                           r.dimension ??
-                          `行${i + 1}`,
+                          t("secondaryF.tat.rowFallback", { index: i + 1 }),
                       );
                       const val = Number(r[chartMeasure]) || 0;
                       return (

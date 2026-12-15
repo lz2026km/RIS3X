@@ -41,7 +41,7 @@ import {
   ListTree,
   Database,
 } from "lucide-react";
-import { Inbox } from 'lucide-react'
+import { Inbox } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { eyeApi } from "../../../services/api/eyeApi";
 import { ErrorBanner } from "../../../components/feedback";
@@ -66,10 +66,10 @@ export const TeleConsultPage: React.FC = () => {
   const [callActive, setCallActive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState({
-    device: '内置摄像头 (HD)',
-    mic: '内置麦克风',
-    speaker: '默认扬声器',
-    resolution: '1080p',
+    device: "内置摄像头 (HD)",
+    mic: "内置麦克风",
+    speaker: "默认扬声器",
+    resolution: "1080p",
     autoRecord: false,
     enableNoiseCancellation: true,
   });
@@ -151,7 +151,8 @@ export const TeleConsultPage: React.FC = () => {
         if (cRes.success) setTeleConsults(cRes.data || []);
         if (stRes.success) setTeleStats(stRes.data);
         if (stmRes.success) setTeleStreams(stmRes.data || []);
-        if (!sRes.success && !cRes.success && !stRes.success && !stmRes.success) setLoadError(t("w9.states.error"));
+        if (!sRes.success && !cRes.success && !stRes.success && !stmRes.success)
+          setLoadError(t("w9.states.error"));
       } catch (e) {
         setLoadError(t("w9.states.error"));
         console.warn("[F03] tele list Error:", (e as Error)?.message);
@@ -178,7 +179,9 @@ export const TeleConsultPage: React.FC = () => {
     try {
       const res = await eyeApi.endTeleSession(sessionId);
       if (res.success) {
-        message.success(`会话 ${res.data.sessionId} 已结束`);
+        message.success(
+          t("secondaryF.eyeTele.sessionEnded", { id: res.data.sessionId }),
+        );
         setSessionDetail(null);
         const sRes = await eyeApi.listTeleSessions();
         if (sRes.success) setTeleSessions(sRes.data || []);
@@ -244,7 +247,12 @@ export const TeleConsultPage: React.FC = () => {
   // 创建会诊
   const handleCreateSession = async () => {
     try {
-      const res = await eyeApi.createTeleSession({ patientId, studyId, participants, mode });
+      const res = await eyeApi.createTeleSession({
+        patientId,
+        studyId,
+        participants,
+        mode,
+      });
       if (res.success && res.data) {
         setSession(res.data);
         message.success(t("eye.tele.sessionCreated"));
@@ -263,7 +271,11 @@ export const TeleConsultPage: React.FC = () => {
         protocol: "dicom-tls",
       });
       if (res.success && res.data) {
-        message.success(`远程流已建立: ${res.data.endpoint}`);
+        message.success(
+          t("secondaryF.eyeTele.streamEstablished", {
+            endpoint: res.data.endpoint,
+          }),
+        );
       }
     } catch (e: any) {
       message.error(e.message);
@@ -336,8 +348,12 @@ export const TeleConsultPage: React.FC = () => {
   }, [recording]);
 
   return (
-    <PageContainer maxWidth="full" padding="var(--space-6, 24px)" style={{ background: 'var(--bg-card)' }}>
-      <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+    <PageContainer
+      maxWidth="full"
+      padding="var(--space-6, 24px)"
+      style={{ background: "var(--bg-card)" }}
+    >
+      <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
         <Video size={20} />
         <span style={{ fontSize: 18, fontWeight: 600 }}>
           {t("eye.tele.title")}
@@ -353,7 +369,13 @@ export const TeleConsultPage: React.FC = () => {
         <Tag>{t("eye.tele.tagFallback")}</Tag>
       </Space>
 
-      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t("w9.states.retry")} />}
+      {loadError && (
+        <ErrorBanner
+          message={loadError}
+          onRetry={() => setReloadTick((n) => n + 1)}
+          retryLabel={t("w9.states.retry")}
+        />
+      )}
 
       <Tabs
         activeKey={activeTab}
@@ -393,7 +415,8 @@ export const TeleConsultPage: React.FC = () => {
                             <Video size={12} /> {t("eye.tele.modeVideo")}
                           </Radio.Button>
                           <Radio.Button value="screen">
-                            <MonitorSmartphone size={12} /> {t("eye.tele.modeScreen")}
+                            <MonitorSmartphone size={12} />{" "}
+                            {t("eye.tele.modeScreen")}
                           </Radio.Button>
                           <Radio.Button value="data">
                             <Layers size={12} /> {t("eye.tele.modeData")}
@@ -443,7 +466,7 @@ export const TeleConsultPage: React.FC = () => {
                     <Card
                       title={t("eye.tele.networkTitle")}
                       size="small"
-                      style={{ marginTop: 'var(--space-4, 16px)' }}
+                      style={{ marginTop: "var(--space-4, 16px)" }}
                     >
                       <Row gutter={[8, 8]}>
                         <Col span={12}>
@@ -451,7 +474,7 @@ export const TeleConsultPage: React.FC = () => {
                             title={t("eye.tele.latencyP95")}
                             value={turnInfo.latency.p95}
                             suffix="ms"
-                            styles={{ content: {  color: "#52c41a"  } }}
+                            styles={{ content: { color: "#52c41a" } }}
                           />
                         </Col>
                         <Col span={12}>
@@ -464,7 +487,16 @@ export const TeleConsultPage: React.FC = () => {
                         <Col span={24}>
                           <Alert
                             title={t("eye.tele.edgeSliceTitle")}
-                            description={t('w9d.tele.edgeSliceDesc', { node: turnInfo && turnInfo["5G"] ? turnInfo["5G"].edgeNodeId : "N/A", slice: turnInfo && turnInfo["5G"] ? turnInfo["5G"].slice : "N/A" })}
+                            description={t("w9d.tele.edgeSliceDesc", {
+                              node:
+                                turnInfo && turnInfo["5G"]
+                                  ? turnInfo["5G"].edgeNodeId
+                                  : "N/A",
+                              slice:
+                                turnInfo && turnInfo["5G"]
+                                  ? turnInfo["5G"].slice
+                                  : "N/A",
+                            })}
                             type="success"
                             showIcon
                           />
@@ -478,7 +510,10 @@ export const TeleConsultPage: React.FC = () => {
                   <Card
                     title={
                       <Space size="small">
-                        <MonitorSmartphone size={16} color="var(--color-primary-600)" />
+                        <MonitorSmartphone
+                          size={16}
+                          color="var(--color-primary-600)"
+                        />
                         {t("eye.tele.liveView")}
                         {session && (
                           <Tag color="green">
@@ -509,20 +544,42 @@ export const TeleConsultPage: React.FC = () => {
                         <>
                           <Video
                             size={64}
-                            color={videoOn ? "var(--color-primary-600)" : "#444"}
+                            color={
+                              videoOn ? "var(--color-primary-600)" : "#444"
+                            }
                           />
-                          <div style={{ marginTop: 'var(--space-4, 16px)', fontSize: 14 }}>
+                          <div
+                            style={{
+                              marginTop: "var(--space-4, 16px)",
+                              fontSize: 14,
+                            }}
+                          >
                             {t("eye.tele.consultLabel")} {session.sessionId}
                           </div>
-                          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                            {t("eye.tele.patientLabel")}{session.patientId} | {session.mode} |{" "}
-                            {session.participants.length} {t("eye.tele.participantsUnit")}
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            {t("eye.tele.patientLabel")}
+                            {session.patientId} | {session.mode} |{" "}
+                            {session.participants.length}{" "}
+                            {t("eye.tele.participantsUnit")}
                           </div>
                         </>
                       ) : (
                         <>
-                          <MonitorSmartphone size={64} color="var(--text-secondary)" />
-                          <div style={{ marginTop: 'var(--space-4, 16px)', color: "var(--text-secondary)" }}>
+                          <MonitorSmartphone
+                            size={64}
+                            color="var(--text-secondary)"
+                          />
+                          <div
+                            style={{
+                              marginTop: "var(--space-4, 16px)",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
                             {t("eye.tele.emptyLive")}
                           </div>
                         </>
@@ -537,20 +594,39 @@ export const TeleConsultPage: React.FC = () => {
                             fontWeight: 700,
                           }}
                         >
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 'var(--space-1, 4px)' }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#ef4444" }} />REC</span> {Math.floor(recordingTime / 60)}:
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "var(--space-1, 4px)",
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: "50%",
+                                background: "#ef4444",
+                              }}
+                            />
+                            REC
+                          </span>{" "}
+                          {Math.floor(recordingTime / 60)}:
                           {(recordingTime % 60).toString().padStart(2, "0")}
                         </div>
                       )}
                     </div>
                     <Divider style={{ margin: "8px 0" }} />
                     <Space>
-                      <Button aria-label="麦克风开关"
+                      <Button
+                        aria-label={t("secondaryF.eyeTele.micToggle")}
                         shape="circle"
                         icon={micOn ? <Mic size={14} /> : <MicOff size={14} />}
                         onClick={() => setMicOn(!micOn)}
                         danger={!micOn}
                       />
-                      <Button aria-label="摄像头开关"
+                      <Button
+                        aria-label={t("secondaryF.eyeTele.cameraToggle")}
                         shape="circle"
                         icon={
                           videoOn ? <Video size={14} /> : <VideoOff size={14} />
@@ -564,9 +640,14 @@ export const TeleConsultPage: React.FC = () => {
                         danger
                         disabled={!session}
                         onClick={handleCall}
-                        title={callActive ? t("w1Buttons.tele.callEnded") : t("w1Buttons.tele.call")}
+                        title={
+                          callActive
+                            ? t("w1Buttons.tele.callEnded")
+                            : t("w1Buttons.tele.call")
+                        }
                       />
-                      <Button aria-label="录制开关"
+                      <Button
+                        aria-label={t("secondaryF.eyeTele.recordToggle")}
                         shape="circle"
                         icon={
                           recording ? (
@@ -578,7 +659,12 @@ export const TeleConsultPage: React.FC = () => {
                         onClick={() => setRecording(!recording)}
                         danger={recording}
                       />
-                      <Button icon={<Settings size={14} />} onClick={() => setShowSettings(true)}>{t("eye.tele.settings")}</Button>
+                      <Button
+                        icon={<Settings size={14} />}
+                        onClick={() => setShowSettings(true)}
+                      >
+                        {t("eye.tele.settings")}
+                      </Button>
                     </Space>
                   </Card>
 
@@ -591,15 +677,22 @@ export const TeleConsultPage: React.FC = () => {
                         </Space>
                       }
                       size="small"
-                      style={{ marginTop: 'var(--space-4, 16px)' }}
+                      style={{ marginTop: "var(--space-4, 16px)" }}
                     >
                       <Alert
-                        title={t('w9d.tele.statusSla', { status: consult.status, sla: consult.sla.responseTime })}
+                        title={t("w9d.tele.statusSla", {
+                          status: consult.status,
+                          sla: consult.sla.responseTime,
+                        })}
                         type="info"
                         showIcon
                       />
                       <div
-                        style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12, color: "var(--text-secondary)" }}
+                        style={{
+                          marginTop: "var(--space-2, 8px)",
+                          fontSize: 12,
+                          color: "var(--text-secondary)",
+                        }}
                       >
                         {t("eye.tele.expertLabel")} {consult.specialistId}
                         <br />
@@ -617,15 +710,19 @@ export const TeleConsultPage: React.FC = () => {
                         {t("eye.tele.consultRecords")}
                         {teleStats && (
                           <Tag color="blue">
-                            {t("eye.tele.statsSessions")} {teleStats.totalSessions} | {t("eye.tele.statsConsults")}{" "}
-                            {teleStats.totalConsults} | {t("eye.tele.statsAvgResponse")}{" "}
-                            {teleStats.avgResponseMinutes} {t("eye.tele.minutesUnit")}
+                            {t("eye.tele.statsSessions")}{" "}
+                            {teleStats.totalSessions} |{" "}
+                            {t("eye.tele.statsConsults")}{" "}
+                            {teleStats.totalConsults} |{" "}
+                            {t("eye.tele.statsAvgResponse")}{" "}
+                            {teleStats.avgResponseMinutes}{" "}
+                            {t("eye.tele.minutesUnit")}
                           </Tag>
                         )}
                       </Space>
                     }
                     size="small"
-                    style={{ marginTop: 'var(--space-4, 16px)' }}
+                    style={{ marginTop: "var(--space-4, 16px)" }}
                   >
                     {teleSessions.length === 0 && teleConsults.length === 0 ? (
                       <Empty
@@ -634,7 +731,13 @@ export const TeleConsultPage: React.FC = () => {
                       />
                     ) : (
                       <>
-                        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 'var(--space-1, 4px)' }}>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            marginBottom: "var(--space-1, 4px)",
+                          }}
+                        >
                           {t("eye.tele.historySessions")}
                         </div>
                         {teleSessions.slice(0, 5).map((s: any) => (
@@ -648,7 +751,8 @@ export const TeleConsultPage: React.FC = () => {
                             }}
                           >
                             <span>
-                              {s.sessionId} · {t("eye.tele.patientLabel")} {s.patientId}
+                              {s.sessionId} · {t("eye.tele.patientLabel")}{" "}
+                              {s.patientId}
                             </span>
                             <span>
                               {s.mode} · {s.status}
@@ -668,8 +772,14 @@ export const TeleConsultPage: React.FC = () => {
                           .filter((c: any) => c.status === "pending")
                           .slice(0, 3)
                           .map((c: any) => (
-                            <div key={c.consultId} style={{ fontSize: 12, padding: "2px 0" }}>
-                              <Tag color="orange" style={{ marginRight: 'var(--space-1, 4px)' }}>
+                            <div
+                              key={c.consultId}
+                              style={{ fontSize: 12, padding: "2px 0" }}
+                            >
+                              <Tag
+                                color="orange"
+                                style={{ marginRight: "var(--space-1, 4px)" }}
+                              >
                                 {c.specialistName}
                               </Tag>
                               {c.question}
@@ -699,7 +809,7 @@ export const TeleConsultPage: React.FC = () => {
                         style={{
                           fontSize: 12,
                           color: "var(--text-secondary)",
-                          marginBottom: 'var(--space-2, 8px)',
+                          marginBottom: "var(--space-2, 8px)",
                           fontWeight: 600,
                         }}
                       >
@@ -743,7 +853,7 @@ export const TeleConsultPage: React.FC = () => {
                         style={{
                           fontSize: 12,
                           color: "var(--text-secondary)",
-                          marginBottom: 'var(--space-2, 8px)',
+                          marginBottom: "var(--space-2, 8px)",
                           fontWeight: 600,
                         }}
                       >
@@ -788,9 +898,15 @@ export const TeleConsultPage: React.FC = () => {
                           value={prescriptionType}
                           onChange={(e) => setPrescriptionType(e.target.value)}
                         >
-                          <Radio.Button value="眼镜">{t("eye.tele.typeGlasses")}</Radio.Button>
-                          <Radio.Button value="隐形">{t("eye.tele.typeContact")}</Radio.Button>
-                          <Radio.Button value="渐进">{t("eye.tele.typeProgressive")}</Radio.Button>
+                          <Radio.Button value="眼镜">
+                            {t("eye.tele.typeGlasses")}
+                          </Radio.Button>
+                          <Radio.Button value="隐形">
+                            {t("eye.tele.typeContact")}
+                          </Radio.Button>
+                          <Radio.Button value="渐进">
+                            {t("eye.tele.typeProgressive")}
+                          </Radio.Button>
                         </Radio.Group>
                       </Form.Item>
                       <Button
@@ -807,7 +923,7 @@ export const TeleConsultPage: React.FC = () => {
                   <Card
                     title={t("eye.tele.okLensCard")}
                     size="small"
-                    style={{ marginTop: 'var(--space-4, 16px)' }}
+                    style={{ marginTop: "var(--space-4, 16px)" }}
                   >
                     <Form layout="vertical" size="small">
                       <Form.Item label={t("eye.tele.targetReductionLabel")}>
@@ -856,14 +972,20 @@ export const TeleConsultPage: React.FC = () => {
                         </Col>
                         <Col span={24}>
                           <Alert
-                            title={t('w9d.tele.prescriptionLine', { type: refraction.prescriptionType, validUntil: refraction.validUntil.slice(0, 10) })}
+                            title={t("w9d.tele.prescriptionLine", {
+                              type: refraction.prescriptionType,
+                              validUntil: refraction.validUntil.slice(0, 10),
+                            })}
                             type="success"
                             showIcon
                           />
                         </Col>
                       </Row>
                     ) : (
-                      <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eye.tele.emptyRefraction")} />
+                      <Empty
+                        image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                        description={t("eye.tele.emptyRefraction")}
+                      />
                     )}
                   </Card>
 
@@ -876,7 +998,7 @@ export const TeleConsultPage: React.FC = () => {
                         </Space>
                       }
                       size="small"
-                      style={{ marginTop: 'var(--space-4, 16px)' }}
+                      style={{ marginTop: "var(--space-4, 16px)" }}
                     >
                       <Row gutter={[16, 16]}>
                         <Col span={8}>
@@ -915,7 +1037,10 @@ export const TeleConsultPage: React.FC = () => {
                           />
                         </Col>
                         <Col span={8}>
-                          <Statistic title={t("eye.tele.brand")} value={okLens.design.brand} />
+                          <Statistic
+                            title={t("eye.tele.brand")}
+                            value={okLens.design.brand}
+                          />
                         </Col>
                         <Col span={24}>
                           <Alert
@@ -964,9 +1089,18 @@ export const TeleConsultPage: React.FC = () => {
                         dataSource={teleStreams}
                         pagination={{ pageSize: 5, showSizeChanger: false }}
                         columns={[
-                          { title: t("eye.tele.colStreamId"), dataIndex: "streamId" },
-                          { title: t("eye.tele.studyId"), dataIndex: "studyId" },
-                          { title: t("eye.tele.colTargetHospital"), dataIndex: "targetHospital" },
+                          {
+                            title: t("eye.tele.colStreamId"),
+                            dataIndex: "streamId",
+                          },
+                          {
+                            title: t("eye.tele.studyId"),
+                            dataIndex: "studyId",
+                          },
+                          {
+                            title: t("eye.tele.colTargetHospital"),
+                            dataIndex: "targetHospital",
+                          },
                           {
                             title: t("eye.tele.colProtocol"),
                             dataIndex: "protocol",
@@ -976,8 +1110,20 @@ export const TeleConsultPage: React.FC = () => {
                             title: t("eye.tele.colStatus"),
                             dataIndex: "status",
                             render: (v: string) => (
-                              <Tag color={v === "streaming" ? "green" : v === "starting" ? "orange" : "default"}>
-                                {v === "streaming" ? t("eye.tele.statusStreaming") : v === "starting" ? t("eye.tele.statusStarting") : t("eye.tele.statusEnded")}
+                              <Tag
+                                color={
+                                  v === "streaming"
+                                    ? "green"
+                                    : v === "starting"
+                                      ? "orange"
+                                      : "default"
+                                }
+                              >
+                                {v === "streaming"
+                                  ? t("eye.tele.statusStreaming")
+                                  : v === "starting"
+                                    ? t("eye.tele.statusStarting")
+                                    : t("eye.tele.statusEnded")}
                               </Tag>
                             ),
                           },
@@ -1002,7 +1148,7 @@ export const TeleConsultPage: React.FC = () => {
                       </Space>
                     }
                     size="small"
-                    style={{ marginTop: 'var(--space-4, 16px)' }}
+                    style={{ marginTop: "var(--space-4, 16px)" }}
                   >
                     <Space.Compact style={{ width: "100%" }}>
                       <Input
@@ -1015,44 +1161,88 @@ export const TeleConsultPage: React.FC = () => {
                       </Button>
                     </Space.Compact>
                     {sessionDetail ? (
-                      <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 12 }}>
+                      <div
+                        style={{
+                          marginTop: "var(--space-3, 12px)",
+                          fontSize: 12,
+                        }}
+                      >
                         <div>
-                          {t("eye.tele.sessionLabel")} {sessionDetail.sessionId} · {t("eye.tele.patientLabel")} {sessionDetail.patientId}
+                          {t("eye.tele.sessionLabel")} {sessionDetail.sessionId}{" "}
+                          · {t("eye.tele.patientLabel")}{" "}
+                          {sessionDetail.patientId}
                         </div>
                         <div style={{ color: "var(--text-secondary)" }}>
-                          {t("eye.tele.studyIdLabel")} {sessionDetail.studyId} · {t("eye.tele.signalingLabel")} {sessionDetail.signalingUrl}
+                          {t("eye.tele.studyIdLabel")} {sessionDetail.studyId} ·{" "}
+                          {t("eye.tele.signalingLabel")}{" "}
+                          {sessionDetail.signalingUrl}
                         </div>
                         <div style={{ color: "var(--text-secondary)" }}>
-                          {t("eye.tele.startedAtLabel")} {String(sessionDetail.startedAt ?? "").slice(0, 19).replace("T", " ")}
+                          {t("eye.tele.startedAtLabel")}{" "}
+                          {String(sessionDetail.startedAt ?? "")
+                            .slice(0, 19)
+                            .replace("T", " ")}
                           {sessionDetail.endedAt
-                            ? t('w9d.tele.endedAt', { time: String(sessionDetail.endedAt).slice(0, 19).replace("T", " ") })
+                            ? t("w9d.tele.endedAt", {
+                                time: String(sessionDetail.endedAt)
+                                  .slice(0, 19)
+                                  .replace("T", " "),
+                              })
                             : ""}
                         </div>
                         <Divider style={{ margin: "8px 0" }} />
                         <Space>
-                          <Tag color={sessionDetail.status === "active" ? "green" : "default"}>
-                            {sessionDetail.status === "active" ? t("eye.tele.statusActive") : sessionDetail.status}
+                          <Tag
+                            color={
+                              sessionDetail.status === "active"
+                                ? "green"
+                                : "default"
+                            }
+                          >
+                            {sessionDetail.status === "active"
+                              ? t("eye.tele.statusActive")
+                              : sessionDetail.status}
                           </Tag>
                           <Tag>{sessionDetail.mode}</Tag>
-                          <span>{t("eye.tele.participantsLabel")} {sessionDetail.participants?.join(" / ")}</span>
+                          <span>
+                            {t("eye.tele.participantsLabel")}{" "}
+                            {sessionDetail.participants?.join(" / ")}
+                          </span>
                           {sessionDetail.status === "active" && (
                             <Button
                               size="small"
                               danger
-                              onClick={() => handleEndSession(sessionDetail.sessionId)}
+                              onClick={() =>
+                                handleEndSession(sessionDetail.sessionId)
+                              }
                             >
                               {t("eye.tele.endSession")}
                             </Button>
                           )}
                         </Space>
                         {sessionDetail.network && (
-                          <div style={{ marginTop: 'var(--space-2, 8px)', color: "var(--text-secondary)" }}>
-                            {t("eye.tele.edgeLabel")} {sessionDetail.network.edgeNodeId} · {t("eye.tele.sliceLabel")} {sessionDetail.network.slice} · P95 {sessionDetail.network.latencyP95}ms
+                          <div
+                            style={{
+                              marginTop: "var(--space-2, 8px)",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            {t("eye.tele.edgeLabel")}{" "}
+                            {sessionDetail.network.edgeNodeId} ·{" "}
+                            {t("eye.tele.sliceLabel")}{" "}
+                            {sessionDetail.network.slice} · P95{" "}
+                            {sessionDetail.network.latencyP95}ms
                           </div>
                         )}
                       </div>
                     ) : (
-                      <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 12, color: "var(--text-secondary)" }}>
+                      <div
+                        style={{
+                          marginTop: "var(--space-3, 12px)",
+                          fontSize: 12,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
                         {t("eye.common.noData")}
                       </div>
                     )}
@@ -1080,16 +1270,30 @@ export const TeleConsultPage: React.FC = () => {
                       </Button>
                     </Space.Compact>
                     {consultDetail ? (
-                      <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 12 }}>
+                      <div
+                        style={{
+                          marginTop: "var(--space-3, 12px)",
+                          fontSize: 12,
+                        }}
+                      >
                         <Alert
-                          title={`${consultDetail.specialistName ?? consultDetail.specialistId} · ${consultDetail.status === "pending" ? t('w9d.tele.pendingReply') : consultDetail.status}`}
+                          title={`${consultDetail.specialistName ?? consultDetail.specialistId} · ${consultDetail.status === "pending" ? t("w9d.tele.pendingReply") : consultDetail.status}`}
                           description={consultDetail.question}
-                          type={consultDetail.status === "pending" ? "info" : "success"}
+                          type={
+                            consultDetail.status === "pending"
+                              ? "info"
+                              : "success"
+                          }
                           showIcon
                         />
                         {consultDetail.answer && (
-                          <div style={{ marginTop: 'var(--space-2, 8px)' }}>
-                            <div style={{ fontWeight: 600, marginBottom: 'var(--space-1, 4px)' }}>
+                          <div style={{ marginTop: "var(--space-2, 8px)" }}>
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                marginBottom: "var(--space-1, 4px)",
+                              }}
+                            >
                               {t("eye.tele.existingAnswer")}:
                             </div>
                             <div style={{ color: "var(--text-secondary)" }}>
@@ -1110,7 +1314,7 @@ export const TeleConsultPage: React.FC = () => {
                               type="primary"
                               block
                               icon={<Send size={14} />}
-                              style={{ marginTop: 'var(--space-2, 8px)' }}
+                              style={{ marginTop: "var(--space-2, 8px)" }}
                               onClick={handleAnswerConsult}
                             >
                               {t("eye.tele.submitAnswer")}
@@ -1119,7 +1323,13 @@ export const TeleConsultPage: React.FC = () => {
                         )}
                       </div>
                     ) : (
-                      <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 12, color: "var(--text-secondary)" }}>
+                      <div
+                        style={{
+                          marginTop: "var(--space-3, 12px)",
+                          fontSize: 12,
+                          color: "var(--text-secondary)",
+                        }}
+                      >
                         {t("eye.common.noData")}
                       </div>
                     )}
@@ -1133,7 +1343,7 @@ export const TeleConsultPage: React.FC = () => {
                       </Space>
                     }
                     size="small"
-                    style={{ marginTop: 'var(--space-4, 16px)' }}
+                    style={{ marginTop: "var(--space-4, 16px)" }}
                   >
                     {teleConsults.length === 0 ? (
                       <Empty
@@ -1146,8 +1356,14 @@ export const TeleConsultPage: React.FC = () => {
                         dataSource={teleConsults}
                         pagination={{ pageSize: 5, showSizeChanger: false }}
                         columns={[
-                          { title: t("eye.tele.colConsultId"), dataIndex: "consultId" },
-                          { title: t("eye.tele.colSpecialist"), dataIndex: "specialistName" },
+                          {
+                            title: t("eye.tele.colConsultId"),
+                            dataIndex: "consultId",
+                          },
+                          {
+                            title: t("eye.tele.colSpecialist"),
+                            dataIndex: "specialistName",
+                          },
                           {
                             title: t("eye.tele.colQuestion"),
                             dataIndex: "question",
@@ -1158,7 +1374,9 @@ export const TeleConsultPage: React.FC = () => {
                             dataIndex: "status",
                             render: (v: string) => (
                               <Tag color={v === "pending" ? "orange" : "green"}>
-                                {v === "pending" ? t("eye.tele.statusPending") : t("eye.tele.statusAnswered")}
+                                {v === "pending"
+                                  ? t("eye.tele.statusPending")
+                                  : t("eye.tele.statusAnswered")}
                               </Tag>
                             ),
                           },
@@ -1179,7 +1397,11 @@ export const TeleConsultPage: React.FC = () => {
       />
 
       <Modal
-        title={<Space><Settings size={16} /> {t("eye.tele.settingsTitle")}</Space>}
+        title={
+          <Space>
+            <Settings size={16} /> {t("eye.tele.settingsTitle")}
+          </Space>
+        }
         open={showSettings}
         onCancel={() => setShowSettings(false)}
         onOk={() => {
@@ -1187,7 +1409,7 @@ export const TeleConsultPage: React.FC = () => {
           setTimeout(() => {
             setSavingSettings(false);
             setShowSettings(false);
-            message.success(t('eye.tele.settingsSaved'));
+            message.success(t("eye.tele.settingsSaved"));
           }, 400);
         }}
         okText={t("eye.tele.saveSettings")}
@@ -1196,16 +1418,47 @@ export const TeleConsultPage: React.FC = () => {
       >
         <Form layout="vertical" size="small">
           <Form.Item label={t("eye.tele.videoDevice")}>
-            <Select value={settings.device} onChange={(v) => setSettings({ ...settings, device: v })} options={[{ value: '内置摄像头 (HD)', label: t('w9d.tele.device.builtin') }, { value: '外接摄像头', label: t('w9d.tele.device.external') }, { value: 'USB 高清摄像头', label: t('w9d.tele.device.usbHd') }]} />
+            <Select
+              value={settings.device}
+              onChange={(v) => setSettings({ ...settings, device: v })}
+              options={[
+                {
+                  value: "内置摄像头 (HD)",
+                  label: t("w9d.tele.device.builtin"),
+                },
+                { value: "外接摄像头", label: t("w9d.tele.device.external") },
+                { value: "USB 高清摄像头", label: t("w9d.tele.device.usbHd") },
+              ]}
+            />
           </Form.Item>
           <Form.Item label={t("eye.tele.microphone")}>
-            <Select value={settings.mic} onChange={(v) => setSettings({ ...settings, mic: v })} options={[{ value: '内置麦克风', label: t('w9d.tele.mic.builtin') }, { value: '耳机麦克风', label: t('w9d.tele.mic.headset') }, { value: '领夹麦克风', label: t('w9d.tele.mic.lavalier') }]} />
+            <Select
+              value={settings.mic}
+              onChange={(v) => setSettings({ ...settings, mic: v })}
+              options={[
+                { value: "内置麦克风", label: t("w9d.tele.mic.builtin") },
+                { value: "耳机麦克风", label: t("w9d.tele.mic.headset") },
+                { value: "领夹麦克风", label: t("w9d.tele.mic.lavalier") },
+              ]}
+            />
           </Form.Item>
           <Form.Item label={t("eye.tele.speaker")}>
-            <Select value={settings.speaker} onChange={(v) => setSettings({ ...settings, speaker: v })} options={[{ value: '默认扬声器', label: t('w9d.tele.speaker.default') }, { value: '耳机', label: t('w9d.tele.speaker.headset') }]} />
+            <Select
+              value={settings.speaker}
+              onChange={(v) => setSettings({ ...settings, speaker: v })}
+              options={[
+                { value: "默认扬声器", label: t("w9d.tele.speaker.default") },
+                { value: "耳机", label: t("w9d.tele.speaker.headset") },
+              ]}
+            />
           </Form.Item>
           <Form.Item label={t("eye.tele.resolution")}>
-            <Radio.Group value={settings.resolution} onChange={(e) => setSettings({ ...settings, resolution: e.target.value })}>
+            <Radio.Group
+              value={settings.resolution}
+              onChange={(e) =>
+                setSettings({ ...settings, resolution: e.target.value })
+              }
+            >
               <Radio.Button value="720p">720p</Radio.Button>
               <Radio.Button value="1080p">1080p</Radio.Button>
               <Radio.Button value="4K">4K</Radio.Button>
@@ -1213,12 +1466,41 @@ export const TeleConsultPage: React.FC = () => {
           </Form.Item>
           <Form.Item label={t("eye.tele.otherOptions")}>
             <Space direction="vertical">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', cursor: 'pointer' }}>
-                <input type="checkbox" checked={settings.enableNoiseCancellation} onChange={(e) => setSettings({ ...settings, enableNoiseCancellation: e.target.checked })} />
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2, 8px)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings.enableNoiseCancellation}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      enableNoiseCancellation: e.target.checked,
+                    })
+                  }
+                />
                 {t("eye.tele.enableNoiseCancellation")}
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', cursor: 'pointer' }}>
-                <input type="checkbox" checked={settings.autoRecord} onChange={(e) => setSettings({ ...settings, autoRecord: e.target.checked })} />
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2, 8px)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings.autoRecord}
+                  onChange={(e) =>
+                    setSettings({ ...settings, autoRecord: e.target.checked })
+                  }
+                />
                 {t("eye.tele.autoRecord")}
               </label>
             </Space>

@@ -1323,7 +1323,7 @@ const BreastSpecialtyPage = () => {
               {t("breastSpecialty.densityDistribution")}
               <SrcBadge
                 real={densitySource === "real"}
-                label={`dbtApi 实时 (${dbtCount} 例)`}
+                label={t("secondaryF.breast.dbtRealtime", { count: dbtCount })}
                 demoLabel={t("breastSpecialty.sourceNoDensityEndpoint")}
               />
               {densityLoading && (
@@ -1477,7 +1477,7 @@ const BreastSpecialtyPage = () => {
             {t("breastSpecialty.dbtStudies")}
             <SrcBadge
               real={densitySource === "real"}
-              label={`dbtApi 实时 (${dbtCount} 例)`}
+              label={t("secondaryF.breast.dbtRealtime", { count: dbtCount })}
               demoLabel={t("breastSpecialty.sourceDemoFallbackShort")}
             />
             {densityLoading && (
@@ -1568,7 +1568,7 @@ const BreastSpecialtyPage = () => {
                   status: cadCount > 0 ? (real ? "done" : "active") : "pending",
                   desc:
                     cadCount > 0
-                      ? `密度分类、病灶检测 (AI 检出 ${cadCount} 例)`
+                      ? t("secondaryF.breast.cadStepDesc", { count: cadCount })
                       : t("breastSpecialty.step4Desc"),
                   time: "1 min",
                 },
@@ -2090,7 +2090,7 @@ const BreastSpecialtyPage = () => {
                 {arbitrateTarget.studyId}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryF.common.close")}
                 onClick={() => setArbitrateTarget(null)}
                 style={{
                   border: "none",
@@ -2277,7 +2277,7 @@ const BreastSpecialtyPage = () => {
                 {t("breastSpecialty.assignDualRead")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryF.common.close")}
                 onClick={() => setShowAssignModal(false)}
                 style={{
                   border: "none",
@@ -2511,7 +2511,7 @@ const BreastSpecialtyPage = () => {
                 {t("breastSpecialty.cadDetailTitle")} · {cadDetail.patientName}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryF.common.close")}
                 onClick={() => setCadDetail(null)}
                 style={{
                   border: "none",
@@ -2670,7 +2670,7 @@ const BreastSpecialtyPage = () => {
                 {t("breastSpecialty.newScreening")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryF.common.close")}
                 onClick={() => setShowNewModal(false)}
                 style={{
                   border: "none",

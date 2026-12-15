@@ -204,6 +204,37 @@ const s: Record<string, React.CSSProperties> = {
   scrollBox: { maxHeight: 280, overflowY: "auto" },
 };
 
+const STATUS_I18N: Record<string, string> = {
+  空闲: "secondaryF.deptOps.stIdle",
+  使用中: "secondaryF.deptOps.stInUse",
+  维护中: "secondaryF.deptOps.stMaintenance",
+  等待中: "secondaryF.deptOps.stWaiting",
+  已完成: "secondaryF.deptOps.stDone",
+  已签到: "secondaryF.deptOps.stCheckedIn",
+  检查中: "secondaryF.deptOps.stExamining",
+  在岗: "secondaryF.deptOps.dutyOn",
+};
+
+const ROLE_I18N: Record<string, string> = {
+  主任医师: "secondaryF.deptOps.roleDirector",
+  主治医师: "secondaryF.deptOps.roleAttending",
+  技师: "secondaryF.deptOps.roleTech",
+  护士: "secondaryF.deptOps.roleNurse",
+};
+
+const SHIFT_I18N: Record<string, string> = {
+  上午: "secondaryF.deptOps.shiftMorning",
+  下午: "secondaryF.deptOps.shiftAfternoon",
+};
+
+const FOCUS_I18N: Record<string, string> = {
+  诊断: "secondaryF.deptOps.focusDiagnosis",
+  MG扫描: "secondaryF.deptOps.focusMgScan",
+  TOMO: "secondaryF.deptOps.focusTomo",
+  超声: "secondaryF.deptOps.focusUltrasound",
+  注射: "secondaryF.deptOps.focusInjection",
+};
+
 const StatusBadge = ({ status }: { status: string }) => {
   const colors: Record<string, { bg: string; text: string }> = {
     空闲: { bg: "#22c55e22", text: "var(--color-success-600)" },
@@ -215,7 +246,9 @@ const StatusBadge = ({ status }: { status: string }) => {
   };
   const c = colors[status] || { bg: "var(--bg-deep)", text: "#64748b" };
   return (
-    <span style={{ ...s.bad, background: c.bg, color: c.text }}>{status}</span>
+    <span style={{ ...s.bad, background: c.bg, color: c.text }}>
+      {t(STATUS_I18N[status] ?? status)}
+    </span>
   );
 };
 
@@ -673,7 +706,7 @@ const DepartmentOperationsPage = () => {
                     marginBottom: "var(--space-1, 4px)",
                   }}
                 >
-                  {p.role}
+                  {t(ROLE_I18N[p.role] ?? p.role)}
                 </div>
                 <StatusBadge status={p.status} />
                 <div
@@ -683,7 +716,8 @@ const DepartmentOperationsPage = () => {
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
-                  {p.shift} · {p.focus}
+                  {t(SHIFT_I18N[p.shift] ?? p.shift)} ·{" "}
+                  {t(FOCUS_I18N[p.focus] ?? p.focus)}
                 </div>
               </div>
             ))}
@@ -746,7 +780,13 @@ const DepartmentOperationsPage = () => {
                 ),
               },
               { title: t("deptOps.colExam"), dataIndex: "exam", key: "exam" },
-              { title: t("deptOps.colRoom"), dataIndex: "room", key: "room" },
+              {
+                title: t("deptOps.colRoom"),
+                dataIndex: "room",
+                key: "room",
+                render: (v: string) =>
+                  v === "未分配" ? t("secondaryF.deptOps.unassigned") : v,
+              },
               {
                 title: t("deptOps.colScheduled"),
                 dataIndex: "scheduled",
@@ -903,7 +943,7 @@ const DepartmentOperationsPage = () => {
                           color: "var(--text-secondary)",
                         }}
                       >
-                        {st}
+                        {t(STATUS_I18N[st] ?? st)}
                       </span>
                       <div
                         style={{

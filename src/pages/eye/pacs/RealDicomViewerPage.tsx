@@ -1,7 +1,13 @@
 // [v3.0.6.8-43] PR 10: 真实 DICOM 像素渲染 (Canvas + WebGL + 伪彩?+ MPR)
 // 对标: ZEISS FORUM DICOM Viewer / Heidelberg HEYEX 2
 // [G005 Wave1B] 9 处裸 fetch → eyeApi (pixel/pacs-measurement, MSW 兜底)
-import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   Card,
@@ -29,7 +35,11 @@ import {
   Crosshair,
 } from "lucide-react";
 import { eyeApi } from "@/services/api/eyeApi";
-import { LoadingBanner, ErrorBanner, AppEmpty } from "../../../components/feedback";
+import {
+  LoadingBanner,
+  ErrorBanner,
+  AppEmpty,
+} from "../../../components/feedback";
 import { t } from "../../../i18n/appI18n";
 import {
   useCornerstone3D,
@@ -49,9 +59,12 @@ import type { AnnotationTool } from "@/hooks/useCornerstone";
 // 避免 setStack 触发 "No image loader found for scheme 'frame'" 未处理拒绝 → 视口空白。
 let frameSchemeRegistered = false;
 
-function buildSyntheticFrameImage(imageId: string, genericMetadataProvider: any): any {
+function buildSyntheticFrameImage(
+  imageId: string,
+  genericMetadataProvider: any,
+): any {
   const SIZE = 512;
-  const match = /frame[:\-](\d+)/.exec(imageId);
+  const match = /frame[:-](\d+)/.exec(imageId);
   const frame = match ? Number.parseInt(match[1]!, 10) : 1;
   const pixelData = new Uint8Array(SIZE * SIZE);
   const cx = SIZE / 2;
@@ -172,7 +185,10 @@ export const RealDicomViewerPage: React.FC = () => {
   // scheme 被解析成 `frame-1`, 与注册的 `frame` 不匹配, 报
   // "No image loader found for scheme 'frame-1'" 并导致视口空白。
   const imageIds = useMemo(
-    () => (frameLoaderReady ? Array.from({ length: 30 }, (_, i) => `frame:${i + 1}`) : []),
+    () =>
+      frameLoaderReady
+        ? Array.from({ length: 30 }, (_, i) => `frame:${i + 1}`)
+        : [],
     [frameLoaderReady],
   );
   const { elementRef, currentIndex, activeTool, scroll, setWWWC, setTool } =
@@ -207,10 +223,7 @@ export const RealDicomViewerPage: React.FC = () => {
   const [zoom, setZoom] = useState<number>(1);
 
   // [G005 Wave10A] 本地直方图回退 (确定性 FNV 哈希 → 混合高斯 256 bins, 与后端同规则)
-  const computeLocalHistogram = (
-    instanceId: string,
-    modality: string,
-  ): any => {
+  const computeLocalHistogram = (instanceId: string, modality: string): any => {
     const hash = (s: string): number => {
       let h = 2166136261;
       for (let i = 0; i < s.length; i += 1) {
@@ -239,13 +252,21 @@ export const RealDicomViewerPage: React.FC = () => {
       const g1 = Math.exp(-((i - mean) ** 2) / (2 * std * std));
       const g2 = Math.exp(-((i - peak) ** 2) / (2 * std * std * 0.6));
       const noise = 0.05 + rand(seed + i) * 0.08;
-      const y = Math.round((262144 * (g1 * (1 - feat.weight) + g2 * feat.weight + noise)) / 100);
+      const y = Math.round(
+        (262144 * (g1 * (1 - feat.weight) + g2 * feat.weight + noise)) / 100,
+      );
       return { intensity: i, count: y };
     });
     const counts = bins.map((b: any) => b.count);
     const total = counts.reduce((s: number, c: number) => s + c, 0);
-    const meanV = counts.reduce((s: number, c: number, i: number) => s + c * i, 0) / total;
-    const stdDev = Math.sqrt(counts.reduce((s: number, c: number, i: number) => s + c * (i - meanV) ** 2, 0) / total);
+    const meanV =
+      counts.reduce((s: number, c: number, i: number) => s + c * i, 0) / total;
+    const stdDev = Math.sqrt(
+      counts.reduce(
+        (s: number, c: number, i: number) => s + c * (i - meanV) ** 2,
+        0,
+      ) / total,
+    );
     return {
       instanceId,
       bins,
@@ -348,11 +369,11 @@ export const RealDicomViewerPage: React.FC = () => {
         if (res.success) {
           setPixelInfo(res.data);
         } else {
-          setPixelError(t('w9.states.error'));
+          setPixelError(t("w9.states.error"));
         }
       } catch (e) {
         console.warn("[F03] Error:", (e as Error)?.message);
-        setPixelError(t('w9.states.error'));
+        setPixelError(t("w9.states.error"));
       } finally {
         setPixelLoading(false);
       }
@@ -366,7 +387,7 @@ export const RealDicomViewerPage: React.FC = () => {
       if (res.success && res.data) {
         setHistogram(res.data);
         setShowHistogram(true);
-        message.success(t('realDicom.histogramLoaded'));
+        message.success(t("realDicom.histogramLoaded"));
         return;
       }
     } catch (e: any) {
@@ -376,7 +397,7 @@ export const RealDicomViewerPage: React.FC = () => {
     const local = computeLocalHistogram(imageIds[currentIndex]!, modality);
     setHistogram(local);
     setShowHistogram(true);
-    message.warning(t('realDicom.histogramFallback'));
+    message.warning(t("realDicom.histogramFallback"));
   };
 
   // 伪彩?
@@ -395,7 +416,9 @@ export const RealDicomViewerPage: React.FC = () => {
   // 锐度
   const handleSharpness = async () => {
     try {
-      const res = await eyeApi.analyzePixelSharpness({ instanceId: imageIds[currentIndex] });
+      const res = await eyeApi.analyzePixelSharpness({
+        instanceId: imageIds[currentIndex],
+      });
       if (res.success && res.data) {
         setSharpness(res.data);
         setShowSharpness(true);
@@ -408,11 +431,15 @@ export const RealDicomViewerPage: React.FC = () => {
   // MPR
   const handleMpr = async () => {
     try {
-      const res = await eyeApi.reconstructPixelMpr({ studyId, axis: mprAxis, seriesIds: imageIds });
+      const res = await eyeApi.reconstructPixelMpr({
+        studyId,
+        axis: mprAxis,
+        seriesIds: imageIds,
+      });
       if (res.success && res.data) {
         setMprInfo(res.data);
         setShowMpr(true);
-        message.success(t('w9d.eyePixel.mprDone', { axis: mprAxis }));
+        message.success(t("w9d.eyePixel.mprDone", { axis: mprAxis }));
       }
     } catch (e: any) {
       message.error(e.message);
@@ -422,7 +449,9 @@ export const RealDicomViewerPage: React.FC = () => {
   // 伪影检?
   const handleDetectArtifact = async () => {
     try {
-      const res = await eyeApi.detectPixelArtifact({ instanceId: imageIds[currentIndex] });
+      const res = await eyeApi.detectPixelArtifact({
+        instanceId: imageIds[currentIndex],
+      });
       if (res.success && res.data) {
         setArtifacts(res.data);
         setShowArtifacts(true);
@@ -436,7 +465,7 @@ export const RealDicomViewerPage: React.FC = () => {
   const handleSave = useCallback(
     async (m: Omit<MeasurementItem, "id" | "createdAt" | "createdBy">) => {
       if (!studyId) {
-        message.warning(t('realDicom.selectStudyFirst'));
+        message.warning(t("realDicom.selectStudyFirst"));
         return;
       }
       try {
@@ -458,7 +487,7 @@ export const RealDicomViewerPage: React.FC = () => {
               createdBy: res.data.createdBy,
             },
           ]);
-          message.success(t('realDicom.saved'));
+          message.success(t("realDicom.saved"));
         } else {
           const id = `M${Date.now()}`;
           setMeasurements((prev) => [
@@ -494,7 +523,10 @@ export const RealDicomViewerPage: React.FC = () => {
   const handleExportSR = useCallback(
     async (items: MeasurementItem[]) => {
       try {
-        const res = await eyeApi.exportPacsMeasurementSr({ studyId, measurements: items });
+        const res = await eyeApi.exportPacsMeasurementSr({
+          studyId,
+          measurements: items,
+        });
         if (res.success && res.data)
           return {
             url: res.data.url,
@@ -518,7 +550,7 @@ export const RealDicomViewerPage: React.FC = () => {
         background: "#000",
       }}
     >
-      {pixelLoading && <LoadingBanner message={t('w9.states.loading')} />}
+      {pixelLoading && <LoadingBanner message={t("w9.states.loading")} />}
       {pixelError && !pixelLoading && <ErrorBanner message={pixelError} />}
 
       <div
@@ -532,14 +564,16 @@ export const RealDicomViewerPage: React.FC = () => {
         }}
       >
         <Space>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>{t('realDicom.title')}</span>
+          <span style={{ fontSize: 16, fontWeight: 600 }}>
+            {t("realDicom.title")}
+          </span>
           <Tag color="cyan">{MODALITY_LABELS[modality] || modality}</Tag>
           {studyId && <Tag color="blue">{studyId}</Tag>}
           <Tag color="purple">v3.0.6.8-43</Tag>
-          <Tag color="magenta">{t('realDicom.tagRealPixel')}</Tag>
+          <Tag color="magenta">{t("realDicom.tagRealPixel")}</Tag>
           {/* [v3.0.6.11-88 Round10] /eye/pixel 后端真实 (Wave10A: histogram/colormap/instance/sharpness/mpr/artifact), 失败回退本地计算 */}
-          <Tag color="green">{t('realDicom.tagPixelBackend')}</Tag>
-          <Tag>{t('realDicom.tagFallbackLocal')}</Tag>
+          <Tag color="green">{t("realDicom.tagPixelBackend")}</Tag>
+          <Tag>{t("realDicom.tagFallbackLocal")}</Tag>
         </Space>
         <Space>
           <Select
@@ -554,7 +588,7 @@ export const RealDicomViewerPage: React.FC = () => {
               label: v,
             }))}
           />
-          <Tooltip title={t('realDicom.windowWidth')}>
+          <Tooltip title={t("realDicom.windowWidth")}>
             <InputNumber
               size="small"
               value={ww}
@@ -568,7 +602,7 @@ export const RealDicomViewerPage: React.FC = () => {
               suffix="W"
             />
           </Tooltip>
-          <Tooltip title={t('realDicom.windowCenter')}>
+          <Tooltip title={t("realDicom.windowCenter")}>
             <InputNumber
               size="small"
               value={wc}
@@ -590,22 +624,25 @@ export const RealDicomViewerPage: React.FC = () => {
             style={{ width: 80 }}
             tooltip={{ formatter: (v) => `${(v || 100) / 100}x` }}
           />
-          <Tooltip title={t('realDicom.zoomIn')}>
-            <Button aria-label="放大"
+          <Tooltip title={t("realDicom.zoomIn")}>
+            <Button
+              aria-label={t("secondaryF.viewer.zoomIn")}
               size="small"
               icon={<ZoomIn size={14} />}
               onClick={() => setZoom((z) => Math.min(200, z + 20))}
             />
           </Tooltip>
-          <Tooltip title={t('realDicom.zoomOut')}>
-            <Button aria-label="缩小"
+          <Tooltip title={t("realDicom.zoomOut")}>
+            <Button
+              aria-label={t("secondaryF.viewer.zoomOut")}
               size="small"
               icon={<ZoomOut size={14} />}
               onClick={() => setZoom((z) => Math.max(50, z - 20))}
             />
           </Tooltip>
-          <Tooltip title={t('realDicom.reset')}>
-            <Button aria-label="逆时针旋转"
+          <Tooltip title={t("realDicom.reset")}>
+            <Button
+              aria-label={t("secondaryF.viewer.rotateCcw")}
               size="small"
               icon={<RotateCcw size={14} />}
               onClick={() => {
@@ -665,34 +702,34 @@ export const RealDicomViewerPage: React.FC = () => {
               left: 8,
               display: "flex",
               flexDirection: "column",
-              gap: 'var(--space-1, 4px)',
+              gap: "var(--space-1, 4px)",
             }}
           >
-            <Tooltip title={t('realDicom.histogram')}>
+            <Tooltip title={t("realDicom.histogram")}>
               <Button
                 size="small"
                 icon={<Activity size={12} />}
                 onClick={handleHistogram}
               >
-                {t('realDicom.histogram')}
+                {t("realDicom.histogram")}
               </Button>
             </Tooltip>
-            <Tooltip title={t('realDicom.colormap')}>
+            <Tooltip title={t("realDicom.colormap")}>
               <Button
                 size="small"
                 icon={<Layers size={12} />}
                 onClick={handleColormap}
               >
-                {t('realDicom.colormap')}
+                {t("realDicom.colormap")}
               </Button>
             </Tooltip>
-            <Tooltip title={t('realDicom.sharpness')}>
+            <Tooltip title={t("realDicom.sharpness")}>
               <Button
                 size="small"
                 icon={<Aperture size={12} />}
                 onClick={handleSharpness}
               >
-                {t('realDicom.sharpness')}
+                {t("realDicom.sharpness")}
               </Button>
             </Tooltip>
             <Tooltip title="MPR">
@@ -704,13 +741,13 @@ export const RealDicomViewerPage: React.FC = () => {
                 MPR
               </Button>
             </Tooltip>
-            <Tooltip title={t('realDicom.artifactAi')}>
+            <Tooltip title={t("realDicom.artifactAi")}>
               <Button
                 size="small"
                 icon={<Crosshair size={12} />}
                 onClick={handleDetectArtifact}
               >
-                {t('realDicom.artifactAi')}
+                {t("realDicom.artifactAi")}
               </Button>
             </Tooltip>
           </div>
@@ -730,7 +767,8 @@ export const RealDicomViewerPage: React.FC = () => {
             }}
           >
             <Space>
-              <Button aria-label="上一页"
+              <Button
+                aria-label={t("secondaryF.viewer.prevPage")}
                 size="small"
                 icon={<ChevronLeft size={14} />}
                 onClick={() => scroll(-1)}
@@ -741,7 +779,8 @@ export const RealDicomViewerPage: React.FC = () => {
               >
                 {currentIndex + 1} / {imageIds.length}
               </span>
-              <Button aria-label="下一页"
+              <Button
+                aria-label={t("secondaryF.viewer.nextPage")}
                 size="small"
                 icon={<ChevronRight size={14} />}
                 onClick={() => scroll(1)}
@@ -758,7 +797,9 @@ export const RealDicomViewerPage: React.FC = () => {
                 </Tag>
               )}
               {measurements.length > 0 && (
-                <Tag color="orange">{t('realDicom.annotations')} {measurements.length}</Tag>
+                <Tag color="orange">
+                  {t("realDicom.annotations")} {measurements.length}
+                </Tag>
               )}
             </Space>
           </div>
@@ -776,7 +817,8 @@ export const RealDicomViewerPage: React.FC = () => {
             size="small"
             title={
               <Space>
-                <Ruler size={16} /> {t('realDicom.measurementAnnotation')} <Tag color="cyan">PR1</Tag>
+                <Ruler size={16} /> {t("realDicom.measurementAnnotation")}{" "}
+                <Tag color="cyan">PR1</Tag>
               </Space>
             }
             styles={{ body: { padding: 0 } }}
@@ -806,13 +848,13 @@ export const RealDicomViewerPage: React.FC = () => {
             background: "#1e1e1e",
             color: "#fff",
             borderRadius: 8,
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             zIndex: 1000,
           }}
         >
-          <Space style={{ marginBottom: 'var(--space-2, 8px)' }}>
+          <Space style={{ marginBottom: "var(--space-2, 8px)" }}>
             <Activity size={14} color="#52c41a" />
-            <span>{t('realDicom.histogram')}</span>
+            <span>{t("realDicom.histogram")}</span>
             <Button size="small" onClick={() => setShowHistogram(false)}>
               X
             </Button>
@@ -838,7 +880,7 @@ export const RealDicomViewerPage: React.FC = () => {
                 />
               ))}
           </div>
-          <div style={{ fontSize: 11, marginTop: 'var(--space-1, 4px)' }}>
+          <div style={{ fontSize: 11, marginTop: "var(--space-1, 4px)" }}>
             mean={histogram.mean} std={histogram.stdDev}
           </div>
         </div>
@@ -853,7 +895,7 @@ export const RealDicomViewerPage: React.FC = () => {
             top: 80,
             width: 280,
             background: "var(--bg-card)",
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             borderRadius: 8,
             boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
             zIndex: 1000,
@@ -861,18 +903,26 @@ export const RealDicomViewerPage: React.FC = () => {
         >
           <Space>
             <Layers size={14} />
-            <span>{t('realDicom.colormapMapping')}</span>
+            <span>{t("realDicom.colormapMapping")}</span>
             <Button size="small" onClick={() => setShowColormap(false)}>
               X
             </Button>
           </Space>
-          <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12 }}>
-            <div>{t('realDicom.type')}: {colormap.type}</div>
-            <div>{t('realDicom.channels')}: {colormap.channels}</div>
+          <div style={{ marginTop: "var(--space-2, 8px)", fontSize: 12 }}>
             <div>
-              {t('realDicom.range')}: [{colormap.range[0]}, {colormap.range[1]}]
+              {t("realDicom.type")}: {colormap.type}
             </div>
-            {colormap.colormap && <div>{t('realDicom.colorTable')}: {colormap.colormap}</div>}
+            <div>
+              {t("realDicom.channels")}: {colormap.channels}
+            </div>
+            <div>
+              {t("realDicom.range")}: [{colormap.range[0]}, {colormap.range[1]}]
+            </div>
+            {colormap.colormap && (
+              <div>
+                {t("realDicom.colorTable")}: {colormap.colormap}
+              </div>
+            )}
             {/* [G005 Wave10A] 后端返回 256 色 LUT → 真实渲染色条 */}
             {Array.isArray(colormap.lut) && (
               <div style={{ marginTop: 6 }}>
@@ -897,8 +947,14 @@ export const RealDicomViewerPage: React.FC = () => {
                       />
                     ))}
                 </div>
-                <div style={{ fontSize: 10, marginTop: 2, color: "var(--text-secondary)" }}>
-                  {colormap.name} · {t('realDicom.lut256')}
+                <div
+                  style={{
+                    fontSize: 10,
+                    marginTop: 2,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {colormap.name} · {t("realDicom.lut256")}
                 </div>
               </div>
             )}
@@ -914,7 +970,7 @@ export const RealDicomViewerPage: React.FC = () => {
             top: 80,
             width: 280,
             background: "var(--bg-card)",
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             borderRadius: 8,
             boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
             zIndex: 1000,
@@ -922,19 +978,24 @@ export const RealDicomViewerPage: React.FC = () => {
         >
           <Space>
             <Aperture size={14} color="#52c41a" />
-            <span>{t('realDicom.sharpnessAssessment')}</span>
+            <span>{t("realDicom.sharpnessAssessment")}</span>
             <Button size="small" onClick={() => setShowSharpness(false)}>
               X
             </Button>
           </Space>
-          <div style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <div style={{ marginTop: "var(--space-2, 8px)" }}>
             <div>Laplacian: {sharpness.sharpness.laplacian}</div>
             <div>Tenengrad: {sharpness.sharpness.tenengrad}</div>
-            <div>{t('realDicom.variance')}: {sharpness.sharpness.variance}</div>
             <div>
-              {t('realDicom.totalScore')}: <Tag color="green">{sharpness.sharpness.overall}</Tag>
+              {t("realDicom.variance")}: {sharpness.sharpness.variance}
             </div>
-            <div>{t('realDicom.grade')}: {sharpness.grade}</div>
+            <div>
+              {t("realDicom.totalScore")}:{" "}
+              <Tag color="green">{sharpness.sharpness.overall}</Tag>
+            </div>
+            <div>
+              {t("realDicom.grade")}: {sharpness.grade}
+            </div>
           </div>
         </div>
       )}
@@ -947,7 +1008,7 @@ export const RealDicomViewerPage: React.FC = () => {
             top: 80,
             width: 280,
             background: "var(--bg-card)",
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             borderRadius: 8,
             boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
             zIndex: 1000,
@@ -955,29 +1016,35 @@ export const RealDicomViewerPage: React.FC = () => {
         >
           <Space>
             <Maximize size={14} color="#722ed1" />
-            <span>{t('realDicom.mprTitle')}</span>
+            <span>{t("realDicom.mprTitle")}</span>
             <Button size="small" onClick={() => setShowMpr(false)}>
               X
             </Button>
           </Space>
           {mprInfo && (
-            <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12 }}>
+            <div style={{ marginTop: "var(--space-2, 8px)", fontSize: 12 }}>
               <Select
                 size="small"
                 value={mprAxis}
                 onChange={setMprAxis}
-                style={{ width: "100%", marginBottom: 'var(--space-2, 8px)' }}
+                style={{ width: "100%", marginBottom: "var(--space-2, 8px)" }}
                 options={[
-                  { value: "axial", label: t('realDicom.axial') },
-                  { value: "sagittal", label: t('realDicom.sagittal') },
-                  { value: "coronal", label: t('realDicom.coronal') },
+                  { value: "axial", label: t("realDicom.axial") },
+                  { value: "sagittal", label: t("realDicom.sagittal") },
+                  { value: "coronal", label: t("realDicom.coronal") },
                 ]}
               />
-              <div>{t('realDicom.slices')}: {mprInfo.sliceCount}</div>
-              <div>{t('realDicom.resolution')}: {mprInfo.resolution}</div>
-              <div>{t('realDicom.format')}: {mprInfo.format}</div>
+              <div>
+                {t("realDicom.slices")}: {mprInfo.sliceCount}
+              </div>
+              <div>
+                {t("realDicom.resolution")}: {mprInfo.resolution}
+              </div>
+              <div>
+                {t("realDicom.format")}: {mprInfo.format}
+              </div>
               <Button size="small" block onClick={handleMpr}>
-                {t('realDicom.rebuild')}
+                {t("realDicom.rebuild")}
               </Button>
             </div>
           )}
@@ -992,7 +1059,7 @@ export const RealDicomViewerPage: React.FC = () => {
             top: 80,
             width: 300,
             background: "var(--bg-card)",
-            padding: 'var(--space-3, 12px)',
+            padding: "var(--space-3, 12px)",
             borderRadius: 8,
             boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
             zIndex: 1000,
@@ -1000,19 +1067,24 @@ export const RealDicomViewerPage: React.FC = () => {
         >
           <Space>
             <Crosshair size={14} color="#f5222d" />
-            <span>{t('realDicom.artifactDetection')}</span>
+            <span>{t("realDicom.artifactDetection")}</span>
             <Button size="small" onClick={() => setShowArtifacts(false)}>
               X
             </Button>
           </Space>
-          <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12 }}>
+          <div style={{ marginTop: "var(--space-2, 8px)", fontSize: 12 }}>
             <div>
-              {t('w9d.realDicom.qualityScore')}: <Tag color="green">{artifacts.qualityScore}</Tag>
+              {t("w9d.realDicom.qualityScore")}:{" "}
+              <Tag color="green">{artifacts.qualityScore}</Tag>
             </div>
-            <div>{t('realDicom.passed')}: {artifacts.passed ? t('realDicom.yes') : t('realDicom.no')}</div>
+            <div>
+              {t("realDicom.passed")}:{" "}
+              {artifacts.passed ? t("realDicom.yes") : t("realDicom.no")}
+            </div>
             {artifacts.artifacts?.map((a: any, i: number) => (
               <div key={i}>
-                • {a.type} {t('realDicom.severity')} {(a.severity * 100).toFixed(0)}%
+                • {a.type} {t("realDicom.severity")}{" "}
+                {(a.severity * 100).toFixed(0)}%
               </div>
             ))}
             {artifacts.recommendations?.map((r: string, i: number) => (
@@ -1020,7 +1092,7 @@ export const RealDicomViewerPage: React.FC = () => {
                 key={i}
                 title={r}
                 type="warning"
-                style={{ marginTop: 'var(--space-1, 4px)' }}
+                style={{ marginTop: "var(--space-1, 4px)" }}
               />
             ))}
           </div>

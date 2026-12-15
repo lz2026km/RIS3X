@@ -48,11 +48,11 @@ const SITES = [
 ];
 
 const METRICS_LABEL: Record<string, string> = {
-  exam_count: "检查量",
-  positive_rate: "阳性率",
-  grade_a_rate: "甲级片率",
-  report_ontime_rate: "报告及时率",
-  critical_closed_rate: "危急值闭环率",
+  exam_count: "secondaryF.benchmark.metricExamCount",
+  positive_rate: "secondaryF.benchmark.metricPositiveRate",
+  grade_a_rate: "secondaryF.benchmark.metricGradeARate",
+  report_ontime_rate: "secondaryF.benchmark.metricReportOntimeRate",
+  critical_closed_rate: "secondaryF.benchmark.metricCriticalClosedRate",
 };
 
 function rand(min: number, max: number, key: string): number {
@@ -205,7 +205,7 @@ export default function BenchmarkPageV2() {
         const { data: raw, source } = unwrapPayload<CompareApiResult>(res.data);
         const d = raw;
         data = {
-          metricName: d.metricName ?? metricNames[metricCode] ?? metricCode,
+          metricName: d.metricName ?? t(metricNames[metricCode] ?? metricCode),
           current: d.current ?? 0,
           previous: d.previous ?? 0,
           delta: d.delta ?? 0,
@@ -215,12 +215,14 @@ export default function BenchmarkPageV2() {
         setCompareData(data);
         setCompareSource(source ?? "demo");
       } else {
-        setApiError(res.error?.message ?? "对比数据加载失败");
+        setApiError(
+          res.error?.message ?? t("secondaryF.benchmark.compareLoadFailed"),
+        );
         setUsingDemo(true);
         setCompareSource("demo");
         // 回退本地模拟,保证页面可用
         data = {
-          metricName: metricNames[metricCode] ?? metricCode,
+          metricName: t(metricNames[metricCode] ?? metricCode),
           current: rand(
             60,
             98,
@@ -261,7 +263,9 @@ export default function BenchmarkPageV2() {
         setCompareData(data);
       }
     } catch (e) {
-      setApiError((e as Error)?.message ?? "对比数据加载失败");
+      setApiError(
+        (e as Error)?.message ?? t("secondaryF.benchmark.compareLoadFailed"),
+      );
       setUsingDemo(true);
       setCompareSource("demo");
       setCompareData(undefined);
@@ -318,7 +322,9 @@ export default function BenchmarkPageV2() {
               }),
         );
       } else {
-        setApiError(res.error?.message ?? "跨院对比加载失败");
+        setApiError(
+          res.error?.message ?? t("secondaryF.benchmark.crossSiteLoadFailed"),
+        );
         setUsingDemo(true);
         setCrossSiteSource("demo");
         setCrossSiteData(
@@ -331,7 +337,9 @@ export default function BenchmarkPageV2() {
         );
       }
     } catch (e) {
-      setApiError((e as Error)?.message ?? "跨院对比加载失败");
+      setApiError(
+        (e as Error)?.message ?? t("secondaryF.benchmark.crossSiteLoadFailed"),
+      );
       setUsingDemo(true);
       setCrossSiteSource("demo");
       setCrossSiteData([]);
@@ -510,7 +518,7 @@ export default function BenchmarkPageV2() {
   const columns: ColumnsType<SiteRow> = useMemo(
     () => [
       {
-        title: "院区",
+        title: t("secondaryF.benchmark.siteHeader"),
         dataIndex: "siteName",
         key: "siteName",
         width: 100,
@@ -524,7 +532,7 @@ export default function BenchmarkPageV2() {
         ),
       },
       ...allMetricCodes.map((code) => ({
-        title: metricNames[code] ?? code,
+        title: t(metricNames[code] ?? code),
         dataIndex: code,
         key: code,
         width: 120,
@@ -552,7 +560,7 @@ export default function BenchmarkPageV2() {
               }}
             >
               {val}
-              {code === "exam_count" ? "例" : "%"}
+              {code === "exam_count" ? t("secondaryF.benchmark.unitCase") : "%"}
               {isBest && (
                 <Tag
                   color="success"
@@ -562,7 +570,7 @@ export default function BenchmarkPageV2() {
                     lineHeight: "16px",
                   }}
                 >
-                  最优
+                  {t("secondaryF.benchmark.best")}
                 </Tag>
               )}
               {isWorst && (
@@ -574,7 +582,7 @@ export default function BenchmarkPageV2() {
                     lineHeight: "16px",
                   }}
                 >
-                  最差
+                  {t("secondaryF.benchmark.worst")}
                 </Tag>
               )}
             </span>
@@ -588,7 +596,7 @@ export default function BenchmarkPageV2() {
   const handleExport = async () => {
     const headers = [
       t("exportPrint.siteName"),
-      ...allMetricCodes.map((c) => metricNames[c] ?? c),
+      ...allMetricCodes.map((c) => t(metricNames[c] ?? c)),
     ];
     const rows = crossSiteData.map((r) => [
       r.siteName,
@@ -647,10 +655,10 @@ export default function BenchmarkPageV2() {
           </div>
           <div>
             <Title level={4} style={{ margin: 0 }}>
-              报表同比环比分析
+              {t("secondaryF.benchmark.title")}
             </Title>
             <span style={{ color: "var(--text-muted, #94a3b8)", fontSize: 12 }}>
-              跨院区对比 · 指标矩阵 · 趋势分析
+              {t("secondaryF.benchmark.subtitle")}
             </span>
           </div>
         </Space>
@@ -704,7 +712,7 @@ export default function BenchmarkPageV2() {
         </div>
         <StatCardGrid>
           <StatCard
-            title={`总检查量 · ${t("enhE.kpiDrillHint")}`}
+            title={`${t("secondaryF.benchmark.kpiTotalExams")} · ${t("enhE.kpiDrillHint")}`}
             value={stats.totalExams ?? "--"}
             suffix="例"
             color="var(--color-primary-500)"
@@ -713,7 +721,7 @@ export default function BenchmarkPageV2() {
             }
           />
           <StatCard
-            title={`阳性率 · ${t("enhE.kpiDrillHint")}`}
+            title={`${t("secondaryF.benchmark.kpiPositiveRate")} · ${t("enhE.kpiDrillHint")}`}
             value={stats.positiveRate ?? "--"}
             suffix="%"
             color="var(--color-warning-500)"
@@ -722,7 +730,7 @@ export default function BenchmarkPageV2() {
             }
           />
           <StatCard
-            title={`甲级片率 · ${t("enhE.kpiDrillHint")}`}
+            title={`${t("secondaryF.benchmark.kpiGradeARate")} · ${t("enhE.kpiDrillHint")}`}
             value={stats.gradeARate ?? "--"}
             suffix="%"
             color="#10b981"
@@ -731,7 +739,7 @@ export default function BenchmarkPageV2() {
             }
           />
           <StatCard
-            title={`报告及时率 · ${t("enhE.kpiDrillHint")}`}
+            title={`${t("secondaryF.benchmark.kpiReportOntimeRate")} · ${t("enhE.kpiDrillHint")}`}
             value={stats.reportOnTimeRate ?? "--"}
             suffix="%"
             color="#6366f1"
@@ -740,7 +748,7 @@ export default function BenchmarkPageV2() {
             }
           />
           <StatCard
-            title={`危急值闭环率 · ${t("enhE.kpiDrillHint")}`}
+            title={`${t("secondaryF.benchmark.kpiCriticalClosedRate")} · ${t("enhE.kpiDrillHint")}`}
             value={stats.criticalClosedRate ?? "--"}
             suffix="%"
             color="#ec4899"
@@ -759,7 +767,7 @@ export default function BenchmarkPageV2() {
               <Space size="small">
                 <BarChart3 size={16} />
                 {t("enhE.drillTitle")} ·{" "}
-                {metricNames[drill.metricCode] ?? drill.metricCode}
+                {t(metricNames[drill.metricCode] ?? drill.metricCode)}
               </Space>
             }
             style={{ marginBottom: "var(--space-4, 16px)" }}
@@ -828,7 +836,7 @@ export default function BenchmarkPageV2() {
               color: "var(--text-secondary, #475569)",
             }}
           >
-            院区选择:
+            {t("secondaryF.benchmark.siteSelect")}
           </span>
           {sourceTag(compareSource)}
           <Select
@@ -873,7 +881,7 @@ export default function BenchmarkPageV2() {
         <Card
           title={
             <Space size="small">
-              <Activity size={16} /> 跨院区对比矩阵
+              <Activity size={16} /> {t("secondaryF.benchmark.crossSiteMatrix")}
             </Space>
           }
           variant="borderless"
@@ -886,7 +894,7 @@ export default function BenchmarkPageV2() {
                 icon={<Download size={14} />}
                 onClick={handleExport}
               >
-                导出 Excel
+                {t("secondaryF.benchmark.exportExcel")}
               </Button>
             </Space>
           }

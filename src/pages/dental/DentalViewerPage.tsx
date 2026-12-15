@@ -214,7 +214,7 @@ export const DentalViewerPage: React.FC = () => {
           />
           <Tooltip title={t("dViewer.zoomIn")}>
             <Button
-              aria-label="放大"
+              aria-label={t("secondaryF.viewer.zoomIn")}
               size="small"
               icon={<ZoomIn size={14} />}
               onClick={() => setZoom((z) => Math.min(300, z + 20))}
@@ -222,7 +222,7 @@ export const DentalViewerPage: React.FC = () => {
           </Tooltip>
           <Tooltip title={t("dViewer.zoomOut")}>
             <Button
-              aria-label="缩小"
+              aria-label={t("secondaryF.viewer.zoomOut")}
               size="small"
               icon={<ZoomOut size={14} />}
               onClick={() => setZoom((z) => Math.max(50, z - 20))}
@@ -230,7 +230,7 @@ export const DentalViewerPage: React.FC = () => {
           </Tooltip>
           <Tooltip title={t("dViewer.reset")}>
             <Button
-              aria-label="逆时针旋转"
+              aria-label={t("secondaryF.viewer.rotateCcw")}
               size="small"
               icon={<RotateCcw size={14} />}
               onClick={() => {
@@ -326,7 +326,7 @@ export const DentalViewerPage: React.FC = () => {
               </div>
               <div style={{ marginTop: "var(--space-2, 8px)" }}>
                 <Button
-                  aria-label="上一页"
+                  aria-label={t("secondaryF.viewer.prevPage")}
                   size="small"
                   icon={<ChevronLeft size={12} />}
                   onClick={() => setCurrentSlice((s) => Math.max(0, s - 1))}
@@ -338,7 +338,7 @@ export const DentalViewerPage: React.FC = () => {
                   {currentSlice + 1} / {imageCount}
                 </span>
                 <Button
-                  aria-label="下一页"
+                  aria-label={t("secondaryF.viewer.nextPage")}
                   size="small"
                   icon={<ChevronRight size={12} />}
                   onClick={() =>

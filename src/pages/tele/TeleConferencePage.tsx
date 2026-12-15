@@ -23,6 +23,7 @@ import {
   type TeleSignalMessage,
 } from "../../services/api";
 import { useTranslation } from "react-i18next";
+import { t as appT } from "../../i18n/appI18n";
 
 const { Title, Text } = Typography;
 
@@ -147,11 +148,12 @@ export const TeleConferencePage: React.FC = () => {
               ed.patientName ??
               patientMap.get(ed.patientId ?? "") ??
               ed.patientId ??
-              "未知患者",
+              appT("secondaryF.teleConf.unknownPatient"),
             patientId: ed.patientId ?? "",
             modality: ed.modality ?? "CT",
             date: ed.scheduledAt ? ed.scheduledAt.slice(0, 10) : "",
-            description: ed.bodyPart ?? "影像检查",
+            description:
+              ed.bodyPart ?? appT("secondaryF.teleConf.examFallback"),
           };
         });
         setStudies(list);
@@ -242,10 +244,13 @@ export const TeleConferencePage: React.FC = () => {
         sessionId,
         payload: { kind: "ping", ts: Date.now() },
       });
-      if (res.success) message.success("信令已发送");
-      else message.warning(res.error?.message ?? "信令发送失败");
+      if (res.success) message.success(appT("secondaryF.teleConf.signalSent"));
+      else
+        message.warning(
+          res.error?.message ?? appT("secondaryF.teleConf.signalSendFailed"),
+        );
     } catch {
-      message.warning("信令发送失败");
+      message.warning(appT("secondaryF.teleConf.signalSendFailed"));
     } finally {
       setSendingSignal(false);
     }
@@ -363,8 +368,8 @@ export const TeleConferencePage: React.FC = () => {
                   </span>
                   <Tag color={dataSource === "api" ? "green" : "orange"}>
                     {dataSource === "api"
-                      ? "数据源: 患者/检查接口"
-                      : "演示数据"}
+                      ? appT("secondaryF.teleConf.sourceApi")
+                      : appT("secondaryF.teleConf.sourceDemo")}
                   </Tag>
                 </Space>
               }
@@ -671,10 +676,13 @@ export const TeleConferencePage: React.FC = () => {
                       fontSize: 12,
                     }}
                   >
-                    ID: {raw?.id} · 主持: {raw?.hostName}
+                    ID: {raw?.id} ·{" "}
+                    {appT("secondaryF.teleConf.hostLabel", {
+                      name: raw?.hostName,
+                    })}
                     {raw?.guestName
-                      ? ` · 嘉宾: ${raw.guestName}`
-                      : " · 等待嘉宾..."}
+                      ? ` · ${appT("secondaryF.teleConf.guestLabel", { name: raw.guestName })}`
+                      : ` · ${appT("secondaryF.teleConf.waitingGuest")}`}
                   </Text>
                 )}
               </>
@@ -690,7 +698,9 @@ export const TeleConferencePage: React.FC = () => {
         <Space size={8}>
           {/* [G005 Wave1B] 协作信令状态 (GET /tele/signal/:sessionId) */}
           <Tag color="purple" style={{ margin: 0, fontFamily: "monospace" }}>
-            信令 {pendingSignals.length}
+            {appT("secondaryF.teleConf.signalCount", {
+              count: pendingSignals.length,
+            })}
           </Tag>
           <Button
             size="small"
@@ -702,7 +712,7 @@ export const TeleConferencePage: React.FC = () => {
               background: "#1e1b4b",
             }}
           >
-            发送信令
+            {appT("secondaryF.teleConf.sendSignal")}
           </Button>
           <Button
             size="small"
