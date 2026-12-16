@@ -6136,7 +6136,7 @@ export default function FindingLibraryPage() {
                       border: `1px solid ${MODALITY_COLORS[m] || COLORS.border}40`,
                     }}
                   >
-                    {m}
+                    {m === "超声" ? t("secondaryG.finding.ultrasound") : m}
                   </span>
                 ))}
               </div>
@@ -6801,7 +6801,11 @@ export default function FindingLibraryPage() {
                       transition: "all 0.1s",
                     }}
                   >
-                    {m}
+                    {m === "全部"
+                      ? t("secondaryG.common.all")
+                      : m === "超声"
+                        ? t("secondaryG.finding.ultrasound")
+                        : m}
                   </button>
                 );
               })}

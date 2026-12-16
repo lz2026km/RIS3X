@@ -4165,22 +4165,22 @@ export default function InsuranceAuditPage() {
             </div>
             <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
               {[
-                "全部",
-                t("insuranceAudit.voucherIssued2"),
-                t("insuranceAudit.voucherPending2"),
-                t("insuranceAudit.voucherVoided"),
+                { value: "全部", label: t("secondaryD.common.all") },
+                { value: "已开票", label: t("insuranceAudit.voucherIssued2") },
+                { value: "待开票", label: t("insuranceAudit.voucherPending2") },
+                { value: "已作废", label: t("insuranceAudit.voucherVoided") },
               ].map((status) => (
                 <button
-                  key={status}
+                  key={status.value}
                   style={{
                     ...styles.voucherFilterBtn,
-                    ...(voucherFilterStatus === status
+                    ...(voucherFilterStatus === status.value
                       ? styles.voucherFilterActive
                       : styles.voucherFilterInactive),
                   }}
-                  onClick={() => setVoucherFilterStatus(status)}
+                  onClick={() => setVoucherFilterStatus(status.value)}
                 >
-                  {status === "全部" ? t("secondaryD.common.all") : status}
+                  {status.label}
                 </button>
               ))}
             </div>
@@ -4375,28 +4375,31 @@ export default function InsuranceAuditPage() {
               }}
             >
               {[
-                "全部",
-                t("insuranceAudit.statusPendingSubmit"),
-                t("insuranceAudit.statusSubmitted"),
-                t("insuranceAudit.statusPaid"),
-                t("insuranceAudit.statusDenied"),
+                { value: "全部", label: t("secondaryD.common.all") },
+                {
+                  value: "待提交",
+                  label: t("insuranceAudit.statusPendingSubmit"),
+                },
+                { value: "已提交", label: t("insuranceAudit.statusSubmitted") },
+                { value: "已支付", label: t("insuranceAudit.statusPaid") },
+                { value: "被拒", label: t("insuranceAudit.statusDenied") },
               ].map((s) => (
                 <button
-                  key={s}
-                  onClick={() => setClaimStatusFilter(s)}
+                  key={s.value}
+                  onClick={() => setClaimStatusFilter(s.value)}
                   style={{
                     padding: "4px 12px",
                     borderRadius: 16,
-                    border: `1px solid ${claimStatusFilter === s ? ACCENT : "var(--border-color)"}`,
+                    border: `1px solid ${claimStatusFilter === s.value ? ACCENT : "var(--border-color)"}`,
                     background:
-                      claimStatusFilter === s ? ACCENT : "var(--bg-card)",
-                    color: claimStatusFilter === s ? WHITE : GRAY,
+                      claimStatusFilter === s.value ? ACCENT : "var(--bg-card)",
+                    color: claimStatusFilter === s.value ? WHITE : GRAY,
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
-                  {s}
+                  {s.label}
                 </button>
               ))}
             </div>
@@ -4670,28 +4673,42 @@ export default function InsuranceAuditPage() {
                 }}
               >
                 {[
-                  "全部",
-                  t("insuranceAudit.statusPendingAppeal"),
-                  t("insuranceAudit.statusAppealing"),
-                  t("insuranceAudit.statusApproved"),
-                  t("insuranceAudit.statusRejected"),
+                  { value: "全部", label: t("secondaryD.common.all") },
+                  {
+                    value: "待申诉",
+                    label: t("insuranceAudit.statusPendingAppeal"),
+                  },
+                  {
+                    value: "申诉中",
+                    label: t("insuranceAudit.statusAppealing"),
+                  },
+                  {
+                    value: "已通过",
+                    label: t("insuranceAudit.statusApproved"),
+                  },
+                  {
+                    value: "已拒绝",
+                    label: t("insuranceAudit.statusRejected"),
+                  },
                 ].map((s) => (
                   <button
-                    key={s}
-                    onClick={() => setDenialAppealFilter(s)}
+                    key={s.value}
+                    onClick={() => setDenialAppealFilter(s.value)}
                     style={{
                       padding: "4px 12px",
                       borderRadius: 16,
-                      border: `1px solid ${denialAppealFilter === s ? ACCENT : "var(--border-color)"}`,
+                      border: `1px solid ${denialAppealFilter === s.value ? ACCENT : "var(--border-color)"}`,
                       background:
-                        denialAppealFilter === s ? ACCENT : "var(--bg-card)",
-                      color: denialAppealFilter === s ? WHITE : GRAY,
+                        denialAppealFilter === s.value
+                          ? ACCENT
+                          : "var(--bg-card)",
+                      color: denialAppealFilter === s.value ? WHITE : GRAY,
                       fontSize: 12,
                       fontWeight: 600,
                       cursor: "pointer",
                     }}
                   >
-                    {s}
+                    {s.label}
                   </button>
                 ))}
               </div>

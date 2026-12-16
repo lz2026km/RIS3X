@@ -192,6 +192,16 @@ const examLabel = (v: string): string => {
   return key ? t(key) : v;
 };
 
+// [v3.0.6.25-1] 转科原因 UI 标签映射 (数据键不变, 渲染时求值)
+const transferReasonText = (v: string): string =>
+  v === "急诊→住院"
+    ? t("secondaryG.exam.transferEmergencyToInpatient")
+    : v === "住院→转科"
+      ? t("secondaryG.exam.transferInpatientToDepartment")
+      : v === "门诊→检查"
+        ? t("secondaryG.exam.transferOutpatientToExam")
+        : v;
+
 const MODALITY_LIST = ["全部", "DR", "CT", "MR", "DSA", "乳腺钼靶"];
 const EXAM_MODALITY_TO_API: Record<string, string> = { 乳腺钼靶: "MG" };
 const toExamServerFilters = (status: string, modality: string, page = 1) => ({
@@ -1967,7 +1977,7 @@ export default function ExamPage() {
               </div>
               <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 {exam.gender} · {exam.age}
-                {t("examPage.ageSuffix")} {exam.patientType}
+                {t("examPage.ageSuffix")} {examLabel(exam.patientType)}
               </div>
             </div>
           </div>
@@ -1984,7 +1994,7 @@ export default function ExamPage() {
               {exam.examItemName}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-              {exam.modality} · {exam.bodyPart}
+              {examLabel(exam.modality)} · {exam.bodyPart}
             </div>
           </div>
         ),
@@ -2703,7 +2713,7 @@ export default function ExamPage() {
                   </div>
                   <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {record.gender} · {record.age}
-                    {t("examPage.ageSuffix")} {record.patientType}
+                    {t("examPage.ageSuffix")} {examLabel(record.patientType)}
                   </div>
                 </div>
               </div>
@@ -2753,7 +2763,7 @@ export default function ExamPage() {
                     fontWeight: 600,
                   }}
                 >
-                  {record.transferReason}
+                  {transferReasonText(record.transferReason)}
                 </div>
               </div>
             </div>
@@ -3190,7 +3200,7 @@ export default function ExamPage() {
                         width: 44,
                       }}
                     >
-                      {d.modality}
+                      {examLabel(d.modality)}
                     </span>
                     <div
                       style={{
@@ -3299,7 +3309,7 @@ export default function ExamPage() {
                   })}
                 />
                 <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                  {d.modality} ({d.count})
+                  {examLabel(d.modality)} ({d.count})
                 </span>
               </div>
             ))}
@@ -3414,7 +3424,7 @@ export default function ExamPage() {
                   }}
                 >
                   <span style={{ color: "var(--text-secondary)" }}>
-                    {r.modality}{" "}
+                    {examLabel(r.modality)}{" "}
                     <span style={{ color: "var(--text-muted)" }}>
                       ({r.retakes} {t("examPage.timesPer")} {r.total}{" "}
                       {t("examPage.casesSuffix")}
@@ -3654,7 +3664,7 @@ export default function ExamPage() {
                               color: MODALITY_COLOR(ex.modality),
                             }}
                           >
-                            {ex.modality}
+                            {examLabel(ex.modality)}
                           </span>
                           <span
                             style={{
@@ -3679,7 +3689,7 @@ export default function ExamPage() {
                                 color: "var(--color-error)",
                               }}
                             >
-                              {ex.priority}
+                              {examLabel(ex.priority)}
                             </span>
                           ) : null}
                         </div>
@@ -4274,36 +4284,40 @@ export default function ExamPage() {
                   {t("examPage.qualityRating")}
                 </label>
                 <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
-                  {["优", t("examPage.good"), "差"].map((q) => (
+                  {[
+                    { v: "优", key: "secondaryG.exam.qualityExcellent" },
+                    { v: "良", key: "secondaryG.exam.qualityGood" },
+                    { v: "差", key: "secondaryG.exam.qualityPoor" },
+                  ].map((q) => (
                     <button
-                      key={q}
-                      onClick={() => setImageQuality(q)}
+                      key={q.v}
+                      onClick={() => setImageQuality(q.v)}
                       style={{
                         flex: 1,
                         padding: "8px 12px",
                         borderRadius: 6,
                         border: "2px solid",
                         borderColor:
-                          imageQuality === q
-                            ? q === "优"
+                          imageQuality === q.v
+                            ? q.v === "优"
                               ? "var(--color-success)"
-                              : q === "良"
+                              : q.v === "良"
                                 ? "var(--color-warning)"
                                 : "var(--color-error)"
                             : "var(--border-default)",
                         backgroundColor:
-                          imageQuality === q
-                            ? q === "优"
+                          imageQuality === q.v
+                            ? q.v === "优"
                               ? "var(--color-success-bg)"
-                              : q === "良"
+                              : q.v === "良"
                                 ? "var(--color-warning-bg)"
                                 : "var(--color-error-bg)"
                             : "var(--bg-card)",
                         color:
-                          imageQuality === q
-                            ? q === "优"
+                          imageQuality === q.v
+                            ? q.v === "优"
                               ? "var(--color-success)"
-                              : q === "良"
+                              : q.v === "良"
                                 ? "var(--color-warning)"
                                 : "var(--color-error)"
                             : "var(--text-secondary)",
@@ -4311,7 +4325,7 @@ export default function ExamPage() {
                         cursor: "pointer",
                       }}
                     >
-                      {q}
+                      {t(q.key)}
                     </button>
                   ))}
                 </div>
@@ -4895,7 +4909,8 @@ export default function ExamPage() {
                             color: "var(--text-secondary)",
                           }}
                         >
-                          {e.accessionNumber} · {e.modality} · {e.bodyPart}
+                          {e.accessionNumber} · {examLabel(e.modality)} ·{" "}
+                          {e.bodyPart}
                         </div>
                       </div>
                     </label>

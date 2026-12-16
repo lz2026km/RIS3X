@@ -710,6 +710,16 @@ function StatusBadge({ status }: { status: string }) {
   return <span style={{ ...s.badge, ...b.style }}>{b.label}</span>;
 }
 
+// [v3.0.6.25-1] 设备状态 UI 标签映射: 数据键保持中文, 渲染时再 t() 求值
+const LIFECYCLE_STATUS_I18N: Record<string, string> = {
+  在用: "equipLifecycle.statusActive",
+  空闲: "equipLifecycle.statusIdle",
+  维保中: "equipLifecycle.statusMaint",
+  已报废: "equipLifecycle.statusRetired",
+};
+const lifecycleStatusText = (v: string): string =>
+  LIFECYCLE_STATUS_I18N[v] ? t(LIFECYCLE_STATUS_I18N[v]) : v;
+
 function ProgressBar({ value, color }: { value: number; color: string }) {
   return (
     <div style={s.progressBar}>
@@ -723,6 +733,17 @@ function ProgressBar({ value, color }: { value: number; color: string }) {
     </div>
   );
 }
+
+// [v3.0.6.25-1] 维保结果 UI 标签映射: 数据键保持中文, 渲染时再 t() 求值
+const MAINT_RESULT_I18N: Record<string, string> = {
+  合格: "secondaryG.equip.resultQualified",
+  已修复: "secondaryG.equip.resultRepaired",
+  已完成: "secondaryG.equip.resultCompleted",
+  建议报废: "secondaryG.equip.resultRetireRecommended",
+  处理中: "secondaryG.equip.resultProcessing",
+};
+const maintResultText = (v: string): string =>
+  MAINT_RESULT_I18N[v] ? t(MAINT_RESULT_I18N[v]) : v;
 
 // [v3.0.6.11-104 Wave 2A] 设备状态 → i18n key
 const LIFECYCLE_STATE_KEYS: Record<string, string> = {
@@ -1868,7 +1889,7 @@ export default function EquipmentLifecyclePage() {
                 : s.badgeOrange),
           }}
         >
-          {v}
+          {maintResultText(v)}
         </span>
       ),
     },
@@ -1898,7 +1919,9 @@ export default function EquipmentLifecyclePage() {
       dataIndex: "name",
       key: "name",
       render: (v: string) => (
-        <b style={{ color: "var(--color-primary-800)" }}>{v}</b>
+        <b style={{ color: "var(--color-primary-800)" }}>
+          {v === "其他" ? t("secondaryG.device.other") : v}
+        </b>
       ),
     },
     {
@@ -2737,7 +2760,7 @@ export default function EquipmentLifecyclePage() {
                               : "#15803d",
                         }}
                       >
-                        {d.status}
+                        {lifecycleStatusText(d.status)}
                       </span>
                     </div>
                     <div
@@ -3163,7 +3186,7 @@ export default function EquipmentLifecyclePage() {
                         color: "var(--text-secondary)",
                       }}
                     >
-                      {st.status}
+                      {lifecycleStatusText(st.status)}
                     </span>
                     <div
                       style={{
@@ -3285,7 +3308,9 @@ export default function EquipmentLifecyclePage() {
                           color: "var(--color-primary-800)",
                         }}
                       >
-                        {a.year}
+                        {a.year === "未知"
+                          ? t("secondaryG.common.unknown")
+                          : a.year}
                       </span>
                       <div
                         style={{
@@ -3869,7 +3894,7 @@ export default function EquipmentLifecyclePage() {
             >
               {t("equipLifecycle.confirmRetireMsg")}
               <br />
-              <strong>{deviceToScrap.name}</strong>（{deviceToScrap.id}）
+              <strong>{deviceToScrap.name}</strong> ({deviceToScrap.id})
             </div>
             <div
               style={{

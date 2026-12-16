@@ -1208,9 +1208,9 @@ function TemplateSmartPanel({
         <div className="text-[11px] font-semibold text-purple-700 flex items-center gap-1">
           <Sparkles className="w-3 h-3" /> {t("w12.write.smartTemplate")}
           <span className="font-normal text-purple-400">
-            （{recCtx.mod || "—"}
+            ({recCtx.mod || "—"}
             {recCtx.mod && recCtx.bp ? " / " : ""}
-            {recCtx.bp || "—"}）
+            {recCtx.bp || "—"})
           </span>
         </div>
         <div className="text-[10px] text-slate-400">
@@ -6853,9 +6853,9 @@ function TemplateLibraryModal({
                   {t("reportWrite.recommendedTemplates")}
                   {recCtx.has && (
                     <span className="font-normal text-purple-400">
-                      （{recCtx.mod || "—"}
+                      ({recCtx.mod || "—"}
                       {recCtx.mod && recCtx.bp ? " / " : ""}
-                      {recCtx.bp || "—"}）
+                      {recCtx.bp || "—"})
                     </span>
                   )}
                 </div>
@@ -6923,7 +6923,7 @@ function TemplateLibraryModal({
                     className="text-[11px]"
                     onClick={() => setCatTab(c)}
                   >
-                    {c}
+                    {c === "全部" ? t("secondaryG.common.all") : c}
                   </Button>
                 ))}
               </div>

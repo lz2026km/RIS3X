@@ -1228,6 +1228,7 @@ const NR_STATUS_LABEL_KEY: Record<string, string> = {
   已驳回: "nationalReportPage.statusRejected",
   待审核: "nationalReportPage.statusPendingReview",
   已通过: "nationalReportPage.statusPassed",
+  草稿: "secondaryG.national.draft",
 };
 const getStatusBadge = (status: string) => (
   <StatusTag

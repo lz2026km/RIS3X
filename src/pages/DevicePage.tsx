@@ -1101,6 +1101,26 @@ const WEEKDAY_I18N: Record<string, string> = {
 const weekdayLabel = (day: string): string =>
   WEEKDAY_I18N[day] ? t(WEEKDAY_I18N[day]) : day;
 
+// [v3.0.6.25-1] 月份轴标签映射: 数据键保持中文, 渲染时再 t() 求值
+const MONTH_I18N: Record<string, string> = {
+  "1月": "secondaryG.common.monthJan",
+  "2月": "secondaryG.common.monthFeb",
+  "3月": "secondaryG.common.monthMar",
+  "4月": "secondaryG.common.monthApr",
+  "5月": "secondaryG.common.monthMay",
+  "6月": "secondaryG.common.monthJun",
+  "7月": "secondaryG.common.monthJul",
+  "8月": "secondaryG.common.monthAug",
+  "9月": "secondaryG.common.monthSep",
+  "10月": "secondaryG.common.monthOct",
+  "11月": "secondaryG.common.monthNov",
+  "12月": "secondaryG.common.monthDec",
+};
+const monthLabel = (v: string): string =>
+  MONTH_I18N[v] ? t(MONTH_I18N[v]) : v;
+const withMonthLabel = <T extends { month: string }>(rows: T[]): T[] =>
+  rows.map((r) => ({ ...r, month: monthLabel(r.month) }));
+
 // 使用时段热力图数据
 const HEATMAP_DATA = Array.from({ length: 7 }, (_, dayIdx) => {
   const dayNames = [
@@ -3661,7 +3681,7 @@ export default function DevicePage() {
           state={MAINTENANCE_COST_DATA.length === 0 ? "empty" : "ready"}
           emptyDescription={t("devicePage.noMaintCostData")}
         >
-          <ChartBar data={MAINTENANCE_COST_DATA}>
+          <ChartBar data={withMonthLabel(MAINTENANCE_COST_DATA)}>
             <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
             <XAxis dataKey="month" tick={{ fontSize: 12, fill: C.textLight }} />
             <YAxis tick={{ fontSize: 12, fill: C.textLight }} />
@@ -4000,7 +4020,7 @@ export default function DevicePage() {
               state={FAULT_TREND_DATA.length === 0 ? "empty" : "ready"}
               emptyDescription={t("devicePage.noFaultTrendData")}
             >
-              <LineChart data={FAULT_TREND_DATA}>
+              <LineChart data={withMonthLabel(FAULT_TREND_DATA)}>
                 <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
                 <XAxis
                   dataKey="month"
@@ -4465,7 +4485,7 @@ export default function DevicePage() {
             state={examTrendData.length === 0 ? "empty" : "ready"}
             emptyDescription={t("devicePage.noExamTrendData")}
           >
-            <LineChart data={examTrendData}>
+            <LineChart data={withMonthLabel(examTrendData)}>
               <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
               <XAxis
                 dataKey="month"
@@ -4546,7 +4566,11 @@ export default function DevicePage() {
           >
             <RePieChart>
               <Pie
-                data={utilizationPieData}
+                data={utilizationPieData.map((d) => ({
+                  ...d,
+                  name:
+                    d.name === "其他" ? t("secondaryG.device.other") : d.name,
+                }))}
                 cx="50%"
                 cy="45%"
                 innerRadius={45}

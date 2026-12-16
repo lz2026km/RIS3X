@@ -79,6 +79,9 @@ import { t } from "../i18n/appI18n";
 // [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { PageContainer } from "../components/common";
 
+// [v3.0.6.25-1] 在 t 被 map 参数遮蔽的作用域内仍可求值的翻译入口
+const translate = (key: string): string => t(key);
+
 // ============================================================
 // 样式常量 - WIN10风格
 // ============================================================
@@ -1829,7 +1832,8 @@ export default function PrintManagementPage() {
               patientId: t.patientId ?? "",
               patientName: t.patientName,
               modality: t.modality ?? "CT",
-              studyDesc: t.studyType ?? "胶片打印",
+              studyDesc:
+                t.studyType ?? translate("secondaryG.print.studyFilmPrint"),
               filmSpec: t.filmSpec ?? "14x17",
               copies: t.copies ?? 1,
               status:
@@ -1855,12 +1859,13 @@ export default function PrintManagementPage() {
               patientId: t.patientId ?? "",
               patientName: t.patientName,
               modality: t.modality ?? "CT",
-              studyDesc: t.studyType ?? "胶片打印",
+              studyDesc:
+                t.studyType ?? translate("secondaryG.print.studyFilmPrint"),
               filmSpec: t.filmSpec ?? "14x17",
               copies: t.copies ?? 1,
               pages: t.copies ?? 1,
-              printer: t.printer ?? "DICOM 打印机",
-              operator: "系统",
+              printer: t.printer ?? translate("secondaryG.print.dicomPrinter"),
+              operator: translate("secondaryG.print.system"),
               printTime: t.submitTime,
               status: t.status === "completed" ? "success" : "error",
               cost: 0,
@@ -1923,7 +1928,8 @@ export default function PrintManagementPage() {
           patientId: t.patientId ?? "",
           patientName: t.patientName,
           modality: t.modality ?? "CT",
-          studyType: t.studyType ?? "胶片打印",
+          studyType:
+            t.studyType ?? translate("secondaryG.print.studyFilmPrint"),
           filmSpec: t.filmSpec ?? "14×17",
           copies: t.copies ?? 1,
           status:
@@ -1936,7 +1942,7 @@ export default function PrintManagementPage() {
           submitTime: t.submitTime,
           completeTime: t.completeTime ?? null,
           printer: t.printer ?? "",
-          mediumType: "蓝基胶片",
+          mediumType: translate("secondaryG.print.mediumBlueFilm"),
         });
       };
       if (j.success && Array.isArray(j.data))
@@ -2357,7 +2363,8 @@ export default function PrintManagementPage() {
             patientId: t.patientId ?? "",
             patientName: t.patientName,
             modality: t.modality ?? "CT",
-            studyDesc: t.studyType ?? "胶片打印",
+            studyDesc:
+              t.studyType ?? translate("secondaryG.print.studyFilmPrint"),
             filmSpec: t.filmSpec ?? "14x17",
             copies: t.copies ?? 1,
             status:
@@ -2382,12 +2389,13 @@ export default function PrintManagementPage() {
             patientId: t.patientId ?? "",
             patientName: t.patientName,
             modality: t.modality ?? "CT",
-            studyDesc: t.studyType ?? "胶片打印",
+            studyDesc:
+              t.studyType ?? translate("secondaryG.print.studyFilmPrint"),
             filmSpec: t.filmSpec ?? "14x17",
             copies: t.copies ?? 1,
             pages: t.copies ?? 1,
-            printer: t.printer ?? "DICOM 打印机",
-            operator: "系统",
+            printer: t.printer ?? translate("secondaryG.print.dicomPrinter"),
+            operator: translate("secondaryG.print.system"),
             printTime: t.submitTime,
             status: t.status === "completed" ? "success" : "error",
             cost: 0,

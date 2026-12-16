@@ -298,6 +298,25 @@ const qualityGradeLabel = (name: string): string =>
   QUALITY_GRADE_I18N[name] ? appT(QUALITY_GRADE_I18N[name]) : name;
 const qualityDistribution = getQualityDistribution();
 
+// [v3.0.6.25-1] 患者类型/设备状态/危急程度 UI 标签映射: 数据键保持中文, 渲染时再 t() 求值
+const PATIENT_TYPE_I18N: Record<string, string> = {
+  门诊: "secondaryG.stats.ptOutpatient",
+  住院: "secondaryG.stats.ptInpatient",
+  急诊: "secondaryG.stats.ptEmergency",
+  体检: "secondaryG.stats.ptPhysical",
+  外院转入: "secondaryG.stats.ptTransferred",
+};
+const patientTypeLabel = (name: string): string =>
+  PATIENT_TYPE_I18N[name] ? appT(PATIENT_TYPE_I18N[name]) : name;
+const deviceStatusLabel = (v: string): string =>
+  v === "正常" ? appT("secondaryG.stats.statusNormal") : v;
+const severityLabel = (v: string): string =>
+  v === "危急"
+    ? appT("statsPage.critical")
+    : v === "高危"
+      ? appT("statsPage.highRisk")
+      : v;
+
 const overtimeData = {
   total: 186,
   rate: 3.2,
@@ -1386,7 +1405,10 @@ function ExamVolumeTab() {
               >
                 <StatPieChart>
                   <Pie
-                    data={patientTypeData}
+                    data={patientTypeData.map((d) => ({
+                      ...d,
+                      name: patientTypeLabel(d.name),
+                    }))}
                     cx="50%"
                     cy="50%"
                     innerRadius={45}
@@ -1426,7 +1448,7 @@ function ExamVolumeTab() {
                       }}
                     />
                     <span style={{ fontSize: 12, color: C.text }}>
-                      {qualityGradeLabel(item.name)}
+                      {patientTypeLabel(item.name)}
                     </span>
                   </div>
                   <div
@@ -3009,7 +3031,7 @@ function DeviceEfficiencyTab() {
             color: v === "正常" ? C.success : C.warning,
           }}
         >
-          {v}
+          {deviceStatusLabel(v)}
         </span>
       ),
     },
@@ -3467,7 +3489,7 @@ function DeviceEfficiencyTab() {
                         color: v === "正常" ? C.success : C.warning,
                       }}
                     >
-                      {v}
+                      {deviceStatusLabel(v)}
                     </span>
                   ),
                 },
@@ -6470,7 +6492,7 @@ const DeepAnalysisTab: React.FC = () => {
                           : "var(--color-warning-600)",
                     }}
                   >
-                    {o.severity}
+                    {severityLabel(o.severity)}
                   </span>
                   <span style={{ color: "var(--text-secondary)" }}>
                     {o.state}

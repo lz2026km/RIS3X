@@ -102,6 +102,35 @@ const resultText = (v: string): string =>
     : v === "阴性"
       ? t("secondaryD.cancer.negative")
       : v;
+// [v3.0.6.25-1] 筛查类型/评估选项 UI 标签映射 (数据键不变, 渲染时求值)
+const screenTypeText = (v: string): string =>
+  v === "乳腺超声"
+    ? t("secondaryG.cancer.screenBreastUs")
+    : v === "消化道"
+      ? t("secondaryG.cancer.screenGi")
+      : v;
+const optionText = (v: string): string => {
+  const key: Record<string, string> = {
+    女: "genderFemale",
+    男: "genderMale",
+    无: "optNone",
+    有: "optYes",
+    已戒: "optQuitSmoking",
+    正在吸: "optSmoking",
+    轻微: "optMild",
+    明显: "optObvious",
+    其他: "optOther",
+    "COPD/结核": "optCopdTb",
+    低风险: "optRiskLow",
+    中风险: "optRiskMedium",
+    高风险: "optRiskHigh",
+    "<40岁": "ageUnder40",
+    "40-50岁": "age40to50",
+    "50-60岁": "age50to60",
+    ">60岁": "ageOver60",
+  };
+  return key[v] ? t(`secondaryG.cancer.${key[v]}`) : v;
+};
 
 // ---------- 统计数据 ----------
 const statsData = [
@@ -538,7 +567,7 @@ const ScreenTypeBadge = ({ type }: { type: string }) => {
   return (
     <span style={{ ...s.screenTypeTag, background: cfg.bg, color: cfg.text }}>
       <Icon size={12} />
-      {type}
+      {screenTypeText(type)}
     </span>
   );
 };
@@ -1936,7 +1965,7 @@ const CancerScreenPage = () => {
                       }
                       options={dim.options.map((opt) => ({
                         value: opt.l,
-                        label: opt.l,
+                        label: optionText(opt.l),
                       }))}
                     />
                   </div>
@@ -2099,7 +2128,7 @@ const CancerScreenPage = () => {
                           color: riskTone(a.risk).color,
                         }}
                       >
-                        {a.risk}{" "}
+                        {riskText(a.risk)}{" "}
                         {t("cancerScreen.scorePoints", { score: a.totalScore })}
                       </span>
                     </div>
@@ -2289,10 +2318,16 @@ const CancerScreenPage = () => {
                 }}
               >
                 <span>
-                  {t("cancerScreen.totalInsts")} <strong>404家</strong>
+                  {t("cancerScreen.totalInsts")}{" "}
+                  <strong>
+                    {t("secondaryG.cancer.instCount", { count: 404 })}
+                  </strong>
                 </span>
                 <span>
-                  {t("cancerScreen.totalScreenCount")} <strong>36,248人</strong>
+                  {t("cancerScreen.totalScreenCount")}{" "}
+                  <strong>
+                    {t("secondaryG.cancer.personCount", { count: "36,248" })}
+                  </strong>
                 </span>
                 <span>
                   {t("cancerScreen.overallRate")} <strong>2.37%</strong>
@@ -2382,7 +2417,7 @@ const CancerScreenPage = () => {
                         }}
                       >
                         {t("cancerScreen.typeScreenSuffix", {
-                          type: item.type,
+                          type: screenTypeText(item.type),
                         })}
                       </div>
                       <div
@@ -2541,7 +2576,7 @@ const CancerScreenPage = () => {
                   value={filterForm.type}
                   onChange={(v) => setFilterForm({ ...filterForm, type: v })}
                   options={["全部", "LDCT", "MG", "乳腺超声", "消化道"].map(
-                    (v) => ({ value: v, label: v }),
+                    (v) => ({ value: v, label: screenTypeText(v) }),
                   )}
                 />
               </div>
@@ -2582,7 +2617,8 @@ const CancerScreenPage = () => {
                   onChange={(v) => setFilterForm({ ...filterForm, status: v })}
                   options={["全部", ...taskStatuses].map((v) => ({
                     value: v,
-                    label: v,
+                    label:
+                      v === "全部" ? t("secondaryG.common.all") : statusText(v),
                   }))}
                 />
               </div>
@@ -2687,7 +2723,7 @@ const CancerScreenPage = () => {
                   onChange={(v) => setNewTaskForm({ ...newTaskForm, type: v })}
                   options={["LDCT", "MG", "乳腺超声", "消化道"].map((v) => ({
                     value: v,
-                    label: v,
+                    label: screenTypeText(v),
                   }))}
                 />
               </div>
@@ -2849,7 +2885,10 @@ const CancerScreenPage = () => {
                   style={{ width: "100%" }}
                   value={regForm.gender}
                   onChange={(v) => setRegForm({ ...regForm, gender: v })}
-                  options={["女", "男"].map((v) => ({ value: v, label: v }))}
+                  options={["女", "男"].map((v) => ({
+                    value: v,
+                    label: optionText(v),
+                  }))}
                 />
               </div>
               <div>
@@ -2860,7 +2899,7 @@ const CancerScreenPage = () => {
                   onChange={(v) => setRegForm({ ...regForm, screenType: v })}
                   options={["LDCT", "MG", "乳腺超声", "消化道"].map((v) => ({
                     value: v,
-                    label: v,
+                    label: screenTypeText(v),
                   }))}
                 />
               </div>
@@ -3003,7 +3042,7 @@ const CancerScreenPage = () => {
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
-                  500人
+                  {t("secondaryG.cancer.personCount", { count: 500 })}
                 </div>
               </div>
               <div
@@ -3023,7 +3062,10 @@ const CancerScreenPage = () => {
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
-                  326人 (65.2%)
+                  {t("secondaryG.cancer.personPercent", {
+                    count: 326,
+                    percent: "65.2",
+                  })}
                 </div>
               </div>
               <div
@@ -3127,14 +3169,18 @@ const CancerScreenPage = () => {
                 "已完成",
                 "异常",
                 "待审核",
-              ].map((st) => ({ value: st, label: st }))}
+              ].map((st) => ({
+                value: st,
+                label:
+                  st === "全部" ? t("secondaryG.common.all") : statusText(st),
+              }))}
             />
             <Select
               style={{ width: 140 }}
               value={queueTypeFilter}
               onChange={(v) => setQueueTypeFilter(v)}
               options={["全部", "LDCT", "MG", "乳腺超声", "消化道"].map(
-                (ty) => ({ value: ty, label: ty }),
+                (ty) => ({ value: ty, label: screenTypeText(ty) }),
               )}
             />
             <button
@@ -3348,7 +3394,7 @@ const CancerScreenPage = () => {
                   color: "var(--text-secondary)",
                 }}
               >
-                {t("w3b.screenTrendSub")}（GET /screening/trend）
+                {t("w3b.screenTrendSub")} (GET /screening/trend)
               </span>
             </div>
             <button
@@ -3743,7 +3789,7 @@ const CancerScreenPage = () => {
                   }
                   options={["LDCT", "MG", "乳腺超声", "消化道"].map((v) => ({
                     value: v,
-                    label: v,
+                    label: screenTypeText(v),
                   }))}
                 />
               </div>
