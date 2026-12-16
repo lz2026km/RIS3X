@@ -541,7 +541,7 @@ export default function QcPdcaPage() {
             okButtonProps={{ danger: true }}
           >
             <Button
-              aria-label="删除"
+              aria-label={t("qcPdca.delete")}
               size="small"
               danger
               icon={<Trash2 size={12} />}
@@ -573,21 +573,22 @@ export default function QcPdcaPage() {
         label: t("qcPdca.statDo"),
         value: byPhase.do ?? 0,
         icon: <History size={20} />,
-        color: "var(--color-warning-500)",
+        // [v3.0.6.25-1] 500 阶在白底不足 AA, 数值文字统一 700 阶
+        color: "var(--color-warning-700)",
         sub: "Do",
       },
       {
         label: t("qcPdca.statCheck"),
         value: byPhase.check ?? 0,
         icon: <Eye size={20} />,
-        color: "var(--color-info-500)",
+        color: "var(--color-info-700)",
         sub: "Check",
       },
       {
         label: t("qcPdca.statAct"),
         value: byPhase.act ?? 0,
         icon: <RefreshCw size={20} />,
-        color: "#ec4899",
+        color: "var(--a11y-tag-pink-fg)",
         sub: "Act",
       },
       {
@@ -916,7 +917,7 @@ export default function QcPdcaPage() {
                           </div>
                         </div>
                         <Button
-                          aria-label="编辑"
+                          aria-label={t("qcPdca.edit")}
                           size="small"
                           type="text"
                           icon={<Pencil size={12} />}
@@ -960,6 +961,7 @@ export default function QcPdcaPage() {
                   <Select
                     size="small"
                     style={{ width: 220 }}
+                    aria-label={t("qcPdca.selectDefect")}
                     placeholder={t("qcPdca.selectDefect")}
                     value={linkedDefectId}
                     onChange={setLinkedDefectId}

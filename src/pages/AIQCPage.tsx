@@ -59,7 +59,6 @@ import {
 import { PageContainer } from "../components/common";
 
 const PRIMARY = "var(--color-primary-500)";
-const PRIMARY_DARK = "var(--color-primary-600)";
 const SUCCESS = "#10b981";
 const WARNING = "var(--color-warning-500)";
 const DANGER = "var(--color-error-500)";
@@ -239,7 +238,8 @@ const getScoreColor = (score: number) => {
   if (score >= 80) return "var(--color-success-500)";
   if (score >= 70) return WARNING;
   if (score >= 60) return "#f97316";
-  return DANGER;
+  // [v3.0.6.25-1] error-500 在深色面板上仅 3.6:1, 用 400 阶
+  return "var(--color-error-400)";
 };
 
 // AI评分标签
@@ -875,9 +875,10 @@ export default function AIQCPage() {
   // 质控结果标签
   const ResultBadge = ({ result }: { result: string }) => {
     const colors: Record<string, { bg: string; color: string }> = {
-      合格: { bg: "#065f46", color: SUCCESS },
-      警告: { bg: "#92400e", color: WARNING },
-      不合格: { bg: "#991b1b", color: DANGER },
+      // [v3.0.6.25-1] 深底徽标改用 300 阶前景, 500 阶在深底对比不足
+      合格: { bg: "#065f46", color: "var(--color-success-300)" },
+      警告: { bg: "#92400e", color: "var(--color-warning-300)" },
+      不合格: { bg: "#991b1b", color: "var(--color-error-300)" },
     };
     const c = colors[result] ?? colors["警告"]!;
     return (
@@ -953,7 +954,7 @@ export default function AIQCPage() {
           <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>
             {t("aiQcPage.bannerTitle")}
           </div>
-          <div style={{ fontSize: 12, color: "#e0e7ff", marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: "#fff", marginTop: 2 }}>
             {t("aiQcPage.bannerDesc")}
           </div>
         </div>
@@ -997,7 +998,7 @@ export default function AIQCPage() {
               style={{
                 width: 40,
                 height: 40,
-                background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
+                background: `linear-gradient(135deg, var(--color-primary-700), var(--color-primary-800))`,
                 borderRadius: 10,
                 display: "flex",
                 alignItems: "center",
@@ -1008,7 +1009,10 @@ export default function AIQCPage() {
               <Brain size={22} color="#fff" />
             </div>
             <div>
-              <Title level={4} style={{ margin: 0 }}>
+              <Title
+                level={4}
+                style={{ margin: 0, color: "var(--a11y-on-dark-fg)" }}
+              >
                 {t("aiQcPage.heading")}
               </Title>
               <p style={{ fontSize: 12, color: GRAY, margin: 0 }}>
@@ -1025,7 +1029,7 @@ export default function AIQCPage() {
                 borderRadius: 8,
                 border: `1px solid ${PRIMARY}`,
                 background: `${PRIMARY}22`,
-                color: PRIMARY,
+                color: "var(--color-primary-300)",
                 fontSize: 12,
                 cursor: "pointer",
                 display: "flex",
@@ -1043,7 +1047,7 @@ export default function AIQCPage() {
                 borderRadius: 8,
                 border: `1px solid ${autoRefresh ? PRIMARY : DARK_BORDER}`,
                 background: autoRefresh ? `${PRIMARY}22` : "transparent",
-                color: autoRefresh ? PRIMARY : GRAY,
+                color: autoRefresh ? "var(--color-primary-300)" : GRAY,
                 fontSize: 12,
                 cursor: "pointer",
                 display: "flex",
@@ -1083,7 +1087,7 @@ export default function AIQCPage() {
                 padding: "8px 16px",
                 borderRadius: 8,
                 border: "none",
-                background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
+                background: `linear-gradient(135deg, var(--color-primary-700), var(--color-primary-800))`,
                 color: WHITE,
                 fontSize: 12,
                 fontWeight: 600,
@@ -1193,7 +1197,10 @@ export default function AIQCPage() {
               <span
                 style={{
                   fontSize: 12,
-                  color: card.trendUp ? SUCCESS : DANGER,
+                  // [v3.0.6.25-1] 深底徽标用 300 阶前景
+                  color: card.trendUp
+                    ? "var(--color-success-300)"
+                    : "var(--color-error-300)",
                   background: card.trendUp ? "#065f4622" : "#991b1b22",
                   padding: "2px 8px",
                   borderRadius: 10,
@@ -1303,6 +1310,7 @@ export default function AIQCPage() {
             <input
               type="text"
               placeholder={t("aiQcPage.searchPlaceholder")}
+              aria-label={t("a11yD.aiQc.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
@@ -1322,6 +1330,7 @@ export default function AIQCPage() {
           <AppSelectField
             value={deviceFilter}
             onChange={(v) => setDeviceFilter(String(v ?? ""))}
+            aria-label={t("a11yD.aiQc.deviceFilter")}
             options={[
               { value: "全部", label: t("aiQcPage.allDevices") },
               ...DEVICE_TYPES.map((d) => ({ value: d, label: d })),
@@ -1341,6 +1350,7 @@ export default function AIQCPage() {
           <AppSelectField
             value={resultFilter}
             onChange={(v) => setResultFilter(String(v ?? ""))}
+            aria-label={t("a11yD.aiQc.resultFilter")}
             options={[
               { value: "全部", label: t("aiQcPage.allResults") },
               ...QC_RESULTS.map((r) => ({ value: r, label: r })),
@@ -1360,6 +1370,7 @@ export default function AIQCPage() {
           <AppSelectField
             value={technicianFilter}
             onChange={(v) => setTechnicianFilter(String(v ?? ""))}
+            aria-label={t("a11yD.aiQc.technicianFilter")}
             options={[
               { value: "全部", label: t("aiQcPage.allTechnicians") },
               ...TECHNICIANS.map((tech) => ({ value: tech, label: tech })),
@@ -1383,8 +1394,23 @@ export default function AIQCPage() {
               gap: "var(--space-2, 8px)",
             }}
           >
+            <label
+              htmlFor="aiqc-date-start"
+              style={{
+                position: "absolute",
+                width: 1,
+                height: 1,
+                margin: -1,
+                clipPath: "inset(50%)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {t("a11yD.aiQc.startDate")}
+            </label>
             <DatePicker
+              id="aiqc-date-start"
               size="small"
+              aria-label={t("a11yD.aiQc.startDate")}
               value={dateRange.start ? dayjs(dateRange.start) : null}
               onChange={(d) =>
                 setDateRange({
@@ -1402,8 +1428,23 @@ export default function AIQCPage() {
               }}
             />
             <span style={{ color: GRAY }}>{t("aiQcPage.to")}</span>
+            <label
+              htmlFor="aiqc-date-end"
+              style={{
+                position: "absolute",
+                width: 1,
+                height: 1,
+                margin: -1,
+                clipPath: "inset(50%)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {t("a11yD.aiQc.endDate")}
+            </label>
             <DatePicker
+              id="aiqc-date-end"
               size="small"
+              aria-label={t("a11yD.aiQc.endDate")}
               value={dateRange.end ? dayjs(dateRange.end) : null}
               onChange={(d) =>
                 setDateRange({
@@ -1476,6 +1517,7 @@ export default function AIQCPage() {
               type="text"
               value={assessStudyId}
               onChange={(e) => setAssessStudyId(e.target.value)}
+              aria-label={t("a11yD.aiQc.studyIdInput")}
               placeholder={t("aiQcPage.enterStudyId")}
               style={{
                 width: 150,
@@ -1494,7 +1536,7 @@ export default function AIQCPage() {
                 padding: "8px 16px",
                 borderRadius: 8,
                 border: "none",
-                background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
+                background: `linear-gradient(135deg, var(--color-primary-700), var(--color-primary-800))`,
                 color: WHITE,
                 fontSize: 12,
                 fontWeight: 600,
@@ -1592,6 +1634,7 @@ export default function AIQCPage() {
             type="text"
             value={batchIds}
             onChange={(e) => setBatchIds(e.target.value)}
+            aria-label={t("a11yD.aiQc.batchIds")}
             placeholder={t("aiQcPage.batchPlaceholder")}
             style={{
               width: 200,
@@ -1610,7 +1653,7 @@ export default function AIQCPage() {
               padding: "7px 14px",
               borderRadius: 6,
               border: "none",
-              background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
+              background: `linear-gradient(135deg, var(--color-primary-700), var(--color-primary-800))`,
               color: WHITE,
               fontSize: 12,
               fontWeight: 600,
@@ -1630,7 +1673,7 @@ export default function AIQCPage() {
               padding: "7px 14px",
               borderRadius: 6,
               border: "none",
-              background: `linear-gradient(135deg, ${SUCCESS}, #059669)`,
+              background: `linear-gradient(135deg, var(--color-success-700), var(--color-success-800))`,
               color: WHITE,
               fontSize: 12,
               fontWeight: 600,
@@ -1652,7 +1695,7 @@ export default function AIQCPage() {
               borderRadius: 6,
               border: `1px solid ${showTrend ? PRIMARY : DARK_BORDER}`,
               background: showTrend ? `${PRIMARY}22` : "transparent",
-              color: showTrend ? PRIMARY : GRAY,
+              color: showTrend ? "var(--color-primary-300)" : GRAY,
               fontSize: 12,
               cursor: "pointer",
               display: "flex",
@@ -1745,7 +1788,14 @@ export default function AIQCPage() {
                   title: t("aiQcPage.studyId"),
                   dataIndex: "studyId",
                   render: (v: string) => (
-                    <span style={{ fontSize: 12, color: PRIMARY }}>{v}</span>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "var(--color-primary-300)",
+                      }}
+                    >
+                      {v}
+                    </span>
                   ),
                 },
                 {
@@ -1943,7 +1993,6 @@ export default function AIQCPage() {
                       style={{
                         fontSize: 12,
                         color: getScoreColor(a.overall.score),
-                        background: `${getScoreColor(a.overall.score)}22`,
                         padding: "2px 8px",
                         borderRadius: 10,
                       }}
@@ -2190,6 +2239,7 @@ export default function AIQCPage() {
 
         <div style={{ overflowX: "auto" }}>
           <DataTable
+            className="aiqc-table"
             dataSource={pagedData}
             rowKey="id"
             pagination={false}
@@ -2200,7 +2250,11 @@ export default function AIQCPage() {
                 dataIndex: "id",
                 render: (v: string) => (
                   <span
-                    style={{ fontSize: 12, color: PRIMARY, fontWeight: 500 }}
+                    style={{
+                      fontSize: 12,
+                      color: "var(--color-primary-300)",
+                      fontWeight: 500,
+                    }}
                   >
                     {v}
                   </span>
@@ -2272,7 +2326,7 @@ export default function AIQCPage() {
                       borderRadius: 6,
                       border: `1px solid ${DARK_BORDER}`,
                       background: "transparent",
-                      color: PRIMARY,
+                      color: "var(--color-primary-300)",
                       fontSize: 12,
                       cursor: "pointer",
                       display: "flex",
@@ -2317,7 +2371,7 @@ export default function AIQCPage() {
                 borderRadius: 6,
                 border: `1px solid ${DARK_BORDER}`,
                 background: "transparent",
-                color: currentPage <= 1 ? "#475569" : GRAY,
+                color: GRAY,
                 fontSize: 12,
                 cursor: currentPage <= 1 ? "not-allowed" : "pointer",
                 opacity: currentPage <= 1 ? 0.5 : 1,
@@ -2333,7 +2387,7 @@ export default function AIQCPage() {
                 borderRadius: 6,
                 border: `1px solid ${DARK_BORDER}`,
                 background: "transparent",
-                color: currentPage >= totalPages ? "#475569" : GRAY,
+                color: GRAY,
                 fontSize: 12,
                 cursor: currentPage >= totalPages ? "not-allowed" : "pointer",
                 opacity: currentPage >= totalPages ? 0.5 : 1,
@@ -2385,12 +2439,15 @@ export default function AIQCPage() {
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Brain size={20} color={PRIMARY} />
-                <Title level={4} style={{ margin: 0 }}>
+                <Title
+                  level={4}
+                  style={{ margin: 0, color: "var(--a11y-on-dark-fg)" }}
+                >
                   {t("aiQcPage.detailTitle")}
                 </Title>
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("a11yD.aiQc.close")}
                 onClick={() => setShowDetail(false)}
                 style={{
                   background: "transparent",
@@ -2578,7 +2635,7 @@ export default function AIQCPage() {
                       height: "auto",
                       borderRadius: 8,
                       border: "none",
-                      background: `linear-gradient(135deg, ${PRIMARY}, ${PRIMARY_DARK})`,
+                      background: `linear-gradient(135deg, var(--color-primary-700), var(--color-primary-800))`,
                       color: WHITE,
                       fontSize: 12,
                       fontWeight: 600,
@@ -2634,6 +2691,7 @@ export default function AIQCPage() {
               rows={3}
               value={confirmNote}
               onChange={(e) => setConfirmNote(e.target.value)}
+              aria-label={t("a11yD.aiQc.note")}
               maxLength={200}
               showCount
               placeholder={t("stage8c.aiQc.notePlaceholder")}
@@ -2653,6 +2711,27 @@ export default function AIQCPage() {
         }
         .spin-icon {
           animation: spin 1s linear infinite;
+        }
+        /* [v3.0.6.25-1] 深色页面内的表格保持深色底, 避免浅色主题下白字白底 */
+        .aiqc-table .ant-table,
+        .aiqc-table .ant-table-tbody > tr > td,
+        .aiqc-table .ant-table-thead > tr > th {
+          background: var(--a11y-on-dark-raised);
+          color: var(--a11y-on-dark-fg);
+          border-color: var(--a11y-on-dark-border);
+        }
+        .aiqc-table .ant-table-thead > tr > th {
+          background: var(--a11y-on-dark-bg);
+          color: var(--a11y-on-dark-secondary);
+        }
+        .aiqc-table .ant-table-tbody > tr:hover > td {
+          background: var(--a11y-on-dark-border) !important;
+        }
+        .aiqc-table .ant-table-placeholder > td {
+          background: var(--a11y-on-dark-raised) !important;
+        }
+        .aiqc-table .ant-empty-description {
+          color: var(--a11y-on-dark-muted);
         }
       `}</style>
     </PageContainer>

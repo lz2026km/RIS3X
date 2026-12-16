@@ -550,7 +550,7 @@ const DicomViewerProPage: React.FC = () => {
     : viewerHeight;
 
   return (
-    <div style={{ background: "#0b1220" }}>
+    <div className="dicom-viewer-pro-page" style={{ background: "#0b1220" }}>
       <ViewerSelector current="pro" />
       <div
         style={{
@@ -701,16 +701,22 @@ const DicomViewerProPage: React.FC = () => {
           <Col>
             {selectedStudy && (
               <Space size={8} wrap>
-                <Tag icon={<User size={10} />} style={{ color: "#93c5fd" }}>
+                <Tag
+                  icon={<User size={10} />}
+                  style={{ color: "var(--color-primary-700)" }}
+                >
                   {selectedStudy.patientName} · {selectedStudy.patientID}
                 </Tag>
                 <Tag
                   icon={<CalendarDays size={10} />}
-                  style={{ color: "#93c5fd" }}
+                  style={{ color: "var(--color-primary-700)" }}
                 >
                   {selectedStudy.studyDate}
                 </Tag>
-                <Tag icon={<Layers size={10} />} style={{ color: "#93c5fd" }}>
+                <Tag
+                  icon={<Layers size={10} />}
+                  style={{ color: "var(--color-primary-700)" }}
+                >
                   {selectedStudy.modalitiesInStudy.join("/")} ·{" "}
                   {t("dicomViewer.seriesCount", {
                     count: selectedStudy.numberOfStudyRelatedSeries,
@@ -751,7 +757,8 @@ const DicomViewerProPage: React.FC = () => {
             <Empty
               image={<Inbox size={56} style={{ opacity: 0.4 }} />}
               description={t("dicomViewer.noStudyData")}
-              style={{ padding: 60, color: "var(--text-muted, #64748b)" }}
+              // [v3.0.6.25-1] 深色阅片底上用浅色辅助文字, 原 --text-muted 在 #0b1220 上仅 ~2.2:1
+              style={{ padding: 60, color: "var(--a11y-on-dark-muted)" }}
             />
           ) : (
             <div style={{ position: "relative" }} data-testid="pro-viewer-area">
@@ -784,14 +791,21 @@ const DicomViewerProPage: React.FC = () => {
                         key={`hp-tile-${i}-${cell.sample?.id ?? "empty"}`}
                         data-testid="hanging-viewport-tile"
                         role="button"
-                        tabIndex={0}
+                        tabIndex={cell.series ? 0 : -1}
+                        aria-disabled={!cell.series}
                         onClick={() => {
                           if (cell.series)
                             setSeriesUid(cell.series.seriesInstanceUID);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && cell.series)
+                          // [v3.0.6.25-1] role=button 需同时响应 Enter 与 Space
+                          if (
+                            (e.key === "Enter" || e.key === " ") &&
+                            cell.series
+                          ) {
+                            e.preventDefault();
                             setSeriesUid(cell.series.seriesInstanceUID);
+                          }
                         }}
                         title={
                           cell.series
@@ -920,7 +934,8 @@ const DicomViewerProPage: React.FC = () => {
         <div
           style={{
             padding: "4px 16px 10px",
-            color: "var(--text-muted, #64748b)",
+            // [v3.0.6.25-1] 同上: 深色底改用浅色辅助文字 token
+            color: "var(--a11y-on-dark-muted)",
             fontSize: 12,
           }}
         >

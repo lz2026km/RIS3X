@@ -39,17 +39,18 @@ const STATUS_META: Record<
 > = {
   PENDING: {
     label: "待审批",
-    color: "var(--color-warning-500)",
+    // [v3.0.6.25-1] 浅色标签底上的 500 阶仅 ~2:1, 文字统一 800 阶达 AA
+    color: "var(--color-warning-800)",
     bg: "#f59e0b20",
   },
   APPROVED: {
     label: "已批准",
-    color: "var(--color-success-500)",
+    color: "var(--color-success-800)",
     bg: "#22c55e20",
   },
   REJECTED: {
     label: "已拒绝",
-    color: "var(--color-error-500)",
+    color: "var(--color-error-700)",
     bg: "#ef444420",
   },
 };
@@ -185,8 +186,8 @@ export default function ExportApprovalPage() {
       cancelText: "取消",
       okButtonProps: {
         style: {
-          background: "var(--color-success-500)",
-          borderColor: "var(--color-success-500)",
+          background: "var(--color-success-700)",
+          borderColor: "var(--color-success-700)",
         },
       },
       onOk: async () => {
@@ -328,7 +329,11 @@ export default function ExportApprovalPage() {
             {item.requesterName ?? "未知用户"}
           </div>
           <div
-            style={{ fontSize: 11, color: "#6e7681", fontFamily: "monospace" }}
+            style={{
+              fontSize: 11,
+              color: "var(--text-muted)",
+              fontFamily: "monospace",
+            }}
           >
             {item.requesterId}
           </div>
@@ -354,7 +359,13 @@ export default function ExportApprovalPage() {
             {item.reason}
           </div>
           {item.status === "REJECTED" && item.rejectReason && (
-            <div style={{ fontSize: 12, color: "#fca5a5", marginTop: 2 }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--color-error-700)",
+                marginTop: 2,
+              }}
+            >
               {t("w9.exportApproval.rejectReason")}:{item.rejectReason}
             </div>
           )}
@@ -369,7 +380,7 @@ export default function ExportApprovalPage() {
       render: (value: string) => {
         const st = STATUS_META[value] ?? {
           label: value,
-          color: "#8b949e",
+          color: "var(--text-muted)",
           bg: "#8b949e20",
         };
         return (
@@ -400,7 +411,7 @@ export default function ExportApprovalPage() {
             {fmtTime(item.createdAt)}
           </div>
           {item.approverId && (
-            <div style={{ fontSize: 11, color: "#6e7681" }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
               审批人:{item.approverId}
             </div>
           )}
@@ -423,7 +434,7 @@ export default function ExportApprovalPage() {
                   padding: "5px 12px",
                   borderRadius: 5,
                   border: "none",
-                  background: "var(--color-success-500)",
+                  background: "var(--color-success-700)",
                   color: "#fff",
                   cursor: "pointer",
                   fontSize: 12,
@@ -448,7 +459,7 @@ export default function ExportApprovalPage() {
                   borderRadius: 5,
                   border: "1px solid var(--color-error-500)",
                   background: "transparent",
-                  color: "#fca5a5",
+                  color: "var(--color-error-700)",
                   cursor: "pointer",
                   fontSize: 12,
                   display: "flex",
@@ -483,12 +494,12 @@ export default function ExportApprovalPage() {
             </Dropdown>
           )}
           {item.status === "PENDING" && !canApprove && (
-            <span style={{ fontSize: 12, color: "#6e7681" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {t("w9.exportApproval.waiting")}
             </span>
           )}
           {item.status === "REJECTED" && (
-            <span style={{ fontSize: 12, color: "#6e7681" }}>—</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>—</span>
           )}
         </div>
       ),
@@ -562,7 +573,7 @@ export default function ExportApprovalPage() {
             onClick={() => setCreateOpen(true)}
             icon={<Plus size={14} />}
             style={{
-              background: "var(--color-success-500)",
+              background: "var(--color-success-700)",
               border: "none",
               color: "#fff",
             }}
@@ -664,7 +675,7 @@ export default function ExportApprovalPage() {
               borderRadius: 6,
               background: "#ef444420",
               border: "1px solid var(--color-error-500)",
-              color: "#fca5a5",
+              color: "var(--color-error-700)",
               marginBottom: "var(--space-4, 16px)",
               fontSize: 12,
             }}
@@ -677,7 +688,7 @@ export default function ExportApprovalPage() {
                 padding: "2px 10px",
                 borderRadius: 4,
                 border: "none",
-                background: "var(--color-error-500)",
+                background: "var(--color-error-700)",
                 color: "#fff",
                 cursor: "pointer",
                 fontSize: 12,
@@ -704,7 +715,7 @@ export default function ExportApprovalPage() {
           style={{
             marginTop: "var(--space-3, 12px)",
             fontSize: 12,
-            color: "#6e7681",
+            color: "var(--text-muted)",
             display: "flex",
             gap: "var(--space-4, 16px)",
             alignItems: "center",
@@ -768,6 +779,7 @@ export default function ExportApprovalPage() {
               value={createResource}
               onChange={setCreateResource}
               style={{ width: "100%" }}
+              aria-label={t("a11yD.exportApproval.resource")}
               options={RESOURCE_OPTIONS}
               popupMatchSelectWidth={false}
             />
@@ -785,6 +797,7 @@ export default function ExportApprovalPage() {
             <Input
               value={createResourceId}
               onChange={(e) => setCreateResourceId(e.target.value)}
+              aria-label={t("a11yD.exportApproval.resourceId")}
               placeholder="例如 RPT-202607-001"
             />
           </div>
@@ -801,6 +814,7 @@ export default function ExportApprovalPage() {
             <Input.TextArea
               value={createReason}
               onChange={(e) => setCreateReason(e.target.value)}
+              aria-label={t("a11yD.exportApproval.reason")}
               rows={4}
               placeholder={t("w9.exportApproval.reasonPlaceholder")}
               maxLength={200}
@@ -826,8 +840,8 @@ export default function ExportApprovalPage() {
         width={420}
         okButtonProps={{
           style: {
-            background: "var(--color-error-500)",
-            borderColor: "var(--color-error-500)",
+            background: "var(--color-error-700)",
+            borderColor: "var(--color-error-700)",
           },
         }}
         styles={modalStyle}
@@ -845,6 +859,7 @@ export default function ExportApprovalPage() {
           <Input.TextArea
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
+            aria-label={t("a11yD.exportApproval.rejectReason")}
             rows={4}
             placeholder={t("w9.exportApproval.rejectReason")}
             maxLength={200}

@@ -1574,8 +1574,34 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 .ant-tag-processing {
   color: var(--a11y-primary-fg) !important;
 }
+/* antd 预留色 Tag (青/洋红/极客蓝等) 同步 AA 档 */
+.ant-tag-magenta,
+.ant-tag-magenta .ant-tag-text {
+  color: #9d174d !important;
+}
+.ant-tag-geekblue,
+.ant-tag-geekblue .ant-tag-text {
+  color: var(--color-primary-800) !important;
+}
+/* [v3.0.6.25-1] 深色阅片页内的空态文案需用浅色前景 (全局空态兜底是浅底深字) */
+.dicom-viewer-pro-page .ant-empty-description {
+  color: var(--a11y-on-dark-muted) !important;
+}
 /* 统计卡副标题 (StatCard sub) 使用 --color-gray-400, 白底仅 3.35:1 */
 [style^="color: var(--color-gray-400"],
 [style*="; color: var(--color-gray-400"] {
   color: var(--text-secondary) !important;
+}
+
+/* ============================================================================
+   [v3.0.6.25-1] Round D: 深色面板 (阅片/质控工作台) 内嵌浅色组件的中性色 token
+   ----------------------------------------------------------------------------
+   AI 质控页等深色容器在浅色主题下仍使用固定深色底, 内嵌 antd Table 默认白底
+   会导致白字白底。这里提供与主题无关的深色中性色, 页面通过 className 覆盖。
+   ============================================================================ */
+:root {
+  --a11y-on-dark-bg: #0f172a;
+  --a11y-on-dark-raised: #1e293b;
+  --a11y-on-dark-border: #334155;
+  --a11y-on-dark-fg: #f1f5f9;
 }

@@ -35,6 +35,10 @@ const EXEMPT_IDS: ReadonlySet<string> = new Set(
 // [v3.0.6.24-2] Round C 扩至 16 页: 新增 /qc /patients /dicom-viewer-classic
 // /critical-value?tab=alert /report-delivery /patients/:id/360
 // /critical-value?tab=5step /device-fault
+// [v3.0.6.25-1] Round D 扩至 24 页: 新增 /ai-qc /report-export /export/approval
+// /publish /tele-sign /smart-route /qc/pdca /dicom-viewer。
+// 候选清单中 /device /dicom-dimse /hanging-protocol /patient 无精确路由, 已跳过:
+// 实际路由分别是 /devices、/dicom/dimse、/dicom/hanging-protocols、/patients (含 /patient/* 子路径)。
 const CORE_ROUTES = [
   { name: "首页", path: "/" },
   { name: "检查工作列表", path: "/worklist" },
@@ -52,6 +56,15 @@ const CORE_ROUTES = [
   { name: "患者 360 视图", path: "/patients/P000001/360" },
   { name: "危急值 5 步闭环", path: "/critical-value?tab=5step" },
   { name: "设备故障", path: "/device-fault" },
+  // [v3.0.6.25-1] Round D 新增 8 页
+  { name: "AI 质控 (质控中心 AI Tab)", path: "/ai-qc" },
+  { name: "报告导出中心", path: "/report-export" },
+  { name: "导出审批中心", path: "/export/approval" },
+  { name: "报告发布管理", path: "/publish" },
+  { name: "远程签署", path: "/tele-sign" },
+  { name: "智能路由", path: "/smart-route" },
+  { name: "质控 PDCA 闭环", path: "/qc/pdca" },
+  { name: "DICOM 专业查看器", path: "/dicom-viewer" },
 ] as const;
 
 interface ViolationLike {
@@ -93,7 +106,7 @@ async function openPage(
 }
 
 test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.24-2]", () => {
-  // 16 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
+  // [v3.0.6.25-1] 24 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
   test.describe.configure({ timeout: 120_000 });
 
   // 避免旧 service worker 缓存页面掩盖真实 DOM (dev / preview 都适用)

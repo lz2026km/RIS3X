@@ -314,7 +314,7 @@ export default function ReportExportPage() {
               style={{
                 fontSize: 12,
                 padding: "2px 6px",
-                background: "#10b981",
+                background: "var(--color-success-700)",
                 color: "#fff",
                 borderRadius: 3,
                 fontWeight: 700,
@@ -585,6 +585,7 @@ export default function ReportExportPage() {
                 <AppSelectField
                   value={filterFormat}
                   onChange={(v) => setFilterFormat(String(v ?? ""))}
+                  aria-label={t("a11yD.reportExport.formatFilter")}
                   style={selectStyle}
                   options={[
                     { value: "all", label: t("rex.allFormats") },
@@ -1368,7 +1369,8 @@ const btnOutlinePrimary: React.CSSProperties = {
   border: "1px solid var(--color-error-600)",
   borderRadius: 6,
   background: "var(--color-error-bg)",
-  color: "var(--color-error-600)",
+  // [v3.0.6.25-1] error-600 在 error-bg 上约 4.3:1, 文字用 700 阶达 AA
+  color: "var(--color-error-700)",
   fontSize: 12,
   cursor: "pointer",
   display: "flex",
