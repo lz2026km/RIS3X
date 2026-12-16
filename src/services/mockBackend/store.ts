@@ -28,65 +28,6 @@ import {
   CRITICAL_ESCALATION_RULES,
   CRITICAL_KPI,
 } from "../../data/criticalValueMock";
-// [v3.0.6.8-33] 眼科专科 mock 数据 (21 个数据集)
-import {
-  MOCK_EYE_STUDIES,
-  MOCK_EYE_PATIENTS,
-  MOCK_EYE_SERIES,
-  MOCK_KEY_IMAGES,
-  MOCK_OCT_MAPS,
-  MOCK_VISUAL_FIELDS,
-  MOCK_EYE_MEASUREMENTS,
-  MOCK_ANNOTATIONS,
-  MOCK_LESION_SEGMENTATIONS,
-} from "../../data/eyePacsMock";
-import {
-  MOCK_AI_MODELS,
-  MOCK_AI_DIAGNOSES,
-  MOCK_AI_HEATMAPS,
-} from "../../data/eyeAiMock";
-import {
-  MOCK_STRABISMUS_EXAMS,
-  MOCK_NEURO_OPHTHALMIC_EXAMS,
-  MOCK_ONCOLOGY_RECORDS,
-  MOCK_CONTACT_LENS_FITTINGS,
-  MOCK_LOW_VISION_ASSESSMENTS,
-} from "../../data/eyeClinicalSubspecialtyMock";
-import {
-  MOCK_OPHTHALMIC_DRUGS,
-  MOCK_PRESCRIPTIONS,
-} from "../../data/eyeDrugMock";
-import { MOCK_EDUCATION_MATERIALS } from "../../data/eyeEducationMock";
-import {
-  MOCK_OPHTHALMOLOGY_EMR_LIST,
-  MOCK_PRE_OP_ASSESSMENTS,
-} from "../../data/eyeEmrMock";
-import { MOCK_INSURANCE_CLAIMS } from "../../data/eyeFinancialMock";
-import { MOCK_FINDINGS_LIBRARY } from "../../data/eyeFindingsLibraryMock";
-import { MOCK_GRADING_SCALES } from "../../data/eyeGradingScalesMock";
-import { MOCK_IMAGE_QC, MOCK_REPORTS } from "../../data/eyeImageQcMock";
-import { MOCK_IOL_INVENTORY } from "../../data/eyeIolMock";
-
-import { MOCK_QUALITY_METRICS } from "../../data/eyeQualityMock";
-import { MOCK_REPORT_TEMPLATES } from "../../data/eyeReportTemplatesMock";
-import {
-  MOCK_VISION,
-  MOCK_APPOINTMENTS,
-  MOCK_SURGERY_APPOINTMENTS,
-  MOCK_FOLLOW_UPS,
-  MOCK_REFERRALS,
-} from "../../data/eyeRisMock";
-import {
-  MOCK_DOCTOR_SCHEDULES,
-  MOCK_NOTIFICATION_TEMPLATES,
-} from "../../data/eyeSchedulingMock";
-import { MOCK_CRITICAL_VALUES } from "../../data/eyeCriticalValuesMock";
-
-// [v3.0.6.8-53] 口腔专科 mock 数据
-import { MOCK_DENTAL_CHARTS } from "../../data/dental/dentalChartMock";
-import { MOCK_DENTAL_STUDIES } from "../../data/dental/dentalImagingMock";
-import { MOCK_DENTAL_TREATMENTS } from "../../data/dental/dentalTreatmentMock";
-import { MOCK_INVOICES } from "../../data/dental/dentalBillingMock";
 
 // [v3.0.6.12-B2] v3ReviewHandlers top-10 路由种子: 从 reportReviewMock 加载
 //   reviewReviewers, reviewRejectTemplates, reviewComments, reviewAiHints,
@@ -403,6 +344,155 @@ const COLLECTIONS = [
 ] as const;
 type Collection = (typeof COLLECTIONS)[number];
 
+// ==================== 种子分组 ====================
+// [v3.0.6.25-1] 性能: 首屏只同步种子核心集合 (患者主数据/检查/报告/KPI/危急值元数据/
+//   审核/质控评分), 眼科/口腔/大规模演示数据按集合懒加载. 任一集合首次被访问时触发其
+//   所属分组; initStore() 仍会等待全部分组, 保证测试与 await initStore() 语义不变.
+type SeedGroupKey =
+  "eye" | "dental" | "criticalValues" | "kpiHistory" | "finance" | "sites";
+
+interface SeedGroupState {
+  promise: Promise<void>;
+}
+
+const seedGroups = new Map<SeedGroupKey, SeedGroupState>();
+
+const EYE_COLLECTIONS: readonly Collection[] = [
+  "eye_studies",
+  "eye_series",
+  "eye_instances",
+  "eye_patients",
+  "eye_emrs",
+  "eye_ophthalmic_exams",
+  "eye_preop_assessments",
+  "eye_anes_assessments",
+  "eye_reports",
+  "eye_report_templates",
+  "eye_ai_models",
+  "eye_ai_diagnoses",
+  "eye_ai_heatmaps",
+  "eye_appointments",
+  "eye_follow_ups",
+  "eye_referrals",
+  "eye_surgeries",
+  "eye_drugs",
+  "eye_prescriptions",
+  "eye_journey_events",
+  "eye_education_materials",
+  "eye_insurance_claims",
+  "eye_schedules",
+  "eye_notification_templates",
+  "eye_clinical_subspecialties",
+  "eye_kpis",
+  "eye_quality_metrics",
+  "eye_measurements",
+  "eye_annotations",
+  "eye_lesion_segmentations",
+];
+
+const DENTAL_COLLECTIONS: readonly Collection[] = [
+  "dental_studies",
+  "dental_charts",
+  "dental_treatments",
+  "dental_invoices",
+];
+
+const COLLECTION_SEED_GROUP: Partial<Record<Collection, SeedGroupKey>> = {
+  criticalEvents: "criticalValues",
+  kpiHistory: "kpiHistory",
+  invoices: "finance",
+  sites: "sites",
+};
+for (const name of EYE_COLLECTIONS) COLLECTION_SEED_GROUP[name] = "eye";
+for (const name of DENTAL_COLLECTIONS) COLLECTION_SEED_GROUP[name] = "dental";
+
+// 让出主线程: postTask(background) → requestIdleCallback → setTimeout(0)
+function yieldToMain(): Promise<void> {
+  const sched = (
+    globalThis as {
+      scheduler?: {
+        postTask?: (
+          cb: () => void,
+          opts?: { priority?: string },
+        ) => Promise<unknown>;
+      };
+    }
+  ).scheduler;
+  if (sched && typeof sched.postTask === "function") {
+    return Promise.resolve(
+      sched.postTask(() => undefined, { priority: "background" }),
+    ).then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+  if (typeof requestIdleCallback === "function") {
+    return new Promise<void>((resolve) => {
+      requestIdleCallback(() => resolve(), { timeout: 200 });
+    });
+  }
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+function ensureSeedGroup(key: SeedGroupKey): Promise<void> {
+  const existing = seedGroups.get(key);
+  if (existing) return existing.promise;
+  let settle!: () => void;
+  const state: SeedGroupState = {
+    promise: new Promise<void>((resolve) => {
+      settle = resolve;
+    }),
+  };
+  // 先登记再启动, 防止分组内 getCollection() 重入触发自身
+  seedGroups.set(key, state);
+  void SEED_GROUP_LOADERS[key]().then(
+    () => {
+      settle();
+    },
+    (e: Error) => {
+      console.warn(
+        `[RIS Seed] 演示数据分组 ${key} 加载失败（不影响运行）:`,
+        e.message,
+      );
+      settle();
+    },
+  );
+  return state.promise;
+}
+
+const SEED_GROUP_PRELOAD_ORDER: readonly SeedGroupKey[] = [
+  "eye",
+  "dental",
+  "criticalValues",
+  "kpiHistory",
+  "finance",
+  "sites",
+];
+
+let preloadStarted = false;
+// 首屏渲染让出后再在后台逐个预载分组, 不阻塞首屏; 分组之间再次让出主线程
+function preloadSeedGroupsInBackground(): void {
+  if (preloadStarted) return;
+  preloadStarted = true;
+  void (async () => {
+    await yieldToMain();
+    for (const key of SEED_GROUP_PRELOAD_ORDER) {
+      await ensureSeedGroup(key);
+      await yieldToMain();
+    }
+  })();
+}
+
+// 后台预载完成所有分组 (initStore / 测试用)
+async function seedAllGroups(): Promise<void> {
+  for (const key of SEED_GROUP_PRELOAD_ORDER) {
+    await ensureSeedGroup(key);
+    await yieldToMain();
+  }
+}
+
 function getCollection(name: Collection): Map<string, unknown> {
   let col = memoryStore.get(name);
   if (!col) {
@@ -504,14 +594,22 @@ let initPromise: Promise<void> | null = null;
 // [G005] 患者 ID 引用完整性: 种子集合里的遗留/专科/预约 patientId 统一改写为主数据
 //   P000001-P049700 (resolvePatientId)。先收集差异再落盘; 键本身是旧 patientId 的
 //   集合 (如 dental_charts) 同步换键, 保持集合内部自洽。
-export function sanitizePatientIds(): number {
+// [v3.0.6.25-1] 可选 collections 参数: 分组懒加载后只归一该分组的集合, 避免全量重扫。
+export function sanitizePatientIds(
+  collections?: readonly Collection[],
+): number {
   const patches: Array<{
     col: Map<string, unknown>;
     oldKey: string;
     newKey: string;
     rec: Record<string, unknown>;
   }> = [];
-  for (const col of memoryStore.values()) {
+  const targets = collections
+    ? collections
+        .map((name) => memoryStore.get(name))
+        .filter((col): col is Map<string, unknown> => !!col)
+    : Array.from(memoryStore.values());
+  for (const col of targets) {
     for (const [key, value] of col) {
       if (!value || typeof value !== "object") continue;
       const raw = (value as { patientId?: unknown }).patientId;
@@ -726,411 +824,478 @@ function seedReviewAssistCollections(): void {
   });
 }
 
+// ==================== 核心同步种子 ====================
+// 首屏与常规页面直接依赖的集合: 患者/设备/医生/检查项目主数据, 检查/报告,
+// 质控评分, 会诊任务, 医生绩效, 日 KPI, 危急值元数据, 审核辅助, 质控评分维度。
+function seedCoreCollections(): void {
+  const patients = getCollection("patients");
+  PATIENT_MASTER.forEach((p) => patients.set(p.id, p));
+  const devices = getCollection("devices");
+  DEVICE_MASTER.forEach((d) => devices.set(d.id, d));
+  const doctors = getCollection("doctors");
+  DOCTOR_MASTER.forEach((d) => doctors.set(d.id, d));
+  const examItems = getCollection("examItems");
+  EXAM_ITEM_MASTER.forEach((e) => examItems.set(e.code, e));
+
+  const exams = getCollection("exams");
+  EXAM_REPORT_PRE.forEach((e) => exams.set(e.reportId, e));
+  // [Agent-B.1] 将 initialRadiologyExams (RAD-EX001..RAD-EX200) 也 seed 进 exams,
+  //   ID 不与 EXAM_REPORT_PRE (RPT-...) 或 unified-exams.json (RAD-EX-...) 冲突,
+  //   确保 store 加载早期/IDB 恢复失败时 fallback 数据可从 store 读取.
+  initialRadiologyExams.forEach((e) => exams.set(e.id, e));
+
+  const qualityScores = getCollection("qualityScores");
+  QUALITY_SCORE_PRE.forEach((q) => qualityScores.set(q.id, q));
+  // [v3.0.6.12-A4] criticalEvents 仅由 GENERATED_CRITICAL_VALUES 提供 (500 条),
+  //   原 CRITICAL_EVENTS_PRE (300 条) 已移除以避免同 collection 两种 shape 混存.
+  const cosignTasks = getCollection("cosignTasks");
+  COSIGN_TASKS_PRE.forEach((c) => cosignTasks.set(c.id, c));
+  const doctorPerformance = getCollection("doctorPerformance");
+  DOCTOR_PERFORMANCE_PRE.forEach((d) => doctorPerformance.set(d.id, d));
+  const dailyKpi = getCollection("dailyKpi");
+  DAILY_KPI_PRE.forEach((d) => dailyKpi.set(d.date, d));
+
+  // [v3.0.6.12-A4] 危急值元数据 (规则/级别/升级/KPI) 从 criticalValueMock 种子加载
+  const criticalRules = getCollection("criticalRules");
+  CRITICAL_RULES.forEach((r) => criticalRules.set(r.id, r));
+  const criticalLevels = getCollection("criticalLevels");
+  CRITICAL_LEVELS.forEach((l) => criticalLevels.set(l.level, l));
+  const criticalEscalationRules = getCollection("criticalEscalationRules");
+  CRITICAL_ESCALATION_RULES.forEach((r) =>
+    criticalEscalationRules.set(r.id, r),
+  );
+  getCollection("criticalKpi").set("current", CRITICAL_KPI as any);
+
+  // [v3.0.6.12-B3] qualityScoringHandlers top-5 路由种子
+  //   dimensions: 15 条按 key 作为 id 加载
+  //   kpi / threshold_config: 单条当前快照 (id = 'current' / 'default')
+  //   scores: 初始为空, 由 POST /evaluate 写入
+  seedQualityScoringCollections();
+
+  // [v3.0.6.12-B2] v3ReviewHandlers top-10 路由种子
+  //   reviewers (10) / reject-templates (12) / review-comments (5) / ai-hints (2)
+  //   assignments (3) / workloads (6) / kpi-personal / sla / sla-config (单条快照)
+  seedReviewAssistCollections();
+}
+
+// ==================== 专科/重型分组种子 ====================
+// 分组加载可能晚于 IDB 恢复: 已恢复的用户数据优先, 不被基线种子覆盖
+function setSeedRecord(
+  col: Map<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  if (!col.has(key)) col.set(key, value);
+}
+
+// [v3.0.6.8-33] 眼科专科数据 (21 个数据集)
+function seedEyeCollections(m: Record<string, any[]>): void {
+  const {
+    MOCK_EYE_PATIENTS = [],
+    MOCK_EYE_STUDIES = [],
+    MOCK_EYE_SERIES = [],
+    MOCK_KEY_IMAGES = [],
+    MOCK_OCT_MAPS = [],
+    MOCK_VISUAL_FIELDS = [],
+    MOCK_EYE_MEASUREMENTS = [],
+    MOCK_ANNOTATIONS = [],
+    MOCK_LESION_SEGMENTATIONS = [],
+    MOCK_AI_MODELS = [],
+    MOCK_AI_DIAGNOSES = [],
+    MOCK_AI_HEATMAPS = [],
+    MOCK_STRABISMUS_EXAMS = [],
+    MOCK_NEURO_OPHTHALMIC_EXAMS = [],
+    MOCK_ONCOLOGY_RECORDS = [],
+    MOCK_CONTACT_LENS_FITTINGS = [],
+    MOCK_LOW_VISION_ASSESSMENTS = [],
+    MOCK_OPHTHALMIC_DRUGS = [],
+    MOCK_PRESCRIPTIONS = [],
+    MOCK_EDUCATION_MATERIALS = [],
+    MOCK_OPHTHALMOLOGY_EMR_LIST = [],
+    MOCK_PRE_OP_ASSESSMENTS = [],
+    MOCK_INSURANCE_CLAIMS = [],
+    MOCK_FINDINGS_LIBRARY = [],
+    MOCK_GRADING_SCALES = [],
+    MOCK_IMAGE_QC = [],
+    MOCK_REPORTS = [],
+    MOCK_IOL_INVENTORY = [],
+    MOCK_QUALITY_METRICS = [],
+    MOCK_REPORT_TEMPLATES = [],
+    MOCK_VISION = [],
+    MOCK_APPOINTMENTS = [],
+    MOCK_SURGERY_APPOINTMENTS = [],
+    MOCK_FOLLOW_UPS = [],
+    MOCK_REFERRALS = [],
+    MOCK_DOCTOR_SCHEDULES = [],
+    MOCK_NOTIFICATION_TEMPLATES = [],
+    MOCK_CRITICAL_VALUES = [],
+  } = m;
+
+  const eyePatients = getCollection("eye_patients");
+  MOCK_EYE_PATIENTS.forEach((p: any) =>
+    setSeedRecord(eyePatients, p.id || p.patientId || sequentialId("EP"), p),
+  );
+  const eyeStudies = getCollection("eye_studies");
+  MOCK_EYE_STUDIES.forEach((s: any) =>
+    setSeedRecord(eyeStudies, s.studyId || s.id, s),
+  );
+  const eyeSeries = getCollection("eye_series");
+  MOCK_EYE_SERIES.forEach((s: any) =>
+    setSeedRecord(eyeSeries, s.seriesId || s.id, s),
+  );
+  const eyeMeasurements = getCollection("eye_measurements");
+  MOCK_EYE_MEASUREMENTS.forEach((m: any, i: number) =>
+    setSeedRecord(eyeMeasurements, m.id || `MS${i}`, m),
+  );
+  const eyeAnnotations = getCollection("eye_annotations");
+  MOCK_ANNOTATIONS.forEach((a: any, i: number) =>
+    setSeedRecord(eyeAnnotations, a.id || `AN${i}`, a),
+  );
+  const eyeLesions = getCollection("eye_lesion_segmentations");
+  MOCK_LESION_SEGMENTATIONS.forEach((l: any, i: number) =>
+    setSeedRecord(eyeLesions, l.id || `LS${i}`, l),
+  );
+  const eyeInstances = getCollection("eye_instances");
+  MOCK_KEY_IMAGES.forEach((k: any, i: number) =>
+    setSeedRecord(eyeInstances, k.id || `KI${i}`, k),
+  );
+  MOCK_OCT_MAPS.forEach((o: any, i: number) =>
+    setSeedRecord(eyeInstances, o.id || `OCT${i}`, o),
+  );
+  MOCK_VISUAL_FIELDS.forEach((v: any, i: number) =>
+    setSeedRecord(eyeInstances, v.id || `VF${i}`, v),
+  );
+
+  const eyeEmrs = getCollection("eye_emrs");
+  MOCK_OPHTHALMOLOGY_EMR_LIST.forEach((e: any) =>
+    setSeedRecord(eyeEmrs, e.id || e.emrId, e),
+  );
+  const eyePreop = getCollection("eye_preop_assessments");
+  MOCK_PRE_OP_ASSESSMENTS.forEach((p: any, i: number) =>
+    setSeedRecord(eyePreop, p.id || `POA${i}`, p),
+  );
+
+  const eyeAiModels = getCollection("eye_ai_models");
+  MOCK_AI_MODELS.forEach((m: any) =>
+    setSeedRecord(eyeAiModels, m.id || m.modelId, m),
+  );
+  const eyeAiDiagnoses = getCollection("eye_ai_diagnoses");
+  MOCK_AI_DIAGNOSES.forEach((d: any) =>
+    setSeedRecord(eyeAiDiagnoses, d.id || d.diagnosisId, d),
+  );
+  const eyeAiHeatmaps = getCollection("eye_ai_heatmaps");
+  MOCK_AI_HEATMAPS.forEach((h: any, i: number) =>
+    setSeedRecord(eyeAiHeatmaps, h.id || `HM${i}`, h),
+  );
+
+  const eyeAppointments = getCollection("eye_appointments");
+  MOCK_APPOINTMENTS.forEach((a: any) =>
+    setSeedRecord(eyeAppointments, a.id || a.appointmentId, a),
+  );
+  const eyeFollowUps = getCollection("eye_follow_ups");
+  MOCK_FOLLOW_UPS.forEach((f: any) =>
+    setSeedRecord(eyeFollowUps, f.id || f.followUpId, f),
+  );
+  const eyeReferrals = getCollection("eye_referrals");
+  MOCK_REFERRALS.forEach((r: any) =>
+    setSeedRecord(eyeReferrals, r.id || r.referralId, r),
+  );
+  const eyeSurgeries = getCollection("eye_surgeries");
+  MOCK_SURGERY_APPOINTMENTS.forEach((s: any, i: number) =>
+    setSeedRecord(eyeSurgeries, s.id || `SURG${i}`, s),
+  );
+
+  const eyeDrugs = getCollection("eye_drugs");
+  MOCK_OPHTHALMIC_DRUGS.forEach((d: any) =>
+    setSeedRecord(eyeDrugs, d.id || d.drugId, d),
+  );
+  const eyePrescriptions = getCollection("eye_prescriptions");
+  MOCK_PRESCRIPTIONS.forEach((p: any, i: number) =>
+    setSeedRecord(eyePrescriptions, p.id || `RX${i}`, p),
+  );
+
+  const eyeExams = getCollection("eye_ophthalmic_exams");
+  MOCK_VISION.forEach((v: any, i: number) =>
+    setSeedRecord(eyeExams, v.id || `VIS${i}`, v),
+  );
+
+  const eyeTemplates = getCollection("eye_report_templates");
+  MOCK_REPORT_TEMPLATES.forEach((t: any) =>
+    setSeedRecord(eyeTemplates, t.id || t.templateId, t),
+  );
+  const eyeReports = getCollection("eye_reports");
+  MOCK_REPORTS.forEach((r: any) =>
+    setSeedRecord(eyeReports, r.id || r.reportId, r),
+  );
+
+  const eyeKpis = getCollection("eye_kpis");
+  MOCK_QUALITY_METRICS.forEach((q: any, i: number) =>
+    setSeedRecord(eyeKpis, q.id || `KPI${i}`, q),
+  );
+  const eyeQualityMetrics = getCollection("eye_quality_metrics");
+  MOCK_IMAGE_QC.forEach((q: any, i: number) =>
+    setSeedRecord(eyeQualityMetrics, q.id || `QC${i}`, q),
+  );
+
+  const eyeSubspecialties = getCollection("eye_clinical_subspecialties");
+  MOCK_STRABISMUS_EXAMS.forEach((s: any, i: number) =>
+    setSeedRecord(eyeSubspecialties, s.id || `STR${i}`, {
+      ...s,
+      subspecialtyType: "strabismus",
+    }),
+  );
+  MOCK_NEURO_OPHTHALMIC_EXAMS.forEach((n: any, i: number) =>
+    setSeedRecord(eyeSubspecialties, n.id || `NEURO${i}`, {
+      ...n,
+      subspecialtyType: "neuro_ophthalmology",
+    }),
+  );
+  MOCK_ONCOLOGY_RECORDS.forEach((o: any, i: number) =>
+    setSeedRecord(eyeSubspecialties, o.id || `ONC${i}`, {
+      ...o,
+      subspecialtyType: "ocular_oncology",
+    }),
+  );
+  MOCK_CONTACT_LENS_FITTINGS.forEach((c: any, i: number) =>
+    setSeedRecord(eyeSubspecialties, c.id || `CL${i}`, {
+      ...c,
+      subspecialtyType: "contact_lens",
+    }),
+  );
+  MOCK_LOW_VISION_ASSESSMENTS.forEach((l: any, i: number) =>
+    setSeedRecord(eyeSubspecialties, l.id || `LV${i}`, {
+      ...l,
+      subspecialtyType: "low_vision",
+    }),
+  );
+
+  const eyeEducation = getCollection("eye_education_materials");
+  MOCK_EDUCATION_MATERIALS.forEach((e: any) =>
+    setSeedRecord(eyeEducation, e.id || e.materialId, e),
+  );
+  const eyeClaims = getCollection("eye_insurance_claims");
+  MOCK_INSURANCE_CLAIMS.forEach((c: any, i: number) =>
+    setSeedRecord(eyeClaims, c.id || `IC${i}`, c),
+  );
+  const eyeSchedules = getCollection("eye_schedules");
+  MOCK_DOCTOR_SCHEDULES.forEach((s: any, i: number) =>
+    setSeedRecord(eyeSchedules, s.id || `SCH${i}`, s),
+  );
+  const eyeNotificationTemplates = getCollection("eye_notification_templates");
+  MOCK_NOTIFICATION_TEMPLATES.forEach((n: any, i: number) =>
+    setSeedRecord(eyeNotificationTemplates, n.id || `NT${i}`, n),
+  );
+
+  const eyeJourney = getCollection("eye_journey_events");
+  MOCK_CRITICAL_VALUES.forEach((c: any) =>
+    setSeedRecord(eyeJourney, c.id || c.criticalValueId, {
+      ...c,
+      eventType: "critical_value",
+    }),
+  );
+  MOCK_FINDINGS_LIBRARY.forEach((f: any, i: number) =>
+    setSeedRecord(eyeJourney, f.id || `FL${i}`, {
+      ...f,
+      eventType: "finding",
+    }),
+  );
+  MOCK_GRADING_SCALES.forEach((g: any, i: number) =>
+    setSeedRecord(eyeJourney, g.id || `GS${i}`, {
+      ...g,
+      eventType: "grading_scale",
+    }),
+  );
+  MOCK_IOL_INVENTORY.forEach((i: any, idx: number) =>
+    setSeedRecord(eyeJourney, i.id || `IOL${idx}`, {
+      ...i,
+      eventType: "iol_inventory",
+    }),
+  );
+}
+
+async function loadEyeSeedGroup(): Promise<void> {
+  const modules = await Promise.all([
+    import("../../data/eyePacsMock"),
+    import("../../data/eyeAiMock"),
+    import("../../data/eyeClinicalSubspecialtyMock"),
+    import("../../data/eyeDrugMock"),
+    import("../../data/eyeEducationMock"),
+    import("../../data/eyeEmrMock"),
+    import("../../data/eyeFinancialMock"),
+    import("../../data/eyeFindingsLibraryMock"),
+    import("../../data/eyeGradingScalesMock"),
+    import("../../data/eyeImageQcMock"),
+    import("../../data/eyeIolMock"),
+    import("../../data/eyeQualityMock"),
+    import("../../data/eyeReportTemplatesMock"),
+    import("../../data/eyeRisMock"),
+    import("../../data/eyeSchedulingMock"),
+    import("../../data/eyeCriticalValuesMock"),
+  ]);
+  const merged = Object.assign({}, ...modules) as Record<string, any[]>;
+  seedEyeCollections(merged);
+  sanitizePatientIds(EYE_COLLECTIONS);
+}
+
+// [v3.0.6.8-53] 口腔专科数据
+function seedDentalCollections(m: Record<string, any[]>): void {
+  const {
+    MOCK_DENTAL_STUDIES = [],
+    MOCK_DENTAL_CHARTS = [],
+    MOCK_DENTAL_TREATMENTS = [],
+    MOCK_INVOICES = [],
+  } = m;
+
+  const dentalStudies = getCollection("dental_studies");
+  MOCK_DENTAL_STUDIES.forEach((s: any) =>
+    setSeedRecord(dentalStudies, s.id || s.studyId, s),
+  );
+  const dentalCharts = getCollection("dental_charts");
+  MOCK_DENTAL_CHARTS.forEach((c: any) =>
+    setSeedRecord(dentalCharts, c.patientId, c),
+  );
+  const dentalTreatments = getCollection("dental_treatments");
+  MOCK_DENTAL_TREATMENTS.forEach((t: any) =>
+    setSeedRecord(dentalTreatments, t.id, t),
+  );
+  const dentalInvoices = getCollection("dental_invoices");
+  MOCK_INVOICES.forEach((inv: any, i: number) =>
+    setSeedRecord(dentalInvoices, inv.id || `INV${i}`, inv),
+  );
+}
+
+async function loadDentalSeedGroup(): Promise<void> {
+  const modules = await Promise.all([
+    import("../../data/dental/dentalChartMock"),
+    import("../../data/dental/dentalImagingMock"),
+    import("../../data/dental/dentalTreatmentMock"),
+    import("../../data/dental/dentalBillingMock"),
+  ]);
+  const merged = Object.assign({}, ...modules) as Record<string, any[]>;
+  seedDentalCollections(merged);
+  sanitizePatientIds(DENTAL_COLLECTIONS);
+}
+
+async function loadCriticalValuesSeedGroup(): Promise<void> {
+  const { GENERATED_CRITICAL_VALUES: cv } =
+    await import("../../data/unifiedCriticalValues");
+  const criticalEvents = getCollection("criticalEvents");
+  cv.forEach((item: any) => setSeedRecord(criticalEvents, item.id, item));
+  // [W2-4] 危急值患者联动检查: 无检查记录的危急值患者派生一条 Exam
+  seedCriticalExamLinks();
+}
+
+async function loadKpiHistorySeedGroup(): Promise<void> {
+  const { KPI_HISTORY: kpiH } = await import("../../data/kpiHistory");
+  const kpiHistory = getCollection("kpiHistory");
+  Object.entries(kpiH).forEach(([kpiId, days]) => {
+    (days as any[]).forEach((d: any) =>
+      setSeedRecord(kpiHistory, `${kpiId}-${d.date}`, d),
+    );
+  });
+}
+
+async function loadFinanceSeedGroup(): Promise<void> {
+  const { GENERATED_INVOICES: inv } =
+    await import("../../data/unifiedFinanceMock");
+  const invoices = getCollection("invoices");
+  inv.forEach((item: any) => setSeedRecord(invoices, item.invoiceId, item));
+}
+
+async function loadSitesSeedGroup(): Promise<void> {
+  const { SITE_CONFIG: sc } = await import("../../data/siteMasterMock");
+  const sites = getCollection("sites");
+  sc.forEach((s: any) => setSeedRecord(sites, s.siteId, s));
+}
+
+const SEED_GROUP_LOADERS: Record<SeedGroupKey, () => Promise<void>> = {
+  eye: loadEyeSeedGroup,
+  dental: loadDentalSeedGroup,
+  criticalValues: loadCriticalValuesSeedGroup,
+  kpiHistory: loadKpiHistorySeedGroup,
+  finance: loadFinanceSeedGroup,
+  sites: loadSitesSeedGroup,
+};
+
+// [v3.0.6.21-2] 重演示数据按集合懒加载: 首次访问集合时触发所属分组
+function triggerHeavyData(name: Collection): void {
+  const group = COLLECTION_SEED_GROUP[name];
+  if (group) void ensureSeedGroup(group);
+}
+
+// ==================== IndexedDB 恢复 ====================
+// [v3.0.6.11-98 Wave 1A P0] 从 IndexedDB 恢复已保存数据 (覆盖基线种子)
+//   initStore() 内等待完成; ensureInitialized() 同步路径后台触发,
+//   保证浏览器 mock 模式「保存 → 刷新」后报告正文 (findings/htmlContent) 不丢失
+// [v3.0.6.25-1] 性能: 全部表放在同一个只读事务内批量读取, 不再逐集合串行往返;
+//   只对真正恢复了记录的集合做 patientId 归一。
+let hydratePromise: Promise<void> | null = null;
+
+function hydrateFromIdb(): Promise<void> {
+  if (hydratePromise) return hydratePromise;
+  hydratePromise = (async () => {
+    if (!db) return;
+    try {
+      const tables = COLLECTIONS.map((name) => (db as any)[name]).filter(
+        Boolean,
+      );
+      const touched: Collection[] = [];
+      await db.transaction("r", tables as any, async () => {
+        for (const name of COLLECTIONS) {
+          const tbl = (db as any)[name];
+          if (!tbl) continue;
+          const records = (await tbl.toArray()) as Array<{
+            id: string;
+            data: unknown;
+          }>;
+          if (records.length === 0) continue;
+          const col = getCollection(name);
+          records.forEach((r) => col.set(r.id, r.data));
+          touched.push(name);
+        }
+      });
+      if (touched.length > 0) sanitizePatientIds(touched);
+    } catch (e) {
+      console.warn("[RIS Backend] IDB 读取失败, 用基线数据:", e);
+    }
+  })();
+  return hydratePromise;
+}
+
+// ==================== 初始化 ====================
 export async function initStore(): Promise<void> {
-  if (initialized) return;
+  // 同步路径 (ensureInitialized) 已先跑过: 等待其后台上未完成的分组与 IDB 恢复
+  if (initialized) {
+    await Promise.all([seedAllGroups(), hydrateFromIdb()]);
+    return;
+  }
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    // 加载主数据池到内存 (只读基线)
-    PATIENT_MASTER.forEach((p) => getCollection("patients").set(p.id, p));
-    DEVICE_MASTER.forEach((d) => getCollection("devices").set(d.id, d));
-    DOCTOR_MASTER.forEach((d) => getCollection("doctors").set(d.id, d));
-    EXAM_ITEM_MASTER.forEach((e) => getCollection("examItems").set(e.code, e));
-
-    // 加载生成器预生成数据
-    EXAM_REPORT_PRE.forEach((e) => getCollection("exams").set(e.reportId, e));
-    // [Agent-B.1] 将 initialRadiologyExams (RAD-EX001..RAD-EX200) 也 seed 进 exams,
-    //   ID 不与 EXAM_REPORT_PRE (RPT-...) 或 unified-exams.json (RAD-EX-...) 冲突,
-    //   确保 store 加载早期/IDB 恢复失败时 fallback 数据可从 store 读取.
-    initialRadiologyExams.forEach((e) => getCollection("exams").set(e.id, e));
-    QUALITY_SCORE_PRE.forEach((q) =>
-      getCollection("qualityScores").set(q.id, q),
-    );
-    // [v3.0.6.12-A4] criticalEvents 仅由 GENERATED_CRITICAL_VALUES 提供 (500 条),
-    //   原 CRITICAL_EVENTS_PRE (300 条) 已移除以避免同 collection 两种 shape 混存.
-    COSIGN_TASKS_PRE.forEach((c) => getCollection("cosignTasks").set(c.id, c));
-    DOCTOR_PERFORMANCE_PRE.forEach((d) =>
-      getCollection("doctorPerformance").set(d.id, d),
-    );
-    DAILY_KPI_PRE.forEach((d) => getCollection("dailyKpi").set(d.date, d));
-
-    // [v3.0.6.12-A4] 危急值元数据 (规则/级别/升级/KPI) 从 criticalValueMock 种子加载
-    CRITICAL_RULES.forEach((r) => getCollection("criticalRules").set(r.id, r));
-    CRITICAL_LEVELS.forEach((l) =>
-      getCollection("criticalLevels").set(l.level, l),
-    );
-    CRITICAL_ESCALATION_RULES.forEach((r) =>
-      getCollection("criticalEscalationRules").set(r.id, r),
-    );
-    getCollection("criticalKpi").set("current", CRITICAL_KPI as any);
-
-    // [v3.0.6.12-B3] qualityScoringHandlers top-5 路由种子
-    //   dimensions: 15 条按 key 作为 id 加载
-    //   kpi / threshold_config: 单条当前快照 (id = 'current' / 'default')
-    //   scores: 初始为空, 由 POST /evaluate 写入
-    seedQualityScoringCollections();
-
-    // [v3.0.6.12-B2] v3ReviewHandlers top-10 路由种子
-    //   reviewers (10) / reject-templates (12) / review-comments (5) / ai-hints (2)
-    //   assignments (3) / workloads (6) / kpi-personal / sla / sla-config (单条快照)
-    seedReviewAssistCollections();
-
-    // [v3.0.6.11-10] 生成的演示数据 (动态导入, 避免大量 mock 数据打入主 bundle)
-    try {
-      const [
-        { GENERATED_CRITICAL_VALUES: cv },
-        { KPI_HISTORY: kpiH },
-        { GENERATED_INVOICES: inv },
-        { SITE_CONFIG: sc },
-      ] = await Promise.all([
-        import("../../data/unifiedCriticalValues"),
-        import("../../data/kpiHistory"),
-        import("../../data/unifiedFinanceMock"),
-        import("../../data/siteMasterMock"),
-      ]);
-      cv.forEach((cvItem: any) =>
-        getCollection("criticalEvents").set(cvItem.id, cvItem),
-      );
-      if (kpiH) {
-        Object.entries(kpiH).forEach(([kpiId, days]) => {
-          (days as any[]).forEach((d: any) =>
-            getCollection("kpiHistory").set(`${kpiId}-${d.date}`, d),
-          );
-        });
-      }
-      if (inv)
-        inv.forEach((invItem: any) =>
-          getCollection("invoices").set(invItem.invoiceId, invItem),
-        );
-      if (sc) sc.forEach((s: any) => getCollection("sites").set(s.siteId, s));
-      // [W2-4] 危急值患者联动检查: 无检查记录的危急值患者, 从危急值派生一条 Exam
-      seedCriticalExamLinks();
-      console.info(
-        `[RIS Seed] 加载了 ${cv.length} 条危急值, ${Object.keys(kpiH || {}).length} 个KPI, ${(inv || []).length} 张发票, ${(sc || []).length} 个院区`,
-      );
-    } catch (e) {
-      console.warn(
-        "[RIS Seed] 部分演示数据加载失败（不影响运行）:",
-        (e as Error).message,
-      );
-    }
-
-    // 异步加载大规模检查/报告数据 (JSON 文件，懒加载)
+    seedCoreCollections();
+    // 大规模检查/报告 JSON (懒加载, 不阻塞 initStore 返回)
     loadGeneratedExamDataAsync(
       (n) => getCollection(n as Collection),
       getCollection("exams"),
       getCollection("reports"),
     );
-
-    // [v3.0.6.8-33] 眼科专科数据加载 (从 src/data/eye*Mock.ts)
-    MOCK_EYE_PATIENTS.forEach((p: any) =>
-      getCollection("eye_patients").set(
-        p.id || p.patientId || sequentialId("EP"),
-        p,
-      ),
-    );
-    MOCK_EYE_STUDIES.forEach((s: any) =>
-      getCollection("eye_studies").set(s.studyId || s.id, s),
-    );
-    MOCK_EYE_SERIES.forEach((s: any) =>
-      getCollection("eye_series").set(s.seriesId || s.id, s),
-    );
-    MOCK_EYE_MEASUREMENTS.forEach((m: any) =>
-      getCollection("eye_measurements").set(m.id || sequentialId("MS"), m),
-    );
-    MOCK_ANNOTATIONS.forEach((a: any, i: number) =>
-      getCollection("eye_annotations").set(a.id || `AN${i}`, a),
-    );
-    MOCK_LESION_SEGMENTATIONS.forEach((l: any, i: number) =>
-      getCollection("eye_lesion_segmentations").set(l.id || `LS${i}`, l),
-    );
-    MOCK_KEY_IMAGES.forEach((k: any, i: number) =>
-      getCollection("eye_instances").set(k.id || `KI${i}`, k),
-    );
-    MOCK_OCT_MAPS.forEach((o: any, i: number) =>
-      getCollection("eye_instances").set(o.id || `OCT${i}`, o),
-    );
-    MOCK_VISUAL_FIELDS.forEach((v: any, i: number) =>
-      getCollection("eye_instances").set(v.id || `VF${i}`, v),
-    );
-
-    MOCK_OPHTHALMOLOGY_EMR_LIST.forEach((e: any) =>
-      getCollection("eye_emrs").set(e.id || e.emrId, e),
-    );
-    MOCK_PRE_OP_ASSESSMENTS.forEach((p: any, i: number) =>
-      getCollection("eye_preop_assessments").set(p.id || `POA${i}`, p),
-    );
-
-    MOCK_AI_MODELS.forEach((m: any) =>
-      getCollection("eye_ai_models").set(m.id || m.modelId, m),
-    );
-    MOCK_AI_DIAGNOSES.forEach((d: any) =>
-      getCollection("eye_ai_diagnoses").set(d.id || d.diagnosisId, d),
-    );
-    MOCK_AI_HEATMAPS.forEach((h: any, i: number) =>
-      getCollection("eye_ai_heatmaps").set(h.id || `HM${i}`, h),
-    );
-
-    MOCK_APPOINTMENTS.forEach((a: any) =>
-      getCollection("eye_appointments").set(a.id || a.appointmentId, a),
-    );
-    MOCK_FOLLOW_UPS.forEach((f: any) =>
-      getCollection("eye_follow_ups").set(f.id || f.followUpId, f),
-    );
-    MOCK_REFERRALS.forEach((r: any) =>
-      getCollection("eye_referrals").set(r.id || r.referralId, r),
-    );
-    MOCK_SURGERY_APPOINTMENTS.forEach((s: any, i: number) =>
-      getCollection("eye_surgeries").set(s.id || `SURG${i}`, s),
-    );
-
-    MOCK_OPHTHALMIC_DRUGS.forEach((d: any) =>
-      getCollection("eye_drugs").set(d.id || d.drugId, d),
-    );
-    MOCK_PRESCRIPTIONS.forEach((p: any, i: number) =>
-      getCollection("eye_prescriptions").set(p.id || `RX${i}`, p),
-    );
-
-    MOCK_VISION.forEach((v: any, i: number) =>
-      getCollection("eye_ophthalmic_exams").set(v.id || `VIS${i}`, v),
-    );
-
-    MOCK_REPORT_TEMPLATES.forEach((t: any) =>
-      getCollection("eye_report_templates").set(t.id || t.templateId, t),
-    );
-    MOCK_REPORTS.forEach((r: any) =>
-      getCollection("eye_reports").set(r.id || r.reportId, r),
-    );
-
-    MOCK_QUALITY_METRICS.forEach((q: any, i: number) =>
-      getCollection("eye_kpis").set(q.id || `KPI${i}`, q),
-    );
-    MOCK_IMAGE_QC.forEach((q: any, i: number) =>
-      getCollection("eye_quality_metrics").set(q.id || `QC${i}`, q),
-    );
-
-    MOCK_STRABISMUS_EXAMS.forEach((s: any, i: number) =>
-      getCollection("eye_clinical_subspecialties").set(s.id || `STR${i}`, {
-        ...s,
-        subspecialtyType: "strabismus",
-      }),
-    );
-    MOCK_NEURO_OPHTHALMIC_EXAMS.forEach((n: any, i: number) =>
-      getCollection("eye_clinical_subspecialties").set(n.id || `NEURO${i}`, {
-        ...n,
-        subspecialtyType: "neuro_ophthalmology",
-      }),
-    );
-    MOCK_ONCOLOGY_RECORDS.forEach((o: any, i: number) =>
-      getCollection("eye_clinical_subspecialties").set(o.id || `ONC${i}`, {
-        ...o,
-        subspecialtyType: "ocular_oncology",
-      }),
-    );
-    MOCK_CONTACT_LENS_FITTINGS.forEach((c: any, i: number) =>
-      getCollection("eye_clinical_subspecialties").set(c.id || `CL${i}`, {
-        ...c,
-        subspecialtyType: "contact_lens",
-      }),
-    );
-    MOCK_LOW_VISION_ASSESSMENTS.forEach((l: any, i: number) =>
-      getCollection("eye_clinical_subspecialties").set(l.id || `LV${i}`, {
-        ...l,
-        subspecialtyType: "low_vision",
-      }),
-    );
-
-    MOCK_EDUCATION_MATERIALS.forEach((e: any) =>
-      getCollection("eye_education_materials").set(e.id || e.materialId, e),
-    );
-    MOCK_INSURANCE_CLAIMS.forEach((c: any, i: number) =>
-      getCollection("eye_insurance_claims").set(c.id || `IC${i}`, c),
-    );
-    MOCK_DOCTOR_SCHEDULES.forEach((s: any, i: number) =>
-      getCollection("eye_schedules").set(s.id || `SCH${i}`, s),
-    );
-    MOCK_NOTIFICATION_TEMPLATES.forEach((n: any, i: number) =>
-      getCollection("eye_notification_templates").set(n.id || `NT${i}`, n),
-    );
-
-    MOCK_CRITICAL_VALUES.forEach((c: any) =>
-      getCollection("eye_journey_events").set(c.id || c.criticalValueId, {
-        ...c,
-        eventType: "critical_value",
-      }),
-    );
-    MOCK_FINDINGS_LIBRARY.forEach((f: any, i: number) =>
-      getCollection("eye_journey_events").set(f.id || `FL${i}`, {
-        ...f,
-        eventType: "finding",
-      }),
-    );
-    MOCK_GRADING_SCALES.forEach((g: any, i: number) =>
-      getCollection("eye_journey_events").set(g.id || `GS${i}`, {
-        ...g,
-        eventType: "grading_scale",
-      }),
-    );
-    MOCK_IOL_INVENTORY.forEach((i: any, idx: number) =>
-      getCollection("eye_journey_events").set(i.id || `IOL${idx}`, {
-        ...i,
-        eventType: "iol_inventory",
-      }),
-    );
-
-    // [v3.0.6.8-53] 口腔专科数据加载
-    MOCK_DENTAL_STUDIES.forEach((s: any) =>
-      getCollection("dental_studies").set(s.id || s.studyId, s),
-    );
-    MOCK_DENTAL_CHARTS.forEach((c: any) =>
-      getCollection("dental_charts").set(c.patientId, c),
-    );
-    MOCK_DENTAL_TREATMENTS.forEach((t: any) =>
-      getCollection("dental_treatments").set(t.id, t),
-    );
-    MOCK_INVOICES.forEach((inv: any, i: number) =>
-      getCollection("dental_invoices").set(inv.id || `INV${i}`, inv),
-    );
-
-    // 从 IDB 恢复用户修改 (覆盖基线)
-    await hydrateFromIdb();
-    console.info("[RIS Backend] IndexedDB 持久化数据已加载");
+    // [v3.0.6.25-1] IDB 恢复与种子加载并行: 先开始读取, 种子完成后再应用/等待,
+    //   保证 IDB 中的用户修改最终覆盖基线数据。
+    const hydrate = hydrateFromIdb();
+    await seedAllGroups();
+    await hydrate;
     sanitizePatientIds();
-
+    console.info("[RIS Backend] IndexedDB 持久化数据已加载");
     initialized = true;
   })();
 
   return initPromise;
 }
 
-// [v3.0.6.11-98 Wave 1A P0] 从 IndexedDB 恢复已保存数据 (覆盖基线种子)
-//   initStore() 内等待完成; ensureInitialized() 同步路径 fire-and-forget 触发,
-//   保证浏览器 mock 模式「保存 → 刷新」后报告正文 (findings/htmlContent) 不丢失
-async function hydrateFromIdb(): Promise<void> {
-  if (!db) return;
-  try {
-    for (const coll of COLLECTIONS) {
-      const tbl = (db as any)[coll];
-      if (!tbl) continue;
-      const records = await tbl.toArray();
-      records.forEach((r: { id: string; data: unknown }) => {
-        getCollection(coll).set(r.id, r.data);
-      });
-    }
-    sanitizePatientIds();
-  } catch (e) {
-    console.warn("[RIS Backend] IDB 读取失败, 用基线数据:", e);
-  }
-}
-
-// [v3.0.6.21-2] 重演示数据按集合拆分: 首屏不再预取 3MB KPI + 2.6MB 财务数据
-let _criticalPromise: Promise<void> | null = null;
-let _kpiPromise: Promise<void> | null = null;
-let _financePromise: Promise<void> | null = null;
-let _sitesPromise: Promise<void> | null = null;
-
-function loadCriticalValuesAsync(): void {
-  if (_criticalPromise) return;
-  _criticalPromise = (async () => {
-    try {
-      const { GENERATED_CRITICAL_VALUES: cv } =
-        await import("../../data/unifiedCriticalValues");
-      cv.forEach((item: any) =>
-        getCollection("criticalEvents").set(item.id, item),
-      );
-      // [W2-4] 危急值患者联动检查: 无检查记录的危急值患者派生一条 Exam
-      seedCriticalExamLinks();
-    } catch (e) {
-      console.warn("[RIS Seed] 危急值演示数据加载失败:", (e as Error).message);
-    }
-  })();
-}
-
-function loadKpiHistoryAsync(): void {
-  if (_kpiPromise) return;
-  _kpiPromise = (async () => {
-    try {
-      const { KPI_HISTORY: kpiH } = await import("../../data/kpiHistory");
-      Object.entries(kpiH).forEach(([kpiId, days]) => {
-        (days as any[]).forEach((d: any) =>
-          getCollection("kpiHistory").set(`${kpiId}-${d.date}`, d),
-        );
-      });
-    } catch (e) {
-      console.warn(
-        "[RIS Seed] KPI 历史演示数据加载失败:",
-        (e as Error).message,
-      );
-    }
-  })();
-}
-
-function loadFinanceAsync(): void {
-  if (_financePromise) return;
-  _financePromise = (async () => {
-    try {
-      const { GENERATED_INVOICES: inv } =
-        await import("../../data/unifiedFinanceMock");
-      inv.forEach((item: any) =>
-        getCollection("invoices").set(item.invoiceId, item),
-      );
-    } catch (e) {
-      console.warn("[RIS Seed] 财务演示数据加载失败:", (e as Error).message);
-    }
-  })();
-}
-
-function loadSitesAsync(): void {
-  if (_sitesPromise) return;
-  _sitesPromise = (async () => {
-    try {
-      const { SITE_CONFIG: sc } = await import("../../data/siteMasterMock");
-      sc.forEach((s: any) => getCollection("sites").set(s.siteId, s));
-    } catch (e) {
-      console.warn("[RIS Seed] 院区演示数据加载失败:", (e as Error).message);
-    }
-  })();
-}
-
-function triggerHeavyData(name: Collection): void {
-  if (name === "criticalEvents") loadCriticalValuesAsync();
-  else if (name === "kpiHistory") loadKpiHistoryAsync();
-  else if (name === "invoices") loadFinanceAsync();
-  else if (name === "sites") loadSitesAsync();
-}
-
 // ==================== 同步初始化 (用于同步代码路径) ====================
 export function ensureInitialized(): void {
   if (initialized) return;
-  // 同步模式: 直接加载基线数据, 不等待 IDB
-  PATIENT_MASTER.forEach((p) => getCollection("patients").set(p.id, p));
-  DEVICE_MASTER.forEach((d) => getCollection("devices").set(d.id, d));
-  DOCTOR_MASTER.forEach((d) => getCollection("doctors").set(d.id, d));
-  EXAM_ITEM_MASTER.forEach((e) => getCollection("examItems").set(e.code, e));
-  EXAM_REPORT_PRE.forEach((e) => getCollection("exams").set(e.reportId, e));
-  // [Agent-B.1] 同步路径同样 seed initialRadiologyExams (RAD-EX001..RAD-EX200)
-  initialRadiologyExams.forEach((e) => getCollection("exams").set(e.id, e));
-  QUALITY_SCORE_PRE.forEach((q) => getCollection("qualityScores").set(q.id, q));
-  // [v3.0.6.12-A4] criticalEvents 仅由 GENERATED_CRITICAL_VALUES 提供
-  COSIGN_TASKS_PRE.forEach((c) => getCollection("cosignTasks").set(c.id, c));
-  DOCTOR_PERFORMANCE_PRE.forEach((d) =>
-    getCollection("doctorPerformance").set(d.id, d),
-  );
-  DAILY_KPI_PRE.forEach((d) => getCollection("dailyKpi").set(d.date, d));
-  // [v3.0.6.12-A4] 危急值元数据 (规则/级别/升级/KPI) 同步加载
-  CRITICAL_RULES.forEach((r) => getCollection("criticalRules").set(r.id, r));
-  CRITICAL_LEVELS.forEach((l) =>
-    getCollection("criticalLevels").set(l.level, l),
-  );
-  CRITICAL_ESCALATION_RULES.forEach((r) =>
-    getCollection("criticalEscalationRules").set(r.id, r),
-  );
-  getCollection("criticalKpi").set("current", CRITICAL_KPI as any);
-  // [v3.0.6.12-B3] qualityScoringHandlers top-5 同步种子
-  seedQualityScoringCollections();
-  // [v3.0.6.12-B2] v3ReviewHandlers top-10 同步种子
-  seedReviewAssistCollections();
-  loadEyeMockDataSync();
+  seedCoreCollections();
   const sanitized = sanitizePatientIds();
   if (sanitized > 0) {
     console.info(
@@ -1138,173 +1303,16 @@ export function ensureInitialized(): void {
     );
   }
   initialized = true;
+  // [v3.0.6.25-1] 专科/重型分组不阻塞首屏: 让出主线程后在后台预载,
+  //   集合被访问时也会按需触发 (getCollection → triggerHeavyData)。
+  preloadSeedGroupsInBackground();
   // [v3.0.6.11-98 Wave 1A P0] 浏览器 mock 模式: 触发 IDB 恢复 (异步, 不阻塞同步路径),
   //   使「保存 → 刷新」后 findings/htmlContent 等已持久化数据回填内存
   void hydrateFromIdb();
 }
 
-// [v3.0.6.8-33] 同步加载眼科 mock (供 ensureInitialized 调用)
-function loadEyeMockDataSync(): void {
-  (MOCK_EYE_PATIENTS as any[]).forEach((p: any) =>
-    getCollection("eye_patients").set(
-      p.id || p.patientId || sequentialId("EP"),
-      p,
-    ),
-  );
-  (MOCK_EYE_STUDIES as any[]).forEach((s: any) =>
-    getCollection("eye_studies").set(s.studyId || s.id, s),
-  );
-  (MOCK_EYE_SERIES as any[]).forEach((s: any) =>
-    getCollection("eye_series").set(s.seriesId || s.id, s),
-  );
-  (MOCK_EYE_MEASUREMENTS as any[]).forEach((m: any, i: number) =>
-    getCollection("eye_measurements").set(m.id || `MS${i}`, m),
-  );
-  (MOCK_ANNOTATIONS as any[]).forEach((a: any, i: number) =>
-    getCollection("eye_annotations").set(a.id || `AN${i}`, a),
-  );
-  (MOCK_LESION_SEGMENTATIONS as any[]).forEach((l: any, i: number) =>
-    getCollection("eye_lesion_segmentations").set(l.id || `LS${i}`, l),
-  );
-  (MOCK_KEY_IMAGES as any[]).forEach((k: any, i: number) =>
-    getCollection("eye_instances").set(k.id || `KI${i}`, k),
-  );
-  (MOCK_OCT_MAPS as any[]).forEach((o: any, i: number) =>
-    getCollection("eye_instances").set(o.id || `OCT${i}`, o),
-  );
-  (MOCK_VISUAL_FIELDS as any[]).forEach((v: any, i: number) =>
-    getCollection("eye_instances").set(v.id || `VF${i}`, v),
-  );
-  (MOCK_OPHTHALMOLOGY_EMR_LIST as any[]).forEach((e: any) =>
-    getCollection("eye_emrs").set(e.id || e.emrId, e),
-  );
-  (MOCK_PRE_OP_ASSESSMENTS as any[]).forEach((p: any, i: number) =>
-    getCollection("eye_preop_assessments").set(p.id || `POA${i}`, p),
-  );
-  (MOCK_AI_MODELS as any[]).forEach((m: any) =>
-    getCollection("eye_ai_models").set(m.id || m.modelId, m),
-  );
-  (MOCK_AI_DIAGNOSES as any[]).forEach((d: any) =>
-    getCollection("eye_ai_diagnoses").set(d.id || d.diagnosisId, d),
-  );
-  (MOCK_AI_HEATMAPS as any[]).forEach((h: any, i: number) =>
-    getCollection("eye_ai_heatmaps").set(h.id || `HM${i}`, h),
-  );
-  (MOCK_APPOINTMENTS as any[]).forEach((a: any) =>
-    getCollection("eye_appointments").set(a.id || a.appointmentId, a),
-  );
-  (MOCK_FOLLOW_UPS as any[]).forEach((f: any) =>
-    getCollection("eye_follow_ups").set(f.id || f.followUpId, f),
-  );
-  (MOCK_REFERRALS as any[]).forEach((r: any) =>
-    getCollection("eye_referrals").set(r.id || r.referralId, r),
-  );
-  (MOCK_SURGERY_APPOINTMENTS as any[]).forEach((s: any, i: number) =>
-    getCollection("eye_surgeries").set(s.id || `SURG${i}`, s),
-  );
-  (MOCK_OPHTHALMIC_DRUGS as any[]).forEach((d: any) =>
-    getCollection("eye_drugs").set(d.id || d.drugId, d),
-  );
-  (MOCK_PRESCRIPTIONS as any[]).forEach((p: any, i: number) =>
-    getCollection("eye_prescriptions").set(p.id || `RX${i}`, p),
-  );
-  (MOCK_VISION as any[]).forEach((v: any, i: number) =>
-    getCollection("eye_ophthalmic_exams").set(v.id || `VIS${i}`, v),
-  );
-  (MOCK_REPORT_TEMPLATES as any[]).forEach((t: any) =>
-    getCollection("eye_report_templates").set(t.id || t.templateId, t),
-  );
-  (MOCK_REPORTS as any[]).forEach((r: any) =>
-    getCollection("eye_reports").set(r.id || r.reportId, r),
-  );
-  (MOCK_QUALITY_METRICS as any[]).forEach((q: any, i: number) =>
-    getCollection("eye_kpis").set(q.id || `KPI${i}`, q),
-  );
-  (MOCK_IMAGE_QC as any[]).forEach((q: any, i: number) =>
-    getCollection("eye_quality_metrics").set(q.id || `QC${i}`, q),
-  );
-  (MOCK_STRABISMUS_EXAMS as any[]).forEach((s: any, i: number) =>
-    getCollection("eye_clinical_subspecialties").set(s.id || `STR${i}`, {
-      ...s,
-      subspecialtyType: "strabismus",
-    }),
-  );
-  (MOCK_NEURO_OPHTHALMIC_EXAMS as any[]).forEach((n: any, i: number) =>
-    getCollection("eye_clinical_subspecialties").set(n.id || `NEURO${i}`, {
-      ...n,
-      subspecialtyType: "neuro_ophthalmology",
-    }),
-  );
-  (MOCK_ONCOLOGY_RECORDS as any[]).forEach((o: any, i: number) =>
-    getCollection("eye_clinical_subspecialties").set(o.id || `ONC${i}`, {
-      ...o,
-      subspecialtyType: "ocular_oncology",
-    }),
-  );
-  (MOCK_CONTACT_LENS_FITTINGS as any[]).forEach((c: any, i: number) =>
-    getCollection("eye_clinical_subspecialties").set(c.id || `CL${i}`, {
-      ...c,
-      subspecialtyType: "contact_lens",
-    }),
-  );
-  (MOCK_LOW_VISION_ASSESSMENTS as any[]).forEach((l: any, i: number) =>
-    getCollection("eye_clinical_subspecialties").set(l.id || `LV${i}`, {
-      ...l,
-      subspecialtyType: "low_vision",
-    }),
-  );
-  (MOCK_EDUCATION_MATERIALS as any[]).forEach((e: any) =>
-    getCollection("eye_education_materials").set(e.id || e.materialId, e),
-  );
-  (MOCK_INSURANCE_CLAIMS as any[]).forEach((c: any, i: number) =>
-    getCollection("eye_insurance_claims").set(c.id || `IC${i}`, c),
-  );
-  (MOCK_DOCTOR_SCHEDULES as any[]).forEach((s: any, i: number) =>
-    getCollection("eye_schedules").set(s.id || `SCH${i}`, s),
-  );
-  (MOCK_NOTIFICATION_TEMPLATES as any[]).forEach((n: any, i: number) =>
-    getCollection("eye_notification_templates").set(n.id || `NT${i}`, n),
-  );
-  (MOCK_CRITICAL_VALUES as any[]).forEach((c: any) =>
-    getCollection("eye_journey_events").set(c.id || c.criticalValueId, {
-      ...c,
-      eventType: "critical_value",
-    }),
-  );
-  (MOCK_FINDINGS_LIBRARY as any[]).forEach((f: any, i: number) =>
-    getCollection("eye_journey_events").set(f.id || `FL${i}`, {
-      ...f,
-      eventType: "finding",
-    }),
-  );
-  (MOCK_GRADING_SCALES as any[]).forEach((g: any, i: number) =>
-    getCollection("eye_journey_events").set(g.id || `GS${i}`, {
-      ...g,
-      eventType: "grading_scale",
-    }),
-  );
-  (MOCK_IOL_INVENTORY as any[]).forEach((i: any, idx: number) =>
-    getCollection("eye_journey_events").set(i.id || `IOL${idx}`, {
-      ...i,
-      eventType: "iol_inventory",
-    }),
-  );
-  // [v3.0.6.8-53] 口腔专科数据加载
-  (MOCK_DENTAL_STUDIES as any[]).forEach((s: any) =>
-    getCollection("dental_studies").set(s.id || s.studyId, s),
-  );
-  (MOCK_DENTAL_CHARTS as any[]).forEach((c: any) =>
-    getCollection("dental_charts").set(c.patientId, c),
-  );
-  (MOCK_DENTAL_TREATMENTS as any[]).forEach((t: any) =>
-    getCollection("dental_treatments").set(t.id, t),
-  );
-  (MOCK_INVOICES as any[]).forEach((inv: any, i: number) =>
-    getCollection("dental_invoices").set(inv.id || `INV${i}`, inv),
-  );
-}
-
 // ==================== CRUD 操作 ====================
+
 export function list<T = unknown>(collection: Collection): T[] {
   ensureInitialized();
   const col = getCollection(collection);
@@ -1493,5 +1501,9 @@ export async function resetStore(): Promise<void> {
   memoryStore.clear();
   initialized = false;
   initPromise = null;
+  // [v3.0.6.25-1] 重置分组懒加载/IDB 恢复状态, 保证下一次 initStore 全量重建
+  hydratePromise = null;
+  seedGroups.clear();
+  preloadStarted = false;
   await initStore();
 }

@@ -37,6 +37,8 @@ import {
   StatCard,
   StatCardGrid,
 } from "../../components/common";
+// [v3.0.6.25-1] 首屏以下的多维分析区块延迟挂载
+import { DeferredSection } from "../../components/dashboard/DeferredSection";
 
 const { Title } = Typography;
 
@@ -887,225 +889,229 @@ export default function TatDashboardPage() {
           </Card>
 
           {/* [Wave1B P2] 多维分析: olapApi.listCubes + drillDown + 柱状图 (简化版) */}
-          <Card
-            title={
-              <Space>
-                <Layers size={16} />
-                {t("tatDashboard.olapTitle")}
-              </Space>
-            }
-            size="small"
-            style={{ borderRadius: 8, marginTop: "var(--space-4, 16px)" }}
-            extra={
-              <Space>
-                <Button
-                  size="small"
-                  icon={<RefreshCw size={12} />}
-                  onClick={() => void loadCubes()}
-                >
-                  {t("tatDashboard.refreshCubes")}
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<BarChart3 size={12} />}
-                  loading={drillLoading}
-                  onClick={() => void handleDrillDown()}
-                >
-                  {t("tatDashboard.drill")}
-                </Button>
-              </Space>
-            }
-          >
-            <Space wrap style={{ marginBottom: "var(--space-3, 12px)" }}>
-              <Select
-                style={{ width: 220 }}
-                placeholder={t("tatDashboard.selectCubePlaceholder")}
-                value={selectedCube || undefined}
-                onChange={setSelectedCube}
-                options={cubes.map((c) => ({
-                  value: c.id,
-                  label: c.name || c.id,
-                }))}
-              />
-              <Select
-                style={{ width: 160 }}
-                value={drillDimension}
-                onChange={setDrillDimension}
-                options={(
-                  selectedCubeMeta?.dimensions ?? [
-                    "modality",
-                    "doctor",
-                    "department",
-                    "date",
-                  ]
-                ).map((d) => ({ value: d, label: d }))}
-              />
-              <Input
-                style={{ width: 140 }}
-                placeholder={t("tatDashboard.dimensionValuePlaceholder")}
-                value={drillValue}
-                onChange={(e) => setDrillValue(e.target.value)}
-                onPressEnter={() => void handleDrillDown()}
-              />
-              <Select
-                style={{ width: 200 }}
-                mode="multiple"
-                placeholder={t("tatDashboard.measures")}
-                value={drillMeasures}
-                onChange={setDrillMeasures}
-                options={(
-                  selectedCubeMeta?.measures ?? [
-                    "exam_count",
-                    "report_count",
-                    "avg_report_time",
-                    "report_timely_rate",
-                  ]
-                ).map((m) => ({ value: m, label: m }))}
-              />
-            </Space>
-            {drillError && (
-              <Alert
-                type="error"
-                showIcon
-                style={{ marginBottom: "var(--space-3, 12px)" }}
-                message={drillError}
-              />
-            )}
-            {drillRows.length === 0 && !drillError ? (
-              <Empty
-                image={<Inbox size={48} style={{ opacity: 0.4 }} />}
-                description={t("tatDashboard.drillHint")}
-              />
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1.6fr",
-                  gap: "var(--space-4, 16px)",
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: "var(--text-muted, #64748b)",
-                      marginBottom: "var(--space-2, 8px)",
-                    }}
+          <DeferredSection minHeight={300}>
+            <Card
+              title={
+                <Space>
+                  <Layers size={16} />
+                  {t("tatDashboard.olapTitle")}
+                </Space>
+              }
+              size="small"
+              style={{ borderRadius: 8, marginTop: "var(--space-4, 16px)" }}
+              extra={
+                <Space>
+                  <Button
+                    size="small"
+                    icon={<RefreshCw size={12} />}
+                    onClick={() => void loadCubes()}
                   >
-                    {t("tatDashboard.barChart")}: {chartMeasure}
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "var(--space-2, 8px)",
-                    }}
+                    {t("tatDashboard.refreshCubes")}
+                  </Button>
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<BarChart3 size={12} />}
+                    loading={drillLoading}
+                    onClick={() => void handleDrillDown()}
                   >
-                    {drillRows.slice(0, 15).map((r, i) => {
-                      const label = String(
-                        r[drillColumns[0]?.code ?? "dimension"] ??
-                          r.dimension ??
-                          t("secondaryF.tat.rowFallback", { index: i + 1 }),
-                      );
-                      const val = Number(r[chartMeasure]) || 0;
-                      return (
-                        <div
-                          key={i}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "var(--space-2, 8px)",
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 90,
-                              fontSize: 12,
-                              color: "var(--text-primary, #334155)",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {label}
-                          </span>
+                    {t("tatDashboard.drill")}
+                  </Button>
+                </Space>
+              }
+            >
+              <Space wrap style={{ marginBottom: "var(--space-3, 12px)" }}>
+                <Select
+                  style={{ width: 220 }}
+                  placeholder={t("tatDashboard.selectCubePlaceholder")}
+                  value={selectedCube || undefined}
+                  onChange={setSelectedCube}
+                  options={cubes.map((c) => ({
+                    value: c.id,
+                    label: c.name || c.id,
+                  }))}
+                />
+                <Select
+                  style={{ width: 160 }}
+                  value={drillDimension}
+                  onChange={setDrillDimension}
+                  options={(
+                    selectedCubeMeta?.dimensions ?? [
+                      "modality",
+                      "doctor",
+                      "department",
+                      "date",
+                    ]
+                  ).map((d) => ({ value: d, label: d }))}
+                />
+                <Input
+                  style={{ width: 140 }}
+                  placeholder={t("tatDashboard.dimensionValuePlaceholder")}
+                  value={drillValue}
+                  onChange={(e) => setDrillValue(e.target.value)}
+                  onPressEnter={() => void handleDrillDown()}
+                />
+                <Select
+                  style={{ width: 200 }}
+                  mode="multiple"
+                  placeholder={t("tatDashboard.measures")}
+                  value={drillMeasures}
+                  onChange={setDrillMeasures}
+                  options={(
+                    selectedCubeMeta?.measures ?? [
+                      "exam_count",
+                      "report_count",
+                      "avg_report_time",
+                      "report_timely_rate",
+                    ]
+                  ).map((m) => ({ value: m, label: m }))}
+                />
+              </Space>
+              {drillError && (
+                <Alert
+                  type="error"
+                  showIcon
+                  style={{ marginBottom: "var(--space-3, 12px)" }}
+                  message={drillError}
+                />
+              )}
+              {drillRows.length === 0 && !drillError ? (
+                <Empty
+                  image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                  description={t("tatDashboard.drillHint")}
+                />
+              ) : (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1.6fr",
+                    gap: "var(--space-4, 16px)",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "var(--text-muted, #64748b)",
+                        marginBottom: "var(--space-2, 8px)",
+                      }}
+                    >
+                      {t("tatDashboard.barChart")}: {chartMeasure}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "var(--space-2, 8px)",
+                      }}
+                    >
+                      {drillRows.slice(0, 15).map((r, i) => {
+                        const label = String(
+                          r[drillColumns[0]?.code ?? "dimension"] ??
+                            r.dimension ??
+                            t("secondaryF.tat.rowFallback", { index: i + 1 }),
+                        );
+                        const val = Number(r[chartMeasure]) || 0;
+                        return (
                           <div
+                            key={i}
                             style={{
-                              flex: 1,
-                              height: 16,
-                              background: "var(--bg-primary)",
-                              borderRadius: 4,
-                              overflow: "hidden",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "var(--space-2, 8px)",
                             }}
                           >
+                            <span
+                              style={{
+                                width: 90,
+                                fontSize: 12,
+                                color: "var(--text-primary, #334155)",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {label}
+                            </span>
                             <div
                               style={{
-                                width: `${(val / drillChartMax) * 100}%`,
-                                height: "100%",
-                                background: "var(--color-primary-600)",
+                                flex: 1,
+                                height: 16,
+                                background: "var(--bg-primary)",
                                 borderRadius: 4,
-                                transition: "width 0.3s",
+                                overflow: "hidden",
                               }}
-                            />
+                            >
+                              <div
+                                style={{
+                                  width: `${(val / drillChartMax) * 100}%`,
+                                  height: "100%",
+                                  background: "var(--color-primary-600)",
+                                  borderRadius: 4,
+                                  transition: "width 0.3s",
+                                }}
+                              />
+                            </div>
+                            <span
+                              style={{
+                                width: 60,
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color: "var(--text-primary, #334155)",
+                                textAlign: "right",
+                              }}
+                            >
+                              {val}
+                            </span>
                           </div>
-                          <span
-                            style={{
-                              width: 60,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              color: "var(--text-primary, #334155)",
-                              textAlign: "right",
-                            }}
-                          >
-                            {val}
-                          </span>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
+                    <DataTable
+                      rowKey={(r) =>
+                        String(
+                          r.dimension ?? r[drillDimension] ?? JSON.stringify(r),
+                        )
+                      }
+                      dataSource={drillRows}
+                      pagination={false}
+                      scroll={{ x: 560 }}
+                      columns={[
+                        ...(drillColumns.length > 0
+                          ? drillColumns.map((c) => ({
+                              title: c.name || c.code,
+                              key: c.code,
+                              dataIndex: c.code,
+                            }))
+                          : [
+                              {
+                                title: t("tatDashboard.dimension"),
+                                key: "dimension",
+                                render: (
+                                  _: unknown,
+                                  r: Record<string, unknown>,
+                                ) =>
+                                  String(
+                                    r.dimension ?? r[drillDimension] ?? "-",
+                                  ),
+                              },
+                            ]),
+                        {
+                          title: chartMeasure,
+                          key: chartMeasure,
+                          render: (_: unknown, r: Record<string, unknown>) =>
+                            Number(r[chartMeasure]) || 0,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
-                <div style={{ overflowX: "auto" }}>
-                  <DataTable
-                    rowKey={(r) =>
-                      String(
-                        r.dimension ?? r[drillDimension] ?? JSON.stringify(r),
-                      )
-                    }
-                    dataSource={drillRows}
-                    pagination={false}
-                    scroll={{ x: 560 }}
-                    columns={[
-                      ...(drillColumns.length > 0
-                        ? drillColumns.map((c) => ({
-                            title: c.name || c.code,
-                            key: c.code,
-                            dataIndex: c.code,
-                          }))
-                        : [
-                            {
-                              title: t("tatDashboard.dimension"),
-                              key: "dimension",
-                              render: (
-                                _: unknown,
-                                r: Record<string, unknown>,
-                              ) =>
-                                String(r.dimension ?? r[drillDimension] ?? "-"),
-                            },
-                          ]),
-                      {
-                        title: chartMeasure,
-                        key: chartMeasure,
-                        render: (_: unknown, r: Record<string, unknown>) =>
-                          Number(r[chartMeasure]) || 0,
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
-            )}
-          </Card>
+              )}
+            </Card>
+          </DeferredSection>
         </Spin>
       </div>
     </PageContainer>

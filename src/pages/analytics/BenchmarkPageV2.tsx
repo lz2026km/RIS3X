@@ -28,6 +28,8 @@ import { seededInt, seededUnit } from "../../utils/seededRandom";
 import { exportTableToXlsx } from "../../utils/exportTable";
 import { DataTable, StatCard, StatCardGrid } from "../../components/common";
 import { PageContainer } from "../../components/common";
+// [v3.0.6.25-1] 首屏以下的交叉院区矩阵延迟挂载
+import { DeferredSection } from "../../components/dashboard/DeferredSection";
 
 const { Title } = Typography;
 
@@ -45,6 +47,16 @@ const SITES = [
   { id: "s3", name: "西院区" },
   { id: "s4", name: "南院区" },
   { id: "s5", name: "北院区" },
+];
+
+// [v3.0.6.25-1] 提升到模块作用域: 原先每次渲染新建数组, 导致依赖它的
+//   fetchCrossSite useCallback 每次重建 → effect 每渲染都重新请求 (请求风暴)。
+const ALL_METRIC_CODES: MetricCode[] = [
+  "exam_count",
+  "positive_rate",
+  "grade_a_rate",
+  "report_ontime_rate",
+  "critical_closed_rate",
 ];
 
 const METRICS_LABEL: Record<string, string> = {
@@ -164,13 +176,7 @@ export default function BenchmarkPageV2() {
   const [drillError, setDrillError] = useState<string | null>(null);
   const [drillSource, setDrillSource] = useState<DataSourceKind | null>(null);
 
-  const allMetricCodes: MetricCode[] = [
-    "exam_count",
-    "positive_rate",
-    "grade_a_rate",
-    "report_ontime_rate",
-    "critical_closed_rate",
-  ];
+  const allMetricCodes: MetricCode[] = ALL_METRIC_CODES;
 
   // [W2-C] 指标列表 (listMetrics): 动态补充指标名, 失败时回退静态表
   useEffect(() => {
@@ -878,36 +884,39 @@ export default function BenchmarkPageV2() {
           onChartTypeChange={setChartType}
         />
 
-        <Card
-          title={
-            <Space size="small">
-              <Activity size={16} /> {t("secondaryF.benchmark.crossSiteMatrix")}
-            </Space>
-          }
-          variant="borderless"
-          style={{ borderRadius: 12, marginTop: "var(--space-4, 16px)" }}
-          extra={
-            <Space size="small">
-              {sourceTag(crossSiteSource)}
-              <Button
-                size="small"
-                icon={<Download size={14} />}
-                onClick={handleExport}
-              >
-                {t("secondaryF.benchmark.exportExcel")}
-              </Button>
-            </Space>
-          }
-        >
-          <DataTable
-            dataSource={crossSiteData}
-            columns={columns}
-            rowKey="key"
-            pagination={false}
-            bordered
-            scroll={{ x: "max-content" }}
-          />
-        </Card>
+        <DeferredSection minHeight={320}>
+          <Card
+            title={
+              <Space size="small">
+                <Activity size={16} />{" "}
+                {t("secondaryF.benchmark.crossSiteMatrix")}
+              </Space>
+            }
+            variant="borderless"
+            style={{ borderRadius: 12, marginTop: "var(--space-4, 16px)" }}
+            extra={
+              <Space size="small">
+                {sourceTag(crossSiteSource)}
+                <Button
+                  size="small"
+                  icon={<Download size={14} />}
+                  onClick={handleExport}
+                >
+                  {t("secondaryF.benchmark.exportExcel")}
+                </Button>
+              </Space>
+            }
+          >
+            <DataTable
+              dataSource={crossSiteData}
+              columns={columns}
+              rowKey="key"
+              pagination={false}
+              bordered
+              scroll={{ x: "max-content" }}
+            />
+          </Card>
+        </DeferredSection>
       </Spin>
     </PageContainer>
   );
