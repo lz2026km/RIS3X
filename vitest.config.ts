@@ -47,11 +47,8 @@ export default defineConfig({
     },
     reporters: ["default", ["html", { open: false }]],
     pool: "threads",
-    poolOptions: {
-      threads: {
-        singleThread: true,
-      },
-    },
+    // [v3.0.6.25-1] Vitest 4: poolOptions 移除, singleThread 等改为顶层选项
+    maxWorkers: 1,
     isolate: true,
     clearMocks: true,
     restoreMocks: true,
