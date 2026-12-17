@@ -1557,7 +1557,8 @@ export default function AIQCPage() {
                 borderRadius: 8,
                 border: `1px solid ${PRIMARY}`,
                 background: `${PRIMARY}22`,
-                color: PRIMARY,
+                // [v3.0.6.25-1] 深色卡内 primary-500 前景不足 AA, 用 300 阶
+                color: "var(--color-primary-300)",
                 fontSize: 12,
                 cursor: assessing ? "not-allowed" : "pointer",
                 display: "flex",
@@ -2716,13 +2717,13 @@ export default function AIQCPage() {
         .aiqc-table .ant-table,
         .aiqc-table .ant-table-tbody > tr > td,
         .aiqc-table .ant-table-thead > tr > th {
-          background: var(--a11y-on-dark-raised);
-          color: var(--a11y-on-dark-fg);
-          border-color: var(--a11y-on-dark-border);
+          background: var(--a11y-on-dark-raised) !important;
+          color: var(--a11y-on-dark-fg) !important;
+          border-color: var(--a11y-on-dark-border) !important;
         }
         .aiqc-table .ant-table-thead > tr > th {
-          background: var(--a11y-on-dark-bg);
-          color: var(--a11y-on-dark-secondary);
+          background: var(--a11y-on-dark-bg) !important;
+          color: var(--a11y-on-dark-secondary) !important;
         }
         .aiqc-table .ant-table-tbody > tr:hover > td {
           background: var(--a11y-on-dark-border) !important;
