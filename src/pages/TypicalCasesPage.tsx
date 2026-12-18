@@ -2813,7 +2813,7 @@ export default function TypicalCasesPage() {
         }}
       >
         <div>
-          <Title level={4} style={{ margin: 0 }}>
+          <Title level={4} style={{ margin: 0, color: "#fff" }}>
             {t("typicalCasesTitle")}
           </Title>
           <p
@@ -3550,6 +3550,7 @@ export default function TypicalCasesPage() {
                 {t("sortBy")}
               </span>
               <AppSelectField
+                aria-label={t("sortBy")}
                 value={sortBy}
                 onChange={(v) => setSortBy(v as any)}
                 style={{

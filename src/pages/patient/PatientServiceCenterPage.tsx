@@ -1094,6 +1094,8 @@ export default function PatientServiceCenterPage() {
         </Col>
       </Row>
     ),
+    // doBind 等动作函数每次渲染重建，补入会让该渲染型 memo 每帧重算(等同失效)；包 useCallback 需改动大量状态依赖，风险高。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       wxCode,
       wxOpenid,
@@ -1463,6 +1465,8 @@ export default function PatientServiceCenterPage() {
         </Modal>
       </div>
     ),
+    // doPay 等动作函数每次渲染重建，补入会让该渲染型 memo 每帧重算(等同失效)；包 useCallback 需改动大量状态依赖，风险高。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       payStats,
       payPatientId,
@@ -2019,6 +2023,8 @@ export default function PatientServiceCenterPage() {
         </Modal>
       </>
     ),
+    // doSend/openTplEdit 等动作函数每次渲染重建，补入会让该渲染型 memo 每帧重算(等同失效)；包 useCallback 需改动大量状态依赖，风险高。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       ncTemplates,
       ncLogs,
@@ -2364,6 +2370,8 @@ export default function PatientServiceCenterPage() {
         </Drawer>
       </div>
     ),
+    // doCreateSurvey/doRespond 等动作函数每次渲染重建，补入会让该渲染型 memo 每帧重算(等同失效)；包 useCallback 需改动大量状态依赖，风险高。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       satAnalytics,
       satSurveys,
@@ -2724,6 +2732,8 @@ export default function PatientServiceCenterPage() {
         </Col>
       </Row>
     ),
+    // doCheckIn/doQueue 等动作函数每次渲染重建，补入会让该渲染型 memo 每帧重算(等同失效)；包 useCallback 需改动大量状态依赖，风险高。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       srIdCard,
       srPhone,

@@ -741,6 +741,7 @@ export default function ExamOrdersPage() {
       <Card size="small" style={{ marginBottom: "var(--space-4, 16px)" }}>
         <Space wrap>
           <Select
+            aria-label={t("examOrder.filterStatus")}
             allowClear
             placeholder={t("examOrder.filterStatus")}
             style={{ width: 140 }}
@@ -749,6 +750,7 @@ export default function ExamOrdersPage() {
             options={STATUS_OPTIONS}
           />
           <Select
+            aria-label={t("examOrder.filterModality")}
             allowClear
             placeholder={t("examOrder.filterModality")}
             style={{ width: 130 }}

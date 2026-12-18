@@ -55,7 +55,10 @@ export default function ReportPageHeader({
       }}
     >
       <div>
-        <Typography.Title level={4} style={{ margin: "0 0 3px" }}>
+        <Typography.Title
+          level={4}
+          style={{ margin: "0 0 3px", color: "#fff" }}
+        >
           放射报告管理
         </Typography.Title>
         <p style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", margin: 0 }}>

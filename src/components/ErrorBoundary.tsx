@@ -109,7 +109,8 @@ export class ErrorBoundary extends Component<
             <p
               style={{
                 fontSize: 14,
-                color: "#94a3b8",
+                // [v0.6.28-1] 深色错误面板上固定用浅色前景, 不用会被全局 AA 兜底改深色的 #94a3b8
+                color: "var(--a11y-ink-muted, #cbd5e1)",
                 marginBottom: "var(--space-6, 24px)",
               }}
             >
@@ -142,7 +143,7 @@ export class ErrorBoundary extends Component<
                       marginTop: "var(--space-2, 8px)",
                       fontSize: 12,
                       fontFamily: "monospace",
-                      color: "#94a3b8",
+                      color: "var(--a11y-ink-muted, #cbd5e1)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
@@ -240,7 +241,7 @@ export class ErrorBoundary extends Component<
                   gap: "var(--space-2, 8px)",
                   background: "none",
                   border: "none",
-                  color: "#94a3b8",
+                  color: "var(--a11y-ink-muted, #cbd5e1)",
                   cursor: "pointer",
                   fontSize: 14,
                   margin: "0 auto",

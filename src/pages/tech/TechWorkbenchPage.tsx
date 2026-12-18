@@ -514,7 +514,7 @@ export default function TechWorkbenchPage() {
     } finally {
       setBusy(false);
     }
-  }, [timeoutModal, user, refresh]);
+  }, [timeoutModal, refresh]);
 
   const timeoutItemDetail = useCallback(
     (state: TimeoutChecklistDto, key: TimeoutChecklistKey): string => {

@@ -230,26 +230,28 @@ export default function ReportDetailDrawer({
     deleteSourceAfterDays: null,
   });
 
+  const reportIdForLoad = report?.id;
+
   useEffect(() => {
-    if (report) {
+    if (reportIdForLoad) {
       setTab("content");
       setShowHistory(false);
       setTimelineTrail(null);
       setTimelineLoading(false);
     }
-  }, [report?.id]);
+  }, [reportIdForLoad]);
 
   // [v3.0.6.19-4b] 签名状态: GET /reports/:id/signature + GET /reports/:id (coSignerId)
   useEffect(() => {
-    if (!report?.id) {
+    if (!reportIdForLoad) {
       setSignatureInfo(null);
       return;
     }
     let cancelled = false;
     void (async () => {
       const [sigRes, reportRes] = await Promise.allSettled([
-        reportApi.getSignature(report.id),
-        reportApi.getById(report.id),
+        reportApi.getSignature(reportIdForLoad),
+        reportApi.getById(reportIdForLoad),
       ]);
       if (cancelled) return;
       const reportData =
@@ -279,13 +281,13 @@ export default function ReportDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [report?.id, reloadTick]);
+  }, [reportIdForLoad, reloadTick]);
 
   useEffect(() => {
-    if (!report) return;
+    if (!reportIdForLoad) return;
     let cancelled = false;
     void offlineStorage
-      .hasReport(report.id)
+      .hasReport(reportIdForLoad)
       .then((exists) => {
         if (!cancelled) setOfflineSaved(exists);
       })
@@ -295,7 +297,7 @@ export default function ReportDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [report?.id]);
+  }, [reportIdForLoad]);
 
   // [v3.0.6.11-95 Wave2B P1] 进入时间线 Tab 时拉取真实审计轨迹
   useEffect(() => {

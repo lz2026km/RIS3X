@@ -288,6 +288,7 @@ function Pagination({
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 12, color: GRAY }}>每页</span>
           <AppSelectField
+            aria-label="每页条数"
             value={String(pageSize)}
             onChange={(v) => onPageSizeChange(Number(v))}
             options={PAGE_SIZES.map((s) => ({

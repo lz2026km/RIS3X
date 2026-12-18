@@ -184,7 +184,7 @@ const TriagePage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     fetchPending();

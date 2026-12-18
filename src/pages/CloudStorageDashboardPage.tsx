@@ -315,6 +315,8 @@ function StorageMonitorTab() {
 
   useEffect(() => {
     void loadAlertsConfig();
+    // 挂载时一次性加载；loadAlertsConfig 每次渲染重建且内部 setState，补入依赖会重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -1387,6 +1389,8 @@ function StorageConfigTab() {
 
   useEffect(() => {
     void load();
+    // 挂载时一次性加载配置；load 每次渲染重建且内部 setState，补入依赖会重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const driver = Form.useWatch("driver", form);

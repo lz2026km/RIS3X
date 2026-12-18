@@ -97,13 +97,12 @@ export default function ResourceGantt({ appointments, onCreate }: Props) {
     }));
   }, [dimension, rooms, technicians]);
 
-  const keyFor = (apt: Record<string, any>): string => {
-    if (dimension === "DEVICE") return String(apt.deviceId ?? "");
-    if (dimension === "ROOM") return String(apt.roomId ?? "");
-    return String(apt.technicianId ?? "");
-  };
-
   const { blocks, rowConflict } = useMemo(() => {
+    const keyFor = (apt: Record<string, any>): string => {
+      if (dimension === "DEVICE") return String(apt.deviceId ?? "");
+      if (dimension === "ROOM") return String(apt.roomId ?? "");
+      return String(apt.technicianId ?? "");
+    };
     const list: Block[] = [];
     const conflicts = new Set<string>();
     const dayApts = appointments.filter(

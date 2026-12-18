@@ -124,6 +124,7 @@ export default function DoseSearchPanel({
           view !== "breast" &&
           view !== "pediatric" && (
             <AppSelectField
+              aria-label="设备筛选"
               value={modalityFilter}
               onChange={(v) => setModalityFilter(String(v ?? ""))}
               options={modalities.map((m) => ({ value: m, label: m }))}
@@ -138,6 +139,7 @@ export default function DoseSearchPanel({
           )}
         {view === "alert" && (
           <AppSelectField
+            aria-label="状态筛选"
             value={alertFilter}
             onChange={(v) => setAlertFilter(String(v ?? ""))}
             options={[

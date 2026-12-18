@@ -1,6 +1,6 @@
 // [v3.0.6.8-88] Phase 1: 种植 3D 规划
 // 对标: 3Shape Implant Studio + SimPlant + CoDiagnostiX
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Card,
   Space,
@@ -42,8 +42,14 @@ import { StatCard, StatCardGrid, PageContainer } from "../../components/common";
 const STATUS_META: Record<string, { color: string; labelKey: string }> = {
   planning: { color: "default", labelKey: "dentalImplant3d.statusPlanning" },
   approved: { color: "green", labelKey: "dentalImplant3d.statusApproved" },
-  guided_surgery: { color: "cyan", labelKey: "dentalImplant3d.statusGuidedSurgery" },
-  implementing: { color: "blue", labelKey: "dentalImplant3d.statusImplementing" },
+  guided_surgery: {
+    color: "cyan",
+    labelKey: "dentalImplant3d.statusGuidedSurgery",
+  },
+  implementing: {
+    color: "blue",
+    labelKey: "dentalImplant3d.statusImplementing",
+  },
   completed: { color: "purple", labelKey: "dentalImplant3d.statusCompleted" },
   pending: { color: "orange", labelKey: "dentalImplant3d.statusPending" },
 };
@@ -61,15 +67,30 @@ export const DentalImplant3DPage: React.FC = () => {
   const [mode, setMode] = useState<"list" | "plan">("list");
   // [G005 Wave1B] 种植体登记库: dentalApi.listImplants / updateImplant (GET/PUT /dental/implants)
   const [implants, setImplants] = useState<any[]>([]);
-  const [implantModal, setImplantModal] = useState<{ open: boolean; data: any; saving: boolean }>({ open: false, data: null, saving: false });
+  const [implantModal, setImplantModal] = useState<{
+    open: boolean;
+    data: any;
+    saving: boolean;
+  }>({ open: false, data: null, saving: false });
   // [G005 W3-B] 种植体登记: POST /dental/implants (createImplant)
   const [createImplantOpen, setCreateImplantOpen] = useState(false);
-  const [createImplantForm, setCreateImplantForm] = useState({ toothNumber: 36, implantBrand: "Straumann", implantModel: "BLT-RC-4.1x10", diameter: 4.1, length: 10, status: "PLANNED" });
+  const [createImplantForm, setCreateImplantForm] = useState({
+    toothNumber: 36,
+    implantBrand: "Straumann",
+    implantModel: "BLT-RC-4.1x10",
+    diameter: 4.1,
+    length: 10,
+    status: "PLANNED",
+  });
   const [createImplantSaving, setCreateImplantSaving] = useState(false);
   const [selBrand, setSelBrand] = useState("straumann");
   const [selModel, setSelModel] = useState("BLT-RC-4.1x10");
   // [G005 Wave1A P1] 规划编辑 (updateImplantModel / updateImplantPlacement)
-  const [planEdit, setPlanEdit] = useState<any>({ entryX: 150, entryY: 120, angle: 0 });
+  const [planEdit, setPlanEdit] = useState<any>({
+    entryX: 150,
+    entryY: 120,
+    angle: 0,
+  });
   // [G005 2B] 写死患者真实化: dentalApi.listPatients + 新建规划患者/牙位受控
   const [patients, setPatients] = useState<any[]>([]);
   const [selPatient, setSelPatient] = useState("");
@@ -120,7 +141,8 @@ export const DentalImplant3DPage: React.FC = () => {
       .then((r: any) => {
         if (Array.isArray(r?.data)) {
           setPatients(r.data);
-          if (r.data.length > 0) setSelPatient(r.data[0].id || r.data[0].patientId);
+          if (r.data.length > 0)
+            setSelPatient(r.data[0].id || r.data[0].patientId);
         }
       })
       .catch((err) => {
@@ -129,9 +151,10 @@ export const DentalImplant3DPage: React.FC = () => {
   }, [reloadTick]);
 
   // [G005 Wave1B] 更新种植体登记: PUT /dental/implants/:id (updateImplant)
-  const handleUpdateImplant = async () => {    const d = implantModal.data;
+  const handleUpdateImplant = async () => {
+    const d = implantModal.data;
     if (!d?.id) return;
-    setImplantModal(prev => ({ ...prev, saving: true }));
+    setImplantModal((prev) => ({ ...prev, saving: true }));
     try {
       const res = await dentalApi.updateImplant(d.id, {
         implantBrand: d.implantBrand,
@@ -139,17 +162,17 @@ export const DentalImplant3DPage: React.FC = () => {
         status: d.status,
       });
       if (res.success) {
-        message.success(t('dentalImplant3d.implantUpdated', { id: d.id }));
+        message.success(t("dentalImplant3d.implantUpdated", { id: d.id }));
         setImplantModal({ open: false, data: null, saving: false });
         const list = await dentalApi.listImplants();
         if (Array.isArray(list)) setImplants(list);
       } else {
-        message.error(res.error?.message ?? t('dentalImplant3d.updateFailed'));
-        setImplantModal(prev => ({ ...prev, saving: false }));
+        message.error(res.error?.message ?? t("dentalImplant3d.updateFailed"));
+        setImplantModal((prev) => ({ ...prev, saving: false }));
       }
     } catch (e: any) {
-      message.error(e?.message ?? t('dentalImplant3d.updateFailed'));
-      setImplantModal(prev => ({ ...prev, saving: false }));
+      message.error(e?.message ?? t("dentalImplant3d.updateFailed"));
+      setImplantModal((prev) => ({ ...prev, saving: false }));
     }
   };
 
@@ -162,15 +185,19 @@ export const DentalImplant3DPage: React.FC = () => {
         patientId: selPatient || `P${Date.now()}`,
       });
       if (res.success && res.data) {
-        message.success(t('dentalImplant3d.implantRegistered', { id: res.data.id ?? '' }));
+        message.success(
+          t("dentalImplant3d.implantRegistered", { id: res.data.id ?? "" }),
+        );
         setCreateImplantOpen(false);
         const list = await dentalApi.listImplants();
         if (Array.isArray(list)) setImplants(list);
       } else {
-        message.error(res.error?.message ?? t('dentalImplant3d.registerFailed'));
+        message.error(
+          res.error?.message ?? t("dentalImplant3d.registerFailed"),
+        );
       }
     } catch (e: any) {
-      message.error(e?.message ?? t('dentalImplant3d.registerFailed'));
+      message.error(e?.message ?? t("dentalImplant3d.registerFailed"));
     } finally {
       setCreateImplantSaving(false);
     }
@@ -193,7 +220,11 @@ export const DentalImplant3DPage: React.FC = () => {
     setMode("plan");
     // [v3.0.6.8-105] 修复: ?set selBrand, 加载 models, 然后?plan ?model 覆盖
     setSelBrand(plan.brand);
-    setPlanEdit({ entryX: plan.entryPoint?.x ?? 150, entryY: plan.entryPoint?.y ?? 120, angle: plan.angleMesioDistal ?? 0 });
+    setPlanEdit({
+      entryX: plan.entryPoint?.x ?? 150,
+      entryY: plan.entryPoint?.y ?? 120,
+      angle: plan.angleMesioDistal ?? 0,
+    });
     try {
       // [G005 W3-B] 规划详情刷新: GET /dental/implant/plan-3d/:id (getImplantPlan3d)
       const detail = await dentalApi.getImplantPlan3d(plan.id);
@@ -201,7 +232,11 @@ export const DentalImplant3DPage: React.FC = () => {
         const merged = { ...plan, ...detail.data };
         setCurrent(merged);
         setSelBrand(merged.brand);
-        setPlanEdit({ entryX: merged.entryPoint?.x ?? 150, entryY: merged.entryPoint?.y ?? 120, angle: merged.angleMesioDistal ?? 0 });
+        setPlanEdit({
+          entryX: merged.entryPoint?.x ?? 150,
+          entryY: merged.entryPoint?.y ?? 120,
+          angle: merged.angleMesioDistal ?? 0,
+        });
       }
       const ms = await dentalApi.getImplantModels(plan.brand);
       if (Array.isArray(ms)) {
@@ -223,7 +258,7 @@ export const DentalImplant3DPage: React.FC = () => {
     try {
       const v = await dentalApi.validateImplantPlan(current.id);
       setValidation(v);
-      message.success(t('dentalImplant3d.validateDone'));
+      message.success(t("dentalImplant3d.validateDone"));
     } catch (e: any) {
       message.error(e.message);
     }
@@ -235,7 +270,7 @@ export const DentalImplant3DPage: React.FC = () => {
     setBusy(true);
     try {
       await dentalApi.approveImplantPlan(current.id);
-      message.success(t('dentalImplant3d.planApproved'));
+      message.success(t("dentalImplant3d.planApproved"));
       setMode("list");
     } catch (e: any) {
       message.error(e.message);
@@ -248,16 +283,30 @@ export const DentalImplant3DPage: React.FC = () => {
     if (!current) return;
     setBusy(true);
     try {
-      const a = await dentalApi.updateImplantModel(current.id, selBrand, selModel);
-      if (!a.success) throw new Error(a.error?.message ?? t('dentalImplant3d.modelSaveFailed'));
+      const a = await dentalApi.updateImplantModel(
+        current.id,
+        selBrand,
+        selModel,
+      );
+      if (!a.success)
+        throw new Error(
+          a.error?.message ?? t("dentalImplant3d.modelSaveFailed"),
+        );
       const b = await dentalApi.updateImplantPlacement(current.id, {
-        entryPoint: { x: planEdit.entryX, y: planEdit.entryY, z: current.entryPoint?.z ?? 80 },
+        entryPoint: {
+          x: planEdit.entryX,
+          y: planEdit.entryY,
+          z: current.entryPoint?.z ?? 80,
+        },
         angleMesioDistal: planEdit.angle,
       });
-      if (!b.success) throw new Error(b.error?.message ?? t('dentalImplant3d.positionSaveFailed'));
-      message.success(t('dentalImplant3d.planSaved'));
+      if (!b.success)
+        throw new Error(
+          b.error?.message ?? t("dentalImplant3d.positionSaveFailed"),
+        );
+      message.success(t("dentalImplant3d.planSaved"));
     } catch (e: any) {
-      message.error(e?.message ?? t('dentalImplant3d.saveFailed'));
+      message.error(e?.message ?? t("dentalImplant3d.saveFailed"));
     }
     setBusy(false);
   };
@@ -270,10 +319,15 @@ export const DentalImplant3DPage: React.FC = () => {
       const res = await dentalApi.markImplantNerve(current.id, [
         { x: 150, y: 115, z: 35, label: "下牙槽神经" },
       ]);
-      if (!res.success) throw new Error(res.error?.message ?? t('dentalImplant3d.markFailed'));
-      message.success(t('dentalImplant3d.nerveMarked', { count: res.data?.markedPoints?.length ?? 1 }));
+      if (!res.success)
+        throw new Error(res.error?.message ?? t("dentalImplant3d.markFailed"));
+      message.success(
+        t("dentalImplant3d.nerveMarked", {
+          count: res.data?.markedPoints?.length ?? 1,
+        }),
+      );
     } catch (e: any) {
-      message.error(e?.message ?? t('dentalImplant3d.markFailed'));
+      message.error(e?.message ?? t("dentalImplant3d.markFailed"));
     }
     setBusy(false);
   };
@@ -281,20 +335,33 @@ export const DentalImplant3DPage: React.FC = () => {
   // 导板导出：调用后端导板导出端点并下载（后端无文件时下载 JSON 记录）
   const handleExportGuide = async () => {
     if (!current) {
-      message.warning(t('dentalImplant3d.selectPlanFirst'));
+      message.warning(t("dentalImplant3d.selectPlanFirst"));
       return;
     }
     if (!current.guideDesigned) {
-      message.warning(t('dentalImplant3d.designGuideFirst'));
+      message.warning(t("dentalImplant3d.designGuideFirst"));
       return;
     }
     setBusy(true);
     try {
       const r: any = await dentalApi.exportSurgicalGuide(current.id);
       const payload = r?.url
-        ? { planId: current.id, url: r.url, format: r.format, size: r.size, estimatedPrintTime: r.estimatedPrintTime }
-        : { planId: current.id, patientId: current.patientId, guideFile: current.guideFile, exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/octet-stream" });
+        ? {
+            planId: current.id,
+            url: r.url,
+            format: r.format,
+            size: r.size,
+            estimatedPrintTime: r.estimatedPrintTime,
+          }
+        : {
+            planId: current.id,
+            patientId: current.patientId,
+            guideFile: current.guideFile,
+            exportedAt: new Date().toISOString(),
+          };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/octet-stream",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -302,9 +369,9 @@ export const DentalImplant3DPage: React.FC = () => {
       a.click();
       URL.revokeObjectURL(url);
       setGuideExported(true);
-      message.success(t('dentalImplant3d.guideExported'));
+      message.success(t("dentalImplant3d.guideExported"));
     } catch (e: any) {
-      message.error(e?.message || t('dentalImplant3d.guideExportFailed'));
+      message.error(e?.message || t("dentalImplant3d.guideExportFailed"));
     } finally {
       setBusy(false);
     }
@@ -312,7 +379,7 @@ export const DentalImplant3DPage: React.FC = () => {
 
   const handleCreate = async () => {
     if (!selPatient) {
-      message.warning(t('dentalImplant3d.selectPatientFirst'));
+      message.warning(t("dentalImplant3d.selectPatientFirst"));
       return;
     }
     setBusy(true);
@@ -326,7 +393,7 @@ export const DentalImplant3DPage: React.FC = () => {
       setCurrent(plan);
       setMode("plan");
       setPlanEdit({ entryX: 150, entryY: 120, angle: 0 });
-      message.success(t('dentalImplant3d.planCreated'));
+      message.success(t("dentalImplant3d.planCreated"));
     } catch (e: any) {
       message.error(e.message);
     }
@@ -334,7 +401,7 @@ export const DentalImplant3DPage: React.FC = () => {
   };
 
   // 简化的 MPR Canvas
-  const drawMprCanvas = () => {
+  const drawMprCanvas = useCallback(() => {
     const canvas = canvas3dRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -402,12 +469,12 @@ export const DentalImplant3DPage: React.FC = () => {
     ctx.stroke();
     ctx.fillStyle = "#fff";
     ctx.font = "10px monospace";
-    ctx.fillText(t('dentalImplant3d.mprOverlay', { ww, wc }), 4, 12);
-  };
+    ctx.fillText(t("dentalImplant3d.mprOverlay", { ww, wc }), 4, 12);
+  }, [current, ww, wc]);
 
   useEffect(() => {
     if (mode === "plan") drawMprCanvas();
-  }, [mode, current, activeSlice, ww, wc]);
+  }, [mode, current, activeSlice, ww, wc, drawMprCanvas]);
 
   const safeDist = current?.distanceToNerve || 3.2;
   const safe = safeDist >= 2;
@@ -415,38 +482,65 @@ export const DentalImplant3DPage: React.FC = () => {
   if (mode === "list") {
     return (
       <PageContainer padding={24}>
-        <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+        <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
           <Box size={20} color="var(--color-primary-600)" />
           <span style={{ fontSize: 18, fontWeight: 600 }}>
-            {t('dentalImplant3d.title')}
+            {t("dentalImplant3d.title")}
           </span>
           <Tag color="cyan">v3.0.6.8-88</Tag>
-          <Tag color="blue">{t('dentalImplant3d.benchmark')}</Tag>
+          <Tag color="blue">{t("dentalImplant3d.benchmark")}</Tag>
         </Space>
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t("w9.states.retry")} />}
-        <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
-          <StatCard title={t('dentalImplant3d.statTotalPlans')} value={plans.length} icon={<Box size={16} />} />
-          <StatCard title={t('dentalImplant3d.statPendingApproval')} value={plans.filter((p: any) => p.status === "planning").length} color="warning" />
-          <StatCard title={t('dentalImplant3d.statApproved')} value={plans.filter((p: any) => p.status === "approved").length} icon={<CheckCircle2 size={16} />} color="success" />
-          <StatCard title={t('dentalImplant3d.statHasGuide')} value={plans.filter((p: any) => p.guideDesigned).length} icon={<Layers size={16} />} />
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        <StatCardGrid
+          minWidth={200}
+          gap={16}
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+        >
+          <StatCard
+            title={t("dentalImplant3d.statTotalPlans")}
+            value={plans.length}
+            icon={<Box size={16} />}
+          />
+          <StatCard
+            title={t("dentalImplant3d.statPendingApproval")}
+            value={plans.filter((p: any) => p.status === "planning").length}
+            color="warning"
+          />
+          <StatCard
+            title={t("dentalImplant3d.statApproved")}
+            value={plans.filter((p: any) => p.status === "approved").length}
+            icon={<CheckCircle2 size={16} />}
+            color="success"
+          />
+          <StatCard
+            title={t("dentalImplant3d.statHasGuide")}
+            value={plans.filter((p: any) => p.guideDesigned).length}
+            icon={<Layers size={16} />}
+          />
         </StatCardGrid>
         <Row gutter={16}>
           <Col span={8}>
-            <Card title={t('dentalImplant3d.newDesign')} size="small">
+            <Card title={t("dentalImplant3d.newDesign")} size="small">
               <Form layout="vertical" size="small">
-                <Form.Item label={t('dentalImplant3d.patient')} required>
+                <Form.Item label={t("dentalImplant3d.patient")} required>
                   <Select
                     value={selPatient}
                     onChange={(v) => setSelPatient(v)}
-                    placeholder={t('dentalImplant3d.selectPatient')}
+                    placeholder={t("dentalImplant3d.selectPatient")}
                     options={patients.map((p: any) => ({
                       value: p.id || p.patientId,
                       label: `${p.name} (${p.id || p.patientId})`,
                     }))}
-                    notFoundContent={t('dentalImplant3d.noPatients')}
+                    notFoundContent={t("dentalImplant3d.noPatients")}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalImplant3d.brand')}>
+                <Form.Item label={t("dentalImplant3d.brand")}>
                   <Select
                     value={selBrand}
                     onChange={(v) => setSelBrand(v)}
@@ -456,7 +550,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     }))}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalImplant3d.model')}>
+                <Form.Item label={t("dentalImplant3d.model")}>
                   <Select
                     value={selModel}
                     onChange={(v) => setSelModel(v)}
@@ -466,7 +560,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     }))}
                   />
                 </Form.Item>
-                <Form.Item label={t('dentalImplant3d.toothFdi')}>
+                <Form.Item label={t("dentalImplant3d.toothFdi")}>
                   <InputNumber
                     min={11}
                     max={48}
@@ -483,35 +577,102 @@ export const DentalImplant3DPage: React.FC = () => {
                   onClick={handleCreate}
                   loading={busy}
                 >
-                  {t('dentalImplant3d.createPlanBtn')}
+                  {t("dentalImplant3d.createPlanBtn")}
                 </Button>
               </Form>
             </Card>
             {/* [G005 Wave1B] 种植体登记库 (dentalApi.listImplants / updateImplant) */}
-            <Card title={<Space><Tag color="cyan">{t('dentalImplant3d.implantRegister')}</Tag>{t('dentalImplant3d.recordsCount', { count: implants.length })}</Space>} size="small" style={{ marginTop: 'var(--space-3, 12px)' }}
-              extra={<Button size="small" type="primary" icon={<Plus size={12} />} onClick={() => setCreateImplantOpen(true)}>{t("w3b.implantRegister")}</Button>}>
-              <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+            <Card
+              title={
+                <Space>
+                  <Tag color="cyan">{t("dentalImplant3d.implantRegister")}</Tag>
+                  {t("dentalImplant3d.recordsCount", {
+                    count: implants.length,
+                  })}
+                </Space>
+              }
+              size="small"
+              style={{ marginTop: "var(--space-3, 12px)" }}
+              extra={
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<Plus size={12} />}
+                  onClick={() => setCreateImplantOpen(true)}
+                >
+                  {t("w3b.implantRegister")}
+                </Button>
+              }
+            >
+              <div style={{ maxHeight: 300, overflowY: "auto" }}>
                 {implants.map((im: any) => (
-                  <div key={im.id} style={{ padding: '8px 4px', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <div
+                    key={im.id}
+                    style={{
+                      padding: "8px 4px",
+                      borderBottom: "1px solid var(--border-light)",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
                     <div style={{ minWidth: 0 }}>
                       <Space size={4}>
-                        <Tag color="purple">#{im.toothNumber ?? im.toothNo ?? '-'}</Tag>
-                        <b style={{ fontSize: 12 }}>{im.implantBrand ?? '—'}</b>
-                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{im.implantModel ?? ''}</span>
+                        <Tag color="purple">
+                          #{im.toothNumber ?? im.toothNo ?? "-"}
+                        </Tag>
+                        <b style={{ fontSize: 12 }}>{im.implantBrand ?? "—"}</b>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {im.implantModel ?? ""}
+                        </span>
                       </Space>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                        {im.diameter}×{im.length}mm · <Tag style={{ fontSize: 10, margin: 0 }}>{im.status ?? 'PLANNED'}</Tag>
+                      <div
+                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      >
+                        {im.diameter}×{im.length}mm ·{" "}
+                        <Tag style={{ fontSize: 10, margin: 0 }}>
+                          {im.status ?? "PLANNED"}
+                        </Tag>
                       </div>
                     </div>
-                    <Button size="small" type="link" onClick={() => setImplantModal({ open: true, data: { ...im }, saving: false })}>{t('dentalImplant3d.update')}</Button>
+                    <Button
+                      size="small"
+                      type="link"
+                      onClick={() =>
+                        setImplantModal({
+                          open: true,
+                          data: { ...im },
+                          saving: false,
+                        })
+                      }
+                    >
+                      {t("dentalImplant3d.update")}
+                    </Button>
                   </div>
                 ))}
-                {implants.length === 0 && <div style={{ padding: 'var(--space-3, 12px)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: 12 }}>{t('dentalImplant3d.noImplants')}</div>}
+                {implants.length === 0 && (
+                  <div
+                    style={{
+                      padding: "var(--space-3, 12px)",
+                      textAlign: "center",
+                      color: "var(--text-secondary)",
+                      fontSize: 12,
+                    }}
+                  >
+                    {t("dentalImplant3d.noImplants")}
+                  </div>
+                )}
               </div>
             </Card>
           </Col>
           <Col span={16}>
-            <Card title={t('dentalImplant3d.planList')} size="small">
+            <Card title={t("dentalImplant3d.planList")} size="small">
               {plans.map((p: any) => (
                 <Card
                   key={p.id}
@@ -519,7 +680,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   hoverable
                   onClick={() => handleSelectPlan(p)}
                   style={{
-                    marginBottom: 'var(--space-2, 8px)',
+                    marginBottom: "var(--space-2, 8px)",
                     cursor: "pointer",
                     borderColor:
                       p.status === "approved"
@@ -550,8 +711,15 @@ export const DentalImplant3DPage: React.FC = () => {
                       text={t(STATUS_META[p.status]?.labelKey ?? p.status)}
                     />
                   </Space>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
-                    {p.model} | {t('dentalImplant3d.nerveDistance')} {p.distanceToNerve}mm | {t('dentalImplant3d.boneDensity')}{" "}
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-secondary)",
+                      marginTop: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {p.model} | {t("dentalImplant3d.nerveDistance")}{" "}
+                    {p.distanceToNerve}mm | {t("dentalImplant3d.boneDensity")}{" "}
                     {p.boneDensityAtApex}HU | {p.createdAt?.slice(0, 10)}
                   </div>
                 </Card>
@@ -562,23 +730,67 @@ export const DentalImplant3DPage: React.FC = () => {
 
         {/* [G005 Wave1B] 种植体登记更新 Modal (dentalApi.updateImplant) */}
         <Modal
-          title={t('dentalImplant3d.updateImplantTitle', { id: implantModal.data?.id ?? '' })}
+          title={t("dentalImplant3d.updateImplantTitle", {
+            id: implantModal.data?.id ?? "",
+          })}
           open={implantModal.open}
-          onCancel={() => setImplantModal({ open: false, data: null, saving: false })}
+          onCancel={() =>
+            setImplantModal({ open: false, data: null, saving: false })
+          }
           onOk={() => void handleUpdateImplant()}
           confirmLoading={implantModal.saving}
           width={420}
         >
           {implantModal.data && (
-            <Form layout="vertical" size="small" style={{ marginTop: 'var(--space-2, 8px)' }}>
-              <Form.Item label={t('dentalImplant3d.brand')}>
-                <Input value={implantModal.data.implantBrand ?? ''} onChange={e => setImplantModal({ ...implantModal, data: { ...implantModal.data, implantBrand: e.target.value } })} />
+            <Form
+              layout="vertical"
+              size="small"
+              style={{ marginTop: "var(--space-2, 8px)" }}
+            >
+              <Form.Item label={t("dentalImplant3d.brand")}>
+                <Input
+                  value={implantModal.data.implantBrand ?? ""}
+                  onChange={(e) =>
+                    setImplantModal({
+                      ...implantModal,
+                      data: {
+                        ...implantModal.data,
+                        implantBrand: e.target.value,
+                      },
+                    })
+                  }
+                />
               </Form.Item>
-              <Form.Item label={t('dentalImplant3d.model')}>
-                <Input value={implantModal.data.implantModel ?? ''} onChange={e => setImplantModal({ ...implantModal, data: { ...implantModal.data, implantModel: e.target.value } })} />
+              <Form.Item label={t("dentalImplant3d.model")}>
+                <Input
+                  value={implantModal.data.implantModel ?? ""}
+                  onChange={(e) =>
+                    setImplantModal({
+                      ...implantModal,
+                      data: {
+                        ...implantModal.data,
+                        implantModel: e.target.value,
+                      },
+                    })
+                  }
+                />
               </Form.Item>
-              <Form.Item label={t('dentalImplant3d.status')}>
-                <Select value={implantModal.data.status ?? 'PLANNED'} onChange={v => setImplantModal({ ...implantModal, data: { ...implantModal.data, status: v } })} options={['PLANNED', 'SURGERY_DONE', 'FINALIZED', 'REMOVED'].map(s => ({ value: s, label: s }))} />
+              <Form.Item label={t("dentalImplant3d.status")}>
+                <Select
+                  value={implantModal.data.status ?? "PLANNED"}
+                  onChange={(v) =>
+                    setImplantModal({
+                      ...implantModal,
+                      data: { ...implantModal.data, status: v },
+                    })
+                  }
+                  options={[
+                    "PLANNED",
+                    "SURGERY_DONE",
+                    "FINALIZED",
+                    "REMOVED",
+                  ].map((s) => ({ value: s, label: s }))}
+                />
               </Form.Item>
             </Form>
           )}
@@ -593,35 +805,101 @@ export const DentalImplant3DPage: React.FC = () => {
           confirmLoading={createImplantSaving}
           width={420}
         >
-          <Form layout="vertical" size="small" style={{ marginTop: 'var(--space-2, 8px)' }}>
-            <Form.Item label={t("w3b.implantTooth")}> <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>(FDI)</span>
-              <InputNumber min={11} max={48} value={createImplantForm.toothNumber} style={{ width: '100%' }}
-                onChange={(v) => setCreateImplantForm({ ...createImplantForm, toothNumber: v ?? 36 })} />
+          <Form
+            layout="vertical"
+            size="small"
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
+            <Form.Item label={t("w3b.implantTooth")}>
+              {" "}
+              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                (FDI)
+              </span>
+              <InputNumber
+                min={11}
+                max={48}
+                value={createImplantForm.toothNumber}
+                style={{ width: "100%" }}
+                onChange={(v) =>
+                  setCreateImplantForm({
+                    ...createImplantForm,
+                    toothNumber: v ?? 36,
+                  })
+                }
+              />
             </Form.Item>
             <Form.Item label={t("w3b.implantBrand")}>
-              <Input value={createImplantForm.implantBrand} onChange={(e) => setCreateImplantForm({ ...createImplantForm, implantBrand: e.target.value })} />
+              <Input
+                value={createImplantForm.implantBrand}
+                onChange={(e) =>
+                  setCreateImplantForm({
+                    ...createImplantForm,
+                    implantBrand: e.target.value,
+                  })
+                }
+              />
             </Form.Item>
             <Form.Item label={t("w3b.implantModel")}>
-              <Input value={createImplantForm.implantModel} onChange={(e) => setCreateImplantForm({ ...createImplantForm, implantModel: e.target.value })} />
+              <Input
+                value={createImplantForm.implantModel}
+                onChange={(e) =>
+                  setCreateImplantForm({
+                    ...createImplantForm,
+                    implantModel: e.target.value,
+                  })
+                }
+              />
             </Form.Item>
             <Row gutter={12}>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.diameter')}>
-                  <InputNumber min={2.5} max={7} step={0.1} value={createImplantForm.diameter} style={{ width: '100%' }}
-                    onChange={(v) => setCreateImplantForm({ ...createImplantForm, diameter: v ?? 4.1 })} />
+                <Form.Item label={t("dentalImplant3d.diameter")}>
+                  <InputNumber
+                    min={2.5}
+                    max={7}
+                    step={0.1}
+                    value={createImplantForm.diameter}
+                    style={{ width: "100%" }}
+                    onChange={(v) =>
+                      setCreateImplantForm({
+                        ...createImplantForm,
+                        diameter: v ?? 4.1,
+                      })
+                    }
+                  />
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.length')}>
-                  <InputNumber min={6} max={18} step={0.5} value={createImplantForm.length} style={{ width: '100%' }}
-                    onChange={(v) => setCreateImplantForm({ ...createImplantForm, length: v ?? 10 })} />
+                <Form.Item label={t("dentalImplant3d.length")}>
+                  <InputNumber
+                    min={6}
+                    max={18}
+                    step={0.5}
+                    value={createImplantForm.length}
+                    style={{ width: "100%" }}
+                    onChange={(v) =>
+                      setCreateImplantForm({
+                        ...createImplantForm,
+                        length: v ?? 10,
+                      })
+                    }
+                  />
                 </Form.Item>
               </Col>
             </Row>
-            <Form.Item label={t('dentalImplant3d.status')}>
-              <Select value={createImplantForm.status} style={{ width: '100%' }}
-                onChange={(v) => setCreateImplantForm({ ...createImplantForm, status: v })}
-                options={['PLANNED', 'SURGERY_DONE', 'FINALIZED', 'REMOVED'].map(s => ({ value: s, label: s }))} />
+            <Form.Item label={t("dentalImplant3d.status")}>
+              <Select
+                value={createImplantForm.status}
+                style={{ width: "100%" }}
+                onChange={(v) =>
+                  setCreateImplantForm({ ...createImplantForm, status: v })
+                }
+                options={[
+                  "PLANNED",
+                  "SURGERY_DONE",
+                  "FINALIZED",
+                  "REMOVED",
+                ].map((s) => ({ value: s, label: s }))}
+              />
             </Form.Item>
           </Form>
         </Modal>
@@ -631,13 +909,13 @@ export const DentalImplant3DPage: React.FC = () => {
 
   return (
     <PageContainer padding={16}>
-      <Space style={{ marginBottom: 'var(--space-3, 12px)' }}>
+      <Space style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Button icon={<RotateCcw size={14} />} onClick={() => setMode("list")}>
-          {t('dentalImplant3d.backToList')}
+          {t("dentalImplant3d.backToList")}
         </Button>
         <Box size={18} color="var(--color-primary-600)" />
         <span style={{ fontSize: 16, fontWeight: 600 }}>
-          {t('dentalImplant3d.planTitle', { toothNo: current.toothNo })}
+          {t("dentalImplant3d.planTitle", { toothNo: current.toothNo })}
         </span>
         <Tag color="cyan">v3.0.6.8-88</Tag>
         <Tag color={current.status === "approved" ? "green" : "purple"}>
@@ -648,9 +926,9 @@ export const DentalImplant3DPage: React.FC = () => {
           value={viewAxial}
           onChange={(v) => setViewAxial(v as any)}
           options={[
-            { value: "axial", label: t('dentalImplant3d.viewAxial') },
-            { value: "sagittal", label: t('dentalImplant3d.viewSagittal') },
-            { value: "coronal", label: t('dentalImplant3d.viewCoronal') },
+            { value: "axial", label: t("dentalImplant3d.viewAxial") },
+            { value: "sagittal", label: t("dentalImplant3d.viewSagittal") },
+            { value: "coronal", label: t("dentalImplant3d.viewCoronal") },
           ]}
         />
       </Space>
@@ -661,7 +939,7 @@ export const DentalImplant3DPage: React.FC = () => {
             title={
               <Space>
                 <Crosshair size={14} />
-                {t('dentalImplant3d.mprGuide')}
+                {t("dentalImplant3d.mprGuide")}
               </Space>
             }
             extra={
@@ -702,9 +980,9 @@ export const DentalImplant3DPage: React.FC = () => {
               height={360}
               style={{ width: "100%", height: 300, borderRadius: 8 }}
             />
-            <Row gutter={8} style={{ marginTop: 'var(--space-2, 8px)' }}>
+            <Row gutter={8} style={{ marginTop: "var(--space-2, 8px)" }}>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.windowWidth')}>
+                <Form.Item label={t("dentalImplant3d.windowWidth")}>
                   <InputNumber
                     value={ww}
                     onChange={(v) => setWw(v || 1500)}
@@ -716,7 +994,7 @@ export const DentalImplant3DPage: React.FC = () => {
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.windowCenter')}>
+                <Form.Item label={t("dentalImplant3d.windowCenter")}>
                   <InputNumber
                     value={wc}
                     onChange={(v) => setWc(v || 500)}
@@ -734,14 +1012,14 @@ export const DentalImplant3DPage: React.FC = () => {
             title={
               <Space>
                 <Layers size={14} />
-                {t('dentalImplant3d.implantParams')}
+                {t("dentalImplant3d.implantParams")}
               </Space>
             }
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           >
             <Row gutter={12}>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.brand')}>
+                <Form.Item label={t("dentalImplant3d.brand")}>
                   <Select
                     value={selBrand}
                     onChange={(v) => {
@@ -755,7 +1033,7 @@ export const DentalImplant3DPage: React.FC = () => {
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item label={t('dentalImplant3d.model')}>
+                <Form.Item label={t("dentalImplant3d.model")}>
                   <Select
                     value={selModel}
                     onChange={(v) => setSelModel(v)}
@@ -769,37 +1047,52 @@ export const DentalImplant3DPage: React.FC = () => {
             </Row>
             <Row gutter={8}>
               <Col span={8}>
-                <Form.Item label={t('dentalImplant3d.entryX')} style={{ margin: 0 }}>
+                <Form.Item
+                  label={t("dentalImplant3d.entryX")}
+                  style={{ margin: 0 }}
+                >
                   <InputNumber
                     value={planEdit.entryX}
                     min={0}
                     max={300}
                     step={0.5}
-                    onChange={(v) => setPlanEdit({ ...planEdit, entryX: v ?? 0 })}
+                    onChange={(v) =>
+                      setPlanEdit({ ...planEdit, entryX: v ?? 0 })
+                    }
                     style={{ width: "100%" }}
                   />
                 </Form.Item>
               </Col>
               <Col span={8}>
-                <Form.Item label={t('dentalImplant3d.entryY')} style={{ margin: 0 }}>
+                <Form.Item
+                  label={t("dentalImplant3d.entryY")}
+                  style={{ margin: 0 }}
+                >
                   <InputNumber
                     value={planEdit.entryY}
                     min={0}
                     max={300}
                     step={0.5}
-                    onChange={(v) => setPlanEdit({ ...planEdit, entryY: v ?? 0 })}
+                    onChange={(v) =>
+                      setPlanEdit({ ...planEdit, entryY: v ?? 0 })
+                    }
                     style={{ width: "100%" }}
                   />
                 </Form.Item>
               </Col>
               <Col span={8}>
-                <Form.Item label={t('dentalImplant3d.angleMd')} style={{ margin: 0 }}>
+                <Form.Item
+                  label={t("dentalImplant3d.angleMd")}
+                  style={{ margin: 0 }}
+                >
                   <InputNumber
                     value={planEdit.angle}
                     min={-30}
                     max={30}
                     step={0.5}
-                    onChange={(v) => setPlanEdit({ ...planEdit, angle: v ?? 0 })}
+                    onChange={(v) =>
+                      setPlanEdit({ ...planEdit, angle: v ?? 0 })
+                    }
                     style={{ width: "100%" }}
                   />
                 </Form.Item>
@@ -809,11 +1102,11 @@ export const DentalImplant3DPage: React.FC = () => {
               type="primary"
               block
               icon={<Save size={14} />}
-              style={{ marginTop: 'var(--space-2, 8px)' }}
+              style={{ marginTop: "var(--space-2, 8px)" }}
               loading={busy}
               onClick={() => void handleSavePlanEdit()}
             >
-              {t('dentalImplant3d.savePlanParams')}
+              {t("dentalImplant3d.savePlanParams")}
             </Button>
           </Card>
         </Col>
@@ -825,30 +1118,38 @@ export const DentalImplant3DPage: React.FC = () => {
                 title={
                   <Space>
                     <AlertTriangle size={14} />
-                    {t('dentalImplant3d.safetyAnalysis')}
+                    {t("dentalImplant3d.safetyAnalysis")}
                   </Space>
                 }
               >
                 <Statistic
-                  title={t('dentalImplant3d.distanceToNerve')}
+                  title={t("dentalImplant3d.distanceToNerve")}
                   value={`${safeDist} mm`}
-                  styles={{ content: {  color: safe ? "#52c41a" : "#ff4d4f"  } }}
+                  styles={{ content: { color: safe ? "#52c41a" : "#ff4d4f" } }}
                   prefix={safe ? null : <AlertTriangle size={14} />}
                 />
                 <Progress
                   percent={Math.min(100, (safeDist / 4) * 100)}
                   size="small"
                   strokeColor={safe ? "#52c41a" : "#ff4d4f"}
-                  style={{ marginTop: 'var(--space-2, 8px)' }}
+                  style={{ marginTop: "var(--space-2, 8px)" }}
                 />
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
-                  {t('dentalImplant3d.safetyThreshold')}
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    marginTop: "var(--space-1, 4px)",
+                  }}
+                >
+                  {t("dentalImplant3d.safetyThreshold")}
                 </div>
                 <Divider style={{ margin: "6px 0" }} />
                 {nerveData?.closestNerve && (
                   <Alert
                     type={nerveData.closestNerve.safe ? "success" : "error"}
-                    title={t('dentalImplant3d.closestNerve', { distance: nerveData.closestNerve.distance })}
+                    title={t("dentalImplant3d.closestNerve", {
+                      distance: nerveData.closestNerve.distance,
+                    })}
                     showIcon
                   />
                 )}
@@ -860,16 +1161,27 @@ export const DentalImplant3DPage: React.FC = () => {
                 title={
                   <Space>
                     <BarChart3 size={14} />
-                    {t('dentalImplant3d.boneDensityTitle')}
+                    {t("dentalImplant3d.boneDensityTitle")}
                   </Space>
                 }
               >
                 <Statistic
-                  title={t('dentalImplant3d.boneQuality')}
+                  title={t("dentalImplant3d.boneQuality")}
                   value={boneData?.overallQuality || "D2/D3"}
-                  styles={{ content: {  color: "var(--color-primary-600)", fontSize: 12  } }}
+                  styles={{
+                    content: {
+                      color: "var(--color-primary-600)",
+                      fontSize: 12,
+                    },
+                  }}
                 />
-                <div style={{ display: "flex", gap: 'var(--space-1, 4px)', marginTop: 'var(--space-2, 8px)' }}>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "var(--space-1, 4px)",
+                    marginTop: "var(--space-2, 8px)",
+                  }}
+                >
                   {boneData?.measurements
                     ?.slice(0, 3)
                     .map((m: any, i: number) => (
@@ -878,12 +1190,17 @@ export const DentalImplant3DPage: React.FC = () => {
                         style={{
                           flex: 1,
                           textAlign: "center",
-                          padding: 'var(--space-1, 4px)',
+                          padding: "var(--space-1, 4px)",
                           background: "var(--color-info-bg)",
                           borderRadius: 4,
                         }}
                       >
-                        <div style={{ fontSize: 10, color: "var(--text-secondary)" }}>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: "var(--text-secondary)",
+                          }}
+                        >
                           {m.region}
                         </div>
                         <div style={{ fontWeight: 600, fontSize: 12 }}>
@@ -899,10 +1216,18 @@ export const DentalImplant3DPage: React.FC = () => {
                   )}
                   size="small"
                   strokeColor="#722ed1"
-                  style={{ marginTop: 'var(--space-1, 4px)' }}
+                  style={{ marginTop: "var(--space-1, 4px)" }}
                 />
-                <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-                  {t('dentalImplant3d.averageHu', { hu: boneData?.averageHU || 750 })}
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "var(--text-secondary)",
+                    marginTop: 2,
+                  }}
+                >
+                  {t("dentalImplant3d.averageHu", {
+                    hu: boneData?.averageHU || 750,
+                  })}
                 </div>
               </Card>
             </Col>
@@ -912,10 +1237,10 @@ export const DentalImplant3DPage: React.FC = () => {
             title={
               <Space>
                 <CheckCircle2 size={14} />
-                {t('dentalImplant3d.planValidation')}
+                {t("dentalImplant3d.planValidation")}
               </Space>
             }
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           >
             <Button
               type="primary"
@@ -923,14 +1248,16 @@ export const DentalImplant3DPage: React.FC = () => {
               loading={busy}
               icon={<CheckCircle2 size={14} />}
             >
-              {t('dentalImplant3d.runValidation')}
+              {t("dentalImplant3d.runValidation")}
             </Button>
             {validation && (
-              <div style={{ marginTop: 'var(--space-2, 8px)' }}>
+              <div style={{ marginTop: "var(--space-2, 8px)" }}>
                 <Alert
                   type={validation.data?.valid ? "success" : "error"}
                   title={
-                    validation.data?.valid ? t('dentalImplant3d.validationPass') : t('dentalImplant3d.validationConflict')
+                    validation.data?.valid
+                      ? t("dentalImplant3d.validationPass")
+                      : t("dentalImplant3d.validationConflict")
                   }
                   showIcon
                 />
@@ -944,7 +1271,7 @@ export const DentalImplant3DPage: React.FC = () => {
                           ? "red"
                           : "orange"
                     }
-                    style={{ marginTop: 'var(--space-1, 4px)' }}
+                    style={{ marginTop: "var(--space-1, 4px)" }}
                   >
                     {d.action}
                   </Tag>
@@ -960,7 +1287,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   loading={busy}
                   onClick={() => void handleMarkNerve()}
                 >
-                  {t('dentalImplant3d.markNerve')}
+                  {t("dentalImplant3d.markNerve")}
                 </Button>
                 {current.status === "planning" && (
                   <Button
@@ -968,7 +1295,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     icon={<Save size={14} />}
                     onClick={handleApprove}
                   >
-                    {t('dentalImplant3d.approvePlan')}
+                    {t("dentalImplant3d.approvePlan")}
                   </Button>
                 )}
               </Space>
@@ -977,26 +1304,32 @@ export const DentalImplant3DPage: React.FC = () => {
                 loading={busy}
                 onClick={() => void handleExportGuide()}
               >
-                {t('dentalImplant3d.exportGuide')}
+                {t("dentalImplant3d.exportGuide")}
               </Button>
               <Button
                 icon={<AlertTriangle size={14} />}
                 onClick={() => window.open("/dental/cad", "_blank")}
               >
-                {t('dentalImplant3d.restorationDesign')}
+                {t("dentalImplant3d.restorationDesign")}
               </Button>
             </Space>
           </Card>
           {current.guideDesigned && (
             <Alert
-              style={{ marginTop: 'var(--space-2, 8px)' }}
+              style={{ marginTop: "var(--space-2, 8px)" }}
               title={
                 <Space>
                   <CheckCircle2 size={14} color="#52c41a" />
-                  {t('dentalImplant3d.guideDesigned')}
+                  {t("dentalImplant3d.guideDesigned")}
                 </Space>
               }
-              description={guideExported ? t('dentalImplant3d.guideFileExported', { file: current.guideFile }) : t('dentalImplant3d.guideFile', { file: current.guideFile })}
+              description={
+                guideExported
+                  ? t("dentalImplant3d.guideFileExported", {
+                      file: current.guideFile,
+                    })
+                  : t("dentalImplant3d.guideFile", { file: current.guideFile })
+              }
               type={guideExported ? "success" : "info"}
               showIcon
             />

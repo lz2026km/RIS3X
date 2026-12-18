@@ -976,6 +976,8 @@ const CancerScreenPage = () => {
           doctor: `李${["敏", "娜", "霞", "琳", "燕", "芳", "娟", "玲", "婷", "颖"][i % 10]}医生`,
         };
       }),
+    // 演示数据仅生成一次；names 等数组每次渲染重建，补入依赖会每帧重算。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -1165,6 +1167,8 @@ const CancerScreenPage = () => {
           followUp: followUpStatuses[seededInt(`${seed}-followup`, 0, 3)]!,
         };
       }),
+    // 演示数据仅生成一次；names 等数组每次渲染重建，补入依赖会每帧重算。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 

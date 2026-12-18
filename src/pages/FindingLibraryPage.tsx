@@ -5256,7 +5256,7 @@ export default function FindingLibraryPage() {
       t("findingLib.filterNervousSystem"),
       t("findingLib.filterVascular"),
     ],
-    [t],
+    [],
   );
   const DISEASE_TYPES = useMemo(
     () => [
@@ -5267,7 +5267,7 @@ export default function FindingLibraryPage() {
       t("findingLib.filterVascularDisease"),
       t("findingLib.filterCongenital"),
     ],
-    [t],
+    [],
   );
   // i18n 标签 → 数据值 反向映射 (须先于 stats/filteredFindings 使用, 避免 TDZ)
   const BODY_PART_REVERSE: Record<string, string> = useMemo(
@@ -5282,7 +5282,7 @@ export default function FindingLibraryPage() {
       [t("findingLib.filterNervousSystem")]: "神经系统",
       [t("findingLib.filterVascular")]: "血管",
     }),
-    [t],
+    [],
   );
   const DISEASE_TYPE_REVERSE: Record<string, string> = useMemo(
     () => ({
@@ -5292,7 +5292,7 @@ export default function FindingLibraryPage() {
       [t("findingLib.filterVascularDisease")]: "血管病变",
       [t("findingLib.filterCongenital")]: "先天畸形",
     }),
-    [t],
+    [],
   );
   // [v3.0.6.11-98 Wave2B (报告 P1)] 征象库双源: api=后端 /finding-library, fallback=内置 200 条
   //   注意: 状态声明须先于下方 effects (避免 TDZ)
@@ -5451,7 +5451,7 @@ export default function FindingLibraryPage() {
         .sort((a, b) => b.usageCount - a.usageCount)
         .slice(0, 10),
     }),
-    [findings],
+    [findings, BODY_PARTS, BODY_PART_REVERSE],
   );
 
   // ---------- 过滤 ----------
@@ -5494,6 +5494,8 @@ export default function FindingLibraryPage() {
     searchText,
     favorites,
     showFavoritesOnly,
+    BODY_PART_REVERSE,
+    DISEASE_TYPE_REVERSE,
   ]);
 
   // ---------- 收藏 ----------

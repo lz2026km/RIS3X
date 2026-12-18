@@ -1714,47 +1714,48 @@ export default function OperationsCenterPage() {
       const pendingReports = toNum(
         (daily as any)?.pendingCount ?? (biApi ? 0 : 0),
       );
-      setKpiExt([
+      // 用函数式更新读取上一次值，避免把 kpiExt 变成 loadOpsExt 的依赖（会自触发循环）
+      setKpiExt((prev) => [
         {
           label: t("opsCenter.kpiUptime"),
-          value: availability || kpiExt[0]!.value,
+          value: availability || prev[0]!.value,
           unit: "%",
-          yesterday: availability || kpiExt[0]!.yesterday,
+          yesterday: availability || prev[0]!.yesterday,
           trend: "neutral" as const,
         },
         {
           label: t("opsCenter.kpiTechEfficiency"),
-          value: techEfficiency || kpiExt[1]!.value,
+          value: techEfficiency || prev[1]!.value,
           unit: t("opsCenter.unitMinute"),
-          yesterday: techEfficiency || kpiExt[1]!.yesterday,
+          yesterday: techEfficiency || prev[1]!.yesterday,
           trend: "neutral" as const,
         },
         {
           label: t("opsCenter.kpiReportTimely"),
-          value: timelyPct || kpiExt[2]!.value,
+          value: timelyPct || prev[2]!.value,
           unit: "%",
-          yesterday: timelyPct || kpiExt[2]!.yesterday,
+          yesterday: timelyPct || prev[2]!.yesterday,
           trend: "neutral" as const,
         },
         {
           label: t("opsCenter.kpiCriticalClosure"),
-          value: cvClosure || kpiExt[3]!.value,
+          value: cvClosure || prev[3]!.value,
           unit: "%",
-          yesterday: cvClosure || kpiExt[3]!.yesterday,
+          yesterday: cvClosure || prev[3]!.yesterday,
           trend: "neutral" as const,
         },
         {
           label: t("opsCenter.kpiPendingReports"),
-          value: pendingReports || kpiExt[4]!.value,
+          value: pendingReports || prev[4]!.value,
           unit: t("opsCenter.unitReport"),
-          yesterday: pendingReports || kpiExt[4]!.yesterday,
+          yesterday: pendingReports || prev[4]!.yesterday,
           trend: "neutral" as const,
         },
         {
           label: t("opsCenter.kpiDeviceFaults"),
           value: faults.length,
           unit: t("opsCenter.unitDevice"),
-          yesterday: kpiExt[5]!.yesterday,
+          yesterday: prev[5]!.yesterday,
           trend: faults.length === 0 ? "down" : ("neutral" as const),
         },
       ]);

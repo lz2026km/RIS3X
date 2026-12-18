@@ -119,6 +119,14 @@ const RECORD_TYPE_I18N: Record<string, string> = {
   医嘱信息: "secondaryH.clinical.recordTypeAdvice",
   诊断信息: "secondaryH.clinical.recordTypeDiagnosis",
 };
+// [v3.0.6.28-1] 系统连接卡片名称展示映射: 数据键保持中文, 渲染时再 t() 求值
+const SYSTEM_NAME_I18N: Record<string, string> = {
+  医院信息系统: "secondaryJ.clinical.systemHis",
+  检验信息系统: "secondaryJ.clinical.systemLis",
+  放射信息系统: "secondaryJ.clinical.systemRis",
+  影像归档系统: "secondaryJ.clinical.systemPacs",
+  电子病历系统: "secondaryJ.clinical.systemEmr",
+};
 const DIM_DESC_I18N: Record<string, string> = {
   数据字段完整程度: "secondaryH.clinical.dimDescCompleteness",
   数据更新时效性: "secondaryH.clinical.dimDescTimeliness",
@@ -2635,7 +2643,7 @@ const CrossSystemSync = () => {
                   textAlign: "center",
                 }}
               >
-                {sys.name}
+                {uiLabel(SYSTEM_NAME_I18N, sys.name)}
               </div>
               <div style={{ marginBottom: "8px" }}>
                 <ConnectionStatusIndicator status={sys.status} />

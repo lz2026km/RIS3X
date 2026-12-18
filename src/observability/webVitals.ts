@@ -51,7 +51,9 @@ export function getVitalRating(
 function reportToSentry(metric: Metric): void {
   // 动态导入避免循环依赖
   import("./sentry")
-    .then(({ Sentry }) => {
+    .then(({ getLoadedSentry }) => {
+      const Sentry = getLoadedSentry();
+      if (!Sentry) return;
       if (Sentry.getCurrentHub().getClient()) {
         const rating = getVitalRating(
           metric.name as keyof typeof THRESHOLDS,
@@ -69,8 +71,7 @@ function reportToSentry(metric: Metric): void {
 /** 上报到分析端点(可对接自建 Prometheus / GA) */
 function reportToAnalytics(metric: Metric): void {
   const endpoint = import.meta.env["VITE_ANALYTICS_ENDPOINT"] as
-    | string
-    | undefined;
+    string | undefined;
   if (!endpoint) return;
 
   // 使用 sendBeacon 而非 fetch(避免影响卸载)

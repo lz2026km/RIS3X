@@ -255,7 +255,7 @@ const StatusBadge = ({ status }: { status: string }) => {
 const DepartmentOperationsPage = () => {
   const [search, setSearch] = useState("");
   const [_tab] = useState(1);
-  const [refreshTick, setRefreshTick] = useState(0);
+  const [, setRefreshTick] = useState(0);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newPatient, setNewPatient] = useState({
@@ -374,7 +374,7 @@ const DepartmentOperationsPage = () => {
         focus: "注射",
       },
     ],
-    [refreshTick],
+    [],
   );
 
   const rooms = useMemo(
@@ -428,7 +428,7 @@ const DepartmentOperationsPage = () => {
         todayCount: 4,
       },
     ],
-    [refreshTick],
+    [],
   );
 
   const queue = useMemo(

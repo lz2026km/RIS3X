@@ -64,6 +64,9 @@ export function TaskProgress({
       es.close();
       eventSourceRef.current = null;
     };
+    // 仅在 sseUrl/task.running 变化时重建 EventSource；task 进度字段与 onProgress 每帧都会变化，
+    // 补进依赖会导致 SSE 反复断开重连，故保留此依赖数组。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sseUrl, task.running]);
 
   const progressPct =

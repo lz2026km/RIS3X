@@ -7,7 +7,10 @@ import { createPortal } from "react-dom";
 import { Keyboard, Search, X } from "lucide-react";
 // [W14-UX] 使用 appI18n 的 t (命名空间 w14Ux 由 import.meta.glob 合并进 appI18n, 而非 react-i18next resources)
 import { t } from "../../i18n/appI18n";
-import type { GlobalShortcutDef, ShortcutGroup } from "../../hooks/useGlobalShortcuts";
+import type {
+  GlobalShortcutDef,
+  ShortcutGroup,
+} from "../../hooks/useGlobalShortcuts";
 
 export interface ShortcutHelpModalProps {
   open: boolean;
@@ -26,7 +29,13 @@ const GROUP_LABEL: Record<ShortcutGroup, string> = {
 function KeyCap({ keys }: { keys: string }) {
   const parts = keys.split(/\s+/);
   return (
-    <span style={{ display: "inline-flex", gap: 'var(--space-1, 4px)', flexShrink: 0 }}>
+    <span
+      style={{
+        display: "inline-flex",
+        gap: "var(--space-1, 4px)",
+        flexShrink: 0,
+      }}
+    >
       {parts.map((p, i) => (
         <kbd
           key={`${p}-${i}`}
@@ -51,7 +60,11 @@ function KeyCap({ keys }: { keys: string }) {
   );
 }
 
-export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModalProps) {
+export function ShortcutHelpModal({
+  open,
+  onClose,
+  shortcuts,
+}: ShortcutHelpModalProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -71,7 +84,11 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
     const map = new Map<ShortcutGroup, GlobalShortcutDef[]>();
     for (const sc of shortcuts) {
       const label = t(sc.labelKey);
-      if (q && !label.toLowerCase().includes(q) && !sc.keys.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !label.toLowerCase().includes(q) &&
+        !sc.keys.toLowerCase().includes(q)
+      ) {
         continue;
       }
       const list = map.get(sc.group) ?? [];
@@ -82,7 +99,7 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
       group: g,
       items: map.get(g)!,
     }));
-  }, [shortcuts, query, t]);
+  }, [shortcuts, query]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -94,7 +111,7 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
     alignItems: "center",
     justifyContent: "center",
     background: "rgba(15,23,42,0.45)",
-    padding: 'var(--space-4, 16px)',
+    padding: "var(--space-4, 16px)",
   };
 
   return createPortal(
@@ -127,10 +144,20 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
             borderBottom: "1px solid var(--border-subtle, rgba(0,0,0,0.06))",
           }}
         >
-          <Keyboard size={20} style={{ color: "var(--color-primary-600, var(--color-primary-600))" }} aria-hidden="true" />
+          <Keyboard
+            size={20}
+            style={{
+              color: "var(--color-primary-600, var(--color-primary-600))",
+            }}
+            aria-hidden="true"
+          />
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>{t("w14Ux.shortcuts.title")}</div>
-            <div style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>
+              {t("w14Ux.shortcuts.title")}
+            </div>
+            <div
+              style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
+            >
               {t("w14Ux.shortcuts.subtitle")}
             </div>
           </div>
@@ -145,14 +172,19 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
               border: "1px solid var(--border-default, rgba(0,0,0,0.1))",
             }}
           >
-            <Search size={13} style={{ color: "var(--text-muted, #94a3b8)" }} aria-hidden="true" />
+            <Search
+              size={13}
+              style={{ color: "var(--text-muted, #94a3b8)" }}
+              aria-hidden="true"
+            />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("common.search")}
               aria-label={t("common.search")}
               style={{
-                border: "none", background: "transparent",
+                border: "none",
+                background: "transparent",
                 color: "inherit",
                 fontSize: 12,
                 width: 140,
@@ -180,12 +212,18 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
 
         <div style={{ overflowY: "auto", padding: "8px 20px 20px" }}>
           {grouped.length === 0 && (
-            <div style={{ padding: 'var(--space-6, 24px)', textAlign: "center", color: "var(--text-muted)" }}>
+            <div
+              style={{
+                padding: "var(--space-6, 24px)",
+                textAlign: "center",
+                color: "var(--text-muted)",
+              }}
+            >
               {t("common.noData")}
             </div>
           )}
           {grouped.map(({ group, items }) => (
-            <section key={group} style={{ marginTop: 'var(--space-4, 16px)' }}>
+            <section key={group} style={{ marginTop: "var(--space-4, 16px)" }}>
               <div
                 style={{
                   fontSize: 12,
@@ -193,15 +231,27 @@ export function ShortcutHelpModal({ open, onClose, shortcuts }: ShortcutHelpModa
                   letterSpacing: "0.05em",
                   textTransform: "uppercase",
                   color: "var(--color-primary-600, var(--color-primary-600))",
-                  marginBottom: 'var(--space-2, 8px)',
+                  marginBottom: "var(--space-2, 8px)",
                 }}
               >
                 {t(GROUP_LABEL[group])}
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr auto", rowGap: 6, columnGap: 'var(--space-4, 16px)' }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr auto",
+                  rowGap: 6,
+                  columnGap: "var(--space-4, 16px)",
+                }}
+              >
                 {items.map((sc) => (
                   <div key={sc.id} style={{ display: "contents" }}>
-                    <span style={{ fontSize: 12, color: "var(--text-primary, #1e293b)" }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text-primary, #1e293b)",
+                      }}
+                    >
                       {t(sc.labelKey)}
                     </span>
                     <KeyCap keys={sc.keys} />

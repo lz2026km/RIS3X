@@ -392,6 +392,9 @@ export const FinalCheckList: React.FC<Props> = ({
 
   useEffect(() => {
     load();
+    // load 依赖 filter/search 且每次渲染重建；本效果有意仅随筛选项(stage/status/priority)变化重新拉取，
+    // 搜索框输入不应触发网络请求，故保留此依赖数组。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter.stage, filter.status, filter.priority]);
 
   const selectedTask = useMemo(
@@ -445,6 +448,9 @@ export const FinalCheckList: React.FC<Props> = ({
       .catch(() => {
         /* 多签加载失败保留旧数据 */
       });
+    // 仅按当前列表 id 重新加载详情；listForTask 对象会随 lists 刷新而变化，
+    // 补入依赖会造成重复请求，故保留此依赖数组。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listForTask?.id]);
 
   const stats = useMemo(() => {

@@ -649,7 +649,7 @@ const HomePage: FC = () => {
     { key: "perf", label: t("homePage.srcPerf"), real: perfSource === "real" },
   ];
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     const res = await statsApi.getDaily();
     if (res.success && res.data) {
       const examCount = res.data!.examCount;
@@ -666,15 +666,15 @@ const HomePage: FC = () => {
       }));
       setLoadError(null);
     } else {
-      if (!loadError) setLoadError(t("homePage.apiUnavailable"));
+      setLoadError((prev) => prev ?? t("homePage.apiUnavailable"));
     }
-  };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
     void fetchStats();
     setLoading(false);
-  }, []);
+  }, [fetchStats]);
 
   useEffect(() => {
     let isHidden = document.visibilityState === "hidden";
@@ -707,7 +707,7 @@ const HomePage: FC = () => {
       stopTimer();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [fetchStats]);
 
   // ============================================================
   // [v3.0.6.11-99 Wave10B] 区块11: 今日工作清单 (个人待办) 数据加载

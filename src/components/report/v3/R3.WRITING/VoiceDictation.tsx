@@ -449,7 +449,7 @@ export const VoiceDictation: React.FC<Props> = ({
       setInterimDisplay("");
       message.error(t("aiDraft.voice.transcribeFailed"));
     }
-  }, [lang, onTextChange]);
+  }, [lang, onTextChange, reportId]);
 
   const start = useCallback(async () => {
     if (disabled) return;
@@ -551,6 +551,9 @@ export const VoiceDictation: React.FC<Props> = ({
       // Mock 模式 - 模拟识别
       mockRecognitionLoop(newSession);
     }
+    // mockRecognitionLoop 为 mock 模式内部循环，每次渲染重建；补入依赖会让 start 每帧失效，
+    // 触发依赖 start 的按钮/效果反复重建，故保留此依赖数组。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     reportId,
     lang,

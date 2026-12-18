@@ -1166,6 +1166,12 @@ const FAULT_DESC_I18N: Record<string, string> = {
   液氦压力异常: "secondaryH.device.faultDescHeliumPressure",
   电源模块故障: "secondaryH.device.faultDescPowerModule",
   DICOM通信超时: "secondaryH.device.faultDescDicomTimeout",
+  // [v3.0.6.28-1] 停机统计故障描述
+  球管故障: "secondaryJ.device.downtimeTubeFault",
+  梯度放大器故障: "secondaryJ.device.downtimeGradientAmpFault",
+  平板探测器故障: "secondaryJ.device.downtimeFlatPanelFault",
+  C型臂驱动故障: "secondaryJ.device.downtimeCArmDriveFault",
+  无故障: "secondaryJ.device.downtimeNoFault",
 };
 const i18nByMap = (map: Record<string, string>, value: string): string =>
   map[value] ? t(map[value]) : value;
@@ -4794,7 +4800,9 @@ export default function DevicePage() {
                 dataIndex: "description",
                 key: "description",
                 render: (v: string) => (
-                  <span style={{ color: C.textMid }}>{v}</span>
+                  <span style={{ color: C.textMid }}>
+                    {i18nByMap(FAULT_DESC_I18N, v)}
+                  </span>
                 ),
               },
             ]}

@@ -148,7 +148,10 @@ export const FhirBulkExportDetailPage: React.FC = () => {
     };
   }, [jobId, retryTick]);
 
-  const exportFiles = status?.files ?? status?.output ?? [];
+  const exportFiles = useMemo(
+    () => status?.files ?? status?.output ?? [],
+    [status],
+  );
 
   const filteredFiles = useMemo(() => {
     const kw = keyword.trim().toLowerCase();

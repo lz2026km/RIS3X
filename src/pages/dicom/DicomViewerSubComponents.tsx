@@ -178,6 +178,8 @@ export function VRCanvas({
       geometry.dispose();
       material.dispose();
     };
+    // 场景仅挂载构建一次；opacity 已由下方独立 effect 实时更新，补入会因滑块变化重建整个 Three 场景。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

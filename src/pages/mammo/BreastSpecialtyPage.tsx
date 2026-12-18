@@ -2045,6 +2045,7 @@ const BreastSpecialtyPage = () => {
 
       {arbitrateTarget && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2057,7 +2058,9 @@ const BreastSpecialtyPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setArbitrateTarget(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setArbitrateTarget(null);
+          }}
         >
           <div
             style={{
@@ -2069,7 +2072,6 @@ const BreastSpecialtyPage = () => {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -2233,6 +2235,7 @@ const BreastSpecialtyPage = () => {
 
       {showAssignModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2245,7 +2248,9 @@ const BreastSpecialtyPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowAssignModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAssignModal(false);
+          }}
         >
           <div
             style={{
@@ -2257,7 +2262,6 @@ const BreastSpecialtyPage = () => {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -2467,6 +2471,7 @@ const BreastSpecialtyPage = () => {
 
       {cadDetail && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2479,7 +2484,9 @@ const BreastSpecialtyPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setCadDetail(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCadDetail(null);
+          }}
         >
           <div
             style={{
@@ -2491,7 +2498,6 @@ const BreastSpecialtyPage = () => {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -2626,6 +2632,7 @@ const BreastSpecialtyPage = () => {
 
       {showNewModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2638,7 +2645,9 @@ const BreastSpecialtyPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowNewModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowNewModal(false);
+          }}
         >
           <div
             style={{
@@ -2650,7 +2659,6 @@ const BreastSpecialtyPage = () => {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

@@ -1068,6 +1068,7 @@ export function ListView({
       rowActions,
       contextActions,
       navigate,
+      transferStatus,
     ],
   );
 

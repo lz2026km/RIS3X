@@ -83,6 +83,15 @@ const CORE_ROUTES = [
   { name: "FHIR 服务", path: "/integration/fhir-server" },
   { name: "科室质量", path: "/quality/department" },
   { name: "会签中心", path: "/cosign" },
+  // [v3.0.6.28-1] Round A 新增 8 页
+  { name: "临床工作台", path: "/workbench" },
+  { name: "检查申请单", path: "/exam-orders" },
+  { name: "报告列表", path: "/reports" },
+  { name: "剂量追踪", path: "/dose-track" },
+  { name: "排队叫号", path: "/queue-call" },
+  { name: "DICOM 专业工作站", path: "/dicom-viewer-pro" },
+  { name: "典型病例库", path: "/typical-cases" },
+  { name: "操作日志", path: "/operation-log" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

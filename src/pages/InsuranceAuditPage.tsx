@@ -112,6 +112,31 @@ const DRUG_CATEGORY_I18N: Record<string, string> = {
 const drugCategoryText = (v: string): string =>
   DRUG_CATEGORY_I18N[v] ? t(DRUG_CATEGORY_I18N[v]) : v;
 
+// [v3.0.6.28-1] 违规类型 / 科室名 UI 标签映射 (数据值不变, 渲染时求值)
+const VIOLATION_TYPE_I18N: Record<string, string> = {
+  超出适应证: "secondaryJ.insurance.violationBeyondIndication",
+  剂量超标: "secondaryJ.insurance.violationOverdose",
+  重复使用: "secondaryJ.insurance.violationRepeated",
+  适应证不符: "secondaryJ.insurance.violationIndicationMismatch",
+  超时间窗: "secondaryJ.insurance.violationTimeWindow",
+  未做皮试: "secondaryJ.insurance.violationNoSkinTest",
+  科室权限: "secondaryJ.insurance.violationDeptPermission",
+};
+const violationTypeText = (v: string): string =>
+  VIOLATION_TYPE_I18N[v] ? t(VIOLATION_TYPE_I18N[v]) : v;
+
+const DEPT_NAME_I18N: Record<string, string> = {
+  心内科: "secondaryJ.insurance.deptCardiology",
+  神经内科: "secondaryJ.insurance.deptNeurology",
+  呼吸内科: "secondaryJ.insurance.deptRespiratory",
+  消化内科: "secondaryJ.insurance.deptGastroenterology",
+  肿瘤科: "secondaryJ.insurance.deptOncology",
+  血管外科: "secondaryJ.insurance.deptVascularSurgery",
+  其他科室: "secondaryJ.insurance.deptOther",
+};
+const deptNameText = (v: string): string =>
+  DEPT_NAME_I18N[v] ? t(DEPT_NAME_I18N[v]) : v;
+
 // ---------- 类型定义 ----------
 interface PendingAudit {
   id: string;
@@ -3220,7 +3245,7 @@ export default function InsuranceAuditPage() {
                         as="div"
                         style={{ flex: 1 }}
                       >
-                        {dept.name}
+                        {deptNameText(dept.name)}
                       </AppText>
                       <div
                         style={{
@@ -3354,7 +3379,7 @@ export default function InsuranceAuditPage() {
                           color: "var(--color-error)",
                         }}
                       >
-                        {violation.violationType}
+                        {violationTypeText(violation.violationType)}
                       </span>
                       <span style={styles.violationTime}>{violation.time}</span>
                     </div>
@@ -3366,7 +3391,7 @@ export default function InsuranceAuditPage() {
                       }}
                     >
                       {violation.patientName} ({violation.patientId}) -{" "}
-                      {violation.dept}
+                      {deptNameText(violation.dept)}
                     </div>
                     <div style={styles.violationDesc}>
                       {violation.description}
@@ -5616,7 +5641,7 @@ export default function InsuranceAuditPage() {
                       color: "var(--color-primary)",
                     }}
                   >
-                    {rule.drugCategory}
+                    {drugCategoryText(rule.drugCategory)}
                   </span>
                 </div>
                 <div style={styles.btnGroup}>

@@ -197,16 +197,20 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
       autoConnect: enableCollaboration,
     });
 
+    const { bindEditor } = collab;
+
     useEffect(() => {
       if (enableCollaboration && editorRef.current) {
-        collab.bindEditor(editorRef.current);
+        bindEditor(editorRef.current);
       }
-    }, [enableCollaboration, collab.bindEditor]);
+    }, [enableCollaboration, bindEditor]);
 
     // 语音听写 state
     const [voiceListening, setVoiceListening] = useState(false);
     const [voiceInterim, setVoiceInterim] = useState("");
     const recognitionRef = useRef<any>(null);
+    // 指向最新的 handleContentChange：让 applyFormat 保持稳定，避免每次编辑都重建
+    const handleContentChangeRef = useRef<() => Promise<void>>(async () => {});
 
     // 应用格式 (replaced deprecated document.execCommand with state-friendly approach)
     const applyFormat = useCallback(
@@ -244,7 +248,7 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
             }
           }
         }
-        handleContentChange();
+        handleContentChangeRef.current();
       },
       [readOnly],
     );
@@ -290,7 +294,6 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
 
     // [W2-2] 修复: externalInsert/externalSet 效果仅依赖对应触发对象,
     // 防止不稳定内联回调 (onChange 每次父渲染新建) 引发效果反复执行死循环
-    const handleContentChangeRef = useRef(handleContentChange);
     handleContentChangeRef.current = handleContentChange;
     const onExternalInsertConsumedRef = useRef(onExternalInsertConsumed);
     onExternalInsertConsumedRef.current = onExternalInsertConsumed;
@@ -330,7 +333,7 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
       applyFormat("insertText", externalInsert.text);
       void handleContentChangeRef.current();
       onExternalInsertConsumedRef.current?.();
-    }, [externalInsert]);
+    }, [externalInsert, applyFormat]);
 
     // v3.0.6.11-61: 外部整篇替换 (AI 草稿接受) → 清空现有内容后写入新文本
     // v3.0.6.11-98 Wave 1A P0: html 回填 (报告加载 htmlContent 渲染所见即所得, 图片/表格/格式保留)

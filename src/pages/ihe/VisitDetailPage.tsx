@@ -56,7 +56,7 @@ export const VisitDetailPage: React.FC = () => {
     [Dayjs | null, Dayjs | null] | null
   >(null);
 
-  const adtMessages = visit?.adtMessages ?? [];
+  const adtMessages = useMemo(() => visit?.adtMessages ?? [], [visit]);
 
   const filteredAdtMessages = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -95,6 +95,8 @@ export const VisitDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (patientId && visitNumber) loadVisit();
+    // 按患者/就诊号加载；loadVisit 每次渲染重建且内部 setState，补入依赖会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId, visitNumber]);
 
   const loadVisit = async () => {

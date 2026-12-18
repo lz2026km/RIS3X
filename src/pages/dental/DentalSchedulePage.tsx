@@ -196,6 +196,8 @@ export const DentalSchedulePage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    // 按日期/刷新计数重新加载；fetchData 每次渲染重建且内部 setState，补入依赖会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDate, reloadTick]);
 
   // [G005 Wave1B] 加载历史 PSR 记录 (切换患者时刷新; 患者未加载完成时跳过, 避免 /chart//psr 空路由)

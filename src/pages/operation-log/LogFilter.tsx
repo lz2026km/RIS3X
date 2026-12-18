@@ -244,6 +244,7 @@ export default function LogFilter({
             模块:
           </span>
           <AppSelectField
+            aria-label="模块筛选"
             value={moduleFilter}
             onChange={(v) => onModuleFilterChange(String(v ?? ""))}
             options={MODULES.map((m) => ({ value: m, label: m }))}
@@ -256,6 +257,7 @@ export default function LogFilter({
             用户:
           </span>
           <AppSelectField
+            aria-label="用户筛选"
             value={userFilter}
             onChange={(v) => onUserFilterChange(String(v ?? ""))}
             options={allUserNames.map((name) => ({ value: name, label: name }))}

@@ -237,7 +237,7 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
   };
 
   // [v3.0.6.16-4b] 单条 GET 刷新行详情 (不复用列表缓存)
-  const openDetail = async (item: ContrastObservation) => {
+  const openDetail = useCallback(async (item: ContrastObservation) => {
     setDetailTarget(item);
     setDetailLoading(true);
     setDetailError(null);
@@ -262,7 +262,7 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
     } finally {
       setDetailLoading(false);
     }
-  };
+  }, []);
 
   const columns = useMemo(
     () => [

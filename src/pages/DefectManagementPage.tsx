@@ -78,18 +78,18 @@ const STATUS_LABELS: Record<string, string> = {
   resolved: t("defectMgmt.statusResolved"),
 };
 
+const SEVERITIES = ["high", "medium", "low"] as const;
+const STATUSES = ["open", "in_progress", "resolved"] as const;
+const OWNERS = ["张主任", "李医生", "王技师"] as const;
+
+const pick = <T extends readonly unknown[]>(arr: T, i: number): T[number] =>
+  arr[i % arr.length] as T[number];
+
 const DefectManagementPage: React.FC = () => {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [severity, setSeverity] = useState<SeverityFilter>("all");
-
-  const SEVERITIES = ["high", "medium", "low"] as const;
-  const STATUSES = ["open", "in_progress", "resolved"] as const;
-  const OWNERS = ["张主任", "李医生", "王技师"] as const;
-
-  const pick = <T extends readonly unknown[]>(arr: T, i: number): T[number] =>
-    arr[i % arr.length] as T[number];
 
   // 为 DEFECT_LIBRARY 注入本地衍生字段 (状态/严重度)
   const seedRecords = useMemo<DefectRecord[]>(() => {

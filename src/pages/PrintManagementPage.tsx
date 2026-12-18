@@ -5528,6 +5528,7 @@ export default function PrintManagementPage() {
           {PRINT_LAYOUT_TEMPLATES.filter((t) => t.preset).map((template) => (
             <div
               key={template.id}
+              role="presentation"
               style={{
                 borderRadius: 8,
                 border: `1px solid ${C.border}`,
@@ -6169,6 +6170,7 @@ export default function PrintManagementPage() {
       {/* [v3.0.6.11-98 Wave3B P1] 新建打印额度申请 Modal: 科室/张数/用途 → localStorage + 标注 */}
       {quotaModalOpen && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6181,7 +6183,10 @@ export default function PrintManagementPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => !quotaSaving && setQuotaModalOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !quotaSaving)
+              setQuotaModalOpen(false);
+          }}
         >
           <div
             style={{
@@ -6192,7 +6197,6 @@ export default function PrintManagementPage() {
               maxWidth: "90vw",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -8065,6 +8069,7 @@ export default function PrintManagementPage() {
       {/* [G005 Wave1B] 任务详情 Modal: printApi.getJob */}
       {taskDetail && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -8074,10 +8079,11 @@ export default function PrintManagementPage() {
             alignItems: "center",
             justifyContent: "center",
           }}
-          onClick={() => setTaskDetail(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTaskDetail(null);
+          }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
               width: 520,
               maxHeight: "80vh",

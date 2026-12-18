@@ -145,7 +145,7 @@ export default function CdsManagementPage() {
       );
     }
     return items;
-  }, [activeTab, searchText, showInactive]);
+  }, [activeTab, searchText, showInactive, rules]);
 
   // [v3.0.6.11-98 Wave3B P1] 编辑规则: 打开 Modal (受控表单) → 本地更新 + 标注 (cdsApi 无 update 端点)
   const openEditRule = (rule: CdsRuleSummary) => {

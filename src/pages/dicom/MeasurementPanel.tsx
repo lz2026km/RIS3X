@@ -770,6 +770,8 @@ export default function MeasurementPanel(props: Props) {
         setV2Draft(next);
       }
     },
+    // finishV2Measurement 声明在后方(useCallback)，补入此处会 TDZ；点击取点的行为不依赖其身份。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [v2Tool, v2Draft, annType],
   );
 

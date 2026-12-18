@@ -271,7 +271,7 @@ export function useTableColumnConfig<T extends ColumnLike>(
     setSavedViews((prev) => [...prev.filter((v) => v.name !== name), view]);
     setViewName("");
     message.success(t("w14Ux.views.saved", { name }));
-  }, [viewName, order, visibility, getViewState, t]);
+  }, [viewName, order, visibility, getViewState]);
 
   const applyView = useCallback(
     (id: string) => {
@@ -290,7 +290,7 @@ export function useTableColumnConfig<T extends ColumnLike>(
       setSavedViews((prev) => prev.filter((v) => v.id !== id));
       if (view) message.success(t("w14Ux.views.removed", { name: view.name }));
     },
-    [savedViews, t],
+    [savedViews],
   );
 
   const columnPanel = (

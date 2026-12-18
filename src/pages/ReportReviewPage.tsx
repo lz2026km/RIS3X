@@ -272,11 +272,14 @@ export default function ReportReviewPage() {
   void navigate;
 
   // [v3.0.6.11-70] P0 真实化: 当前用户来自 useAuth (代替硬编码 'D005 刘文博')
-  const currentUser = {
-    id: user?.id ?? "--",
-    name: user?.name ?? "--",
-    title: user?.title ?? "--",
-  };
+  const currentUser = useMemo(
+    () => ({
+      id: user?.id ?? "--",
+      name: user?.name ?? "--",
+      title: user?.title ?? "--",
+    }),
+    [user?.id, user?.name, user?.title],
+  );
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -414,7 +417,14 @@ export default function ReportReviewPage() {
       }
       setSubmitting(false);
     },
-    [selectedTask, auditSuggestion, auditScore, currentUser, loadTasks],
+    [
+      selectedTask,
+      auditSuggestion,
+      auditScore,
+      currentUser,
+      loadTasks,
+      user?.id,
+    ],
   );
 
   // [W14-UX] 单条快捷通过 (右键菜单 / 批量复用)
@@ -485,14 +495,7 @@ export default function ReportReviewPage() {
       }
       setSelectedTaskIds(new Set());
     },
-    [
-      selectedTaskIds,
-      tasks,
-      approveTaskById,
-      loadTasks,
-      currentUser.id,
-      currentUser.name,
-    ],
+    [selectedTaskIds, tasks, approveTaskById, loadTasks],
   );
 
   const printReviewTask = useCallback((task: ReviewTask) => {
@@ -1162,6 +1165,23 @@ const KpiMini: React.FC<{
 // ============================================================
 // 任务详情 + 审核操作
 // ============================================================
+// 危急值关键词: 报告正文命中即提示转危急值处置
+const CRITICAL_KEYWORDS = [
+  "脑疝",
+  "主动脉夹层",
+  "主动脉瘤",
+  "肺栓塞",
+  "气胸",
+  "张力性气胸",
+  "消化道穿孔",
+  "急性肠梗阻",
+  "颅内出血",
+  "蛛网膜下腔出血",
+  "脑出血",
+  "急性心包填塞",
+  "夹层",
+  "大出血",
+];
 const ReviewTaskDetail: React.FC<{
   task: ReviewTask;
   currentUser: any;
@@ -1268,25 +1288,9 @@ const ReviewTaskDetail: React.FC<{
     } finally {
       setDiffLoading(false);
     }
-  }, [task.reportId, findingsText]);
+  }, [task.reportId, findingsText, diffOpen]);
 
   // [v3.0.6.11-103 Wave 12] 发布后处置: 危急值关键词自动检测 (报告正文命中即提示转危急值处置)
-  const criticalKeywords = [
-    "脑疝",
-    "主动脉夹层",
-    "主动脉瘤",
-    "肺栓塞",
-    "气胸",
-    "张力性气胸",
-    "消化道穿孔",
-    "急性肠梗阻",
-    "颅内出血",
-    "蛛网膜下腔出血",
-    "脑出血",
-    "急性心包填塞",
-    "夹层",
-    "大出血",
-  ];
   const fullText = `${findingsText}\n${impressionText}\n${(task as any).recommendationsText ?? ""}`;
   const reportLaterality = detectReportLaterality(fullText);
   const orderedLaterality = normalizeLaterality(requestedLaterality);
@@ -1298,7 +1302,7 @@ const ReviewTaskDetail: React.FC<{
   const lateralityText = (value: string): string =>
     t(`reportReviewPage.side.${normalizeLaterality(value)}`);
   const criticalHits = useMemo(
-    () => criticalKeywords.filter((k) => fullText.includes(k)),
+    () => CRITICAL_KEYWORDS.filter((k) => fullText.includes(k)),
     [fullText],
   );
   const [cvBusy, setCvBusy] = useState(false);

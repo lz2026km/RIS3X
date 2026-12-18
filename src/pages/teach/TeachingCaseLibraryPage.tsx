@@ -201,6 +201,8 @@ export default function TeachingCaseLibraryPage() {
       setLoadError((err as Error)?.message ?? t("enhE.dataLoadFailed"));
     }
     setLoading(false);
+    // t 来自 i18n，补入会在切换语言时重拉列表；列表数据与语言无关，故保留原依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const fetchCategories = useCallback(async () => {

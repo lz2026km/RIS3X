@@ -14,12 +14,14 @@
  *    (接口失败不再静默变成空下拉)
  *  - **搜索修正**: showSearch 默认带 filterOption, 按 value/label/pinyin 匹配
  */
-import { Select, Alert } from 'antd';
-import type { SelectProps } from 'antd';
-import { useDict, dictFilter, type DictOption } from '../../hooks/useDict';
+import { Select, Alert } from "antd";
+import type { SelectProps } from "antd";
+import { useDict, dictFilter, type DictOption } from "../../hooks/useDict";
 
-export interface AppSelectFieldProps<T = unknown>
-  extends Omit<SelectProps<T>, 'options' | 'filterOption'> {
+export interface AppSelectFieldProps<T = unknown> extends Omit<
+  SelectProps<T>,
+  "options" | "filterOption"
+> {
   /** 静态选项 (与 dictCategory 二选一) */
   options?: Array<{ value: string; label: string; [k: string]: unknown }>;
   /** 字典分类: 传入后自动从后端加载, 优先级高于 options */
@@ -33,7 +35,7 @@ export interface AppSelectFieldProps<T = unknown>
    */
   filterOption?: ((input: string, option?: unknown) => boolean) | false;
   /** 便于 E2E 定位 (Select 不透传任意 data-* 属性) */
-  'data-testid'?: string;
+  "data-testid"?: string;
 }
 
 /**
@@ -46,7 +48,10 @@ function withLabelFallback(
 ): Array<{ value: string; label: string; [k: string]: unknown }> {
   return options.map((o) => ({
     ...o,
-    label: typeof o.label === 'string' && o.label.trim().length > 0 ? o.label : String(o.value),
+    label:
+      typeof o.label === "string" && o.label.trim().length > 0
+        ? o.label
+        : String(o.value),
   }));
 }
 
@@ -61,10 +66,24 @@ export function AppSelectField<T = unknown>({
   const dict = useDict(dictCategory);
 
   const finalOptions = dictCategory
-    ? (dict.options as unknown as Array<{ value: string; label: string; [k: string]: unknown }>)
+    ? (dict.options as unknown as Array<{
+        value: string;
+        label: string;
+        [k: string]: unknown;
+      }>)
     : withLabelFallback(options ?? []);
 
-  const shouldSearch = searchable ?? (dictCategory ? true : finalOptions.length > 7);
+  const shouldSearch =
+    searchable ?? (dictCategory ? true : finalOptions.length > 7);
+
+  // [v3.0.6.28-1] 可访问名兜底: 未显式提供 aria-label/labelledby 时,
+  // 用可见 placeholder 作为 combobox 的可访问名 (axe label 规则要求)。
+  const restAriaLabel = rest["aria-label"];
+  const derivedAriaLabel =
+    restAriaLabel ??
+    (typeof placeholder === "string" && placeholder.trim()
+      ? placeholder
+      : undefined);
 
   // 字典加载失败 -> 显式告警, 而不是让用户面对一个"永远打不开的空下拉"
   if (dictCategory && dict.error && finalOptions.length === 0) {
@@ -86,6 +105,7 @@ export function AppSelectField<T = unknown>({
   return (
     <Select<T>
       {...rest}
+      aria-label={derivedAriaLabel}
       placeholder={placeholder}
       loading={dictCategory ? dict.loading : undefined}
       showSearch={shouldSearch}
@@ -101,16 +121,25 @@ export function AppSelectField<T = unknown>({
               ? (input, option) => {
                   const q = input.trim().toLowerCase();
                   if (!q) return true;
-                  const o = option as DictOption | { value?: string; label?: string } | undefined;
+                  const o = option as
+                    DictOption | { value?: string; label?: string } | undefined;
                   return (
-                    String(o?.label ?? '').toLowerCase().includes(q) ||
-                    String(o?.value ?? '').toLowerCase().includes(q)
+                    String(o?.label ?? "")
+                      .toLowerCase()
+                      .includes(q) ||
+                    String(o?.value ?? "")
+                      .toLowerCase()
+                      .includes(q)
                   );
                 }
               : undefined
       }
       notFoundContent={
-        dictCategory && dict.loading ? undefined : finalOptions.length === 0 ? '暂无可选项' : undefined
+        dictCategory && dict.loading
+          ? undefined
+          : finalOptions.length === 0
+            ? "暂无可选项"
+            : undefined
       }
     />
   );

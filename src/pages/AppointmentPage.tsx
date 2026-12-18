@@ -3053,6 +3053,7 @@ ${printKeyValueHtml(rows)}
                       }}
                     >
                       <div
+                        role="presentation"
                         style={{
                           border: `2px dashed ${borderGray}`,
                           borderRadius: 10,
@@ -3728,6 +3729,7 @@ ${printKeyValueHtml(rows)}
       {/* ====== 预约详情弹窗 ====== */}
       {showDetailModal && selectedAppointment && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -3740,7 +3742,9 @@ ${printKeyValueHtml(rows)}
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowDetailModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDetailModal(false);
+          }}
         >
           <Card
             bordered={false}
@@ -4178,6 +4182,7 @@ ${printKeyValueHtml(rows)}
       {/* ====== 取消预约弹窗 ====== */}
       {showCancelModal && selectedAppointment && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4190,7 +4195,8 @@ ${printKeyValueHtml(rows)}
             justifyContent: "center",
             zIndex: 1001,
           }}
-          onClick={() => {
+          onClick={(e) => {
+            if (e.target !== e.currentTarget) return;
             setShowCancelModal(false);
             setCancelReason("");
           }}
@@ -4362,6 +4368,7 @@ ${printKeyValueHtml(rows)}
       {/* ====== 改约弹窗 ====== */}
       {showRescheduleModal && selectedAppointment && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4374,7 +4381,8 @@ ${printKeyValueHtml(rows)}
             justifyContent: "center",
             zIndex: 1001,
           }}
-          onClick={() => {
+          onClick={(e) => {
+            if (e.target !== e.currentTarget) return;
             if (!rescheduleSubmitting) {
               setShowRescheduleModal(false);
               setRescheduleError("");
@@ -4517,6 +4525,7 @@ ${printKeyValueHtml(rows)}
       {/* ====== 冲突检测弹窗 ====== */}
       {conflictModal.show && conflictModal.result && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4529,7 +4538,10 @@ ${printKeyValueHtml(rows)}
             justifyContent: "center",
             zIndex: 1002,
           }}
-          onClick={() => setConflictModal({ show: false, result: null })}
+          onClick={(e) => {
+            if (e.target === e.currentTarget)
+              setConflictModal({ show: false, result: null });
+          }}
         >
           <Card
             bordered={false}

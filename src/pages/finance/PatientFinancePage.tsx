@@ -253,6 +253,8 @@ export default function PatientFinancePage() {
     return () => {
       cancelled = true;
     };
+    // 仅挂载时加载患者费用/发票/收费项目；各请求函数每次渲染重建，补入会重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCreateInvoice = async () => {

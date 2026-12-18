@@ -14,8 +14,11 @@
  *  - `extra.pinyin` 驱动的拼音搜索过滤 (中文名按拼音首字母可搜)
  *  - 加载中 / 失败态, 避免"接口失败 -> 静默空下拉"
  */
-import { useEffect, useMemo, useState } from 'react';
-import { dictionaryApi, type DictEntryDto } from '../services/api/dictionaryApi';
+import { useEffect, useMemo, useState } from "react";
+import {
+  dictionaryApi,
+  type DictEntryDto,
+} from "../services/api/dictionaryApi";
 
 export interface DictOption {
   value: string;
@@ -56,18 +59,28 @@ function toOptions(items: DictEntryDto[]): DictOption[] {
     .map((e) => ({
       value: e.key,
       label: e.value,
-      pinyin: typeof (e.extra as { pinyin?: unknown })?.pinyin === 'string'
-        ? String((e.extra as { pinyin?: string }).pinyin)
-        : undefined,
+      pinyin:
+        typeof (e.extra as { pinyin?: unknown })?.pinyin === "string"
+          ? String((e.extra as { pinyin?: string }).pinyin)
+          : undefined,
       raw: e,
     }));
 }
 
 /** 拉取指定分类 (带缓存 + 去重并发) */
-export function loadDict(category: string, force = false): Promise<DictOption[]> {
+export function loadDict(
+  category: string,
+  force = false,
+): Promise<DictOption[]> {
   const cached = cache.get(category);
-  if (!force && cached && !cached.loading) return Promise.resolve(toOptions(cached.items));
-  const set: DictState = { items: cached?.items ?? [], loading: true, error: null, updatedAt: Date.now() };
+  if (!force && cached && !cached.loading)
+    return Promise.resolve(toOptions(cached.items));
+  const set: DictState = {
+    items: cached?.items ?? [],
+    loading: true,
+    error: null,
+    updatedAt: Date.now(),
+  };
   cache.set(category, set);
 
   return dictionaryApi
@@ -76,13 +89,23 @@ export function loadDict(category: string, force = false): Promise<DictOption[]>
       // listEntries 返回 ApiResponse<DictEntryDto[]>
       const payload = Array.isArray(res?.data) ? res.data : [];
       const items = Array.isArray(payload) ? payload : [];
-      cache.set(category, { items, loading: false, error: null, updatedAt: Date.now() });
+      cache.set(category, {
+        items,
+        loading: false,
+        error: null,
+        updatedAt: Date.now(),
+      });
       notify(category);
       return toOptions(items);
     })
     .catch((err: unknown) => {
-      const message = (err as Error)?.message ?? 'unknown';
-      cache.set(category, { items: set.items, loading: false, error: message, updatedAt: Date.now() });
+      const message = (err as Error)?.message ?? "unknown";
+      cache.set(category, {
+        items: set.items,
+        loading: false,
+        error: message,
+        updatedAt: Date.now(),
+      });
       notify(category);
       // 不 throw: 调用方通过 error 状态展示错误提示, 而不是让整页崩
       return toOptions(set.items);
@@ -94,7 +117,12 @@ export function loadDict(category: string, force = false): Promise<DictOption[]>
  * @param category 字典分类 (如 'CT检查项目' / 'MRI序列' / '设备类型' / '检查部位' / '造影剂')
  */
 export function useDict(category: string | null | undefined) {
-  const state = cache.get(category ?? '') ?? { items: [], loading: false, error: null, updatedAt: 0 };
+  const state = cache.get(category ?? "") ?? {
+    items: [],
+    loading: false,
+    error: null,
+    updatedAt: 0,
+  };
   const [, forceUpdate] = useState(0);
 
   useEffect(() => {
@@ -103,13 +131,13 @@ export function useDict(category: string | null | undefined) {
     return subscribe(category, () => forceUpdate((n) => n + 1));
   }, [category]);
 
-  const options = useMemo(() => toOptions(state.items), [state.items, state.updatedAt]);
+  const options = useMemo(() => toOptions(state.items), [state.items]);
 
   return {
     options,
     loading: state.loading,
     error: state.error,
-    reload: () => void loadDict(category ?? '', true),
+    reload: () => void loadDict(category ?? "", true),
   };
 }
 
@@ -126,21 +154,21 @@ export function dictFilter(input: string, option?: unknown): boolean {
   if (String(opt.value).toLowerCase().includes(q)) return true;
   if (opt.pinyin && opt.pinyin.toLowerCase().includes(q)) return true;
   // 支持首字母缩写 (如 "cts" 匹配"胸部CT")
-  const initials = String(opt.pinyin ?? '')
+  const initials = String(opt.pinyin ?? "")
     .split(/[\s,]+/)
     .map((s) => s.charAt(0))
-    .join('');
+    .join("");
   return initials.length > 0 && initials.includes(q);
 }
 
 /** 字典分类常量 (与后端 migration 11_dictionary 的种子分类严格对应) */
 export const DICT_CATEGORY = {
-  ctExam: 'CT检查项目',
-  mrSequence: 'MRI序列',
-  xrayExam: 'X线检查',
-  deviceType: '设备类型',
-  diagnosisTerm: '诊断术语',
-  bodyPart: '检查部位',
-  contrastAgent: '造影剂',
-  positionTech: '体位技术',
+  ctExam: "CT检查项目",
+  mrSequence: "MRI序列",
+  xrayExam: "X线检查",
+  deviceType: "设备类型",
+  diagnosisTerm: "诊断术语",
+  bodyPart: "检查部位",
+  contrastAgent: "造影剂",
+  positionTech: "体位技术",
 } as const;

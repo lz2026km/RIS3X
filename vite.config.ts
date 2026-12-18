@@ -386,10 +386,8 @@ export default defineConfig({
             if (id.includes("/i18next/") || id.includes("/react-i18next/")) {
               return "i18n-vendor";
             }
-            // sentry
-            if (id.includes("/@sentry/")) {
-              return "sentry-vendor";
-            }
+            // sentry [v3.0.6.28-1]: 不再手动分包, 让它跟随动态 import 进入异步块,
+            // 避免 manualChunks 把它提升为入口的静态依赖。
             // docx (Word 导出, ~800KB)
             if (id.includes("/docx/")) {
               return "docx-vendor";

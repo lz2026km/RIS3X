@@ -417,11 +417,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   callEmptyText: {
     fontSize: 20,
-    opacity: 0.6,
+    // [v3.0.6.28-1] 原 opacity 0.6 使文字实际对比度不足; 用次级文字色代替透明度
+    color: "var(--text-secondary)",
   },
   callEmptySubtext: {
     fontSize: 14,
-    opacity: 0.4,
+    color: "var(--text-muted)",
     marginTop: "var(--space-1, 4px)",
   },
 
@@ -1086,6 +1087,7 @@ export default function QueueCallPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
               <AppSelectField
+                aria-label="设备筛选"
                 style={styles.filterSelect}
                 value={filterModality}
                 onChange={(v) => setFilterModality(String(v ?? ""))}
@@ -1099,6 +1101,7 @@ export default function QueueCallPage() {
                 ]}
               />
               <AppSelectField
+                aria-label="状态筛选"
                 style={styles.filterSelect}
                 value={filterStatus}
                 onChange={(v) => setFilterStatus(String(v ?? ""))}

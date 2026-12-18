@@ -161,6 +161,8 @@ export const DentalBillingPage: React.FC = () => {
   useEffect(() => {
     setLoadError(null);
     Promise.all([loadCatalog(), loadPayMethods(), loadInvoices()]);
+    // 按选中患者重新加载；load* 每次渲染重建且内部 setState，补入依赖会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPatient]);
 
   const totalPending = invoices

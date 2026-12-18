@@ -380,6 +380,8 @@ const RegistrationWorkstationPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
+    // 依赖已按 patient 的 id/name 精确跟踪；补入整个 patient 对象会在同值新对象时重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visitId, patient?.patientId, patient?.name, encounterReloadKey]);
 
   const togglePrep = (key: string, checked: boolean) => {

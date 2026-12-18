@@ -14,7 +14,7 @@ export function usePagination<T>(
   items: T[] | null | undefined,
   pageSize = 10,
 ): { pageData: T[]; pagination: ControlledPagination } {
-  const list = items ?? [];
+  const list = useMemo(() => items ?? [], [items]);
   const [current, setCurrent] = useState(1);
 
   // 数据变化时钳制页码, 避免当前页超出总页数

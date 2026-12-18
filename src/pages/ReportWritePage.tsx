@@ -1859,6 +1859,8 @@ export default function ReportWritePage() {
         setPreScoreLoading(false);
       }
     },
+    // context 为整对象(含 as any 访问)，补入会在每次渲染重建回调并重置下方 1.2s 防抖评分。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [reportId, context.reportId, context.document.plainText, context.fields],
   );
 
@@ -2657,6 +2659,8 @@ export default function ReportWritePage() {
     return () => {
       cancelled = true;
     };
+    // 按 URL searchParams 加载报告；内部大量 setState 与辅助函数每次渲染重建，补入会重复加载并覆盖编辑器。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   // [v3.0.6.11-100 Wave 6B (D-5)] 既往报告摘要加载: GET /reports/:id/prior-summary

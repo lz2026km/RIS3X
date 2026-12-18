@@ -254,6 +254,8 @@ export default function AuditPage() {
     fetchExtended();
     fetchChain();
     fetchOrphanChain();
+    // 挂载时一次性拉取；各 fetch* 每次渲染重建且内部 setState，补入依赖会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const columns: ProColumn<AuditLogDto>[] = [

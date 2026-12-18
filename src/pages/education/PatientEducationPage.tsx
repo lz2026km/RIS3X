@@ -227,6 +227,8 @@ export default function PatientEducationPage() {
     return () => {
       cancelled = true;
     };
+    // 仅挂载时加载宣教数据；svc 为模块级服务对象，loadMaterials 每次渲染重建，补入会重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // [W5] 新建宣教资料 → POST /patient-portal/education

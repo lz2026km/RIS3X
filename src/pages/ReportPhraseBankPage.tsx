@@ -195,6 +195,8 @@ export default function ReportPhraseBankPage() {
   // 选中时同步编辑内容
   React.useEffect(() => {
     if (selected) setEditedContent(selected.content);
+    // 按选中 id 同步；selected 对象随 phrases 刷新变化，补入依赖会覆盖用户正在编辑的内容。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
   // 占位符解析

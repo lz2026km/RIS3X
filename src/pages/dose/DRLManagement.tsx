@@ -114,6 +114,8 @@ export default function DRLManagement() {
 
   useEffect(() => {
     void loadDrls();
+    // 按筛选条件重新加载；loadDrls 每次渲染重建且内部 setState，补入会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drlModalityFilter, drlBodyPartFilter, drlAgeGroupFilter]);
 
   useEffect(() => {

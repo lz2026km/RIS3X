@@ -306,7 +306,8 @@ export default function BenchmarkV2({
   onDimensionChange,
   onChartTypeChange,
 }: BenchmarkV2Props) {
-  const items = data?.breakdown ?? [];
+  const breakdown = data?.breakdown;
+  const items = useMemo(() => breakdown ?? [], [breakdown]);
 
   const chartContent = useMemo(() => {
     if (!items.length) {

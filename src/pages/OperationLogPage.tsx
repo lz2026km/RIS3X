@@ -1181,6 +1181,7 @@ export default function OperationLogPage() {
                         {t("opLog.perPage")}
                       </span>
                       <Select
+                        aria-label={t("opLog.perPage")}
                         size="small"
                         style={{ width: 70 }}
                         value={hipaaPageSize}
@@ -1458,7 +1459,12 @@ export default function OperationLogPage() {
                   display: "inline-block",
                 }}
               />
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: "var(--a11y-on-dark-secondary, #cbd5e1)",
+                }}
+              >
                 {t("opLog.poll5s")}
               </span>
             </div>
@@ -1470,6 +1476,7 @@ export default function OperationLogPage() {
               }}
             >
               <Select
+                aria-label="日志级别"
                 size="small"
                 style={{ width: 100 }}
                 value={severityFilter}

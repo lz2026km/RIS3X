@@ -200,6 +200,8 @@ export default function WorkflowDesignerPage() {
 
   useEffect(() => {
     loadDefinitions();
+    // 仅挂载时加载一次；loadDefinitions 每次渲染重建且内部 setState，补入会无限循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadDefinitions = async () => {

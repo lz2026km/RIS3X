@@ -103,6 +103,19 @@ export function ContextMenu({
     setPos({ left, top });
   }, [x, y, width, visibleItems.length]);
 
+  const trigger = useCallback(
+    (item: ContextMenuItem) => {
+      if (item.disabled) return;
+      if (item.confirm && confirmKey !== item.key) {
+        setConfirmKey(item.key);
+        return;
+      }
+      onClose();
+      item.onSelect?.();
+    },
+    [confirmKey, onClose],
+  );
+
   // 点击外部 / Esc / 滚动 / resize 关闭
   useEffect(() => {
     const onDocDown = (e: MouseEvent) => {
@@ -141,20 +154,7 @@ export function ContextMenu({
       window.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [onClose, visibleItems, activeIndex, confirmKey]);
-
-  const trigger = useCallback(
-    (item: ContextMenuItem) => {
-      if (item.disabled) return;
-      if (item.confirm && confirmKey !== item.key) {
-        setConfirmKey(item.key);
-        return;
-      }
-      onClose();
-      item.onSelect?.();
-    },
-    [confirmKey, onClose],
-  );
+  }, [onClose, visibleItems, activeIndex, confirmKey, trigger]);
 
   const node = (
     <div

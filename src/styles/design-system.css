@@ -2231,3 +2231,76 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 [data-theme="dark"] [style*="color: rgb(202, 138, 4)"] {
   color: var(--a11y-ink-warning) !important;
 }
+
+/* --- [v3.0.6.28-1] Round A: axe 扩页 40->48 的字面色兜底 --- */
+/* 浅色主题: 中性灰/强调蓝/青色等字面值提升到 AA (深色容器恢复规则特异性更高) */
+[style*="color: rgb(148, 163, 184)"],
+[style*="color: rgb(128, 133, 143)"],
+[style*="color: rgb(107, 114, 128)"],
+[style*="color: rgb(120, 113, 108)"] {
+  color: #475569 !important;
+}
+[style*="color: rgb(49, 130, 206)"] {
+  color: var(--color-primary-800, #1e40af) !important;
+}
+[style*="color: rgb(161, 98, 7)"] {
+  color: var(--color-warning-900, #713f12) !important;
+}
+[style*="color: rgb(103, 232, 249)"] {
+  color: var(--color-info-800, #155e75) !important;
+}
+/* 深色主题: 同样的字面值改用浅色前景 */
+[data-theme="dark"] [style*="color: rgb(107, 114, 128)"],
+[data-theme="dark"] [style*="color: rgb(120, 113, 108)"],
+[data-theme="dark"] [style*="color: rgb(71, 85, 105)"],
+[data-theme="dark"] [style*="color: rgb(55, 65, 81)"] {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] [style*="color: rgb(49, 130, 206)"] {
+  color: var(--a11y-ink-primary) !important;
+}
+[data-theme="dark"] [style*="color: rgb(161, 98, 7)"] {
+  color: var(--a11y-ink-warning) !important;
+}
+
+/* --- [v3.0.6.28-1] Round A 收口: 状态徽标 / 实底语义色 --- */
+/* 状态徽标经 CSS 变量上色, 避免通用深色对比度兜底把浅色状态底上的文字改浅 */
+.report-status-badge {
+  color: var(--badge-fg) !important;
+  background: var(--badge-bg) !important;
+  border: 1px solid var(--badge-border) !important;
+}
+
+/* 实底语义按钮/标签 + 白字: 统一到 AA 档实色 (浅/深主题一致) */
+[style*="background: var(--color-warning-600);"],
+[style$="background: var(--color-warning-600)"],
+[style*="background: var(--color-warning-500);"],
+[style$="background: var(--color-warning-500)"],
+[style*="background: rgb(245, 158, 11)"] {
+  background: var(--color-warning-700, #b45309) !important;
+  background-color: var(--color-warning-700, #b45309) !important;
+}
+[style*="background: var(--color-success-500);"],
+[style$="background: var(--color-success-500)"],
+[style*="background: rgb(34, 197, 94)"] {
+  background: var(--color-success-700, #15803d) !important;
+  background-color: var(--color-success-700, #15803d) !important;
+}
+
+/* primary-400 文字在浅底仅 ~2.4:1 (深色控件内保持浅蓝) */
+[style*="color: rgb(96, 165, 250)"] {
+  color: var(--color-primary-800, #1e40af) !important;
+}
+[data-theme="dark"] [style*="color: rgb(96, 165, 250)"],
+[style*="background: rgb(34, 34, 34)"][style*="color: rgb(96, 165, 250)"],
+[style*="background: rgb(15, 23, 42)"] [style*="color: rgb(96, 165, 250)"],
+[style*="background: rgb(30, 41, 59)"] [style*="color: rgb(96, 165, 250)"] {
+  color: var(--color-primary-300, #93c5fd) !important;
+}
+
+/* 深色主题下, 深底上的棕红标签改用浅橙 */
+[data-theme="dark"]
+  [style*="background: rgba(124, 45, 18, 0.07)"]
+  [style*="color: rgb(124, 45, 18)"] {
+  color: #fdba74 !important;
+}

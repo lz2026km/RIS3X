@@ -1384,7 +1384,10 @@ const XDSIntegration: React.FC = () => {
       {/* [G005 W1-Controls P0-2] 文档调阅预览 Modal (XDS-I Retrieve) */}
       {retrieveOpen && (
         <div
-          onClick={() => setRetrieveOpen(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRetrieveOpen(false);
+          }}
           style={{
             position: "fixed",
             inset: 0,
@@ -1397,7 +1400,6 @@ const XDSIntegration: React.FC = () => {
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--bg-primary)",
               border: "1px solid var(--border-default)",
@@ -1722,8 +1724,14 @@ const RegionalSharing: React.FC = () => {
         />
       )}
       {detail && (
-        <div style={styles.modalOverlay} onClick={() => setDetail(null)}>
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetail(null);
+          }}
+        >
+          <div style={styles.modal}>
             <h4 style={styles.modalTitle}>
               区域影像详情 — {detail.institutionName}
             </h4>
@@ -1929,8 +1937,14 @@ const DepartmentSchedule: React.FC = () => {
         />
       )}
       {editing && (
-        <div style={styles.modalOverlay} onClick={() => setEditing(null)}>
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditing(null);
+          }}
+        >
+          <div style={styles.modal}>
             <h4 style={styles.modalTitle}>
               编辑排班 — {editing.departmentName} {editing.date}
             </h4>

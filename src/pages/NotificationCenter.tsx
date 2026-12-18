@@ -339,6 +339,7 @@ function NotificationDetailModal({
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -351,7 +352,9 @@ function NotificationDetailModal({
         justifyContent: "center",
         zIndex: 1000,
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         style={{
@@ -363,7 +366,6 @@ function NotificationDetailModal({
           overflow: "auto",
           boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* 头部 */}
         <div
@@ -664,6 +666,7 @@ function NotificationDetailModal({
       </div>
       {showJumpModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -676,7 +679,9 @@ function NotificationDetailModal({
             justifyContent: "center",
             zIndex: 10000,
           }}
-          onClick={handleCloseJumpModal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseJumpModal();
+          }}
         >
           <div
             style={{
@@ -688,7 +693,6 @@ function NotificationDetailModal({
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
               textAlign: "center",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -931,6 +935,7 @@ function NotificationCard({
 
         {/* 操作按钮 */}
         <div
+          role="presentation"
           style={{ display: "flex", gap: 6 }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -4142,6 +4147,7 @@ export default function NotificationCenter() {
       {/* [W1-B] 广播通知弹窗: POST /notifications/broadcast */}
       {showBroadcast && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4154,7 +4160,9 @@ export default function NotificationCenter() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowBroadcast(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowBroadcast(false);
+          }}
         >
           <div
             style={{
@@ -4166,7 +4174,6 @@ export default function NotificationCenter() {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

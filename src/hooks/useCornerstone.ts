@@ -788,9 +788,13 @@ export function useDicomStack(imageIds: string[]) {
     currentIndex: 0,
     metadata: [],
   });
+  // 按 imageIds 内容(join)而非数组引用重置: 调用方每次渲染都可能传入新数组,
+  // 直接依赖 imageIds 会反复重置 stack 造成死循环。
+  const imageIdsKey = imageIds.join("|");
   useEffect(() => {
     setStack((prev) => ({ ...prev, imageIds, currentIndex: 0 }));
-  }, [imageIds.join("|")]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageIdsKey]);
   const setIndex = useCallback((idx: number) => {
     setStack((prev) => ({ ...prev, currentIndex: idx }));
   }, []);

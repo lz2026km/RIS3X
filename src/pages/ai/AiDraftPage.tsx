@@ -288,7 +288,13 @@ const AiDraftPage: React.FC = () => {
     } finally {
       setSubmitting(false);
     }
-  }, [draftResult, selectedExam, selectedPatient, currentExam]);
+  }, [
+    draftResult,
+    selectedExam,
+    selectedPatient,
+    currentExam,
+    currentPatient?.name,
+  ]);
 
   return (
     <PageContainer padding={24}>

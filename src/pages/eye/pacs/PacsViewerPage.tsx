@@ -85,6 +85,8 @@ const PacsViewerPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
+    // 按 studyId/reloadTick 加载；study 在效果内被 set，补入会自触发重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studyId, reloadTick]);
 
   // [G005] 导出 DICOM 检查清单 (演示: 生成本地 manifest JSON 下载)

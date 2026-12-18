@@ -273,7 +273,10 @@ export default function CvQcPage() {
   const [keyword, setKeyword] = useState("");
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
 
-  const activeMetrics = MODALITY_QC[activeModality]?.metrics ?? [];
+  const activeMetrics = useMemo(
+    () => MODALITY_QC[activeModality]?.metrics ?? [],
+    [activeModality],
+  );
 
   const filteredMetrics = useMemo(() => {
     const kw = keyword.trim().toLowerCase();

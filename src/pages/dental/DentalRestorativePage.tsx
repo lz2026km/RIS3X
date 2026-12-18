@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Tag,
   Button,
@@ -27,24 +27,32 @@ export const DentalRestorativePage: React.FC = () => {
   const PAGE_SIZE = 10;
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     setLoadError(null);
-    dentalApi.listTreatments({ type: 'Restorative', page, pageSize: PAGE_SIZE })
+    dentalApi
+      .listTreatments({ type: "Restorative", page, pageSize: PAGE_SIZE })
       .then((d) => {
         if (d.success) {
           setT(d.data);
-          setTotal((d.meta as { total?: number } | undefined)?.total ?? d.data?.length ?? 0);
+          setTotal(
+            (d.meta as { total?: number } | undefined)?.total ??
+              d.data?.length ??
+              0,
+          );
         } else {
           setLoadError(t("w9.states.error"));
         }
         setLoading(false);
       })
-      .catch(() => { setLoadError(t("w9.states.error")); setLoading(false); });
-  };
+      .catch(() => {
+        setLoadError(t("w9.states.error"));
+        setLoading(false);
+      });
+  }, [page]);
   useEffect(() => {
     load();
-  }, [page]);
+  }, [load]);
   const onCreate = async () => {
     try {
       const v = await form.validateFields();
@@ -54,7 +62,8 @@ export const DentalRestorativePage: React.FC = () => {
         setModalOpen(false);
         form.resetFields();
         load();
-      } else message.error(d.error?.message || t("dentalRestorative.createFailed"));
+      } else
+        message.error(d.error?.message || t("dentalRestorative.createFailed"));
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
@@ -65,7 +74,13 @@ export const DentalRestorativePage: React.FC = () => {
         title: t("dentalRestorative.title"),
         extra: (
           <>
-            <ActionButton action="refresh" loading={loading} onClick={() => load()}>{t('w45.actions.refresh')}</ActionButton>
+            <ActionButton
+              action="refresh"
+              loading={loading}
+              onClick={() => load()}
+            >
+              {t("w45.actions.refresh")}
+            </ActionButton>
             <Button
               type="primary"
               icon={<Plus size={14} />}
@@ -77,9 +92,21 @@ export const DentalRestorativePage: React.FC = () => {
         ),
       }}
     >
-      {loadError && <ErrorBanner message={loadError} onRetry={() => load()} retryLabel={t("w9.states.retry")} />}
+      {loadError && (
+        <ErrorBanner
+          message={loadError}
+          onRetry={() => load()}
+          retryLabel={t("w9.states.retry")}
+        />
+      )}
       {loading ? (
-        <div style={{ padding: 'var(--space-10, 40px)', textAlign: "center", color: "var(--text-secondary)" }}>
+        <div
+          style={{
+            padding: "var(--space-10, 40px)",
+            textAlign: "center",
+            color: "var(--text-secondary)",
+          }}
+        >
           {t("dentalRestorative.loading")}
         </div>
       ) : treats.length === 0 ? (
@@ -91,17 +118,31 @@ export const DentalRestorativePage: React.FC = () => {
       ) : (
         <DataTable
           rowKey="id"
-          pagination={{ current: page, pageSize: PAGE_SIZE, total, onChange: setPage, showSizeChanger: false }}
+          pagination={{
+            current: page,
+            pageSize: PAGE_SIZE,
+            total,
+            onChange: setPage,
+            showSizeChanger: false,
+          }}
           dataSource={treats}
           columns={[
-            { title: t('dentalShared.patient'), dataIndex: "patientName", width: 100 },
             {
-              title: t('dentalShared.toothNo'),
+              title: t("dentalShared.patient"),
+              dataIndex: "patientName",
+              width: 100,
+            },
+            {
+              title: t("dentalShared.toothNo"),
               dataIndex: "toothNo",
               width: 80,
               render: (n?: number) => (n ? <Tag color="blue">#{n}</Tag> : "-"),
             },
-            { title: t('dentalShared.surface'), dataIndex: "toothSurface", width: 60 },
+            {
+              title: t("dentalShared.surface"),
+              dataIndex: "toothSurface",
+              width: 60,
+            },
             {
               title: t("dentalRestorative.material"),
               dataIndex: "material",
@@ -109,24 +150,24 @@ export const DentalRestorativePage: React.FC = () => {
               render: (m?: string) => (m ? <Tag color="cyan">{m}</Tag> : "-"),
             },
             {
-              title: t('dentalShared.cost'),
+              title: t("dentalShared.cost"),
               dataIndex: "cost",
               width: 80,
               render: (v?: number) => (v != null ? `¥${v}` : "-"),
             },
             {
-              title: t('dentalShared.status'),
+              title: t("dentalShared.status"),
               dataIndex: "status",
               width: 90,
               render: (s?: string) => <Tag>{s || "-"}</Tag>,
             },
             {
-              title: t('dentalShared.actions'),
+              title: t("dentalShared.actions"),
               width: 180,
               render: (_, rec) => <TreatmentActions record={rec} />,
             },
           ]}
-        scroll={{ x: 'max-content' }}
+          scroll={{ x: "max-content" }}
         />
       )}
       <Modal
@@ -138,16 +179,16 @@ export const DentalRestorativePage: React.FC = () => {
       >
         <Form form={form} layout="vertical">
           <Form.Item
-            label={t('dentalShared.patientId')}
+            label={t("dentalShared.patientId")}
             name="patientId"
             rules={[{ required: true }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item label={t('dentalShared.toothNo')} name="toothNo">
+          <Form.Item label={t("dentalShared.toothNo")} name="toothNo">
             <InputNumber min={11} max={48} style={{ width: "100%" }} />
           </Form.Item>
-          <Form.Item label={t('dentalShared.surface')} name="toothSurface">
+          <Form.Item label={t("dentalShared.surface")} name="toothSurface">
             <Select
               options={[
                 { value: "O", label: t("dentalRestorative.surfaceO") },
@@ -164,7 +205,10 @@ export const DentalRestorativePage: React.FC = () => {
                 { value: "Z350", label: t("dentalRestorative.materialZ350") },
                 { value: "P60", label: t("dentalRestorative.materialP60") },
                 { value: "Glass", label: t("dentalRestorative.materialGlass") },
-                { value: "Zirconia", label: t("dentalRestorative.materialZirconia") },
+                {
+                  value: "Zirconia",
+                  label: t("dentalRestorative.materialZirconia"),
+                },
               ]}
             />
           </Form.Item>

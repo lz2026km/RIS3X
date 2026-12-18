@@ -2121,6 +2121,7 @@ export default function TemplateManagementPage() {
         </div>
         {showShareModal && (
           <div
+            role="presentation"
             style={{
               position: "fixed",
               top: 0,
@@ -2133,7 +2134,9 @@ export default function TemplateManagementPage() {
               justifyContent: "center",
               zIndex: 1000,
             }}
-            onClick={() => setShowShareModal(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowShareModal(false);
+            }}
           >
             <div
               style={{
@@ -2142,7 +2145,6 @@ export default function TemplateManagementPage() {
                 width: 460,
                 boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
               }}
-              onClick={(e) => e.stopPropagation()}
             >
               <div
                 style={{
@@ -2971,8 +2973,14 @@ export default function TemplateManagementPage() {
       )}
 
       {showModal && (
-        <div style={styles.modalOverlay} onClick={() => setShowModal(false)}>
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          }}
+        >
+          <div style={styles.modal}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>
                 <FileEdit size={22} style={{ color: C.primary }} />
@@ -3185,8 +3193,14 @@ export default function TemplateManagementPage() {
       )}
 
       {showPreview && previewTemplate && (
-        <div style={styles.modalOverlay} onClick={() => setShowPreview(false)}>
-          <div style={styles.previewModal} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPreview(false);
+          }}
+        >
+          <div style={styles.previewModal}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>
                 <Eye size={22} style={{ color: C.primary }} />
@@ -3322,9 +3336,10 @@ export default function TemplateManagementPage() {
       {/* [v3.0.6.11-98 Wave2A P1] 驳回原因弹窗 (审批流) */}
       {rejectTarget && (
         <div
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => {
-            if (!actionBusy) {
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !actionBusy) {
               setRejectTarget(null);
               setRejectReason("");
             }
@@ -3338,7 +3353,6 @@ export default function TemplateManagementPage() {
               boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
               overflow: "hidden",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>

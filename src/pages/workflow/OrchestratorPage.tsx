@@ -280,7 +280,7 @@ export default function OrchestratorPage() {
     loadExecutions(1);
     loadSlaStats();
     loadSlaConfigs();
-  }, []);
+  }, [loadFlows, loadExecutions, loadSlaStats, loadSlaConfigs]);
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {

@@ -12,11 +12,11 @@
  *  - module 级缓存, 同一角色集合多组件共享一次请求
  *  - 失败时返回空列表并暴露 error, 由调用方决定是否禁用 (不伪造人员)
  */
-import { useEffect, useMemo, useState } from 'react';
-import { userApi } from '../services/api/userApi';
-import type { UserDto } from '../types/dto';
+import { useEffect, useMemo, useState } from "react";
+import { userApi } from "../services/api/userApi";
+import type { UserDto } from "../types/dto";
 
-export type StaffRole = UserDto['role'] | 'ALL';
+export type StaffRole = UserDto["role"] | "ALL";
 
 export interface StaffOption {
   value: string;
@@ -24,7 +24,7 @@ export interface StaffOption {
   /** 姓名 (中文) */
   name: string;
   username: string;
-  role: UserDto['role'];
+  role: UserDto["role"];
   department?: string;
   raw: UserDto;
 }
@@ -39,21 +39,21 @@ interface StaffCacheEntry {
 const cache = new Map<string, StaffCacheEntry>();
 const subscribers = new Map<string, Set<() => void>>();
 
-const ROLE_LABELS: Record<UserDto['role'], string> = {
-  ADMIN: '管理员',
-  DIRECTOR: '主任',
-  DOCTOR: '医生',
-  TECHNICIAN: '技师',
-  NURSE: '护士',
+const ROLE_LABELS: Record<UserDto["role"], string> = {
+  ADMIN: "管理员",
+  DIRECTOR: "主任",
+  DOCTOR: "医生",
+  TECHNICIAN: "技师",
+  NURSE: "护士",
 };
 
-export function staffRoleLabel(role: UserDto['role']): string {
+export function staffRoleLabel(role: UserDto["role"]): string {
   return ROLE_LABELS[role] ?? role;
 }
 
 function toOption(u: UserDto): StaffOption {
-  const name = (u.fullName || u.username || '').trim();
-  const dept = (u.department ?? '').trim();
+  const name = (u.fullName || u.username || "").trim();
+  const dept = (u.department ?? "").trim();
   return {
     // 用 id 作 value: 与后端主键一致, 提交的数据可直接落库
     value: u.id,
@@ -67,24 +67,38 @@ function toOption(u: UserDto): StaffOption {
 }
 
 /** 拉取人员列表 (带缓存, 按角色缓存) */
-export function loadStaff(role: StaffRole = 'ALL', force = false): Promise<StaffOption[]> {
+export function loadStaff(
+  role: StaffRole = "ALL",
+  force = false,
+): Promise<StaffOption[]> {
   const key = role;
   const cached = cache.get(key);
   if (!force && cached && !cached.loading) return Promise.resolve(cached.items);
 
   const prev = cached?.items ?? [];
-  cache.set(key, { items: prev, loading: true, error: null, updatedAt: Date.now() });
+  cache.set(key, {
+    items: prev,
+    loading: true,
+    error: null,
+    updatedAt: Date.now(),
+  });
 
   return userApi
     .list(0, 500)
     .then((res) => {
       const all = Array.isArray(res?.data) ? res.data : [];
-      const filtered = role === 'ALL' ? all : all.filter((u) => u.role === role);
+      const filtered =
+        role === "ALL" ? all : all.filter((u) => u.role === role);
       const items = filtered
         .filter((u) => u.active !== false)
         .map(toOption)
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
-      cache.set(key, { items, loading: false, error: null, updatedAt: Date.now() });
+        .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
+      cache.set(key, {
+        items,
+        loading: false,
+        error: null,
+        updatedAt: Date.now(),
+      });
       subscribers.get(key)?.forEach((fn) => fn());
       return items;
     })
@@ -92,7 +106,7 @@ export function loadStaff(role: StaffRole = 'ALL', force = false): Promise<Staff
       cache.set(key, {
         items: prev,
         loading: false,
-        error: (err as Error)?.message ?? 'unknown',
+        error: (err as Error)?.message ?? "unknown",
         updatedAt: Date.now(),
       });
       subscribers.get(key)?.forEach((fn) => fn());
@@ -101,8 +115,13 @@ export function loadStaff(role: StaffRole = 'ALL', force = false): Promise<Staff
 }
 
 /** 消费人员列表 */
-export function useStaff(role: StaffRole = 'ALL') {
-  const entry = cache.get(role) ?? { items: [], loading: false, error: null as string | null, updatedAt: 0 };
+export function useStaff(role: StaffRole = "ALL") {
+  const entry = cache.get(role) ?? {
+    items: [],
+    loading: false,
+    error: null as string | null,
+    updatedAt: 0,
+  };
   const [, force] = useState(0);
 
   useEffect(() => {
@@ -116,7 +135,7 @@ export function useStaff(role: StaffRole = 'ALL') {
     };
   }, [role]);
 
-  const options = useMemo(() => entry.items, [entry.items, entry.updatedAt]);
+  const options = useMemo(() => entry.items, [entry.items]);
 
   return {
     options,
@@ -135,16 +154,16 @@ export function staffFilter(input: string, option?: unknown): boolean {
   return (
     o.name.toLowerCase().includes(q) ||
     o.username.toLowerCase().includes(q) ||
-    (o.department ?? '').toLowerCase().includes(q)
+    (o.department ?? "").toLowerCase().includes(q)
   );
 }
 
 /** 科室去重列表 (由已加载的人员派生, 不再硬编码) */
-export function useDepartments(role: StaffRole = 'ALL') {
+export function useDepartments(role: StaffRole = "ALL") {
   const { options } = useStaff(role);
   return useMemo(() => {
     const set = new Set<string>();
     for (const o of options) if (o.department) set.add(o.department);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
   }, [options]);
 }

@@ -296,6 +296,7 @@ export default function ReportHeader({
             状态:
           </span>
           <AppSelectField
+            aria-label="报告状态筛选"
             value={statusFilter}
             onChange={(v) => setStatusFilter(String(v ?? ""))}
             style={dropStyle}
@@ -320,6 +321,7 @@ export default function ReportHeader({
             优先级:
           </span>
           <AppSelectField
+            aria-label="优先级筛选"
             value={priorityFilter}
             onChange={(v) => setPriorityFilter(String(v ?? ""))}
             style={dropStyle}
@@ -344,6 +346,7 @@ export default function ReportHeader({
             报告医生:
           </span>
           <AppSelectField
+            aria-label="报告医生筛选"
             value={reportDoctorFilter}
             onChange={(v) => setReportDoctorFilter(String(v ?? ""))}
             placeholder="全部"
@@ -372,6 +375,7 @@ export default function ReportHeader({
             审核医生:
           </span>
           <AppSelectField
+            aria-label="审核医生筛选"
             value={auditorFilter}
             onChange={(v) => setAuditorFilter(String(v ?? ""))}
             placeholder="全部"

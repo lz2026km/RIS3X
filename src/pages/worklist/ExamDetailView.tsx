@@ -323,6 +323,8 @@ export function ExamDetailView({
   onStatusSuccess,
   initialTab = "info",
 }: ExamDetailViewProps) {
+  const examId = exam?.id;
+  const examTimeoutVerified = exam?.timeoutVerified;
   const [activeTab, setActiveTab] = useState<
     "info" | "images" | "history" | "log" | "timeline"
   >(initialTab);
@@ -376,10 +378,10 @@ export function ExamDetailView({
   );
 
   useEffect(() => {
-    if (!exam) return;
+    if (!examId) return;
     let cancelled = false;
     worklistApi
-      .getById(exam.id)
+      .getById(examId)
       .then((res) => {
         if (cancelled) return;
         const d = res.data;
@@ -394,7 +396,7 @@ export function ExamDetailView({
     return () => {
       cancelled = true;
     };
-  }, [exam?.id]);
+  }, [examId]);
 
   // [v3.0.6.16-9] 机房名优先取后端房间/设备接口, 失败再回退静态映射
   useEffect(() => {
@@ -517,10 +519,10 @@ export function ExamDetailView({
 
   // [v3.0.6.11-103 Wave 11] 打开详情时回显剂量记录 (PATCH /worklist/:id 落库, 新列未迁移回退内存)
   useEffect(() => {
-    if (!exam) return;
+    if (!examId) return;
     let cancelled = false;
     worklistApi
-      .getById(exam.id)
+      .getById(examId)
       .then((res) => {
         if (cancelled) return;
         const raw = (res.data ?? {}) as unknown as Record<string, unknown>;
@@ -561,18 +563,18 @@ export function ExamDetailView({
     return () => {
       cancelled = true;
     };
-  }, [exam?.id]);
+  }, [examId]);
 
   // [W6] Time-Out 状态回显: 核对人/核对时间以后端字段为准 (不在前端伪造)
   useEffect(() => {
-    if (!exam) return;
+    if (!examId) return;
     let cancelled = false;
     setTimeoutInfo((prev) => ({
       ...prev,
-      verified: exam.timeoutVerified === true,
+      verified: examTimeoutVerified === true,
     }));
     worklistApi
-      .getTimeoutChecklist(exam.id)
+      .getTimeoutChecklist(examId)
       .then((res) => {
         if (cancelled || !res.data) return;
         setTimeoutInfo({
@@ -585,7 +587,7 @@ export function ExamDetailView({
     return () => {
       cancelled = true;
     };
-  }, [exam?.id, exam?.timeoutVerified]);
+  }, [examId, examTimeoutVerified]);
 
   const handleSaveDose = async () => {
     if (!exam) return;
@@ -902,10 +904,10 @@ export function ExamDetailView({
 
   // [v3.0.6.11-103 Wave 1B] 技师备注: 打开详情时回显已有 techNotes
   useEffect(() => {
-    if (!exam) return;
+    if (!examId) return;
     let cancelled = false;
     worklistApi
-      .getById(exam.id)
+      .getById(examId)
       .then((res) => {
         if (cancelled) return;
         const raw = (res.data ?? {}) as unknown as Record<string, unknown>;
@@ -919,7 +921,7 @@ export function ExamDetailView({
     return () => {
       cancelled = true;
     };
-  }, [exam?.id]);
+  }, [examId]);
 
   // [v3.0.6.11-103 Wave 1B] 保存技师备注: POST /worklist/:id/notes (追加带时间戳)
   const handleSaveNotes = async () => {

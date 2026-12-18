@@ -1162,6 +1162,7 @@ export default function ViewportArea(props: Props) {
 
       <div
         id="image-main-area"
+        role="presentation"
         style={
           isCompareMode ? { ...s.imageMain, display: "flex" } : s.imageMain
         }
@@ -1299,6 +1300,7 @@ export default function ViewportArea(props: Props) {
           </div>
         ) : (
           <div
+            role="presentation"
             style={{
               ...s.imageWrapper,
               width: gridConfig.cols === 2 ? "calc(50% - 4px)" : "100%",
@@ -1940,103 +1942,108 @@ export default function ViewportArea(props: Props) {
             aria-modal="true"
             aria-label={t("dcm.wlSettings")}
             style={s.wlPopup}
-            onClick={(e) => e.stopPropagation()}
           >
-            <div style={s.wlPopupTitle}>
-              <Sun size={14} color={PRIMARY} />
-              {t("dcm.wlSettings")}
-            </div>
-            <div style={s.wlSliderRow}>
-              <span style={s.wlLabel}>{t("dcm.wwLabel")}</span>
-              <input
-                type="range"
-                min={50}
-                max={4000}
-                value={ww}
-                aria-label={t("dcm.wwLabel")}
-                onChange={(e) => {
-                  setWw(+e.target.value);
-                  setActivePresetIdx(null);
-                }}
-                style={s.wlSlider}
-              />
-              <span style={s.wlVal}>{ww}</span>
-            </div>
-            <div style={s.wlSliderRow}>
-              <span style={s.wlLabel}>{t("dcm.wlLabel")}</span>
-              <input
-                type="range"
-                min={-1000}
-                max={1000}
-                value={wl}
-                aria-label={t("dcm.wlLabel")}
-                onChange={(e) => {
-                  setWl(+e.target.value);
-                  setActivePresetIdx(null);
-                }}
-                style={s.wlSlider}
-              />
-              <span style={s.wlVal}>{wl}</span>
-            </div>
             <div
-              style={{
-                marginTop: "var(--space-2, 8px)",
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "var(--space-1, 4px)",
-              }}
-              role="group"
-              aria-label={t("dcmView.windowPresetsAria")}
+              role="presentation"
+              style={{ display: "contents" }}
+              onClick={(e) => e.stopPropagation()}
             >
-              {currentPresets.map((p, i) => (
-                <button
-                  key={p.name}
-                  style={{
-                    ...s.presetBtn,
-                    fontSize: 12,
-                    padding: "3px 6px",
-                    ...(activePresetIdx === i ? s.presetBtnActive : {}),
+              <div style={s.wlPopupTitle}>
+                <Sun size={14} color={PRIMARY} />
+                {t("dcm.wlSettings")}
+              </div>
+              <div style={s.wlSliderRow}>
+                <span style={s.wlLabel}>{t("dcm.wwLabel")}</span>
+                <input
+                  type="range"
+                  min={50}
+                  max={4000}
+                  value={ww}
+                  aria-label={t("dcm.wwLabel")}
+                  onChange={(e) => {
+                    setWw(+e.target.value);
+                    setActivePresetIdx(null);
                   }}
-                  onClick={() => handlePresetClick(p, i)}
-                  title={`WW:${p.ww} WL:${p.wl}`}
+                  style={s.wlSlider}
+                />
+                <span style={s.wlVal}>{ww}</span>
+              </div>
+              <div style={s.wlSliderRow}>
+                <span style={s.wlLabel}>{t("dcm.wlLabel")}</span>
+                <input
+                  type="range"
+                  min={-1000}
+                  max={1000}
+                  value={wl}
+                  aria-label={t("dcm.wlLabel")}
+                  onChange={(e) => {
+                    setWl(+e.target.value);
+                    setActivePresetIdx(null);
+                  }}
+                  style={s.wlSlider}
+                />
+                <span style={s.wlVal}>{wl}</span>
+              </div>
+              <div
+                style={{
+                  marginTop: "var(--space-2, 8px)",
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "var(--space-1, 4px)",
+                }}
+                role="group"
+                aria-label={t("dcmView.windowPresetsAria")}
+              >
+                {currentPresets.map((p, i) => (
+                  <button
+                    key={p.name}
+                    style={{
+                      ...s.presetBtn,
+                      fontSize: 12,
+                      padding: "3px 6px",
+                      ...(activePresetIdx === i ? s.presetBtnActive : {}),
+                    }}
+                    onClick={() => handlePresetClick(p, i)}
+                    title={`WW:${p.ww} WL:${p.wl}`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <div
+                style={{
+                  marginTop: "var(--space-2, 8px)",
+                  display: "flex",
+                  gap: 6,
+                }}
+              >
+                <button
+                  style={{
+                    ...s.reportBtn,
+                    background: PRIMARY,
+                    color: "#fff",
+                    flex: 1,
+                  }}
+                  onClick={() => {
+                    setWw(CT_DEFAULT_WW);
+                    setWl(CT_DEFAULT_WL);
+                    setActivePresetIdx(null);
+                  }}
                 >
-                  {p.name}
+                  {t("dcmView.reset")}
                 </button>
-              ))}
-            </div>
-            <div
-              style={{
-                marginTop: "var(--space-2, 8px)",
-                display: "flex",
-                gap: 6,
-              }}
-            >
-              <button
-                style={{
-                  ...s.reportBtn,
-                  background: PRIMARY,
-                  color: "#fff",
-                  flex: 1,
-                }}
-                onClick={() => {
-                  setWw(CT_DEFAULT_WW);
-                  setWl(CT_DEFAULT_WL);
-                  setActivePresetIdx(null);
-                }}
-              >
-                {t("dcmView.reset")}
-              </button>
-              <button
-                style={{
-                  ...s.reportBtn,
-                  background: "var(--border-color)",
-                  color: "var(--text-secondary)",
-                  flex: 1,
-                }}
-                onClick={closeWlPopup}
-              >
-                {t("dcmView.closeEsc")}
-              </button>
+                <button
+                  style={{
+                    ...s.reportBtn,
+                    background: "var(--border-color)",
+                    color: "var(--text-secondary)",
+                    flex: 1,
+                  }}
+                  onClick={closeWlPopup}
+                >
+                  {t("dcmView.closeEsc")}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -2048,74 +2055,79 @@ export default function ViewportArea(props: Props) {
             aria-modal="true"
             aria-label={t("dcmView.measureToolsAria")}
             style={s.measureMenu}
-            onClick={(e) => e.stopPropagation()}
           >
-            {(
-              [
-                "length",
-                "angle",
-                "ellipse",
-                "rectangle",
-                "circle",
-                "ctvalue",
-                "cobb",
-                "polygon",
-              ] as MeasureSubMenu[]
-            ).map((type) => (
-              <button
-                key={type}
-                style={{
-                  ...s.measureMenuItem,
-                  ...(measureSubMenu === type
-                    ? { background: `${PRIMARY}15`, color: PRIMARY }
-                    : {}),
-                }}
-                onClick={() => setMeasureSubMenu(type)}
-              >
-                {type === "length"
-                  ? t("dcmView.measureMenu.length")
-                  : type === "angle"
-                    ? t("dcmView.measureMenu.angle")
-                    : type === "ellipse"
-                      ? t("dcmView.measureMenu.ellipse")
-                      : type === "rectangle"
-                        ? t("dcmView.measureMenu.rectangle")
-                        : type === "circle"
-                          ? t("dcmView.measureMenu.circle")
-                          : type === "cobb"
-                            ? t("dcmView.measureMenu.cobb")
-                            : type === "polygon"
-                              ? t("dcmView.measureMenu.polygon")
-                              : t("dcmView.measureMenu.ctvalue")}
-              </button>
-            ))}
             <div
-              style={{
-                borderTop: "1px solid var(--border-color)",
-                marginTop: "var(--space-1, 4px)",
-                paddingTop: "var(--space-1, 4px)",
-              }}
+              role="presentation"
+              style={{ display: "contents" }}
+              onClick={(e) => e.stopPropagation()}
             >
+              {(
+                [
+                  "length",
+                  "angle",
+                  "ellipse",
+                  "rectangle",
+                  "circle",
+                  "ctvalue",
+                  "cobb",
+                  "polygon",
+                ] as MeasureSubMenu[]
+              ).map((type) => (
+                <button
+                  key={type}
+                  style={{
+                    ...s.measureMenuItem,
+                    ...(measureSubMenu === type
+                      ? { background: `${PRIMARY}15`, color: PRIMARY }
+                      : {}),
+                  }}
+                  onClick={() => setMeasureSubMenu(type)}
+                >
+                  {type === "length"
+                    ? t("dcmView.measureMenu.length")
+                    : type === "angle"
+                      ? t("dcmView.measureMenu.angle")
+                      : type === "ellipse"
+                        ? t("dcmView.measureMenu.ellipse")
+                        : type === "rectangle"
+                          ? t("dcmView.measureMenu.rectangle")
+                          : type === "circle"
+                            ? t("dcmView.measureMenu.circle")
+                            : type === "cobb"
+                              ? t("dcmView.measureMenu.cobb")
+                              : type === "polygon"
+                                ? t("dcmView.measureMenu.polygon")
+                                : t("dcmView.measureMenu.ctvalue")}
+                </button>
+              ))}
+              <div
+                style={{
+                  borderTop: "1px solid var(--border-color)",
+                  marginTop: "var(--space-1, 4px)",
+                  paddingTop: "var(--space-1, 4px)",
+                }}
+              >
+                <button
+                  style={{
+                    ...s.measureMenuItem,
+                    color: "var(--color-error-500)",
+                  }}
+                  onClick={clearAllMeasures}
+                >
+                  {t("dcmView.clearMeasures")}
+                </button>
+              </div>
               <button
                 style={{
                   ...s.measureMenuItem,
-                  color: "var(--color-error-500)",
+                  color: "var(--text-muted)",
+                  justifyContent: "center",
                 }}
-                onClick={clearAllMeasures}
+                onClick={closeMeasureMenu}
               >
-                {t("dcmView.clearMeasures")}
+                {t("dcmView.closeEsc")}
               </button>
             </div>
-            <button
-              style={{
-                ...s.measureMenuItem,
-                color: "var(--text-muted)",
-                justifyContent: "center",
-              }}
-              onClick={closeMeasureMenu}
-            >
-              {t("dcmView.closeEsc")}
-            </button>
           </div>
         )}
 
@@ -2126,55 +2138,60 @@ export default function ViewportArea(props: Props) {
             aria-modal="true"
             aria-label={t("dcmView.pseudoColorTitle")}
             style={s.pseudoColorPanel}
-            onClick={(e) => e.stopPropagation()}
           >
-            <div style={s.pseudoColorPanelTitle}>
-              <Palette size={14} color={PRIMARY} />
-              {t("dcmView.pseudoColorTitle")}
-            </div>
-            {pseudoColorTools.map(({ mode, icon, label }) => (
-              <button
-                key={mode}
-                style={{
-                  ...s.pseudoColorBtn,
-                  ...(pseudoColorMode === mode ? s.pseudoColorBtnActive : {}),
-                }}
-                onClick={() => {
-                  setPseudoColorMode(mode);
-                  if (mode !== "none") setActiveTool("wl");
-                }}
-              >
-                <div
-                  style={{
-                    ...s.pseudoColorPreview,
-                    background:
-                      mode === "none"
-                        ? "#888"
-                        : mode === "hotIron"
-                          ? "linear-gradient(135deg,#000 0%,#00f 25%,#0f0 50%,#ff0 75%,#fff 100%)"
-                          : mode === "coolBlue"
-                            ? "linear-gradient(135deg,#000 0%,#0ff 50%,#fff 100%)"
-                            : mode === "pet"
-                              ? "linear-gradient(135deg,#00f 0%,#0ff 20%,#0f0 40%,#ff0 60%,#f00 80%,#f0f 100%)"
-                              : "linear-gradient(135deg,#000 0%,#88cc88 100%)",
-                  }}
-                />
-                {icon}
-                <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
-                {pseudoColorMode === mode && <CheckCircle size={12} />}
-              </button>
-            ))}
-            <button
-              style={{
-                ...s.reportBtn,
-                background: "var(--bg-primary)",
-                color: "var(--text-muted)",
-                marginTop: "var(--space-1, 4px)",
-              }}
-              onClick={closePseudoColor}
+            <div
+              role="presentation"
+              style={{ display: "contents" }}
+              onClick={(e) => e.stopPropagation()}
             >
-              {t("dcmView.closeEsc")}
-            </button>
+              <div style={s.pseudoColorPanelTitle}>
+                <Palette size={14} color={PRIMARY} />
+                {t("dcmView.pseudoColorTitle")}
+              </div>
+              {pseudoColorTools.map(({ mode, icon, label }) => (
+                <button
+                  key={mode}
+                  style={{
+                    ...s.pseudoColorBtn,
+                    ...(pseudoColorMode === mode ? s.pseudoColorBtnActive : {}),
+                  }}
+                  onClick={() => {
+                    setPseudoColorMode(mode);
+                    if (mode !== "none") setActiveTool("wl");
+                  }}
+                >
+                  <div
+                    style={{
+                      ...s.pseudoColorPreview,
+                      background:
+                        mode === "none"
+                          ? "#888"
+                          : mode === "hotIron"
+                            ? "linear-gradient(135deg,#000 0%,#00f 25%,#0f0 50%,#ff0 75%,#fff 100%)"
+                            : mode === "coolBlue"
+                              ? "linear-gradient(135deg,#000 0%,#0ff 50%,#fff 100%)"
+                              : mode === "pet"
+                                ? "linear-gradient(135deg,#00f 0%,#0ff 20%,#0f0 40%,#ff0 60%,#f00 80%,#f0f 100%)"
+                                : "linear-gradient(135deg,#000 0%,#88cc88 100%)",
+                    }}
+                  />
+                  {icon}
+                  <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
+                  {pseudoColorMode === mode && <CheckCircle size={12} />}
+                </button>
+              ))}
+              <button
+                style={{
+                  ...s.reportBtn,
+                  background: "var(--bg-primary)",
+                  color: "var(--text-muted)",
+                  marginTop: "var(--space-1, 4px)",
+                }}
+                onClick={closePseudoColor}
+              >
+                {t("dcmView.closeEsc")}
+              </button>
+            </div>
           </div>
         )}
 
@@ -2186,85 +2203,94 @@ export default function ViewportArea(props: Props) {
             aria-modal="true"
             aria-label={t("dcmView.gsofSettingsAria")}
             style={s.gsofPanel}
-            onClick={(e) => e.stopPropagation()}
             data-testid="gsof-panel"
           >
-            <div style={s.gsofPanelTitle}>
-              <Gauge size={14} color={PRIMARY} />
-              {t("dcmView.gsofTitle")}
-            </div>
-            <button
-              style={{
-                ...s.reportBtn,
-                width: "100%",
-                background: gsofEnabled ? PRIMARY : "var(--border-color)",
-                color: gsofEnabled ? "#fff" : "var(--text-secondary)",
-                marginBottom: "var(--space-2, 8px)",
-              }}
-              onClick={() => setGsofEnabled(!gsofEnabled)}
-              aria-pressed={gsofEnabled}
-              data-testid="gsof-enable-toggle"
-            >
-              <MonitorCheck size={14} />
-              {gsofEnabled ? t("dcmView.gsofEnabled") : t("dcmView.gsofEnable")}
-            </button>
             <div
-              style={{
-                fontSize: 12,
-                color: "var(--text-muted)",
-                fontWeight: 600,
-                marginBottom: 6,
-              }}
+              role="presentation"
+              style={{ display: "contents" }}
+              onClick={(e) => e.stopPropagation()}
             >
-              {t("dcmView.contrastLevel")}
+              <div style={s.gsofPanelTitle}>
+                <Gauge size={14} color={PRIMARY} />
+                {t("dcmView.gsofTitle")}
+              </div>
+              <button
+                style={{
+                  ...s.reportBtn,
+                  width: "100%",
+                  background: gsofEnabled ? PRIMARY : "var(--border-color)",
+                  color: gsofEnabled ? "#fff" : "var(--text-secondary)",
+                  marginBottom: "var(--space-2, 8px)",
+                }}
+                onClick={() => setGsofEnabled(!gsofEnabled)}
+                aria-pressed={gsofEnabled}
+                data-testid="gsof-enable-toggle"
+              >
+                <MonitorCheck size={14} />
+                {gsofEnabled
+                  ? t("dcmView.gsofEnabled")
+                  : t("dcmView.gsofEnable")}
+              </button>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-muted)",
+                  fontWeight: 600,
+                  marginBottom: 6,
+                }}
+              >
+                {t("dcmView.contrastLevel")}
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: "var(--space-1, 4px)",
+                }}
+                role="group"
+                aria-label={t("dcmView.contrastLevelAria")}
+              >
+                {(Object.keys(GSOF_MODE_LABELS) as GsofMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    style={{
+                      padding: "4px 6px",
+                      borderRadius: 6,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      textAlign: "center",
+                      cursor: "pointer",
+                      border:
+                        gsofMode === mode
+                          ? "1px solid var(--color-primary-800)"
+                          : "1px solid var(--border-color)",
+                      background:
+                        gsofMode === mode ? PRIMARY : "var(--bg-card)",
+                      color:
+                        gsofMode === mode ? "#fff" : "var(--text-secondary)",
+                      transition: "all 0.15s",
+                    }}
+                    onClick={() => setGsofMode(mode)}
+                    data-testid={`gsof-mode-${mode}`}
+                  >
+                    {GSOF_MODE_LABELS[mode]}
+                  </button>
+                ))}
+              </div>
+              <div style={s.gsofDoc}>{GSOF_DOC_TEXT}</div>
+              <button
+                style={{
+                  ...s.reportBtn,
+                  background: "var(--bg-primary)",
+                  color: "var(--text-muted)",
+                  marginTop: "var(--space-2, 8px)",
+                  width: "100%",
+                }}
+                onClick={() => setShowGsofPanel(false)}
+              >
+                {t("dcmView.closeEsc")}
+              </button>
             </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                gap: "var(--space-1, 4px)",
-              }}
-              role="group"
-              aria-label={t("dcmView.contrastLevelAria")}
-            >
-              {(Object.keys(GSOF_MODE_LABELS) as GsofMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  style={{
-                    padding: "4px 6px",
-                    borderRadius: 6,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    textAlign: "center",
-                    cursor: "pointer",
-                    border:
-                      gsofMode === mode
-                        ? "1px solid var(--color-primary-800)"
-                        : "1px solid var(--border-color)",
-                    background: gsofMode === mode ? PRIMARY : "var(--bg-card)",
-                    color: gsofMode === mode ? "#fff" : "var(--text-secondary)",
-                    transition: "all 0.15s",
-                  }}
-                  onClick={() => setGsofMode(mode)}
-                  data-testid={`gsof-mode-${mode}`}
-                >
-                  {GSOF_MODE_LABELS[mode]}
-                </button>
-              ))}
-            </div>
-            <div style={s.gsofDoc}>{GSOF_DOC_TEXT}</div>
-            <button
-              style={{
-                ...s.reportBtn,
-                background: "var(--bg-primary)",
-                color: "var(--text-muted)",
-                marginTop: "var(--space-2, 8px)",
-                width: "100%",
-              }}
-              onClick={() => setShowGsofPanel(false)}
-            >
-              {t("dcmView.closeEsc")}
-            </button>
           </div>
         )}
       </div>

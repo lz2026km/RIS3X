@@ -1280,7 +1280,6 @@ export default function WorklistPage() {
     setPrintPreviewModalData({ open: true, examIds: Array.from(selectedIds) });
   };
 
-  const filtersKey = `${filters.search}|${filters.dateStart}|${filters.dateEnd}|${filters.modalities?.join(",")}|${filters.patientTypes?.join(",")}|${filters.priorities?.join(",")}|${filters.statuses?.join(",")}|${filters.doctorId ?? ""}`;
   const filteredExams = useMemo(() => {
     return exams.filter((exam) => {
       if (filters.search) {
@@ -1318,7 +1317,7 @@ export default function WorklistPage() {
         return false;
       return true;
     });
-  }, [exams, filtersKey]);
+  }, [exams, filters]);
 
   // ============================================================
   // [G005 v3.0.6.11-91 Wave 4A (PACS P0-2)] 影像预取 (工作列表 prefetch)
@@ -1675,61 +1674,74 @@ export default function WorklistPage() {
   const dataSourceIsReal = !loadError && !loading;
 
   // ---- B1. 列配置面板 (localStorage) ----
-  const WORKLIST_COLUMNS: Array<{
-    key: string;
-    label: string;
-    default: boolean;
-  }> = [
-    { key: "priority", label: t("worklistPage.col.priority"), default: true },
-    {
-      key: "patientName",
-      label: t("worklistPage.col.patientName"),
-      default: true,
-    },
-    {
-      key: "demographics",
-      label: t("worklistPage.col.demographics"),
-      default: true,
-    },
-    {
-      key: "examItemName",
-      label: t("worklistPage.col.examItemName"),
-      default: true,
-    },
-    { key: "device", label: t("worklistPage.col.device"), default: true },
-    { key: "roomId", label: t("worklistPage.col.roomId"), default: false },
-    { key: "images", label: t("worklistPage.col.images"), default: true },
-    { key: "prefetch", label: t("worklistPage.col.prefetch"), default: false },
-    { key: "transfer", label: t("worklistPage.col.transfer"), default: false },
-    {
-      key: "patientType",
-      label: t("worklistPage.col.patientType"),
-      default: true,
-    },
-    { key: "status", label: t("worklistPage.col.status"), default: true },
-    {
-      key: "criticalFinding",
-      label: t("worklistPage.col.criticalFinding"),
-      default: true,
-    },
-    {
-      key: "technologistName",
-      label: t("worklistPage.col.technologistName"),
-      default: false,
-    },
-    {
-      key: "radiologistId",
-      label: t("worklistPage.col.radiologistId"),
-      default: true,
-    },
-    {
-      key: "createdTime",
-      label: t("worklistPage.col.createdTime"),
-      default: true,
-    },
-    { key: "sla", label: "SLA", default: true },
-    { key: "actions", label: t("worklistPage.col.actions"), default: true },
-  ];
+  const WORKLIST_COLUMNS = useMemo<
+    Array<{
+      key: string;
+      label: string;
+      default: boolean;
+    }>
+  >(
+    () => [
+      { key: "priority", label: t("worklistPage.col.priority"), default: true },
+      {
+        key: "patientName",
+        label: t("worklistPage.col.patientName"),
+        default: true,
+      },
+      {
+        key: "demographics",
+        label: t("worklistPage.col.demographics"),
+        default: true,
+      },
+      {
+        key: "examItemName",
+        label: t("worklistPage.col.examItemName"),
+        default: true,
+      },
+      { key: "device", label: t("worklistPage.col.device"), default: true },
+      { key: "roomId", label: t("worklistPage.col.roomId"), default: false },
+      { key: "images", label: t("worklistPage.col.images"), default: true },
+      {
+        key: "prefetch",
+        label: t("worklistPage.col.prefetch"),
+        default: false,
+      },
+      {
+        key: "transfer",
+        label: t("worklistPage.col.transfer"),
+        default: false,
+      },
+      {
+        key: "patientType",
+        label: t("worklistPage.col.patientType"),
+        default: true,
+      },
+      { key: "status", label: t("worklistPage.col.status"), default: true },
+      {
+        key: "criticalFinding",
+        label: t("worklistPage.col.criticalFinding"),
+        default: true,
+      },
+      {
+        key: "technologistName",
+        label: t("worklistPage.col.technologistName"),
+        default: false,
+      },
+      {
+        key: "radiologistId",
+        label: t("worklistPage.col.radiologistId"),
+        default: true,
+      },
+      {
+        key: "createdTime",
+        label: t("worklistPage.col.createdTime"),
+        default: true,
+      },
+      { key: "sla", label: "SLA", default: true },
+      { key: "actions", label: t("worklistPage.col.actions"), default: true },
+    ],
+    [],
+  );
   const [showColumnConfig, setShowColumnConfig] = useState(false);
   const [columnConfig, setColumnConfig] = useState<Record<string, boolean>>(
     () => {
@@ -1759,13 +1771,13 @@ export default function WorklistPage() {
     return WORKLIST_COLUMNS.filter((c) =>
       c.key in map ? map[c.key] : c.default,
     ).map((c) => c.key);
-  }, [columnConfig]);
+  }, [columnConfig, WORKLIST_COLUMNS]);
   const hiddenColumnKeys = useMemo(
     () =>
       WORKLIST_COLUMNS.map((c) => c.key).filter(
         (k) => !visibleColumns.includes(k),
       ),
-    [visibleColumns],
+    [visibleColumns, WORKLIST_COLUMNS],
   );
   const toggleColumn = (key: string) =>
     setColumnConfig((prev) => ({

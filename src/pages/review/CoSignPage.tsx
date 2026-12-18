@@ -41,7 +41,12 @@ import {
   type CoSignHistoryEntry,
 } from "../../services/api/cosignApi";
 import { useTranslation } from "react-i18next";
-import { DataTable, PageContainer, StatCard, StatCardGrid } from "../../components/common";
+import {
+  DataTable,
+  PageContainer,
+  StatCard,
+  StatCardGrid,
+} from "../../components/common";
 import { t } from "../../i18n/appI18n";
 
 const statusColor: Record<string, string> = {
@@ -91,7 +96,7 @@ const CoSignPage: React.FC = () => {
     setRulesLoading(true);
     try {
       const res = await coSignApi.getRules();
-      if (res.success) setRules(res.data);
+      if (res.success) setRules(Array.isArray(res.data) ? res.data : []);
     } catch {
       setRules([]);
     } finally {
@@ -117,15 +122,15 @@ const CoSignPage: React.FC = () => {
         requireCoSign: values.requireCoSign !== false,
       });
       if (res.success) {
-        message.success(t('coSign.ruleCreated'));
+        message.success(t("coSign.ruleCreated"));
         setRuleCreateOpen(false);
         ruleForm.resetFields();
         await fetchRules();
       } else {
-        setRuleError(res.error?.message ?? t('coSign.createFailed'));
+        setRuleError(res.error?.message ?? t("coSign.createFailed"));
       }
     } catch {
-      setRuleError(t('coSign.createFailed'));
+      setRuleError(t("coSign.createFailed"));
     } finally {
       setRuleSaving(false);
     }
@@ -136,13 +141,13 @@ const CoSignPage: React.FC = () => {
     try {
       const res = await coSignApi.deleteRule(key);
       if (res.success) {
-        message.success(t('coSign.ruleDeleted'));
+        message.success(t("coSign.ruleDeleted"));
         setRules((prev) => prev.filter((r) => r.key !== key));
       } else {
-        message.error(res.error?.message ?? t('coSign.deleteFailed'));
+        message.error(res.error?.message ?? t("coSign.deleteFailed"));
       }
     } catch {
-      message.error(t('coSign.deleteFailed'));
+      message.error(t("coSign.deleteFailed"));
     } finally {
       setRuleDeletingKey(null);
     }
@@ -152,9 +157,9 @@ const CoSignPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await coSignApi.getPending();
-      if (res.success) setItems(res.data);
+      if (res.success) setItems(Array.isArray(res.data) ? res.data : []);
     } catch {
-      message.error(t('coSign.loadFailed'));
+      message.error(t("coSign.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -163,7 +168,7 @@ const CoSignPage: React.FC = () => {
   const fetchStats = useCallback(async () => {
     try {
       const res = await coSignApi.getStats();
-      if (res.success) setStats(res.data);
+      if (res.success) setStats(res.data ?? null);
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
@@ -174,7 +179,8 @@ const CoSignPage: React.FC = () => {
     setHistoryLoading(true);
     try {
       const res = await coSignApi.getHistory();
-      if (res.success) setHistory(res.data?.data ?? []);
+      if (res.success)
+        setHistory(Array.isArray(res.data?.data) ? res.data.data : []);
       else setHistory([]);
     } catch {
       setHistory([]);
@@ -189,7 +195,11 @@ const CoSignPage: React.FC = () => {
     setShowDetail(true);
     try {
       const res = await coSignApi.getPendingDetail(item.id);
-      if (res.success && Array.isArray(res.data?.data) && res.data.data.length > 0) {
+      if (
+        res.success &&
+        Array.isArray(res.data?.data) &&
+        res.data.data.length > 0
+      ) {
         setSelectedItem(res.data.data[0] as unknown as CoSignItem);
       }
     } catch {
@@ -207,14 +217,14 @@ const CoSignPage: React.FC = () => {
     try {
       const res = await coSignApi.approve(item.id, { note: "" });
       if (res.success) {
-        message.success(t('coSign.approved'));
+        message.success(t("coSign.approved"));
         setItems((prev) => prev.filter((i) => i.id !== item.id));
         setShowDetail(false);
         fetchPending();
         fetchStats();
       }
     } catch {
-      message.error(t('coSign.operationFailed'));
+      message.error(t("coSign.operationFailed"));
     } finally {
       setActionLoading(false);
     }
@@ -222,7 +232,7 @@ const CoSignPage: React.FC = () => {
 
   const handleReject = async () => {
     if (!selectedItem || !rejectReason.trim()) {
-      message.warning(t('coSign.rejectReasonRequired'));
+      message.warning(t("coSign.rejectReasonRequired"));
       return;
     }
     setActionLoading(true);
@@ -231,7 +241,7 @@ const CoSignPage: React.FC = () => {
         reason: rejectReason,
       });
       if (res.success) {
-        message.success(t('coSign.rejected'));
+        message.success(t("coSign.rejected"));
         setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
         setShowDetail(false);
         setShowRejectModal(false);
@@ -240,7 +250,7 @@ const CoSignPage: React.FC = () => {
         fetchStats();
       }
     } catch {
-      message.error(t('coSign.operationFailed'));
+      message.error(t("coSign.operationFailed"));
     } finally {
       setActionLoading(false);
     }
@@ -248,23 +258,27 @@ const CoSignPage: React.FC = () => {
 
   const columns = [
     {
-      title: t('coSign.colReportId'),
+      title: t("coSign.colReportId"),
       dataIndex: "reportId",
       key: "reportId",
       render: (id: string) => (
         <span style={{ fontFamily: "monospace" }}>{id}</span>
       ),
     },
-    { title: t('coSign.colPatient'), dataIndex: "patientName", key: "patientName" },
     {
-      title: t('coSign.colModality'),
+      title: t("coSign.colPatient"),
+      dataIndex: "patientName",
+      key: "patientName",
+    },
+    {
+      title: t("coSign.colModality"),
       dataIndex: "modality",
       key: "modality",
       render: (m: string) => <Tag color="blue">{m}</Tag>,
     },
-    { title: t('coSign.colBodyPart'), dataIndex: "bodyPart", key: "bodyPart" },
+    { title: t("coSign.colBodyPart"), dataIndex: "bodyPart", key: "bodyPart" },
     {
-      title: t('coSign.colAuthor'),
+      title: t("coSign.colAuthor"),
       dataIndex: "authorName",
       key: "authorName",
       render: (n: string) => (
@@ -275,31 +289,39 @@ const CoSignPage: React.FC = () => {
       ),
     },
     {
-      title: t('coSign.colWaitingHours'),
+      title: t("coSign.colWaitingHours"),
       dataIndex: "waitingHours",
       key: "waitingHours",
       render: (h: number) => (
-        <span style={{ color: h > 24 ? "#ff4d4f" : "#666" }}>{h} {t('coSign.hours')}</span>
+        <span style={{ color: h > 24 ? "#ff4d4f" : "#666" }}>
+          {h} {t("coSign.hours")}
+        </span>
       ),
     },
     {
-      title: t('coSign.colPriority'),
+      title: t("coSign.colPriority"),
       dataIndex: "priority",
       key: "priority",
       render: (p: string) => (
         <Tag color={p === "stat" ? "red" : p === "urgent" ? "orange" : "blue"}>
-          {p === "stat" ? t('coSign.priorityStat') : p === "urgent" ? t('coSign.priorityUrgent') : t('coSign.priorityRoutine')}
+          {p === "stat"
+            ? t("coSign.priorityStat")
+            : p === "urgent"
+              ? t("coSign.priorityUrgent")
+              : t("coSign.priorityRoutine")}
         </Tag>
       ),
     },
     {
-      title: t('coSign.colStatus'),
+      title: t("coSign.colStatus"),
       dataIndex: "status",
       key: "status",
-      render: (s: string) => <Tag color={statusColor[s]}>{t(statusLabel[s] ?? s)}</Tag>,
+      render: (s: string) => (
+        <Tag color={statusColor[s]}>{t(statusLabel[s] ?? s)}</Tag>
+      ),
     },
     {
-      title: t('coSign.colActions'),
+      title: t("coSign.colActions"),
       key: "actions",
       render: (_: unknown, r: CoSignItem) => (
         <Button
@@ -307,7 +329,7 @@ const CoSignPage: React.FC = () => {
           icon={<Eye size={14} />}
           onClick={() => void openDetail(r)}
         >
-          {t('coSign.detail')}
+          {t("coSign.detail")}
         </Button>
       ),
     },
@@ -317,40 +339,45 @@ const CoSignPage: React.FC = () => {
     <PageContainer padding={24}>
       <div
         style={{
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-2, 8px)',
+          gap: "var(--space-2, 8px)",
         }}
       >
         <Users size={20} color="#722ed1" />
-        <Typography.Title level={4} style={{ margin: 0 }}>{t('coSign.title')}</Typography.Title>
-        <Tag color="purple">{t('coSign.subtitle')}</Tag>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          {t("coSign.title")}
+        </Typography.Title>
+        <Tag color="purple">{t("coSign.subtitle")}</Tag>
       </div>
-      <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
+      <StatCardGrid
+        minWidth={200}
+        gap={16}
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
         <StatCard
-          title={t('coSign.statPending')}
+          title={t("coSign.statPending")}
           value={
-            stats?.pending ??
-            items.filter((i) => i.status === "pending").length
+            stats?.pending ?? items.filter((i) => i.status === "pending").length
           }
           color="warning"
           icon={<Clock size={16} />}
         />
         <StatCard
-          title={t('coSign.statusApproved')}
+          title={t("coSign.statusApproved")}
           value={stats?.approved ?? 0}
           color="success"
           icon={<CheckCircle2 size={16} />}
         />
         <StatCard
-          title={t('coSign.statusRejected')}
+          title={t("coSign.statusRejected")}
           value={stats?.rejected ?? 0}
           color="error"
           icon={<XCircle size={16} />}
         />
         <StatCard
-          title={t('coSign.statSla')}
+          title={t("coSign.statSla")}
           value={stats?.onTimeRate ?? 0}
           suffix="%"
           icon={<BarChart3 size={16} />}
@@ -367,7 +394,7 @@ const CoSignPage: React.FC = () => {
                 void fetchRules();
               }}
             >
-              {t('coSign.rules')}
+              {t("coSign.rules")}
             </Button>
             <Button
               icon={<RefreshCw size={14} />}
@@ -377,7 +404,7 @@ const CoSignPage: React.FC = () => {
                 void fetchHistory();
               }}
             >
-              {t('coSign.refresh')}
+              {t("coSign.refresh")}
             </Button>
           </Space>
         }
@@ -394,7 +421,7 @@ const CoSignPage: React.FC = () => {
               label: (
                 <Space size={4}>
                   <Clock size={14} />
-                  {t('coSign.statPending')}
+                  {t("coSign.statPending")}
                 </Space>
               ),
               children: (
@@ -403,7 +430,14 @@ const CoSignPage: React.FC = () => {
                   columns={columns}
                   rowKey="id"
                   loading={loading}
-                  pagination={{ current: itemPage, pageSize: 10, total: items.length, onChange: setItemPage, showSizeChanger: false, showTotal: (total) => t('coSign.totalCount', { total }) }}
+                  pagination={{
+                    current: itemPage,
+                    pageSize: 10,
+                    total: items.length,
+                    onChange: setItemPage,
+                    showSizeChanger: false,
+                    showTotal: (total) => t("coSign.totalCount", { total }),
+                  }}
                   scroll={{ x: "max-content" }}
                 />
               ),
@@ -421,7 +455,14 @@ const CoSignPage: React.FC = () => {
                   dataSource={history}
                   rowKey="id"
                   loading={historyLoading}
-                  pagination={{ current: historyPage, pageSize: 10, total: history.length, onChange: setHistoryPage, showSizeChanger: false, showTotal: (total) => t('coSign.totalCount', { total }) }}
+                  pagination={{
+                    current: historyPage,
+                    pageSize: 10,
+                    total: history.length,
+                    onChange: setHistoryPage,
+                    showSizeChanger: false,
+                    showTotal: (total) => t("coSign.totalCount", { total }),
+                  }}
                   scroll={{ x: "max-content" }}
                   locale={{ emptyText: v3t("historyEmpty") }}
                   columns={[
@@ -429,15 +470,31 @@ const CoSignPage: React.FC = () => {
                       title: v3t("historyReportId"),
                       dataIndex: "reportId",
                       key: "reportId",
-                      render: (id: string) => <span style={{ fontFamily: "monospace" }}>{id || "—"}</span>,
+                      render: (id: string) => (
+                        <span style={{ fontFamily: "monospace" }}>
+                          {id || "—"}
+                        </span>
+                      ),
                     },
                     {
                       title: v3t("historyAction"),
                       dataIndex: "action",
                       key: "action",
                       render: (a: string) => (
-                        <Tag color={a === "APPROVE" ? "green" : a === "REJECT" ? "red" : "default"}>
-                          {a === "APPROVE" ? v3t("actionApprove") : a === "REJECT" ? v3t("actionReject") : a}
+                        <Tag
+                          color={
+                            a === "APPROVE"
+                              ? "green"
+                              : a === "REJECT"
+                                ? "red"
+                                : "default"
+                          }
+                        >
+                          {a === "APPROVE"
+                            ? v3t("actionApprove")
+                            : a === "REJECT"
+                              ? v3t("actionReject")
+                              : a}
                         </Tag>
                       ),
                     },
@@ -456,9 +513,15 @@ const CoSignPage: React.FC = () => {
                       title: v3t("historyTimestamp"),
                       dataIndex: "timestamp",
                       key: "timestamp",
-                      render: (ts: string) => (ts ? new Date(ts).toLocaleString() : "—"),
+                      render: (ts: string) =>
+                        ts ? new Date(ts).toLocaleString() : "—",
                     },
-                    { title: v3t("historyDetail"), dataIndex: "detail", key: "detail", ellipsis: true },
+                    {
+                      title: v3t("historyDetail"),
+                      dataIndex: "detail",
+                      key: "detail",
+                      ellipsis: true,
+                    },
                   ]}
                 />
               ),
@@ -467,7 +530,7 @@ const CoSignPage: React.FC = () => {
         />
       </Card>
       <Modal
-        title={t('coSign.detailTitle')}
+        title={t("coSign.detailTitle")}
         open={showDetail}
         onCancel={() => {
           setShowDetail(false);
@@ -482,21 +545,21 @@ const CoSignPage: React.FC = () => {
                   setSelectedItem(null);
                 }}
               >
-                {t('coSign.cancel')}
+                {t("coSign.cancel")}
               </Button>
               <Button
                 danger
                 onClick={() => setShowRejectModal(true)}
                 loading={actionLoading}
               >
-                {t('coSign.reject')}
+                {t("coSign.reject")}
               </Button>
               <Button
                 type="primary"
                 onClick={() => selectedItem && handleApprove(selectedItem)}
                 loading={actionLoading}
               >
-                {t('coSign.approve')}
+                {t("coSign.approve")}
               </Button>
             </Space>
           ) : null
@@ -505,22 +568,22 @@ const CoSignPage: React.FC = () => {
       >
         {selectedItem && (
           <Descriptions bordered column={2} size="small">
-            <Descriptions.Item label={t('coSign.colReportId')}>
+            <Descriptions.Item label={t("coSign.colReportId")}>
               {selectedItem.reportId}
             </Descriptions.Item>
-            <Descriptions.Item label={t('coSign.colPatient')}>
+            <Descriptions.Item label={t("coSign.colPatient")}>
               {selectedItem.patientName}
             </Descriptions.Item>
-            <Descriptions.Item label={t('coSign.colModality')}>
+            <Descriptions.Item label={t("coSign.colModality")}>
               {selectedItem.modality}
             </Descriptions.Item>
-            <Descriptions.Item label={t('coSign.colBodyPart')}>
+            <Descriptions.Item label={t("coSign.colBodyPart")}>
               {selectedItem.bodyPart}
             </Descriptions.Item>
-            <Descriptions.Item label={t('coSign.colAuthor')}>
+            <Descriptions.Item label={t("coSign.colAuthor")}>
               {selectedItem.authorName}
             </Descriptions.Item>
-            <Descriptions.Item label={t('coSign.waitingTime')}>
+            <Descriptions.Item label={t("coSign.waitingTime")}>
               {selectedItem.waitingHours}h
             </Descriptions.Item>
             <Descriptions.Item label={v3t("detailClinicalInfo")} span={2}>
@@ -530,7 +593,7 @@ const CoSignPage: React.FC = () => {
         )}
       </Modal>
       <Modal
-        title={t('coSign.rejectReasonTitle')}
+        title={t("coSign.rejectReasonTitle")}
         open={showRejectModal}
         onOk={handleReject}
         onCancel={() => {
@@ -543,13 +606,18 @@ const CoSignPage: React.FC = () => {
           rows={4}
           value={rejectReason}
           onChange={(e) => setRejectReason(e.target.value)}
-          placeholder={t('coSign.rejectReasonPlaceholder')}
+          placeholder={t("coSign.rejectReasonPlaceholder")}
         />
       </Modal>
 
       {/* [Wave1B P2] 会签规则管理: coSignApi.getRules / createRule / deleteRule */}
       <Modal
-        title={<Space><Settings2 size={16} color="#722ed1" />{t('coSign.rules')}</Space>}
+        title={
+          <Space>
+            <Settings2 size={16} color="#722ed1" />
+            {t("coSign.rules")}
+          </Space>
+        }
         open={showRulesModal}
         onCancel={() => setShowRulesModal(false)}
         footer={
@@ -563,40 +631,79 @@ const CoSignPage: React.FC = () => {
                 setRuleCreateOpen(true);
               }}
             >
-              {t('coSign.createRule')}
+              {t("coSign.createRule")}
             </Button>
-            <Button onClick={() => setShowRulesModal(false)}>{t('coSign.close')}</Button>
+            <Button onClick={() => setShowRulesModal(false)}>
+              {t("coSign.close")}
+            </Button>
           </Space>
         }
         width={720}
       >
         <Alert
-          style={{ marginBottom: 'var(--space-3, 12px)' }}
+          style={{ marginBottom: "var(--space-3, 12px)" }}
           type="info"
           showIcon
-          message={t('coSign.rulesHint')}
+          message={t("coSign.rulesHint")}
         />
         <DataTable
           rowKey="key"
           dataSource={rules}
           loading={rulesLoading}
           pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: t('coSign.noRules') }}
+          scroll={{ x: "max-content" }}
+          locale={{ emptyText: t("coSign.noRules") }}
           columns={[
-            { title: t('coSign.ruleName'), dataIndex: "name", key: "name" },
-            { title: t('coSign.colModality'), dataIndex: "modality", key: "modality", render: (m: string) => <Tag color="blue">{m}</Tag> },
-            { title: t('coSign.threshold'), dataIndex: "threshold", key: "threshold", render: (th: string) => <Tag>{t(thresholdLabel[th] ?? 'coSign.thresholdAll')}</Tag> },
-            { title: t('coSign.cosigners'), dataIndex: "cosignerIds", key: "cosignerIds", render: (ids: string[]) => (ids ?? []).join(", ") || "-" },
-            { title: t('coSign.minReviewers'), dataIndex: "minReviewers", key: "minReviewers", render: (v: number) => v ?? 1 },
-            { title: t('coSign.requireCoSign'), dataIndex: "requireCoSign", key: "requireCoSign", render: (v: boolean) => (v === false ? t('coSign.no') : t('coSign.yes')) },
+            { title: t("coSign.ruleName"), dataIndex: "name", key: "name" },
             {
-              title: t('coSign.colActions'),
+              title: t("coSign.colModality"),
+              dataIndex: "modality",
+              key: "modality",
+              render: (m: string) => <Tag color="blue">{m}</Tag>,
+            },
+            {
+              title: t("coSign.threshold"),
+              dataIndex: "threshold",
+              key: "threshold",
+              render: (th: string) => (
+                <Tag>{t(thresholdLabel[th] ?? "coSign.thresholdAll")}</Tag>
+              ),
+            },
+            {
+              title: t("coSign.cosigners"),
+              dataIndex: "cosignerIds",
+              key: "cosignerIds",
+              render: (ids: string[]) => (ids ?? []).join(", ") || "-",
+            },
+            {
+              title: t("coSign.minReviewers"),
+              dataIndex: "minReviewers",
+              key: "minReviewers",
+              render: (v: number) => v ?? 1,
+            },
+            {
+              title: t("coSign.requireCoSign"),
+              dataIndex: "requireCoSign",
+              key: "requireCoSign",
+              render: (v: boolean) =>
+                v === false ? t("coSign.no") : t("coSign.yes"),
+            },
+            {
+              title: t("coSign.colActions"),
               key: "actions",
               width: 90,
               render: (_: unknown, r: CoSignRule) => (
-                <Popconfirm title={t('coSign.confirmDeleteRule')} onConfirm={() => void handleDeleteRule(r.key)}>
-                  <Button aria-label="删除" size="small" danger icon={<Trash2 size={12} />} loading={ruleDeletingKey === r.key} />
+                <Popconfirm
+                  title={t("coSign.confirmDeleteRule")}
+                  onConfirm={() => void handleDeleteRule(r.key)}
+                >
+                  <Button
+                    aria-label="删除"
+                    size="small"
+                    danger
+                    icon={<Trash2 size={12} />}
+                    loading={ruleDeletingKey === r.key}
+                  />
                 </Popconfirm>
               ),
             },
@@ -605,54 +712,94 @@ const CoSignPage: React.FC = () => {
       </Modal>
 
       <Modal
-        title={t('coSign.createRuleTitle')}
+        title={t("coSign.createRuleTitle")}
         open={ruleCreateOpen}
         onOk={() => void handleCreateRule()}
         onCancel={() => setRuleCreateOpen(false)}
         confirmLoading={ruleSaving}
-        okText={t('coSign.create')}
+        okText={t("coSign.create")}
         width={560}
       >
         <Form
           form={ruleForm}
           layout="vertical"
           size="small"
-          style={{ marginTop: 'var(--space-3, 12px)' }}
-          initialValues={{ modality: "CT", threshold: "ALL", minReviewers: 1, requireCoSign: true }}
+          style={{ marginTop: "var(--space-3, 12px)" }}
+          initialValues={{
+            modality: "CT",
+            threshold: "ALL",
+            minReviewers: 1,
+            requireCoSign: true,
+          }}
         >
-          <Form.Item name="name" label={t('coSign.ruleNameField')} rules={[{ required: true, message: t('coSign.ruleNameRequired') }]}>
-            <Input placeholder={t('coSign.ruleNamePlaceholder')} />
+          <Form.Item
+            name="name"
+            label={t("coSign.ruleNameField")}
+            rules={[{ required: true, message: t("coSign.ruleNameRequired") }]}
+          >
+            <Input placeholder={t("coSign.ruleNamePlaceholder")} />
           </Form.Item>
-          <Form.Item name="modality" label={t('coSign.colModality')} rules={[{ required: true }]}>
+          <Form.Item
+            name="modality"
+            label={t("coSign.colModality")}
+            rules={[{ required: true }]}
+          >
             <Select
-              options={["CT", "MR", "DR", "DSA", "MG", "GI", "US"].map((m) => ({ value: m, label: m }))}
+              options={["CT", "MR", "DR", "DSA", "MG", "GI", "US"].map((m) => ({
+                value: m,
+                label: m,
+              }))}
             />
           </Form.Item>
-          <Form.Item name="threshold" label={t('coSign.thresholdField')} rules={[{ required: true }]}>
+          <Form.Item
+            name="threshold"
+            label={t("coSign.thresholdField")}
+            rules={[{ required: true }]}
+          >
             <Select
               options={[
-                { value: "CRITICAL", label: t('coSign.thresholdCritical') },
-                { value: "URGENT", label: t('coSign.thresholdUrgent') },
-                { value: "ALL", label: t('coSign.thresholdAll') },
+                { value: "CRITICAL", label: t("coSign.thresholdCritical") },
+                { value: "URGENT", label: t("coSign.thresholdUrgent") },
+                { value: "ALL", label: t("coSign.thresholdAll") },
               ]}
             />
           </Form.Item>
-          <Form.Item name="cosignerIds" label={t('coSign.cosignerIdsLabel')} rules={[{ required: true, message: t('coSign.cosignerIdsRequired') }]}>
+          <Form.Item
+            name="cosignerIds"
+            label={t("coSign.cosignerIdsLabel")}
+            rules={[
+              { required: true, message: t("coSign.cosignerIdsRequired") },
+            ]}
+          >
             <Input placeholder="如：dr-005, dr-009" />
           </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="minReviewers" label={t('coSign.minReviewersField')}>
+              <Form.Item
+                name="minReviewers"
+                label={t("coSign.minReviewersField")}
+              >
                 <InputNumber min={1} max={10} style={{ width: "100%" }} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="requireCoSign" label={t('coSign.requireCoSign')} valuePropName="checked">
+              <Form.Item
+                name="requireCoSign"
+                label={t("coSign.requireCoSign")}
+                valuePropName="checked"
+              >
                 <Switch />
               </Form.Item>
             </Col>
           </Row>
-          {ruleError && <Alert type="error" showIcon message={ruleError} style={{ marginBottom: 'var(--space-2, 8px)' }} />}
+          {ruleError && (
+            <Alert
+              type="error"
+              showIcon
+              message={ruleError}
+              style={{ marginBottom: "var(--space-2, 8px)" }}
+            />
+          )}
         </Form>
       </Modal>
     </PageContainer>

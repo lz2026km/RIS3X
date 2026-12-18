@@ -556,9 +556,10 @@ const AIStructuredReportPage: React.FC = () => {
   const toastTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
+    const toastTimeouts = toastTimeoutsRef.current;
     return () => {
       if (recordTimeoutRef.current) clearTimeout(recordTimeoutRef.current);
-      toastTimeoutsRef.current.forEach(clearTimeout);
+      toastTimeouts.forEach(clearTimeout);
     };
   }, []);
   const [showPreview, setShowPreview] = useState<boolean>(false);
@@ -802,7 +803,7 @@ ${printKeyValueHtml(recommendationRows)}
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savingReport, setSavingReport] = useState<boolean>(false);
 
-  const validate = (): boolean => {
+  const validate = useCallback((): boolean => {
     const errs: Record<string, string> = {};
     if (!formData.patientName.trim())
       errs.patientName = t("aiStructured.placeholderPatientName");
@@ -819,7 +820,7 @@ ${printKeyValueHtml(recommendationRows)}
       errs["impression.conclusion"] = t("aiStructured.errConclusion");
     setErrors(errs);
     return Object.keys(errs).length === 0;
-  };
+  }, [formData]);
 
   // [G005 Wave2A P1] 保存报告真实化: aiPlatformApi.createStructuredReport → 成功后 toast + 状态刷新; 失败回退本地演示
   const handleSubmit = useCallback(async () => {
@@ -883,6 +884,7 @@ ${printKeyValueHtml(recommendationRows)}
     selectedTemplate,
     savingReport,
     generateJsonReport,
+    validate,
   ]);
 
   // ============================================================================

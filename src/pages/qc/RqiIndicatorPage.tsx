@@ -378,7 +378,7 @@ export default function RqiIndicatorPage() {
     }
     if (extRes.success && extRes.data?.data) setExtended(extRes.data.data);
     setLoading(false);
-  }, [queryParams]);
+  }, [queryParams, dateFrom, dateTo, period]);
 
   useEffect(() => {
     void load();

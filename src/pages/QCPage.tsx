@@ -178,6 +178,16 @@ const GRADE_COLORS: Record<
   丁: { ...severityTone("critical"), label: t("qcPage.gradeDFail") },
 };
 
+// [v3.0.6.28-1] 甲乙丙丁等级展示映射: 数据键保持中文, 渲染时再 t() 求值
+const GRADE_LABEL_I18N: Record<string, string> = {
+  甲: "secondaryJ.qc.gradeA",
+  乙: "secondaryJ.qc.gradeB",
+  丙: "secondaryJ.qc.gradeC",
+  丁: "secondaryJ.qc.gradeD",
+};
+const gradeDisplay = (v: string): string =>
+  GRADE_LABEL_I18N[v] ? t(GRADE_LABEL_I18N[v]) : v;
+
 const TABS = [
   {
     key: "report",
@@ -3365,7 +3375,7 @@ export default function QCPage() {
                   <div
                     style={{ fontSize: 30, fontWeight: 700, color: item.color }}
                   >
-                    {item.grade}
+                    {gradeDisplay(item.grade)}
                   </div>
                   <div
                     style={{
@@ -3401,6 +3411,7 @@ export default function QCPage() {
                   type="category"
                   tick={{ fontSize: 12, color: GRAY }}
                   width={20}
+                  tickFormatter={(v: string) => gradeDisplay(v)}
                 />
                 <Tooltip
                   formatter={(v) => [
@@ -3576,7 +3587,7 @@ export default function QCPage() {
                         border: `2px solid ${GRADE_COLORS[value]?.border}`,
                       }}
                     >
-                      {value}
+                      {gradeDisplay(value)}
                     </span>
                   ),
                 },
@@ -4693,7 +4704,7 @@ export default function QCPage() {
                         color: item.color,
                       }}
                     >
-                      {item.grade}
+                      {gradeDisplay(item.grade)}
                     </div>
                     <div
                       style={{
@@ -5055,7 +5066,7 @@ export default function QCPage() {
                         border: `2px solid ${GRADE_COLORS[value]?.border}`,
                       }}
                     >
-                      {value}
+                      {gradeDisplay(value)}
                     </span>
                   ),
                 },

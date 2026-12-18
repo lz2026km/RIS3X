@@ -108,8 +108,10 @@ export const DentalCadPage: React.FC = () => {
       dentalApi.getCadMillingUnits().then((r) => {
         if (Array.isArray(r)) {
           setMillingUnits(r);
-          if (r.length > 0 && r.some((u: any) => u.id === selMillUnit))
-            setSelMillUnit(r[0].id);
+          if (r.length > 0)
+            setSelMillUnit((prev) =>
+              r.some((u: any) => u.id === prev) ? r[0].id : prev,
+            );
         }
       }),
     ]).catch((err) => {

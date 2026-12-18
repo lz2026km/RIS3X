@@ -311,9 +311,7 @@ function ProgressModal({
   if (!open) return null;
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -326,9 +324,14 @@ function ProgressModal({
         justifyContent: "center",
         zIndex: 9999,
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
@@ -336,7 +339,6 @@ function ProgressModal({
           width: 400,
           boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
           style={{
@@ -438,6 +440,7 @@ function Modal({ open, onClose, title, children, width = 600 }: ModalProps) {
   if (!open) return null;
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -450,7 +453,9 @@ function Modal({ open, onClose, title, children, width = 600 }: ModalProps) {
         justifyContent: "center",
         zIndex: 1000,
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         style={{
@@ -461,7 +466,6 @@ function Modal({ open, onClose, title, children, width = 600 }: ModalProps) {
           overflow: "auto",
           boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
           style={{
@@ -4161,6 +4165,7 @@ function CohortBuilderTab() {
       </div>
       {showSaveDialog && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4173,7 +4178,9 @@ function CohortBuilderTab() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowSaveDialog(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSaveDialog(false);
+          }}
         >
           <div
             style={{
@@ -4182,7 +4189,6 @@ function CohortBuilderTab() {
               padding: "var(--space-6, 24px)",
               width: 400,
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

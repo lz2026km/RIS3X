@@ -332,7 +332,7 @@ export default function DicomViewerPro({
       const rect = elementRef.current.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     },
-    [],
+    [elementRef],
   );
 
   // 鼠标按下：测量

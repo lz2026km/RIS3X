@@ -285,7 +285,7 @@ export const TeleConferencePage: React.FC = () => {
     } finally {
       setCreating(false);
     }
-  }, [selectedStudies, identity, t]);
+  }, [selectedStudies, identity, t, studies]);
 
   const handleJoin = useCallback(async () => {
     const target = joinSessionId.trim();

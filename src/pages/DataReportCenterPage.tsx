@@ -2708,6 +2708,8 @@ export default function DataReportCenterPage() {
     ]);
     setLoading(false);
     return result;
+    // usingFallback 在 memo 内被 set 且由 olapData 派生；补入依赖会因 setState 触发重算并重复生成 mock 数据。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentReport, dateRange, olapData]);
 
   const insightText = useMemo(() => {

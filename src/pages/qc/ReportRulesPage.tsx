@@ -898,8 +898,11 @@ export default function ReportRulesPage() {
     message.success(t("reportRules.fixesApplied"));
   };
 
-  const severityCount = (sev: RuleSeverity) =>
-    (result?.violations ?? []).filter((v) => v.severity === sev).length;
+  const severityCount = useCallback(
+    (sev: RuleSeverity) =>
+      (result?.violations ?? []).filter((v) => v.severity === sev).length,
+    [result],
+  );
 
   const ruleColumns: ColumnsType<QualityRule> = [
     {

@@ -941,6 +941,7 @@ function HipaaExportPanel({
           {t("logStats.actionType")}
         </span>
         <AppSelectField
+          aria-label={t("logStats.actionType")}
           value={actionFilter}
           onChange={(v) => setActionFilter(String(v ?? ""))}
           style={selectStyle}
@@ -956,6 +957,7 @@ function HipaaExportPanel({
           {t("logStats.user")}
         </span>
         <AppSelectField
+          aria-label={t("logStats.user")}
           value={userFilter}
           onChange={(v) => setUserFilter(String(v ?? ""))}
           style={selectStyle}

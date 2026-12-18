@@ -187,22 +187,29 @@ export function ReportKeyImagePanel({
     }
   };
 
-  const handleDelete = async (imageId: string) => {
-    try {
-      const res = await reportApi.deleteKeyImage(reportId, imageId);
-      if (!res.success) {
-        message.error(res.error?.message ?? t("reportKeyImages.deleteFailed"));
-        return;
+  const handleDelete = useCallback(
+    async (imageId: string) => {
+      try {
+        const res = await reportApi.deleteKeyImage(reportId, imageId);
+        if (!res.success) {
+          message.error(
+            res.error?.message ?? t("reportKeyImages.deleteFailed"),
+          );
+          return;
+        }
+        message.success(t("reportKeyImages.deleted"));
+        await load();
+        onChanged?.();
+      } catch (err) {
+        message.error(
+          err instanceof Error
+            ? err.message
+            : t("reportKeyImages.deleteFailed"),
+        );
       }
-      message.success(t("reportKeyImages.deleted"));
-      await load();
-      onChanged?.();
-    } catch (err) {
-      message.error(
-        err instanceof Error ? err.message : t("reportKeyImages.deleteFailed"),
-      );
-    }
-  };
+    },
+    [reportId, load, onChanged],
+  );
 
   const content = useMemo(() => {
     if (loading) {
@@ -332,7 +339,7 @@ export function ReportKeyImagePanel({
         ))}
       </div>
     );
-  }, [loading, error, items]);
+  }, [loading, error, items, handleDelete]);
 
   return (
     <div data-testid="report-key-images-panel">

@@ -201,6 +201,9 @@ export default function Screencast({
       cleanup();
       if (handleRef) handleRef.current = undefined;
     };
+    // cleanup 依赖 captureMouse 且每次渲染重建；该 effect 已随 state 变化重跑，
+    // 补入不稳定 cleanup 会在重跑前中断录制，故保留原依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handleRef, state, captureMouse, drawMouseTrail, notifyState]);
 
   const cleanup = () => {

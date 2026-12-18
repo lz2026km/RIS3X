@@ -2068,6 +2068,7 @@ export default function DeviceFaultPage() {
       {/* ==================== 新增故障弹窗 ==================== */}
       {showAddModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2080,7 +2081,9 @@ export default function DeviceFaultPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowAddModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
         >
           <div
             style={{
@@ -2091,7 +2094,6 @@ export default function DeviceFaultPage() {
               maxHeight: "80vh",
               overflowY: "auto",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -2370,6 +2372,7 @@ export default function DeviceFaultPage() {
       {/* ==================== 详情弹窗 ==================== */}
       {showDetailModal && selectedRecord && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2382,7 +2385,9 @@ export default function DeviceFaultPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowDetailModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDetailModal(false);
+          }}
         >
           <div
             style={{
@@ -2393,7 +2398,6 @@ export default function DeviceFaultPage() {
               maxHeight: "80vh",
               overflowY: "auto",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

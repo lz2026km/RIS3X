@@ -1,7 +1,7 @@
 // [v3.0.6.8-92] Phase 2: 隐形矫治模拟
 // 对标: Planmeca Align + 3Shape Trios Ortho + Invisalign
 // [G005 Wave1B] 5 处裸 fetch → dentalApi (后端 /dental/ortho/aligner-plans* 真实实现)
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { dentalApi } from "../../services/api/dentalApi";
 import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
@@ -154,7 +154,7 @@ export const DentalAlignerPage: React.FC = () => {
   };
 
   const stageData = stages.find((s: any) => s.stage === currentStage);
-  const movements = stageData?.toothMovements || [];
+  const movements = useMemo(() => stageData?.toothMovements || [], [stageData]);
 
   // Simple Canvas animation for tooth position visualization
   useEffect(() => {
@@ -253,25 +253,60 @@ export const DentalAlignerPage: React.FC = () => {
   if (mode === "list") {
     return (
       <PageContainer padding={24}>
-        <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+        <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
           <Activity size={20} color="var(--color-primary-600)" />
           <span style={{ fontSize: 18, fontWeight: 600 }}>
-            {t('dentalAligner.title')}
+            {t("dentalAligner.title")}
           </span>
           {/* [G005 Wave1B] /dental/ortho/aligner-plans 后端真实实现, dentalApi 封装 */}
-          <Tag color="green">{t('dentalAligner.realBackendTag')}</Tag>
+          <Tag color="green">{t("dentalAligner.realBackendTag")}</Tag>
           <Tag color="cyan">v3.0.6.8-92</Tag>
-          <Tag color="blue">{t('dentalAligner.planmecaTag')}</Tag>
-          <Tag color="purple">{t('dentalAligner.invisalignTag')}</Tag>
+          <Tag color="blue">{t("dentalAligner.planmecaTag")}</Tag>
+          <Tag color="purple">{t("dentalAligner.invisalignTag")}</Tag>
           {/* [G005 W3-B] 新建矫治计划: POST /dental/ortho/aligner-plans (createAlignerPlan) */}
-          <Button size="small" type="primary" icon={<Plus size={14} />} onClick={() => setCreateModal(true)}>{t("w3b.alignerCreate")}</Button>
+          <Button
+            size="small"
+            type="primary"
+            icon={<Plus size={14} />}
+            onClick={() => setCreateModal(true)}
+          >
+            {t("w3b.alignerCreate")}
+          </Button>
         </Space>
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t("w9.states.retry")} />}
-        <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
-          <StatCard title={t('dentalAligner.totalPlans')} value={plans.length} icon={<Layers size={16} />} />
-          <StatCard title={t('dentalAligner.inTreatment')} value={plans.filter((p: any) => p.status === "in-progress").length} icon={<Activity size={16} />} color="primary" />
-          <StatCard title={t('dentalAligner.completed')} value={plans.filter((p: any) => p.status === "completed").length} icon={<CheckCircle2 size={16} />} color="success" />
-          <StatCard title={t('dentalAligner.notStarted')} value={plans.filter((p: any) => p.status === "pending").length} color="warning" />
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        <StatCardGrid
+          minWidth={200}
+          gap={16}
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+        >
+          <StatCard
+            title={t("dentalAligner.totalPlans")}
+            value={plans.length}
+            icon={<Layers size={16} />}
+          />
+          <StatCard
+            title={t("dentalAligner.inTreatment")}
+            value={plans.filter((p: any) => p.status === "in-progress").length}
+            icon={<Activity size={16} />}
+            color="primary"
+          />
+          <StatCard
+            title={t("dentalAligner.completed")}
+            value={plans.filter((p: any) => p.status === "completed").length}
+            icon={<CheckCircle2 size={16} />}
+            color="success"
+          />
+          <StatCard
+            title={t("dentalAligner.notStarted")}
+            value={plans.filter((p: any) => p.status === "pending").length}
+            color="warning"
+          />
         </StatCardGrid>
         <Row gutter={[12, 12]}>
           {plans.map((p: any) => (
@@ -300,17 +335,28 @@ export const DentalAlignerPage: React.FC = () => {
                     text={p.status}
                   />
                 </Space>
-                <div style={{ marginTop: 'var(--space-1, 4px)', fontSize: 12, color: "var(--text-secondary)" }}>
+                <div
+                  style={{
+                    marginTop: "var(--space-1, 4px)",
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                  }}
+                >
                   {p.diagnosis?.slice(0, 40)}...
                   <br />
-                   {t('dentalAligner.stageProgress', { current: p.currentStage, total: p.totalStages })} | {t('dentalAligner.perStage')}{" "}
-                   {t('dentalAligner.days', { count: p.wearDaysPerStage })} | {p.doctor}
+                  {t("dentalAligner.stageProgress", {
+                    current: p.currentStage,
+                    total: p.totalStages,
+                  })}{" "}
+                  | {t("dentalAligner.perStage")}{" "}
+                  {t("dentalAligner.days", { count: p.wearDaysPerStage })} |{" "}
+                  {p.doctor}
                 </div>
                 {p.status === "in-progress" && (
                   <Progress
                     percent={Math.round((p.currentStage / p.totalStages) * 100)}
                     size="small"
-                    style={{ marginTop: 'var(--space-1, 4px)' }}
+                    style={{ marginTop: "var(--space-1, 4px)" }}
                   />
                 )}
               </Card>
@@ -321,22 +367,45 @@ export const DentalAlignerPage: React.FC = () => {
         <Modal
           title={t("w3b.alignerCreate")}
           open={createModal}
-          onCancel={() => { setCreateModal(false); createForm.resetFields(); }}
+          onCancel={() => {
+            setCreateModal(false);
+            createForm.resetFields();
+          }}
           onOk={() => void handleCreatePlan()}
           confirmLoading={creating}
           width={420}
         >
-          <Form form={createForm} layout="vertical" size="small" initialValues={{ totalStages: 14, wearDaysPerStage: 7 }}>
-            <Form.Item name="patientName" label={t("w3b.patientName")} rules={[{ required: true, message: t("dentalAligner.patientNameRequired") }]}>
+          <Form
+            form={createForm}
+            layout="vertical"
+            size="small"
+            initialValues={{ totalStages: 14, wearDaysPerStage: 7 }}
+          >
+            <Form.Item
+              name="patientName"
+              label={t("w3b.patientName")}
+              rules={[
+                {
+                  required: true,
+                  message: t("dentalAligner.patientNameRequired"),
+                },
+              ]}
+            >
               <Input placeholder={t("dentalAligner.patientNamePlaceholder")} />
             </Form.Item>
             <Form.Item name="diagnosis" label={t("w3b.diagnosis")}>
               <Input placeholder={t("dentalAligner.indicationPlaceholder")} />
             </Form.Item>
-            <Form.Item name="totalStages" label={t("dentalAligner.totalStages")}>
+            <Form.Item
+              name="totalStages"
+              label={t("dentalAligner.totalStages")}
+            >
               <InputNumber style={{ width: "100%" }} min={4} max={60} />
             </Form.Item>
-            <Form.Item name="wearDaysPerStage" label={t("dentalAligner.wearDays")}>
+            <Form.Item
+              name="wearDaysPerStage"
+              label={t("dentalAligner.wearDays")}
+            >
               <InputNumber style={{ width: "100%" }} min={1} max={30} />
             </Form.Item>
             <Form.Item name="doctor" label={t("dentalAligner.doctor")}>
@@ -354,17 +423,18 @@ export const DentalAlignerPage: React.FC = () => {
 
   return (
     <PageContainer padding={16}>
-      <Space style={{ marginBottom: 'var(--space-3, 12px)' }}>
+      <Space style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Button icon={<RotateCcw size={14} />} onClick={() => setMode("list")}>
-           {t('dentalAligner.back')}
+          {t("dentalAligner.back")}
         </Button>
         <Layers size={18} color="var(--color-primary-600)" />
         <span style={{ fontSize: 16, fontWeight: 600 }}>
-          {current?.patientName} - {t('dentalAligner.planSuffix')}
+          {current?.patientName} - {t("dentalAligner.planSuffix")}
         </span>
         <Tag color="cyan">v3.0.6.8-92</Tag>
         <Tag color="blue">
-          {current?.currentStage}/{current?.totalStages} {t('dentalAligner.stagesUnit')}
+          {current?.currentStage}/{current?.totalStages}{" "}
+          {t("dentalAligner.stagesUnit")}
         </Tag>
         <Badge
           status={current?.status === "in-progress" ? "processing" : "default"}
@@ -378,24 +448,27 @@ export const DentalAlignerPage: React.FC = () => {
             title={
               <Space>
                 <Box size={14} />
-                {t('dentalAligner.simulation3d')}
+                {t("dentalAligner.simulation3d")}
               </Space>
             }
             extra={
               <Space>
-                <Button aria-label="上一个"
+                <Button
+                  aria-label="上一个"
                   size="small"
                   icon={<SkipBack size={10} />}
                   onClick={() => setCurrentStage(Math.max(0, currentStage - 1))}
                   disabled={currentStage <= 0}
                 />
-                <Button aria-label="播放"
+                <Button
+                  aria-label="播放"
                   size="small"
                   icon={playing ? <Pause size={10} /> : <Play size={10} />}
                   type={playing ? "primary" : "default"}
                   onClick={() => setPlaying(!playing)}
                 />
-                <Button aria-label="下一个"
+                <Button
+                  aria-label="下一个"
                   size="small"
                   icon={<SkipForward size={10} />}
                   onClick={() =>
@@ -428,34 +501,41 @@ export const DentalAlignerPage: React.FC = () => {
             title={
               <Space>
                 <BarChart3 size={14} />
-                {t('dentalAligner.stageDetail')}
+                {t("dentalAligner.stageDetail")}
               </Space>
             }
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           >
             <Row gutter={8}>
               <Col span={6}>
                 <Statistic
-                  title={t('dentalAligner.stageNumber')}
+                  title={t("dentalAligner.stageNumber")}
                   value={`${currentStage + 1}/${stages.length}`}
                 />
               </Col>
               <Col span={6}>
-                <Statistic title={t('dentalAligner.toothMovements')} value={movements.length} />
-              </Col>
-              <Col span={6}>
                 <Statistic
-                  title={t('dentalAligner.wearDaysTitle')}
-                  value={current?.wearDaysPerStage || 7}
-                  suffix={t('dentalAligner.daysUnit')}
+                  title={t("dentalAligner.toothMovements")}
+                  value={movements.length}
                 />
               </Col>
               <Col span={6}>
-                <Statistic title={t('dentalAligner.completion')} value={progressPct} suffix="%" />
+                <Statistic
+                  title={t("dentalAligner.wearDaysTitle")}
+                  value={current?.wearDaysPerStage || 7}
+                  suffix={t("dentalAligner.daysUnit")}
+                />
+              </Col>
+              <Col span={6}>
+                <Statistic
+                  title={t("dentalAligner.completion")}
+                  value={progressPct}
+                  suffix="%"
+                />
               </Col>
             </Row>
             {movements.length > 0 && (
-              <div style={{ marginTop: 'var(--space-2, 8px)' }}>
+              <div style={{ marginTop: "var(--space-2, 8px)" }}>
                 {movements.slice(0, 8).map((m: any) => (
                   <Tag key={m.toothNo} color="blue" style={{ marginBottom: 2 }}>
                     #{m.toothNo}: dx={m.dx.toFixed(1)} dy={m.dy.toFixed(1)} rot=
@@ -472,14 +552,18 @@ export const DentalAlignerPage: React.FC = () => {
             title={
               <Space>
                 <Eye size={14} />
-                {t('dentalAligner.treatmentOverview')}
+                {t("dentalAligner.treatmentOverview")}
               </Space>
             }
           >
             {progress && (
               <>
-                <div style={{ marginBottom: 'var(--space-2, 8px)' }}>
-                  <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{t('dentalAligner.compliance')} </span>
+                <div style={{ marginBottom: "var(--space-2, 8px)" }}>
+                  <span
+                    style={{ fontSize: 12, color: "var(--text-secondary)" }}
+                  >
+                    {t("dentalAligner.compliance")}{" "}
+                  </span>
                   <Progress
                     percent={Math.round(progress.patientCompliance * 100)}
                     size="small"
@@ -498,18 +582,31 @@ export const DentalAlignerPage: React.FC = () => {
                   }
                 >
                   {progress.trackingQuality === "good"
-                    ? t('dentalAligner.trackingGood')
+                    ? t("dentalAligner.trackingGood")
                     : progressPct >= 50
-                      ? t('dentalAligner.trackingFair')
-                      : t('dentalAligner.trackingWarning')}
+                      ? t("dentalAligner.trackingFair")
+                      : t("dentalAligner.trackingWarning")}
                 </Tag>
-                <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12, color: "var(--text-secondary)" }}>
-                  {t('dentalAligner.currentStageWorn')}: {t('dentalAligner.days', { count: progress.lastStageWornDays })}<br />
-                  {t('dentalAligner.nextStage')}{progress.nextStageDate}
+                <div
+                  style={{
+                    marginTop: "var(--space-2, 8px)",
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {t("dentalAligner.currentStageWorn")}:{" "}
+                  {t("dentalAligner.days", {
+                    count: progress.lastStageWornDays,
+                  })}
+                  <br />
+                  {t("dentalAligner.nextStage")}
+                  {progress.nextStageDate}
                 </div>
                 {progress.refinementSuggested && (
-                  <Tag color="red" style={{ marginTop: 'var(--space-1, 4px)' }}>
-                     {t('dentalAligner.suggestRefinement', { count: progress.refinementCount })}
+                  <Tag color="red" style={{ marginTop: "var(--space-1, 4px)" }}>
+                    {t("dentalAligner.suggestRefinement", {
+                      count: progress.refinementCount,
+                    })}
                   </Tag>
                 )}
               </>
@@ -520,13 +617,17 @@ export const DentalAlignerPage: React.FC = () => {
             title={
               <Space>
                 <Save size={14} />
-                {t('dentalAligner.attachmentsIpr')}
+                {t("dentalAligner.attachmentsIpr")}
               </Space>
             }
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           >
             <div style={{ fontSize: 12 }}>
-              <b>{t('dentalAligner.attachments', { count: current?.attachments?.length || 0 })}</b>
+              <b>
+                {t("dentalAligner.attachments", {
+                  count: current?.attachments?.length || 0,
+                })}
+              </b>
               {current?.attachments?.map((a: any, i: number) => (
                 <Tag key={i} color="purple" style={{ margin: 2 }}>
                   #{a.toothNo} {a.type}
@@ -534,7 +635,7 @@ export const DentalAlignerPage: React.FC = () => {
               ))}
             </div>
             <div style={{ marginTop: 6, fontSize: 12 }}>
-              <b>{t('dentalAligner.ipr')}</b>
+              <b>{t("dentalAligner.ipr")}</b>
               {current?.ipr?.map((i: any, idx: number) => (
                 <Tag key={idx} color="orange" style={{ margin: 2 }}>
                   #{i.toothNo} {i.amount}mm
@@ -542,17 +643,22 @@ export const DentalAlignerPage: React.FC = () => {
               ))}
             </div>
           </Card>
-          <Card size="small" title={t('dentalAligner.actions')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("dentalAligner.actions")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <Space orientation="vertical" style={{ width: "100%" }}>
               <Button
                 block
                 icon={<CheckCircle2 size={14} />}
                 onClick={async () => {
                   const r = await dentalApi.approveAlignerPlan(current.id);
-                  if (r.success) message.success(t('dentalAligner.planApproved'));
+                  if (r.success)
+                    message.success(t("dentalAligner.planApproved"));
                 }}
               >
-                {t('dentalAligner.approvePlan')}
+                {t("dentalAligner.approvePlan")}
               </Button>
               <Button
                 block
@@ -563,10 +669,11 @@ export const DentalAlignerPage: React.FC = () => {
                     quantity: 6,
                     shippingMethod: "express",
                   });
-                  if (r.success) message.success(t('dentalAligner.submittedToLab'));
+                  if (r.success)
+                    message.success(t("dentalAligner.submittedToLab"));
                 }}
               >
-                {t('dentalAligner.submitProcessing')}
+                {t("dentalAligner.submitProcessing")}
               </Button>
               {/* [G005 W3-B] 生成阶段 + 进度更新 (generateAlignerStages / updateAlignerProgress) */}
               <Button
@@ -594,10 +701,13 @@ export const DentalAlignerPage: React.FC = () => {
             items={stages
               .slice(0, Math.min(8, stages.length))
               .map((_: any, i: number) => ({
-                title: t('dentalAligner.stageTitle', { num: i + 1 }),
-                description: i <= currentStage ? t('dentalAligner.worn') : t('dentalAligner.notWorn'),
+                title: t("dentalAligner.stageTitle", { num: i + 1 }),
+                description:
+                  i <= currentStage
+                    ? t("dentalAligner.worn")
+                    : t("dentalAligner.notWorn"),
               }))}
-            style={{ marginTop: 'var(--space-2, 8px)' }}
+            style={{ marginTop: "var(--space-2, 8px)" }}
           />
         </Col>
       </Row>
