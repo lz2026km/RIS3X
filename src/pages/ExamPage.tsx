@@ -4890,6 +4890,7 @@ export default function ExamPage() {
                   .map((e) => (
                     <label
                       key={e.id}
+                      aria-label={`${e.patientName} · ${e.examItemName}`}
                       style={{
                         display: "flex",
                         alignItems: "center",

@@ -128,14 +128,16 @@ export const ProcessModal = ({
   if (!cv) return null;
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.processTitle")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.processTitle")}
         style={{ ...panelStyle, width: 500 }}
       >
         <div
@@ -372,14 +374,16 @@ export const NotifyModal = ({
   ];
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.notifyClinical")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.notifyClinical")}
         style={{ ...panelStyle, width: 420 }}
       >
         <div
@@ -587,14 +591,16 @@ export const VoiceCallModal = ({
   if (!cv) return null;
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.phoneNotify")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.phoneNotify")}
         style={{ ...panelStyle, width: 420 }}
       >
         <div
@@ -746,14 +752,16 @@ export const ClinicalReceiptModal = ({
   const canConfirm = readBack.trim().length >= 4 && !confirmBusy;
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.clinicalReceipt")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.clinicalReceipt")}
         style={{ ...panelStyle, width: 480 }}
       >
         <div
@@ -1010,14 +1018,16 @@ export const EscalateModal = ({
   if (!cv) return null;
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.escalateCV")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.escalateCV")}
         style={{ ...panelStyle, width: 440 }}
       >
         <div
@@ -1212,14 +1222,16 @@ export const ConfirmModal = ({
   }, [onCancel]);
   return (
     <div
-      onClick={onCancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.confirmOperation")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.confirmOperation")}
         style={{ ...panelStyle, width: 400 }}
       >
         <div
@@ -1621,14 +1633,16 @@ export const RulesSettingsModal = ({
 
   return (
     <div
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cvModals.ruleSettings")}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="presentation"
       style={overlayStyle}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cvModals.ruleSettings")}
         style={{
           ...panelStyle,
           width: 800,
@@ -2374,6 +2388,7 @@ export const RulesSettingsModal = ({
 
       {showRuleForm && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -2383,7 +2398,9 @@ export const RulesSettingsModal = ({
             justifyContent: "center",
             zIndex: "var(--z-modal, 600)",
           }}
-          onClick={() => setShowRuleForm(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRuleForm(false);
+          }}
         >
           <div
             style={{
@@ -2392,7 +2409,6 @@ export const RulesSettingsModal = ({
               padding: "var(--space-5, 20px)",
               width: 520,
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -2511,6 +2527,7 @@ export const RulesSettingsModal = ({
 
       {showEscForm && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -2520,7 +2537,9 @@ export const RulesSettingsModal = ({
             justifyContent: "center",
             zIndex: "var(--z-modal, 600)",
           }}
-          onClick={() => setShowEscForm(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowEscForm(false);
+          }}
         >
           <div
             style={{
@@ -2529,7 +2548,6 @@ export const RulesSettingsModal = ({
               padding: "var(--space-5, 20px)",
               width: 520,
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

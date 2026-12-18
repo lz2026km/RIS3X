@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { THEME_TOKENS } from "../../components/common/ThemeTokens";
 import {
   Card,
@@ -15,7 +15,21 @@ import {
   Steps,
   Modal,
 } from "antd";
-import { Shield, Smartphone, Key, QrCode, CheckCircle, Copy, Mail, MessageSquare, Eye, EyeOff, Clock, AlertTriangle } from 'lucide-react';
+import type { InputRef } from "antd";
+import {
+  Shield,
+  Smartphone,
+  Key,
+  QrCode,
+  CheckCircle,
+  Copy,
+  Mail,
+  MessageSquare,
+  Eye,
+  EyeOff,
+  Clock,
+  AlertTriangle,
+} from "lucide-react";
 import { mfaApi } from "../../services/api/mfaApi";
 import { message as antdMessage } from "antd";
 import { t } from "../../i18n/appI18n";
@@ -37,6 +51,7 @@ export default function MfaSetupPage() {
   const [secret, setSecret] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [disableOpen, setDisableOpen] = useState(false);
+  const codeInputRef = useRef<InputRef>(null);
 
   const handleStart = async () => {
     if (method !== "totp") {
@@ -121,20 +136,30 @@ export default function MfaSetupPage() {
   };
 
   return (
-    <div style={{ padding: 'var(--space-6, 24px)', maxWidth: 800, margin: "0 auto" }}>
+    <div
+      style={{
+        padding: "var(--space-6, 24px)",
+        maxWidth: 800,
+        margin: "0 auto",
+      }}
+    >
       <Title
         level={3}
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 'var(--space-2, 8px)',
-          marginBottom: 'var(--space-4, 16px)',
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
         <Shield size={22} /> {t("mfaSetup.title")}
       </Title>
 
-      <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
+      <StatCardGrid
+        minWidth={200}
+        gap={16}
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
         <StatCard
           title={t("mfaSetup.currentStatus")}
           value={enabled ? t("mfaSetup.enabledTag") : t("mfaSetup.disabledTag")}
@@ -154,13 +179,13 @@ export default function MfaSetupPage() {
         />
       </StatCardGrid>
 
-      <Card style={{ borderRadius: 8, marginBottom: 'var(--space-4, 16px)' }}>
+      <Card style={{ borderRadius: 8, marginBottom: "var(--space-4, 16px)" }}>
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            marginBottom: 'var(--space-4, 16px)',
+            marginBottom: "var(--space-4, 16px)",
           }}
         >
           <Text strong style={{ fontSize: 14 }}>
@@ -171,7 +196,7 @@ export default function MfaSetupPage() {
 
         <Steps
           current={step}
-          style={{ marginBottom: 'var(--space-6, 24px)' }}
+          style={{ marginBottom: "var(--space-6, 24px)" }}
           items={[
             { title: t("mfaSetup.selectMethod"), icon: <Shield size={14} /> },
             { title: t("mfaSetup.configureKey"), icon: <Key size={14} /> },
@@ -182,7 +207,10 @@ export default function MfaSetupPage() {
 
         {step === 0 && (
           <div>
-            <Paragraph type="secondary" style={{ marginBottom: 'var(--space-4, 16px)' }}>
+            <Paragraph
+              type="secondary"
+              style={{ marginBottom: "var(--space-4, 16px)" }}
+            >
               {t("mfaSetup.chooseMethod")}
             </Paragraph>
             <Space orientation="vertical" style={{ width: "100%" }}>
@@ -215,7 +243,12 @@ export default function MfaSetupPage() {
               </Button>
             </Space>
             <Divider />
-            <Button type="primary" loading={verifying} disabled={verifying} onClick={handleStart}>
+            <Button
+              type="primary"
+              loading={verifying}
+              disabled={verifying}
+              onClick={handleStart}
+            >
               {t("mfaSetup.nextStep")}
             </Button>
           </div>
@@ -227,19 +260,21 @@ export default function MfaSetupPage() {
               title={t("mfaSetup.scanHint")}
               type="info"
               showIcon
-              style={{ marginBottom: 'var(--space-4, 16px)' }}
+              style={{ marginBottom: "var(--space-4, 16px)" }}
             />
             {method === "totp" && (
               <div
                 style={{
                   textAlign: "center",
-                  padding: 'var(--space-4, 16px)',
+                  padding: "var(--space-4, 16px)",
                   background: "var(--bg-card)",
                   borderRadius: 8,
-                  marginBottom: 'var(--space-4, 16px)',
+                  marginBottom: "var(--space-4, 16px)",
                 }}
               >
-                <div style={{ fontSize: 48, marginBottom: 'var(--space-3, 12px)' }}></div>
+                <div
+                  style={{ fontSize: 48, marginBottom: "var(--space-3, 12px)" }}
+                ></div>
                 <div
                   style={{
                     display: "inline-block",
@@ -247,7 +282,7 @@ export default function MfaSetupPage() {
                     background: THEME_TOKENS.bgCard,
                     borderRadius: 8,
                     border: "1px solid var(--border-color, #e2e8f0)",
-                    marginBottom: 'var(--space-3, 12px)',
+                    marginBottom: "var(--space-3, 12px)",
                   }}
                 >
                   {showSecret ? (
@@ -269,7 +304,11 @@ export default function MfaSetupPage() {
                     icon={showSecret ? <EyeOff size={14} /> : <Eye size={14} />}
                     onClick={() => setShowSecret(!showSecret)}
                   >
-                    {t("mfaSetup.toggleSecretLabel", { action: showSecret ? t("mfaSetup.hide") : t("mfaSetup.show") })}
+                    {t("mfaSetup.toggleSecretLabel", {
+                      action: showSecret
+                        ? t("mfaSetup.hide")
+                        : t("mfaSetup.show"),
+                    })}
                   </Button>
                   <Button
                     type="link"
@@ -283,26 +322,16 @@ export default function MfaSetupPage() {
                     {t("mfaSetup.copyKey")}
                   </Button>
                 </div>
-                <Paragraph style={{ marginTop: 'var(--space-2, 8px)' }}>
-                  <Text type="secondary">
-                    {t("mfaSetup.inputSecretHint")}
-                  </Text>
+                <Paragraph style={{ marginTop: "var(--space-2, 8px)" }}>
+                  <Text type="secondary">{t("mfaSetup.inputSecretHint")}</Text>
                 </Paragraph>
               </div>
             )}
             {method === "sms" && (
-              <Alert
-                title={t("mfaSetup.smsSent")}
-                type="success"
-                showIcon
-              />
+              <Alert title={t("mfaSetup.smsSent")} type="success" showIcon />
             )}
             {method === "email" && (
-              <Alert
-                title={t("mfaSetup.emailSent")}
-                type="success"
-                showIcon
-              />
+              <Alert title={t("mfaSetup.emailSent")} type="success" showIcon />
             )}
             <Space>
               <Input
@@ -321,7 +350,7 @@ export default function MfaSetupPage() {
                 type={result.success ? "success" : "error"}
                 title={result.message}
                 showIcon
-                style={{ marginTop: 'var(--space-3, 12px)' }}
+                style={{ marginTop: "var(--space-3, 12px)" }}
               />
             )}
           </div>
@@ -334,7 +363,7 @@ export default function MfaSetupPage() {
               type="success"
               showIcon
               icon={<CheckCircle size={16} />}
-              style={{ marginBottom: 'var(--space-4, 16px)' }}
+              style={{ marginBottom: "var(--space-4, 16px)" }}
             />
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label={t("mfaSetup.authMethod")}>
@@ -343,20 +372,27 @@ export default function MfaSetupPage() {
               <Descriptions.Item label={t("mfaSetup.status")}>
                 <Tag color="green">{t("mfaSetup.enabledTag")}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label={t("mfaSetup.registeredAt")}>{t("mfaSetup.currentSession")}</Descriptions.Item>
-              <Descriptions.Item label={t("mfaSetup.lastUsed")}>{t("mfaSetup.currentSession")}</Descriptions.Item>
+              <Descriptions.Item label={t("mfaSetup.registeredAt")}>
+                {t("mfaSetup.currentSession")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("mfaSetup.lastUsed")}>
+                {t("mfaSetup.currentSession")}
+              </Descriptions.Item>
             </Descriptions>
             <Divider />
             <Title
               level={5}
-              style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2, 8px)",
+              }}
             >
-              {t("mfaSetup.backupCodesTitle")} <Tag color="orange">{t("mfaSetup.keepSafe")}</Tag>
+              {t("mfaSetup.backupCodesTitle")}{" "}
+              <Tag color="orange">{t("mfaSetup.keepSafe")}</Tag>
             </Title>
             <Paragraph>
-              <Text type="secondary">
-                {t("mfaSetup.backupCodesHint")}
-              </Text>
+              <Text type="secondary">{t("mfaSetup.backupCodesHint")}</Text>
             </Paragraph>
             <List
               size="small"
@@ -367,7 +403,7 @@ export default function MfaSetupPage() {
                   <Text code>{c}</Text>
                 </List.Item>
               )}
-              style={{ maxWidth: 400, marginBottom: 'var(--space-4, 16px)' }}
+              style={{ maxWidth: 400, marginBottom: "var(--space-4, 16px)" }}
             />
             <Space>
               <Button icon={<Copy size={14} />} onClick={copyBackupCodes}>
@@ -386,16 +422,17 @@ export default function MfaSetupPage() {
         confirmLoading={verifying}
         onCancel={() => setDisableOpen(false)}
         onOk={handleDisable}
+        afterOpenChange={(open) => {
+          if (open) codeInputRef.current?.focus();
+        }}
       >
-        <Paragraph>
-          {t("mfaSetup.disableHint")}
-        </Paragraph>
+        <Paragraph>{t("mfaSetup.disableHint")}</Paragraph>
         <Input
+          ref={codeInputRef}
           placeholder={t("mfaSetup.enterCodePlaceholder")}
           value={code}
           onChange={(e) => setCode(e.target.value)}
           maxLength={6}
-          autoFocus
         />
       </Modal>
     </div>

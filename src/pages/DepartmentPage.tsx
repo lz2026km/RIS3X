@@ -92,18 +92,28 @@ const C = {
 const SHIFTS = [
   {
     id: "morning",
-    name: "早班",
+    name: t("secondaryI.department.shiftMorning"),
     time: "08:00-12:00",
     color: "var(--color-primary-500)",
   },
   {
     id: "afternoon",
-    name: "午班",
+    name: t("secondaryI.department.shiftAfternoon"),
     time: "12:00-18:00",
     color: "var(--color-warning-500)",
   },
-  { id: "night", name: "夜班", time: "18:00-08:00", color: "#7c3aed" },
-  { id: "day", name: "常日班", time: "08:00-18:00", color: "#059669" },
+  {
+    id: "night",
+    name: t("secondaryI.department.shiftNight"),
+    time: "18:00-08:00",
+    color: "#7c3aed",
+  },
+  {
+    id: "day",
+    name: t("secondaryI.department.shiftDay"),
+    time: "08:00-18:00",
+    color: "#059669",
+  },
 ];
 
 // ===== Config data =====
@@ -632,7 +642,7 @@ export default function DepartmentPage() {
           id: u.id,
           name: u.name,
           role: "physician",
-          title: u.title || u.role || "医师",
+          title: u.title || u.role || t("secondaryI.department.titleFallback"),
           dept: u.department || "",
           phone: u.phone || "-",
           email: u.email || "-",
@@ -643,7 +653,11 @@ export default function DepartmentPage() {
         setStaffForReview(staff.slice(0, 6));
         const sections: Record<string, any[]> = {};
         users.forEach((u: any) => {
-          const key = u.subspecialty || u.department || u.role || "其他";
+          const key =
+            u.subspecialty ||
+            u.department ||
+            u.role ||
+            t("secondaryI.department.sectionOther");
           (sections[key] = sections[key] || []).push(u);
         });
         const sectionNodes = Object.entries(sections).map(
@@ -666,14 +680,14 @@ export default function DepartmentPage() {
           id: d.id || d.code,
           name: d.name || d.code,
           type: "group",
-          headName: d.modality || "设备",
+          headName: d.modality || t("secondaryI.department.deviceFallback"),
           staffCount: 0,
         }));
         const deviceSection = deviceChildren.length
           ? [
               {
                 id: "SEC-DEV",
-                name: "检查设备",
+                name: t("secondaryI.department.examEquipmentSection"),
                 type: "section",
                 headName: "-",
                 staffCount: deviceChildren.length,
@@ -715,7 +729,7 @@ export default function DepartmentPage() {
               staffId: u.id,
               type: "certification",
               name: c,
-              issuingAuthority: "系统登记",
+              issuingAuthority: t("secondaryI.department.systemRegistered"),
               issueDate: String(u.joinedAt || "").slice(0, 10) || "2024-01-01",
               expiryDate: "2026-12-31",
               status: "active",
@@ -888,7 +902,7 @@ export default function DepartmentPage() {
       category: announceForm.category,
       pinned: announceForm.pinned,
       expiresAt: announceForm.expiresAt || undefined,
-      author: "当前用户",
+      author: t("secondaryI.department.currentUser"),
     };
     try {
       const res = announceEditId
@@ -1158,7 +1172,8 @@ export default function DepartmentPage() {
                     ? t("deptPage.section")
                     : t("deptPage.group")}
               {node.headName && ` · ${node.headName}`}
-              {node.staffCount && ` · ${node.staffCount}人`}
+              {node.staffCount &&
+                ` · ${t("secondaryI.department.staffCountUnit", { count: node.staffCount })}`}
             </div>
           </div>
         </div>
@@ -1208,7 +1223,7 @@ export default function DepartmentPage() {
         caseId: `CASE-2026-${String(Math.floor(seededUnit(`dept:case:${reviews.length + 1}`) * 1000)).padStart(4, "0")}`,
         caseType: reviewForm.caseType,
         score: 0,
-        comment: "待评审",
+        comment: t("secondaryI.department.reviewPending"),
         reviewDate: "",
         status: "pending",
       },
@@ -1224,7 +1239,8 @@ export default function DepartmentPage() {
           ? {
               ...r,
               score: reviewScore,
-              comment: reviewForm.comment || "已评审",
+              comment:
+                reviewForm.comment || t("secondaryI.department.reviewDone"),
               reviewDate: "2026-05-01",
               status: "completed",
             }
@@ -1264,7 +1280,12 @@ export default function DepartmentPage() {
     const applyLocal = (suffix: string) => {
       setLocalStaff((prev) => [newStaff, ...prev]);
       setDeptStaff((prev) => [newStaff, ...prev]);
-      message.success(`已添加人员「${newStaff.name}」 ${suffix}`);
+      message.success(
+        t("secondaryI.department.addStaffSuccess", {
+          name: newStaff.name,
+          suffix,
+        }),
+      );
       setShowAddModal(false);
       setAddForm({ name: "", role: "physician", title: "", dept: "放射科" });
       setAddError("");
@@ -1302,7 +1323,12 @@ export default function DepartmentPage() {
       setLocalStaff((prev) =>
         prev.map((s) => (s.id === updated.id ? updated : s)),
       );
-      message.success(`已更新人员「${updated.name}」 ${suffix}`);
+      message.success(
+        t("secondaryI.department.updateStaffSuccess", {
+          name: updated.name,
+          suffix,
+        }),
+      );
       setShowEditModal(false);
     };
     void (async () => {
@@ -1330,10 +1356,23 @@ export default function DepartmentPage() {
     setTimeout(() => {
       const staffSource = deptStaff.length > 0 ? deptStaff : DEPT_STAFF;
       const csvLines = [
-        ["影像科室管理报表"],
-        ["导出时间", new Date().toLocaleString("zh-CN", { hour12: false })],
-        ["人员列表", `${staffSource.length}人`],
-        ["姓名", "职称", "角色", "科室"],
+        [t("secondaryI.department.exportReportTitle")],
+        [
+          t("secondaryI.department.exportTime"),
+          new Date().toLocaleString("zh-CN", { hour12: false }),
+        ],
+        [
+          t("secondaryI.department.exportStaffList"),
+          t("secondaryI.department.exportStaffCount", {
+            count: staffSource.length,
+          }),
+        ],
+        [
+          t("secondaryI.department.exportColName"),
+          t("secondaryI.department.exportColTitle"),
+          t("secondaryI.department.exportColRole"),
+          t("secondaryI.department.exportColDept"),
+        ],
         ...staffSource.map((s) => [
           s.name,
           s.title || s.role,
@@ -1341,22 +1380,39 @@ export default function DepartmentPage() {
           s.dept || "-",
         ]),
         [],
-        ["质控标准"],
-        ["指标", "目标", "当前", "状态"],
+        [t("secondaryI.department.exportQcStandards")],
+        [
+          t("secondaryI.department.exportColMetric"),
+          t("secondaryI.department.exportColTarget"),
+          t("secondaryI.department.exportColCurrent"),
+          t("secondaryI.department.exportColStatus"),
+        ],
         ...qcStandards.map((q) => [
           q.item,
           q.target,
           q.current,
-          q.status === "pass" ? "达标" : q.status === "fail" ? "不达标" : "-",
+          q.status === "pass"
+            ? t("secondaryI.department.exportPass")
+            : q.status === "fail"
+              ? t("secondaryI.department.qcFail")
+              : "-",
         ]),
         [],
-        ["危急值规则"],
-        ["名称", "检查类型", "阈值", "等级", "说明"],
+        [t("secondaryI.department.exportCriticalRules")],
+        [
+          t("secondaryI.department.exportColRuleName"),
+          t("secondaryI.department.exportColExamType"),
+          t("secondaryI.department.exportColThreshold"),
+          t("secondaryI.department.exportColLevel"),
+          t("secondaryI.department.exportColDesc"),
+        ],
         ...criticalValues.map((c) => [
           c.type,
           c.modality || "-",
           c.threshold,
-          c.alertLevel === "critical" ? "危" : "急",
+          c.alertLevel === "critical"
+            ? t("secondaryI.department.exportLevelCritical")
+            : t("secondaryI.department.exportLevelUrgent"),
           c.description,
         ]),
       ];
@@ -1373,7 +1429,9 @@ export default function DepartmentPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `科室报表-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = t("secondaryI.department.exportFileName", {
+        date: new Date().toISOString().slice(0, 10),
+      });
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1798,7 +1856,7 @@ export default function DepartmentPage() {
                               color: C.danger,
                             }}
                           >
-                            不达标
+                            {t("secondaryI.department.qcFail")}
                           </span>
                         ) : (
                           <span style={{ color: C.textLight }}>-</span>
@@ -2405,7 +2463,9 @@ export default function DepartmentPage() {
                       }}
                     >
                       {r.status === "completed"
-                        ? `评分${r.score}`
+                        ? t("secondaryI.department.scoreValue", {
+                            score: r.score,
+                          })
                         : t("deptPage.pendingReview")}
                     </span>
                   </div>
@@ -2436,7 +2496,9 @@ export default function DepartmentPage() {
                             setReviewScore(s);
                             setReviewForm((prev) => ({
                               ...prev,
-                              comment: `评分${s}星`,
+                              comment: t("secondaryI.department.scoreStars", {
+                                count: s,
+                              }),
                             }));
                             handleSubmitReview(r.id);
                           }}
@@ -2976,7 +3038,7 @@ export default function DepartmentPage() {
                 {t("deptPage.addStaff")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryI.department.closeAria")}
                 onClick={() => setShowAddModal(false)}
                 style={{
                   background: "none",
@@ -3260,7 +3322,7 @@ export default function DepartmentPage() {
                 {t("deptPage.editStaff")} — {selectedStaff?.name}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryI.department.closeAria")}
                 onClick={() => setShowEditModal(false)}
                 style={{
                   background: "none",
@@ -3439,7 +3501,7 @@ export default function DepartmentPage() {
                 {t("deptPage.assignReviewTask")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryI.department.closeAria")}
                 onClick={() => setShowReviewModal(false)}
                 style={{
                   background: "none",
@@ -3599,7 +3661,7 @@ export default function DepartmentPage() {
                   : t("deptPage.publishAnnouncement")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryI.department.closeAria")}
                 onClick={() => setShowAnnounceModal(false)}
                 style={{
                   background: "none",
@@ -3859,7 +3921,7 @@ export default function DepartmentPage() {
                   : t("deptPage.addOnCallTitle")}
               </div>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryI.department.closeAria")}
                 onClick={() => setShowOnCallModal(false)}
                 style={{
                   background: "none",

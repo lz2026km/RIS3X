@@ -1014,7 +1014,7 @@ export default function TemplateManagementPage() {
       const newTemplate: TemplateRecord = {
         ...(formData as TemplateRecord),
         id: generateId(),
-        author: "当前用户",
+        author: t9("secondaryI.templateManagement.currentUser"),
         createTime: formatDate(new Date()),
         updateTime: formatDate(new Date()),
         usageCount: 0,
@@ -1856,7 +1856,7 @@ export default function TemplateManagementPage() {
             templateId: shareForm.templateId,
             sharedWith: shareForm.sharedWith.trim(),
             permission: shareForm.permission,
-            sharedBy: "当前用户",
+            sharedBy: t9("secondaryI.templateManagement.currentUser"),
             sharedAt: new Date().toISOString().slice(0, 10),
             department: shareForm.department,
           },

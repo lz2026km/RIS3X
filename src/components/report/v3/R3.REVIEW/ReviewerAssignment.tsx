@@ -72,7 +72,7 @@ export const ReviewerAssignment: React.FC<ReviewerAssignmentProps> = ({
     try {
       const data = await reviewService.listReviewers();
       setReviewers(data);
-    } catch (e) {
+    } catch {
       message.error(t("reportReview.assign.loadFailed"));
     } finally {
       setLoading(false);
@@ -103,7 +103,7 @@ export const ReviewerAssignment: React.FC<ReviewerAssignmentProps> = ({
         t("reportReview.assign.assignedTo", { name: reviewer.name }),
       );
       onAssigned?.(result);
-    } catch (e) {
+    } catch {
       message.error(t("reportReview.assign.assignFailed"));
     } finally {
       setSubmitting(false);

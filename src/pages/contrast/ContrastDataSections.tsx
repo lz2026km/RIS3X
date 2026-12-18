@@ -122,6 +122,7 @@ export function ContrastScreeningChecklist() {
         {CONTRAST_SCREENING_ITEMS.map((item) => (
           <label
             key={item.id}
+            aria-label={item.item}
             style={{
               display: "flex",
               gap: 10,

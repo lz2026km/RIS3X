@@ -60,7 +60,7 @@ export const ReviewSLA: React.FC = () => {
     try {
       const data = await reviewService.getSLA();
       setSla(data);
-    } catch (e) {
+    } catch {
       message.error(t("reportReview.sla.loadFailed"));
     } finally {
       setLoading(false);

@@ -55,6 +55,7 @@ export function InlineEditCell({
   const inputRef = useRef<
     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
   >(null);
+  const containerRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (!editing) setDraft(current);
@@ -67,6 +68,9 @@ export function InlineEditCell({
         el.focus();
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
           el.select();
+      } else {
+        // select 分支: antd Select 的内部输入框
+        containerRef.current?.querySelector<HTMLInputElement>("input")?.focus();
       }
     }
   }, [editing]);
@@ -181,6 +185,7 @@ export function InlineEditCell({
 
   return (
     <span
+      ref={containerRef}
       style={{
         display: "inline-flex",
         flexDirection: "column",
@@ -208,7 +213,6 @@ export function InlineEditCell({
           />
         ) : inputType === "select" ? (
           <AppSelectField
-            autoFocus
             value={draft}
             aria-label={ariaLabel}
             placeholder={placeholder}

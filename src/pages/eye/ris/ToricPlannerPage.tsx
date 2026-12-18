@@ -615,7 +615,10 @@ export const ToricPlannerPage: React.FC = () => {
                                     actions={
                                       c.recommended
                                         ? [
-                                            <Tag color="green">
+                                            <Tag
+                                              key="recommended"
+                                              color="green"
+                                            >
                                               {t("eyeToric.recommended")}
                                             </Tag>,
                                           ]

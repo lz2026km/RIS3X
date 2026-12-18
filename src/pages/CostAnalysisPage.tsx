@@ -237,7 +237,7 @@ export default function CostAnalysisPage() {
         : Number.MAX_SAFE_INTEGER;
 
   const handleExportClaims837 = () => {
-    const header = "单号,患者,类型,金额,状态";
+    const header = t("secondaryI.costAnalysis.csvHeaderClaims");
     const rows = CLAIMS_DATA.claims.map((c) =>
       [c.id, c.patientName, c.type, c.amount, c.status].join(","),
     );
@@ -247,7 +247,7 @@ export default function CostAnalysisPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "837理赔导出.csv";
+    a.download = t("secondaryI.costAnalysis.csvFileClaims");
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -605,7 +605,9 @@ export default function CostAnalysisPage() {
               value={formatCurrency(
                 EQUIPMENT_DATA.reduce((s, e) => s + e.purchasePrice, 0),
               )}
-              subtitle={`${EQUIPMENT_DATA.length} 台设备`}
+              subtitle={t("secondaryI.costAnalysis.deviceCount", {
+                count: EQUIPMENT_DATA.length,
+              })}
               icon={Server}
               color="var(--color-primary)"
             />
@@ -614,7 +616,7 @@ export default function CostAnalysisPage() {
               value={formatCurrency(
                 EQUIPMENT_DATA.reduce((s, e) => s + e.annualMaintenance, 0),
               )}
-              subtitle="年度维保支出"
+              subtitle={t("secondaryI.costAnalysis.subAnnualMaintenance")}
               icon={Activity}
               color="var(--color-warning)"
             />
@@ -624,7 +626,7 @@ export default function CostAnalysisPage() {
                 (s, e) => s + e.annualUsage,
                 0,
               ).toLocaleString()}
-              subtitle="合计检查人次"
+              subtitle={t("secondaryI.costAnalysis.subExamVisits")}
               icon={Monitor}
               color="var(--color-success)"
             />
@@ -766,7 +768,7 @@ export default function CostAnalysisPage() {
                 ),
                 true,
               )}
-              subtitle="X光胶片/打印片"
+              subtitle={t("secondaryI.costAnalysis.subFilmPrint")}
               icon={Film}
               color="var(--color-success)"
             />
@@ -779,7 +781,7 @@ export default function CostAnalysisPage() {
                 ),
                 true,
               )}
-              subtitle="CT/MRI增强"
+              subtitle={t("secondaryI.costAnalysis.subCtMrEnhanced")}
               icon={HeartPulse}
               color="var(--color-primary)"
             />
@@ -792,14 +794,16 @@ export default function CostAnalysisPage() {
                 ),
                 true,
               )}
-              subtitle="导管/介入耗材"
+              subtitle={t("secondaryI.costAnalysis.subInterventionSupplies")}
               icon={Activity}
               color="var(--color-warning)"
             />
             <CostCard
               title={t("costAnalysis.consumableTotal")}
               value={formatCurrency(summaryData.totalConsumableCost)}
-              subtitle={`${CONSUMABLE_DATA.length} 类耗材`}
+              subtitle={t("secondaryI.costAnalysis.consumableCategories", {
+                count: CONSUMABLE_DATA.length,
+              })}
               icon={Scissors}
               color="var(--color-error)"
             />
@@ -862,35 +866,35 @@ export default function CostAnalysisPage() {
               <SimplePieChart
                 data={[
                   {
-                    label: "胶片",
+                    label: t("secondaryI.costAnalysis.pieFilm"),
                     value: CONSUMABLE_DATA.filter(
                       (c) => c.category === "胶片",
                     ).reduce((s, c) => s + c.annualCost, 0),
                     color: "var(--color-success)",
                   },
                   {
-                    label: "对比剂",
+                    label: t("secondaryI.costAnalysis.pieContrast"),
                     value: CONSUMABLE_DATA.filter(
                       (c) => c.category === "对比剂",
                     ).reduce((s, c) => s + c.annualCost, 0),
                     color: "var(--color-primary)",
                   },
                   {
-                    label: "注射器",
+                    label: t("secondaryI.costAnalysis.pieSyringe"),
                     value: CONSUMABLE_DATA.filter(
                       (c) => c.category === "注射器",
                     ).reduce((s, c) => s + c.annualCost, 0),
                     color: "var(--color-warning)",
                   },
                   {
-                    label: "DSA耗材",
+                    label: t("secondaryI.costAnalysis.pieDsa"),
                     value: CONSUMABLE_DATA.filter(
                       (c) => c.category === "耗材",
                     ).reduce((s, c) => s + c.annualCost, 0),
                     color: "var(--color-error)",
                   },
                   {
-                    label: "其他",
+                    label: t("secondaryI.costAnalysis.pieOther"),
                     value: CONSUMABLE_DATA.filter(
                       (c) => c.category === "其他",
                     ).reduce((s, c) => s + c.annualCost, 0),
@@ -959,7 +963,11 @@ export default function CostAnalysisPage() {
                   .reduce((s, l) => s + l.annualCost, 0),
                 true,
               )}
-              subtitle={`${laborWithWorkload.filter((l) => l.role.includes("技师")).reduce((s, l) => s + l.count, 0)} 人`}
+              subtitle={t("secondaryI.costAnalysis.staffCount", {
+                count: laborWithWorkload
+                  .filter((l) => l.role.includes("技师"))
+                  .reduce((s, l) => s + l.count, 0),
+              })}
               icon={Users}
               color="var(--color-primary)"
             />
@@ -971,7 +979,11 @@ export default function CostAnalysisPage() {
                   .reduce((s, l) => s + l.annualCost, 0),
                 true,
               )}
-              subtitle={`${laborWithWorkload.filter((l) => l.role.includes("护士")).reduce((s, l) => s + l.count, 0)} 人`}
+              subtitle={t("secondaryI.costAnalysis.staffCount", {
+                count: laborWithWorkload
+                  .filter((l) => l.role.includes("护士"))
+                  .reduce((s, l) => s + l.count, 0),
+              })}
               icon={Users}
               color="var(--color-success)"
             />
@@ -983,14 +995,20 @@ export default function CostAnalysisPage() {
                   .reduce((s, l) => s + l.annualCost, 0),
                 true,
               )}
-              subtitle={`${laborWithWorkload.filter((l) => l.role.includes("医师")).reduce((s, l) => s + l.count, 0)} 人`}
+              subtitle={t("secondaryI.costAnalysis.staffCount", {
+                count: laborWithWorkload
+                  .filter((l) => l.role.includes("医师"))
+                  .reduce((s, l) => s + l.count, 0),
+              })}
               icon={Users}
               color="var(--color-warning)"
             />
             <CostCard
               title={t("costAnalysis.laborCostTotal")}
               value={formatCurrency(summaryData.totalLaborCost)}
-              subtitle={`${LABOR_DATA.reduce((s, l) => s + l.count, 0)} 人`}
+              subtitle={t("secondaryI.costAnalysis.staffCount", {
+                count: LABOR_DATA.reduce((s, l) => s + l.count, 0),
+              })}
               icon={DollarSign}
               color="var(--color-error)"
             />
@@ -1060,7 +1078,7 @@ export default function CostAnalysisPage() {
                     color: "var(--color-primary)",
                   },
                   {
-                    label: "护士",
+                    label: t("secondaryI.costAnalysis.pieNurse"),
                     value: laborWithWorkload
                       .filter((l) => l.role.includes("护士"))
                       .reduce((s, l) => s + l.annualCost, 0),
@@ -1125,7 +1143,7 @@ export default function CostAnalysisPage() {
                     color: "var(--color-warning)",
                   },
                   {
-                    label: "医师",
+                    label: t("secondaryI.costAnalysis.piePhysician"),
                     value:
                       laborWithWorkload.find((l) => l.id === "physician")
                         ?.annualCost || 0,
@@ -1157,7 +1175,11 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.annualRevenue")}
               value={formatCurrency(benefitTotals.revenue)}
-              subtitle={live ? "财务接口实时聚合" : "近12个月累计"}
+              subtitle={
+                live
+                  ? t("secondaryI.costAnalysis.subLiveFinance")
+                  : t("secondaryI.costAnalysis.subLast12Months")
+              }
               icon={TrendingUp}
               trend="up"
               trendValue={benefitTrendLabel || "+18.2%"}
@@ -1166,7 +1188,11 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.annualCostLabel")}
               value={formatCurrency(benefitTotals.cost)}
-              subtitle={live ? "财务接口实时聚合" : "近12个月累计"}
+              subtitle={
+                live
+                  ? t("secondaryI.costAnalysis.subLiveFinance")
+                  : t("secondaryI.costAnalysis.subLast12Months")
+              }
               icon={DollarSign}
               color="var(--color-error)"
             />
@@ -1411,7 +1437,7 @@ export default function CostAnalysisPage() {
                 medicalConsumableByType.ctTotal / 10000,
                 true,
               )}
-              subtitle="对比剂/注射器/针管"
+              subtitle={t("secondaryI.costAnalysis.subCtSupply")}
               icon={Package}
               color="var(--color-primary)"
             />
@@ -1421,7 +1447,7 @@ export default function CostAnalysisPage() {
                 medicalConsumableByType.mrTotal / 10000,
                 true,
               )}
-              subtitle="钆剂/注射器"
+              subtitle={t("secondaryI.costAnalysis.subMrSupply")}
               icon={Package}
               color="var(--color-modality-mr)"
             />
@@ -1431,7 +1457,7 @@ export default function CostAnalysisPage() {
                 medicalConsumableByType.dsaTotal / 10000,
                 true,
               )}
-              subtitle="导管/支架/造影剂"
+              subtitle={t("secondaryI.costAnalysis.subDsaSupply")}
               icon={Package}
               color="var(--color-warning)"
             />
@@ -1444,7 +1470,7 @@ export default function CostAnalysisPage() {
                   10000,
                 true,
               )}
-              subtitle="年消耗成本"
+              subtitle={t("secondaryI.costAnalysis.subAnnualConsumableCost")}
               icon={Wallet}
               color="var(--color-error)"
             />
@@ -1676,28 +1702,30 @@ export default function CostAnalysisPage() {
               value={formatCurrency(
                 DEPRECIATION_DATA.reduce((s, d) => s + d.purchasePrice, 0),
               )}
-              subtitle={`${DEPRECIATION_DATA.length} 台设备`}
+              subtitle={t("secondaryI.costAnalysis.deviceCount", {
+                count: DEPRECIATION_DATA.length,
+              })}
               icon={Server}
               color="var(--color-primary)"
             />
             <CostCard
               title={t("costAnalysis.annualDepreciationTotal")}
               value={formatCurrency(depreciationStats.totalAnnual)}
-              subtitle="当年折旧金额"
+              subtitle={t("secondaryI.costAnalysis.subAnnualDepreciation")}
               icon={TrendingDown}
               color="var(--color-error)"
             />
             <CostCard
               title={t("costAnalysis.accumulatedDepreciation")}
               value={formatCurrency(depreciationStats.totalAccumulated)}
-              subtitle="已计提折旧"
+              subtitle={t("secondaryI.costAnalysis.subAccumulatedDepreciation")}
               icon={Clock}
               color="var(--color-warning)"
             />
             <CostCard
               title={t("costAnalysis.currentNetValue")}
               value={formatCurrency(depreciationStats.totalBookValue)}
-              subtitle="设备剩余价值"
+              subtitle={t("secondaryI.costAnalysis.subNetBookValue")}
               icon={Wallet}
               color="var(--color-success)"
             />
@@ -1890,14 +1918,20 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.examItemCount")}
               value={EXAM_PROFIT_MARGIN_DATA.length.toString()}
-              subtitle="全部项目"
+              subtitle={t("secondaryI.costAnalysis.subAllItems")}
               icon={BarChart3}
               color="var(--color-primary)"
             />
             <CostCard
               title={t("costAnalysis.profitableItems")}
               value={profitMarginStats.profitableCount.toString()}
-              subtitle={`占比 ${((profitMarginStats.profitableCount / EXAM_PROFIT_MARGIN_DATA.length) * 100).toFixed(0)}%`}
+              subtitle={t("secondaryI.costAnalysis.subProfitShare", {
+                pct: (
+                  (profitMarginStats.profitableCount /
+                    EXAM_PROFIT_MARGIN_DATA.length) *
+                  100
+                ).toFixed(0),
+              })}
               icon={TrendingUp}
               trend="up"
               color="var(--color-success)"
@@ -1905,7 +1939,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.lossItems")}
               value={profitMarginStats.lossMakingCount.toString()}
-              subtitle="需重点关注"
+              subtitle={t("secondaryI.costAnalysis.subKeyAttention")}
               icon={TrendingDown}
               trend="down"
               color="var(--color-error)"
@@ -1913,7 +1947,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.monthlyTotalProfit")}
               value={`¥${(profitMarginStats.totalMonthlyProfit / 10000).toFixed(1)}万`}
-              subtitle="检查项目利润"
+              subtitle={t("secondaryI.costAnalysis.subExamProfit")}
               icon={Wallet}
               color="var(--color-success)"
             />
@@ -2055,14 +2089,14 @@ export default function CostAnalysisPage() {
               <SimplePieChart
                 data={[
                   {
-                    label: "高利润率(>40%)",
+                    label: t("secondaryI.costAnalysis.profitMarginHigh"),
                     value: EXAM_PROFIT_MARGIN_DATA.filter(
                       (d) => d.profitRate > 40 && !d.isLoss,
                     ).reduce((s, d) => s + d.monthlyProfit, 0),
                     color: "var(--color-success)",
                   },
                   {
-                    label: "中等利润率(20-40%)",
+                    label: t("secondaryI.costAnalysis.profitMarginMedium"),
                     value: EXAM_PROFIT_MARGIN_DATA.filter(
                       (d) =>
                         d.profitRate >= 20 && d.profitRate <= 40 && !d.isLoss,
@@ -2070,14 +2104,14 @@ export default function CostAnalysisPage() {
                     color: "var(--color-primary)",
                   },
                   {
-                    label: "低利润率(<20%)",
+                    label: t("secondaryI.costAnalysis.profitMarginLow"),
                     value: EXAM_PROFIT_MARGIN_DATA.filter(
                       (d) => d.profitRate < 20 && d.profitRate > 0 && !d.isLoss,
                     ).reduce((s, d) => s + d.monthlyProfit, 0),
                     color: "var(--color-warning)",
                   },
                   {
-                    label: "亏损项目",
+                    label: t("secondaryI.costAnalysis.profitMarginLoss"),
                     value: Math.abs(
                       EXAM_PROFIT_MARGIN_DATA.filter((d) => d.isLoss).reduce(
                         (s, d) => s + d.monthlyProfit,
@@ -2142,7 +2176,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.monthlyRevenue")}
               value={formatCurrency(deptRevenueStats.totalRevenue)}
-              subtitle="全科室合计"
+              subtitle={t("secondaryI.costAnalysis.subDeptTotal")}
               icon={TrendingUp}
               trend="up"
               trendValue="+8.5%"
@@ -2151,7 +2185,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.monthlyTotalProfit")}
               value={formatCurrency(deptRevenueStats.totalProfit)}
-              subtitle="全科室合计"
+              subtitle={t("secondaryI.costAnalysis.subDeptTotal")}
               icon={Wallet}
               trend="up"
               trendValue="+12.3%"
@@ -2160,14 +2194,14 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.avgProfitRate")}
               value={formatPercent(deptRevenueStats.avgProfitRate)}
-              subtitle="科室平均"
+              subtitle={t("secondaryI.costAnalysis.subDeptAverage")}
               icon={Percent}
               color="var(--color-primary)"
             />
             <CostCard
               title={t("costAnalysis.rankingDepts")}
               value={DEPT_REVENUE_DATA.length.toString()}
-              subtitle="CT/MRI/DSA/普放"
+              subtitle={t("secondaryI.costAnalysis.subModalities")}
               icon={Award}
               color="var(--color-warning)"
             />
@@ -2354,14 +2388,14 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.drgGroupCount")}
               value={DRG_DATA.length.toString()}
-              subtitle="涉及分组"
+              subtitle={t("secondaryI.costAnalysis.subDrgGroups")}
               icon={Hash}
               color="var(--color-primary)"
             />
             <CostCard
               title={t("costAnalysis.avgCost")}
               value={`¥${(DRG_DATA.reduce((s, d) => s + d.cost, 0) / DRG_DATA.length).toLocaleString()}`}
-              subtitle="每分组平均"
+              subtitle={t("secondaryI.costAnalysis.subDrgAvgPerGroup")}
               icon={DollarSign}
               color="var(--color-error)"
             />
@@ -2375,14 +2409,14 @@ export default function CostAnalysisPage() {
                   1) *
                   100,
               )}
-              subtitle="本院/全国"
+              subtitle={t("secondaryI.costAnalysis.subHospitalVsNational")}
               icon={TrendingDown}
               color="var(--color-warning)"
             />
             <CostCard
               title={t("costAnalysis.classAGroup")}
               value={DRG_DATA.filter((d) => d.level === "A").length.toString()}
-              subtitle="高权重分组"
+              subtitle={t("secondaryI.costAnalysis.subHighWeightGroups")}
               icon={Award}
               color="var(--color-success)"
             />
@@ -2472,11 +2506,17 @@ export default function CostAnalysisPage() {
             </div>
             <div style={{ padding: "12px 16px 0" }}>
               <FilterBar
-                searchPlaceholder="搜索 DRG 编码 / 名称…"
+                searchPlaceholder={t(
+                  "secondaryI.costAnalysis.drgSearchPlaceholder",
+                )}
                 searchValue={drgKeyword}
                 onSearchChange={setDrgKeyword}
                 filters={[
-                  { key: "level", label: "分组等级", options: drgLevelOptions },
+                  {
+                    key: "level",
+                    label: t("secondaryI.costAnalysis.filterGroupLevel"),
+                    options: drgLevelOptions,
+                  },
                 ]}
                 filterValues={drgFilterValues}
                 onFilterChange={(k, v) =>
@@ -2486,7 +2526,10 @@ export default function CostAnalysisPage() {
                   setDrgKeyword("");
                   setDrgFilterValues({});
                 }}
-                summary={`共 ${filteredDrgData.length} / ${DRG_DATA.length} 条`}
+                summary={t("secondaryI.costAnalysis.filterSummary", {
+                  shown: filteredDrgData.length,
+                  total: DRG_DATA.length,
+                })}
               />
             </div>
             <DataTable
@@ -2837,7 +2880,7 @@ export default function CostAnalysisPage() {
                 .filter((i) => i.type === "医保")
                 .reduce((s, i) => s + i.value, 0)
                 .toLocaleString()}`}
-              subtitle="职工+城乡居民"
+              subtitle={t("secondaryI.costAnalysis.subEmployeeResident")}
               icon={Landmark}
               color="var(--color-primary)"
             />
@@ -2847,7 +2890,7 @@ export default function CostAnalysisPage() {
                 .filter((i) => i.type === "商保")
                 .reduce((s, i) => s + i.value, 0)
                 .toLocaleString()}`}
-              subtitle="商业保险"
+              subtitle={t("secondaryI.costAnalysis.subCommercialInsurance")}
               icon={ShieldBan}
               color="var(--color-success)"
             />
@@ -2857,7 +2900,7 @@ export default function CostAnalysisPage() {
                 .filter((i) => i.type === "自费")
                 .reduce((s, i) => s + i.value, 0)
                 .toLocaleString()}`}
-              subtitle="患者自费"
+              subtitle={t("secondaryI.costAnalysis.subSelfPay")}
               icon={Wallet}
               color="var(--color-warning)"
             />
@@ -2873,7 +2916,7 @@ export default function CostAnalysisPage() {
                   )) *
                   100,
               )}
-              subtitle="支付方占比"
+              subtitle={t("secondaryI.costAnalysis.subPayerShare")}
               icon={Percent}
               color="var(--color-success)"
             />
@@ -2996,14 +3039,14 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.annualBudget")}
               value={`¥${BUDGET_DATA.ytd.budget.toLocaleString()}`}
-              subtitle="YTD预算"
+              subtitle={t("secondaryI.costAnalysis.subYtdBudget")}
               icon={ClipboardList}
               color="var(--color-primary)"
             />
             <CostCard
               title={t("costAnalysis.actualExpenditure")}
               value={`¥${BUDGET_DATA.ytd.actual.toLocaleString()}`}
-              subtitle="YTD实际"
+              subtitle={t("secondaryI.costAnalysis.subYtdActual")}
               icon={DollarSign}
               color={
                 BUDGET_DATA.ytd.variance > 0
@@ -3014,7 +3057,11 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.surplusOrDeficit")}
               value={`¥${Math.abs(BUDGET_DATA.ytd.variance).toLocaleString()}`}
-              subtitle={BUDGET_DATA.ytd.variance > 0 ? "超支" : "结余"}
+              subtitle={
+                BUDGET_DATA.ytd.variance > 0
+                  ? t("secondaryI.costAnalysis.subOverspend")
+                  : t("secondaryI.costAnalysis.subSurplus")
+              }
               icon={TrendingUp}
               color={
                 BUDGET_DATA.ytd.variance > 0
@@ -3025,7 +3072,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.deviationRate")}
               value={formatPercent(BUDGET_DATA.ytd.varianceRate)}
-              subtitle="差异%"
+              subtitle={t("secondaryI.costAnalysis.subVariancePct")}
               icon={Percent}
               color={
                 BUDGET_DATA.ytd.varianceRate > 5
@@ -3281,28 +3328,36 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.monthlyRevenueLabel")}
               value={`¥${PL_DATA.currentMonth.revenue.toLocaleString()}`}
-              subtitle="总收入"
+              subtitle={t("secondaryI.costAnalysis.subTotalRevenue")}
               icon={TrendingUp}
               color="var(--color-success)"
             />
             <CostCard
               title={t("costAnalysis.monthlyCostLabel")}
               value={`¥${PL_DATA.currentMonth.cost.toLocaleString()}`}
-              subtitle="总成本"
+              subtitle={t("secondaryI.costAnalysis.subTotalCost")}
               icon={DollarSign}
               color="var(--color-error)"
             />
             <CostCard
               title={t("costAnalysis.grossProfit")}
               value={`¥${PL_DATA.currentMonth.grossProfit.toLocaleString()}`}
-              subtitle={`毛利率 ${((PL_DATA.currentMonth.grossProfit / PL_DATA.currentMonth.revenue) * 100).toFixed(1)}%`}
+              subtitle={t("secondaryI.costAnalysis.subGrossMargin", {
+                pct: (
+                  (PL_DATA.currentMonth.grossProfit /
+                    PL_DATA.currentMonth.revenue) *
+                  100
+                ).toFixed(1),
+              })}
               icon={Wallet}
               color="var(--color-warning)"
             />
             <CostCard
               title={t("costAnalysis.netProfit")}
               value={`¥${PL_DATA.currentMonth.netIncome.toLocaleString()}`}
-              subtitle={`净利率 ${PL_DATA.currentMonth.profitRate}%`}
+              subtitle={t("secondaryI.costAnalysis.subNetMargin", {
+                pct: PL_DATA.currentMonth.profitRate,
+              })}
               icon={Award}
               color="var(--color-success)"
             />
@@ -3487,7 +3542,7 @@ export default function CostAnalysisPage() {
             <CostCard
               title={t("costAnalysis.claimTotal")}
               value={CLAIMS_DATA.claims.length.toString()}
-              subtitle="本月"
+              subtitle={t("secondaryI.costAnalysis.subThisMonth")}
               icon={FileText}
               color="var(--color-primary)"
             />
@@ -3496,7 +3551,7 @@ export default function CostAnalysisPage() {
               value={CLAIMS_DATA.claims
                 .filter((c) => c.status === "已通过")
                 .length.toString()}
-              subtitle="理赔成功"
+              subtitle={t("secondaryI.costAnalysis.subClaimApproved")}
               icon={CheckCircle}
               color="var(--color-success)"
             />
@@ -3505,7 +3560,7 @@ export default function CostAnalysisPage() {
               value={CLAIMS_DATA.claims
                 .filter((c) => c.status === "已拒绝")
                 .length.toString()}
-              subtitle="需处理"
+              subtitle={t("secondaryI.costAnalysis.subNeedsAction")}
               icon={XCircle}
               color="var(--color-error)"
             />
@@ -3514,7 +3569,7 @@ export default function CostAnalysisPage() {
               value={CLAIMS_DATA.claims
                 .filter((c) => c.status === "申诉中")
                 .length.toString()}
-              subtitle="待跟进"
+              subtitle={t("secondaryI.costAnalysis.subToFollowUp")}
               icon={MessageSquare}
               color="var(--color-warning)"
             />
@@ -3548,13 +3603,15 @@ export default function CostAnalysisPage() {
               </div>
               <div style={{ padding: "12px 16px 0" }}>
                 <FilterBar
-                  searchPlaceholder="搜索单号 / 患者 / 检查类型…"
+                  searchPlaceholder={t(
+                    "secondaryI.costAnalysis.claimSearchPlaceholder",
+                  )}
                   searchValue={claimKeyword}
                   onSearchChange={setClaimKeyword}
                   filters={[
                     {
                       key: "status",
-                      label: "状态",
+                      label: t("secondaryI.costAnalysis.filterStatus"),
                       options: claimStatusOptions,
                     },
                   ]}
@@ -3566,7 +3623,10 @@ export default function CostAnalysisPage() {
                     setClaimKeyword("");
                     setClaimFilterValues({});
                   }}
-                  summary={`共 ${filteredClaims.length} / ${CLAIMS_DATA.claims.length} 条`}
+                  summary={t("secondaryI.costAnalysis.filterSummary", {
+                    shown: filteredClaims.length,
+                    total: CLAIMS_DATA.claims.length,
+                  })}
                 />
               </div>
               <DataTable

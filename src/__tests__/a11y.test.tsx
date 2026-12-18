@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { ConfigProvider, App as AntdApp, message, notification } from "antd";
 import { MemoryRouter } from "react-router-dom";
@@ -15,8 +15,10 @@ import i18n from "@/i18n";
 
 // v3.0.2.1:Vitest 模块扩展 — Assertion 包含 toHaveNoViolations
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 模块增强必须保持空接口
-  interface Assertion<T = any> extends AxeMatchers {}
+  interface Assertion<T = any> extends AxeMatchers {
+    // [v3.0.6.27-1] T 必须与 vitest 的泛型声明一致; 幻影可选字段避免 no-unused-vars。
+    readonly __assertionType?: T;
+  }
 }
 
 // 测试包装器
@@ -36,6 +38,34 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
 const lazyImport = async (path: string) => {
   return await import(/* @vite-ignore */ path);
 };
+
+// [v3.0.6.27-1] axe 扫描前先冲刷挂起的状态更新: 页面 render 后的异步 effect
+// (mock 接口 / 定时器) 若在扫描期间改 DOM, axe 会读到半更新的树而偶发失败。
+const settle = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
+
+// [v3.0.6.27-1] 用例间状态隔离: 主题 / 登录态 / 页面缓存都写 localStorage,
+// 上一个页面写的键会影响下一个页面的渲染结果 (深色主题会让对比度断言偶发失败)。
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem("g005-ris-theme", "light");
+});
+
+afterEach(() => {
+  // antd 静态 message/notification 的 Portal 挂在 body 上, 不被 RTL cleanup 清理
+  message.destroy();
+  notification.destroy();
+  document
+    .querySelectorAll(".ant-message, .ant-notification")
+    .forEach((node) => node.remove());
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.useRealTimers();
+});
 
 // [v3.0.6.21-1] 业务页面普遍通过 useAuth 读取 localStorage 登录态, 未登录会跳 /login
 // 这里沿用项目现有的 localStorage 注入方式构造已登录医生
@@ -68,6 +98,7 @@ async function expectPageNoViolations(
       <Page />
     </TestWrapper>,
   );
+  await settle();
   const results = await axe(container as Element, options);
   expect(results).toHaveNoViolations();
 }
@@ -80,6 +111,7 @@ describe("当前页面 a11y 验证", () => {
         <Page />
       </TestWrapper>,
     );
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   }, 90000);
@@ -91,6 +123,7 @@ describe("当前页面 a11y 验证", () => {
         <Page />
       </TestWrapper>,
     );
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   }, 90000);
@@ -102,6 +135,7 @@ describe("当前页面 a11y 验证", () => {
         <Page />
       </TestWrapper>,
     );
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   }, 90000);
@@ -115,6 +149,7 @@ describe("当前页面 a11y 验证", () => {
         <Page />
       </TestWrapper>,
     );
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   }, 90000);
@@ -128,6 +163,7 @@ describe("V3 业务组件 a11y", () => {
         <AppEmpty />
       </TestWrapper>,
     );
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   });
@@ -144,6 +180,7 @@ describe("V3 业务组件 a11y", () => {
     expect(bar).toHaveAttribute("aria-valuemin", "0");
     expect(bar).toHaveAttribute("aria-valuemax", "100");
     expect(bar).toHaveAttribute("aria-label", "加载中");
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   });
@@ -159,6 +196,7 @@ describe("V3 业务组件 a11y", () => {
     expect(status.textContent).toContain("正在加载内容");
     // [v3.0.6.23-1] aria-prohibited-attr 回归: 任何元素都不应再带 aria-label
     expect(container.querySelector("[aria-label]")).toBeNull();
+    await settle();
     const results = await axe(container as Element);
     expect(results).toHaveNoViolations();
   });

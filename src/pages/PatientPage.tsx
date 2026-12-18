@@ -3,7 +3,7 @@ import { Button, Card, Typography } from "antd";
 // ============================================================
 // G005 放射科RIS系统 - 患者管理 v1.0.0
 // ============================================================
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { PageTemplate } from "../components/common/PageTemplate";
 import { DataTable } from "../components/common/DataTable";
@@ -473,6 +473,11 @@ export default function PatientPage() {
   const [pmiSelectedResult, setPmiSelectedResult] =
     useState<PMISearchResult | null>(null);
   const [showPMIPanel, setShowPMIPanel] = useState(false);
+  const pmiSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (showPMIPanel) pmiSearchInputRef.current?.focus();
+  }, [showPMIPanel]);
 
   // [W4-A] 批量导入导出
   const [showImportModal, setShowImportModal] = useState(false);
@@ -1447,12 +1452,12 @@ export default function PatientPage() {
               mode="disable"
             >
               <input
+                ref={pmiSearchInputRef}
                 value={pmiSearchQuery}
                 onChange={(e) => handlePMISearch(e.target.value)}
                 onFocus={() => setPmiSearchFocused(true)}
                 onBlur={() => setPmiSearchFocused(false)}
                 placeholder={t("patientPage.pmiSearchPlaceholder")}
-                autoFocus
                 style={{
                   flex: 1,
                   border: "none",

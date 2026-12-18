@@ -297,6 +297,7 @@ export default function CvDatabasePage() {
           />
         </div>
         <AppSelectField
+          aria-label="设备筛选"
           value={modalityFilter}
           onChange={(v) =>
             setModalityFilter(String(v ?? "") as CvModality | "")
@@ -313,6 +314,7 @@ export default function CvDatabasePage() {
           }}
         />
         <AppSelectField
+          aria-label="部位筛选"
           value={anatomyFilter}
           onChange={(v) => setAnatomyFilter(String(v ?? "") as CvAnatomy | "")}
           placeholder="全部部位"

@@ -1,0 +1,27 @@
+// [v3.0.6.27-1] 由 a11yB.ts 拆分: en 命名空间字典, 仅在切换 en-US 时懒加载。
+export default {
+  en: {
+    "a11yB.dicom.zoomIn": "Zoom in",
+    "a11yB.dicom.zoomOut": "Zoom out",
+    "a11yB.dicom.rotateCw": "Rotate clockwise",
+    "a11yB.dicom.rotateCcw": "Rotate counterclockwise",
+    "a11yB.dicom.fullscreen": "Enter fullscreen",
+    "a11yB.dicom.exitFullscreen": "Exit fullscreen",
+    "a11yB.dicom.prevImage": "Previous image",
+    "a11yB.dicom.nextImage": "Next image",
+    "a11yB.dicom.layoutMode": "Switch to {{layout}} grid layout",
+    "a11yB.dicom.toggleGrid": "Show or hide grid",
+    "a11yB.dicom.selectExam": "Select exam",
+    "a11yB.dicom.seriesSlider": "Series selector",
+    "a11yB.registration.consentType": "Consent type",
+    "a11yB.registration.pregnancy": "Pregnancy status",
+    "a11yB.registration.isolation": "Isolation flag",
+    "a11yB.registration.payMethod": "Payment method",
+    "a11yB.appointment.rescheduleTime": "Reschedule time",
+    "a11yB.appointment.modality": "Modality",
+    "a11yB.appointment.priority": "Priority",
+    "a11yB.appointment.roomModality": "Room modality",
+    "a11yB.appointment.roomStatus": "Room status",
+    "a11yB.appointment.reminderChannel": "Reminder channel",
+  },
+};

@@ -30,17 +30,21 @@ export const translations: Translations = {
 interface NamespaceModule {
   default?: { zh?: Record<string, string>; en?: Record<string, string> };
 }
-const nsModules = import.meta.glob("./namespaces/*.ts", {
-  eager: true,
-}) as Record<string, NamespaceModule>;
-// [v3.0.6.24-2] en 命名空间字典延迟到 en 基础字典加载完成后再合并, 保持
-//   「基础字典 -> 命名空间覆盖」的优先级; 首屏 translations["en-US"] 保持空对象。
-const enNamespaceDicts: TranslationDict[] = [];
+// [v3.0.6.27-1] 命名空间按语言拆分: *.ts 只含 zh, *.en.ts 只在切换 en-US 时懒加载。
+const nsModules = import.meta.glob(
+  ["./namespaces/*.ts", "!./namespaces/*.en.ts"],
+  {
+    eager: true,
+  },
+) as Record<string, NamespaceModule>;
+const enNsModules = import.meta.glob("./namespaces/*.en.ts") as Record<
+  string,
+  () => Promise<NamespaceModule>
+>;
 for (const mod of Object.values(nsModules)) {
   const dict = mod?.default;
   if (!dict) continue;
   if (dict.zh) Object.assign(translations["zh-CN"], dict.zh);
-  if (dict.en) enNamespaceDicts.push(dict.en);
 }
 
 let currentLocale: Locale = DEFAULT_LOCALE;
@@ -66,11 +70,17 @@ let enLoadPromise: Promise<void> | null = null;
 const ensureEnTranslations = (): Promise<void> => {
   if (enLoaded) return Promise.resolve();
   if (!enLoadPromise) {
-    enLoadPromise = import("./appI18nData.en.generated")
-      .then((mod) => {
+    // [v3.0.6.27-1] 基础 en 字典与全部 en 命名空间并行加载, 合并顺序保持
+    //   「基础字典 -> 命名空间覆盖」。
+    enLoadPromise = Promise.all([
+      import("./appI18nData.en.generated"),
+      ...Object.values(enNsModules).map((load) => load()),
+    ])
+      .then(([mod, ...nsMods]) => {
         Object.assign(translations["en-US"], mod.enTranslations);
-        for (const dict of enNamespaceDicts) {
-          Object.assign(translations["en-US"], dict);
+        for (const ns of nsMods) {
+          const dict = ns?.default;
+          if (dict?.en) Object.assign(translations["en-US"], dict.en);
         }
         enLoaded = true;
       })

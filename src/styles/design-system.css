@@ -1443,7 +1443,8 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 /* [v3.0.6.21-4] 仪表盘内联状态色统一到 AA 档 (避免逐页改色值) */
 [style*="color: rgb(217, 119, 6)"],
 [style*="color: rgb(245, 158, 11)"] {
-  color: var(--color-warning-700) !important;
+  /* [v3.0.6.27-1] 700 阶在浅橙底仅 ~4.4:1, 统一到 800 阶 */
+  color: var(--color-warning-800) !important;
 }
 [style*="color: rgb(37, 99, 235)"],
 [style*="color: rgb(139, 92, 246)"],
@@ -1523,7 +1524,8 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   color: var(--color-success-800) !important;
 }
 [style*="color: rgb(234, 88, 12)"] {
-  color: var(--color-warning-700) !important;
+  /* [v3.0.6.27-1] 700 阶在浅橙底仅 ~4.4:1, 统一到 800 阶 */
+  color: var(--color-warning-800) !important;
 }
 [style*="color: rgb(14, 165, 233)"],
 [style*="color: var(--color-info-600)"] {
@@ -2170,7 +2172,8 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 }
 [style^="color: var(--color-warning-600)"],
 [style*="; color: var(--color-warning-600)"] {
-  color: var(--color-warning-700) !important;
+  /* [v3.0.6.27-1] 700 阶在浅橙底仅 ~4.4:1, 统一到 800 阶 */
+  color: var(--color-warning-800) !important;
 }
 [style^="color: var(--color-error-600)"],
 [style*="; color: var(--color-error-600)"] {
@@ -2200,4 +2203,31 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 [style*="background-color: rgb(139, 92, 246);"] {
   background: #7c3aed !important;
   background-color: #7c3aed !important;
+}
+
+/* --- [v3.0.6.27-1] Round A: axe 扩页 32->40 时的字面中性/彩色兜底 --- */
+/* 浅色主题: 中性灰与彩色字面值提升到 AA (深色容器内的既有恢复规则特异性更高) */
+[style*="color: rgb(110, 118, 129)"],
+[style*="color: rgb(100, 116, 139)"] {
+  color: #475569 !important;
+}
+[style*="color: rgb(147, 51, 234)"] {
+  color: #6b21a8 !important;
+}
+[style*="color: rgb(202, 138, 4)"] {
+  color: #854d0e !important;
+}
+[style*="color: rgb(180, 83, 9)"] {
+  color: #92400e !important;
+}
+/* 深色主题: 同样的字面值改用浅色前景 */
+[data-theme="dark"] [style*="color: rgb(110, 118, 129)"],
+[data-theme="dark"] [style*="color: rgb(55, 65, 81)"] {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] [style*="color: rgb(147, 51, 234)"] {
+  color: var(--a11y-ink-purple) !important;
+}
+[data-theme="dark"] [style*="color: rgb(202, 138, 4)"] {
+  color: var(--a11y-ink-warning) !important;
 }

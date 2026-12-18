@@ -154,7 +154,7 @@ export const DefectRemediationTracker: React.FC = () => {
     try {
       const data = await defectService.listRemediations();
       setList(data);
-    } catch (e) {
+    } catch {
       message.error(t("defectRemediation.loadFailed"));
     } finally {
       setLoading(false);

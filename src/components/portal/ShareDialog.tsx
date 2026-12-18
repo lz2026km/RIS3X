@@ -56,7 +56,7 @@ export default function ShareDialog({
       });
       setResult(link.shortUrl);
       onCreated?.(link.shortUrl);
-    } catch (e) {
+    } catch {
       setError("创建分享链接失败");
     } finally {
       setCreating(false);

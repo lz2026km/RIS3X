@@ -74,6 +74,15 @@ const CORE_ROUTES = [
   { name: "医保审核", path: "/insurance-audit" },
   { name: "肿瘤筛查", path: "/cancer-screen" },
   { name: "设备全生命周期", path: "/equipment-lifecycle" },
+  // [v3.0.6.27-1] Round A 新增 8 页
+  { name: "乳腺科运营", path: "/mammo/operations" },
+  { name: "骨科专科", path: "/ortho-specialty" },
+  { name: "神经专科", path: "/neuro-specialty" },
+  { name: "心血管数据库", path: "/cardiac/database" },
+  { name: "医联体", path: "/hie/medical-alliance" },
+  { name: "FHIR 服务", path: "/integration/fhir-server" },
+  { name: "科室质量", path: "/quality/department" },
+  { name: "会签中心", path: "/cosign" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

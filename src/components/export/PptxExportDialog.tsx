@@ -143,6 +143,7 @@ export const PptxExportDialog: React.FC<PptxExportDialogProps> = ({
           >
             <div>
               <label
+                htmlFor="pptx-export-title"
                 style={{
                   fontSize: 12,
                   fontWeight: 600,
@@ -154,6 +155,7 @@ export const PptxExportDialog: React.FC<PptxExportDialogProps> = ({
                 标题
               </label>
               <input
+                id="pptx-export-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 style={inputStyle}
@@ -161,6 +163,7 @@ export const PptxExportDialog: React.FC<PptxExportDialogProps> = ({
             </div>
             <div>
               <label
+                htmlFor="pptx-export-author"
                 style={{
                   fontSize: 12,
                   fontWeight: 600,
@@ -172,6 +175,7 @@ export const PptxExportDialog: React.FC<PptxExportDialogProps> = ({
                 作者
               </label>
               <input
+                id="pptx-export-author"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 style={inputStyle}

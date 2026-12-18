@@ -3110,6 +3110,7 @@ function ExportTab() {
               ].map((item) => (
                 <label
                   key={item.key}
+                  htmlFor={`export-permission-${item.key}`}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -3120,6 +3121,7 @@ function ExportTab() {
                   }}
                 >
                   <Checkbox
+                    id={`export-permission-${item.key}`}
                     checked={
                       exportPermissions[
                         item.key as keyof typeof exportPermissions

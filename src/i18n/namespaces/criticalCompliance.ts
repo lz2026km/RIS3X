@@ -1,5 +1,6 @@
 // [v3.0.6.17-4] 危急值合规对齐 (read-back / SLA / 单步状态机 / 作废与闭环区分)
 // 由 appI18n.ts 通过 import.meta.glob 自动合并。
+
 export default {
   zh: {
     "cvModals.readBackLabel": "复述危急值内容",
@@ -31,39 +32,5 @@ export default {
     "criticalV2.resolveFailed": "处理触发失败",
     "cv5.startProcessing": "开始处理",
     "cv5.phoneCall": "电话通知",
-  },
-  en: {
-    "cvModals.readBackLabel": "Read-back of critical value",
-    "cvModals.readBackPlaceholder":
-      "Restate the critical value (include the key numbers)",
-    "cvModals.readBackHint":
-      "The receiver must restate the original text; the backend rejects mismatched key numbers (400)",
-    "cvModals.readBackRequired":
-      "Please restate the critical value first (at least 4 characters)",
-    "criticalCompliance.slaNotifyOverdue": "Notification overdue (>5 min)",
-    "criticalCompliance.slaAckOverdue": "Receipt overdue (>10 min)",
-    "criticalCompliance.elapsed": "{{min}} min elapsed",
-    "criticalCompliance.cancelled": "Voided",
-    "criticalCompliance.closedLoop": "Closed loop",
-    "criticalCompliance.readBack": "Read-back",
-    "criticalCompliance.readBackBy": "Read-back by",
-    "criticalCompliance.readBackAt": "Read-back at",
-    "criticalCompliance.receivedBy": "Received by",
-    "criticalCompliance.receiveNote": "Receive note",
-    "criticalCompliance.severity.CRITICAL": "Life-threatening",
-    "criticalCompliance.severity.URGENT": "Urgent",
-    "criticalCompliance.severity.HIGH": "High risk",
-    "criticalCompliance.severity.LOW": "Warning",
-    "criticalCompliance.trendEmpty": "No critical values in the last 7 days",
-    "criticalCompliance.timeDistEmpty": "No processing time data yet",
-    "criticalCompliance.noData": "No data",
-    "criticalCompliance.triggerResolve": "Resolve trigger",
-    "criticalCompliance.triggerResolveComment": "Resolution note",
-    "criticalCompliance.triggerResolvePlaceholder":
-      "Describe the handling and outcome",
-    "criticalCompliance.triggerResolved": "Trigger resolved",
-    "criticalV2.resolveFailed": "Failed to resolve trigger",
-    "cv5.startProcessing": "Start processing",
-    "cv5.phoneCall": "Phone call",
   },
 };

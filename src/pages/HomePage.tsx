@@ -146,6 +146,18 @@ const MODALITY_COLORS: Record<string, string> = {
   PET: "#f97316",
 };
 
+// [v3.0.6.27-1] 星期轴标签 UI 映射: 数据键保持中文, 渲染时再 t() 求值
+const WEEKDAY_LABELS: Record<string, () => string> = {
+  周一: () => t("secondaryI.home.weekdayMon"),
+  周二: () => t("secondaryI.home.weekdayTue"),
+  周三: () => t("secondaryI.home.weekdayWed"),
+  周四: () => t("secondaryI.home.weekdayThu"),
+  周五: () => t("secondaryI.home.weekdayFri"),
+  周六: () => t("secondaryI.home.weekdaySat"),
+  周日: () => t("secondaryI.home.weekdaySun"),
+};
+const weekdayLabel = (v: string): string => WEEKDAY_LABELS[v]?.() ?? v;
+
 // [v3.0.6.11-99 Wave10B] 近 7 日模态堆叠回退数据 (模块级常量, 避免 TDZ)
 const MODAL_STACK_FALLBACK: Array<Record<string, string | number>> = [
   { day: "周一", CT: 98, MR: 45, DR: 85, DSA: 8, MG: 5, 合计: 241 },
@@ -399,7 +411,13 @@ const PriorityBadge: React.FC<{ priority: string }> = ({ priority }) => {
         fontWeight: 700,
       }}
     >
-      {priority}
+      {priority === "危重"
+        ? t("secondaryI.home.priorityCritical")
+        : priority === "紧急"
+          ? t("secondaryI.home.priorityUrgent")
+          : priority === "急迫"
+            ? t("secondaryI.home.priorityExpedited")
+            : priority}
     </span>
   );
 };
@@ -526,8 +544,8 @@ const HomePage: FC = () => {
         .slice(0, 8)
         .map((r: any) => ({
           id: r.id,
-          patientName: r.patientName ?? "未知",
-          examItem: r.examItem ?? "影像检查",
+          patientName: r.patientName ?? t("secondaryI.home.unknownPatient"),
+          examItem: r.examItem ?? t("secondaryI.home.examItemFallback"),
           createdAt: r.createdAt ?? "",
           priority: r.priority,
         })),
@@ -541,8 +559,8 @@ const HomePage: FC = () => {
         .slice(0, 8)
         .map((r: any) => ({
           id: r.id,
-          patientName: r.patientName ?? "未知",
-          examItem: r.examItem ?? "影像检查",
+          patientName: r.patientName ?? t("secondaryI.home.unknownPatient"),
+          examItem: r.examItem ?? t("secondaryI.home.examItemFallback"),
           createdAt: r.createdAt ?? "",
           state: r.state,
         })),
@@ -559,7 +577,7 @@ const HomePage: FC = () => {
         .slice(0, 8)
         .map((c: any) => ({
           id: c.id,
-          patientName: c.patientName ?? "未知",
+          patientName: c.patientName ?? t("secondaryI.home.unknownPatient"),
           finding: c.findingDetails ?? c.finding ?? "",
           triggeredAt: c.triggeredAt ?? c.reportedTime ?? "",
           severity: c.severity ?? "危急",
@@ -613,7 +631,7 @@ const HomePage: FC = () => {
       ),
       qualityScore: 0,
       timelinessMin: 0,
-      doctorName: currentUserName || "当前用户",
+      doctorName: currentUserName || t("secondaryI.home.currentUser"),
     };
   });
   const [perfLoading, setPerfLoading] = useState(false);
@@ -745,7 +763,7 @@ const HomePage: FC = () => {
         .slice(0, 8)
         .map((c: any) => ({
           id: c.id,
-          patientName: c.patientName ?? "未知",
+          patientName: c.patientName ?? t("secondaryI.home.unknownPatient"),
           finding: c.finding ?? c.description ?? "",
           triggeredAt: c.triggeredAt ?? "",
           severity: c.severity ?? "危急",
@@ -756,8 +774,12 @@ const HomePage: FC = () => {
           pendingReports.length > 0
             ? pendingReports.map((r: any) => ({
                 id: r.id,
-                patientName: r.patientName ?? "未知",
-                examItem: r.examItem ?? r.examName ?? "影像检查",
+                patientName:
+                  r.patientName ?? t("secondaryI.home.unknownPatient"),
+                examItem:
+                  r.examItem ??
+                  r.examName ??
+                  t("secondaryI.home.examItemFallback"),
                 createdAt: r.createdAt ?? "",
                 priority: r.priority,
               }))
@@ -766,8 +788,12 @@ const HomePage: FC = () => {
           pendingReviews.length > 0
             ? pendingReviews.map((r: any) => ({
                 id: r.id,
-                patientName: r.patientName ?? "未知",
-                examItem: r.examItem ?? r.examName ?? "影像检查",
+                patientName:
+                  r.patientName ?? t("secondaryI.home.unknownPatient"),
+                examItem:
+                  r.examItem ??
+                  r.examName ??
+                  t("secondaryI.home.examItemFallback"),
                 createdAt: r.createdAt ?? "",
                 state: r.state,
               }))
@@ -783,7 +809,7 @@ const HomePage: FC = () => {
     } catch (err) {
       setMyTodoError(
         t("homePage.workListLoadErr", {
-          msg: (err as Error)?.message ?? "网络错误",
+          msg: (err as Error)?.message ?? t("secondaryI.home.networkError"),
         }),
       );
       setWorkSource("demo");
@@ -862,7 +888,7 @@ const HomePage: FC = () => {
     } catch (err) {
       setDeptError(
         t("homePage.deptLoadErr", {
-          msg: (err as Error)?.message ?? "网络错误",
+          msg: (err as Error)?.message ?? t("secondaryI.home.networkError"),
         }),
       );
       setDeptSource("demo");
@@ -939,7 +965,7 @@ const HomePage: FC = () => {
     } catch (err) {
       setTrendError(
         t("homePage.trendLoadErr", {
-          msg: (err as Error)?.message ?? "网络错误",
+          msg: (err as Error)?.message ?? t("secondaryI.home.networkError"),
         }),
       );
       setTrendSource("demo");
@@ -1026,7 +1052,7 @@ const HomePage: FC = () => {
     } catch (err) {
       setPerfError(
         t("homePage.perfLoadErr", {
-          msg: (err as Error)?.message ?? "网络错误",
+          msg: (err as Error)?.message ?? t("secondaryI.home.networkError"),
         }),
       );
       setPerfSource("demo");
@@ -1952,6 +1978,7 @@ const HomePage: FC = () => {
               dataKey="day"
               tick={{ fontSize: 12, fill: COLORS.textMuted }}
               axisLine={{ stroke: COLORS.border }}
+              tickFormatter={(v: string) => weekdayLabel(v)}
             />
             <YAxis
               tick={{ fontSize: 12, fill: COLORS.textMuted }}
@@ -3373,6 +3400,7 @@ const HomePage: FC = () => {
             dataKey="day"
             tick={{ fontSize: 12, fill: COLORS.textMuted }}
             axisLine={{ stroke: COLORS.border }}
+            tickFormatter={(v: string) => weekdayLabel(v)}
           />
           <YAxis
             tick={{ fontSize: 12, fill: COLORS.textMuted }}
@@ -4183,6 +4211,7 @@ const HomePage: FC = () => {
               dataKey="day"
               tick={{ fontSize: 12, fill: COLORS.textMuted }}
               axisLine={{ stroke: COLORS.border }}
+              tickFormatter={(v: string) => weekdayLabel(v)}
             />
             <YAxis
               tick={{ fontSize: 12, fill: COLORS.textMuted }}

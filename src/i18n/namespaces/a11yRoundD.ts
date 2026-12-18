@@ -1,5 +1,6 @@
 // [v3.0.6.25-1] Round D a11y 守卫扩页 (16 → 24): 新增控件的可访问名 / 提示文案
 // 扁平键 zh + en, 由 appI18n.ts 通过 import.meta.glob('./namespaces/*.ts') 自动合并。
+
 export default {
   zh: {
     "a11yD.teleSign.remark": "签署备注",
@@ -19,24 +20,5 @@ export default {
     "a11yD.exportApproval.rejectReason": "拒绝原因",
     "a11yD.reportExport.search": "搜索报告或模板",
     "a11yD.reportExport.formatFilter": "导出格式筛选",
-  },
-  en: {
-    "a11yD.teleSign.remark": "Signature remark",
-    "a11yD.aiQc.search": "Search QC records",
-    "a11yD.aiQc.deviceFilter": "Filter by device type",
-    "a11yD.aiQc.resultFilter": "Filter by QC result",
-    "a11yD.aiQc.technicianFilter": "Filter by technician",
-    "a11yD.aiQc.startDate": "Start date",
-    "a11yD.aiQc.endDate": "End date",
-    "a11yD.aiQc.studyIdInput": "Study ID",
-    "a11yD.aiQc.batchIds": "Batch study IDs (comma separated)",
-    "a11yD.aiQc.note": "QC note",
-    "a11yD.aiQc.close": "Close details",
-    "a11yD.exportApproval.resource": "Export resource type",
-    "a11yD.exportApproval.resourceId": "Export resource ID",
-    "a11yD.exportApproval.reason": "Request reason",
-    "a11yD.exportApproval.rejectReason": "Rejection reason",
-    "a11yD.reportExport.search": "Search reports or templates",
-    "a11yD.reportExport.formatFilter": "Filter by export format",
   },
 };

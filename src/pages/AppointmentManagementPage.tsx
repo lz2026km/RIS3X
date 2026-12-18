@@ -2207,6 +2207,7 @@ ${printKeyValueHtml(rows)}
                   return (
                     <div
                       key={apt.id}
+                      role="presentation"
                       style={{
                         ...styles.tableRow,
                         backgroundColor:
@@ -2514,8 +2515,14 @@ ${printKeyValueHtml(rows)}
 
       {/* 详情弹窗 */}
       {showDetailModal && selectedAppointment && (
-        <div style={styles.modal} onClick={() => setShowDetailModal(false)}>
-          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDetailModal(false);
+          }}
+        >
+          <div style={styles.modalContent}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>{t("apptMgmt.detailTitle")}</div>
               <X
@@ -2848,8 +2855,14 @@ ${printKeyValueHtml(rows)}
 
       {/* 改约弹窗 */}
       {showRescheduleModal && selectedAppointment && (
-        <div style={styles.modal} onClick={() => setShowRescheduleModal(false)}>
-          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRescheduleModal(false);
+          }}
+        >
+          <div style={styles.modalContent}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>
                 {t("apptMgmt.rescheduleTitle")}
@@ -2960,11 +2973,14 @@ ${printKeyValueHtml(rows)}
 
       {/* 冲突详情弹窗 */}
       {showConflictModal && conflictDetails.length > 0 && (
-        <div style={styles.modal} onClick={() => setShowConflictModal(false)}>
-          <div
-            style={{ ...styles.modalContent, maxWidth: 480 }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowConflictModal(false);
+          }}
+        >
+          <div style={{ ...styles.modalContent, maxWidth: 480 }}>
             <div
               style={{ ...styles.modalHeader, backgroundColor: COLORS.warning }}
             >
@@ -3074,8 +3090,14 @@ ${printKeyValueHtml(rows)}
 
       {/* 取消确认弹窗 */}
       {showCancelModal && selectedAppointment && (
-        <div style={styles.modal} onClick={() => setShowCancelModal(false)}>
-          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCancelModal(false);
+          }}
+        >
+          <div style={styles.modalContent}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>{t("apptMgmt.cancelTitle")}</div>
               <X
@@ -3161,11 +3183,14 @@ ${printKeyValueHtml(rows)}
 
       {/* 新建预约弹窗 */}
       {showCreateModal && (
-        <div style={styles.modal} onClick={() => setShowCreateModal(false)}>
-          <div
-            style={{ ...styles.modalContent, maxWidth: 520 }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
+        >
+          <div style={{ ...styles.modalContent, maxWidth: 520 }}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>{t("apptMgmt.createTitle")}</div>
               <X
@@ -3457,11 +3482,14 @@ ${printKeyValueHtml(rows)}
 
       {/* [G005 W4B] 检查号解析弹窗 (GET /appointments/accession/parse) */}
       {showAccessionModal && (
-        <div style={styles.modal} onClick={() => setShowAccessionModal(false)}>
-          <div
-            style={{ ...styles.modalContent, maxWidth: 460 }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          style={styles.modal}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAccessionModal(false);
+          }}
+        >
+          <div style={{ ...styles.modalContent, maxWidth: 460 }}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>{t("w4b.accession.title")}</div>
               <X

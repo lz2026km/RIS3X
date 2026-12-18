@@ -2718,7 +2718,7 @@ export default function TypicalCasesPage() {
           message.success("病例已通过后端 API 创建");
           return;
         }
-      } catch (e) {
+      } catch {
         /* 后端不可用 → 本地回退 */
       }
       setCases((prev) => [newCase, ...prev]);
@@ -2734,7 +2734,7 @@ export default function TypicalCasesPage() {
       try {
         const res = await typicalCaseApi.updateCase(editingCase.id, data);
         if (res.success) message.success("病例已通过后端 API 更新");
-      } catch (e) {
+      } catch {
         /* 后端不可用 → 本地回退 */
       }
       setCases((prev) =>
@@ -2753,7 +2753,7 @@ export default function TypicalCasesPage() {
       try {
         const res = await typicalCaseApi.deleteCase(c.id);
         if (!res.success) message.warning("后端删除失败，仅本地移除");
-      } catch (e) {
+      } catch {
         message.warning("后端不可用，仅本地移除");
       }
       setCases((prev) => prev.filter((x) => x.id !== c.id));

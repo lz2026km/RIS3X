@@ -110,7 +110,6 @@ interface Rec {
 
 const RECORDS: Rec[] = (() => {
   const out: Rec[] = [];
-  let seq = 0;
   const spans: Array<[string, number, number]> = [
     ["2026-04", 1, 30],
     ["2026-05", 1, 31],
@@ -122,7 +121,6 @@ const RECORDS: Rec[] = (() => {
     for (let day = start; day <= end; day++) {
       const perDay = 1 + ((day * 3) % 2);
       for (let i = 0; i < perDay; i++) {
-        seq += 1;
         const defectCodes: DefectTypeCode[] = [];
         const count = (day * 5 + i * 13) % 4;
         for (let k = 0; k < count; k++) {

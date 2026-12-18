@@ -1,5 +1,6 @@
 // [v3.0.6.21-4A] 报告结构化字段 / 审核评论 / 分发渠道配置
 // 由 appI18n.ts 通过 import.meta.glob('./namespaces/*.ts') 自动合并。
+
 export default {
   zh: {
     "reportDataConfigs.retry": "重试",
@@ -27,32 +28,5 @@ export default {
     "reportDataConfigs.comments.replyTag": "回复",
     "reportDataConfigs.comments.delete": "删除",
     "reportDataConfigs.comments.deleteConfirm": "确认删除该评论?",
-  },
-  en: {
-    "reportDataConfigs.retry": "Retry",
-    "reportDataConfigs.save": "Save",
-    "reportDataConfigs.saved": "Channel config saved",
-    "reportDataConfigs.endpoint": "Gateway endpoint",
-    "reportDataConfigs.token": "Access token",
-    "reportDataConfigs.tokenPlaceholder": "Leave empty to keep no token",
-    "reportDataConfigs.empty": "No channel configs",
-    "reportDataConfigs.sourceDb": "DB config",
-    "reportDataConfigs.sourceDefault": "Default",
-    "reportDataConfigs.enabled": "Enabled",
-    "reportDataConfigs.disabled": "Disabled",
-    "reportDataConfigs.noEndpoint": "No gateway endpoint",
-    "reportDataConfigs.updatedAt": "Updated at",
-    "reportDataConfigs.channel.PRINT": "Print",
-    "reportDataConfigs.channel.EMAIL": "Email",
-    "reportDataConfigs.channel.SMS": "SMS",
-    "reportDataConfigs.channel.HIS": "HIS",
-    "reportDataConfigs.channel.PORTAL": "Patient portal",
-    "reportDataConfigs.channel.WECHAT": "WeChat",
-    "reportDataConfigs.fields.saveFailed": "Failed to save structured fields",
-    "reportDataConfigs.comments.deleted": "Comment deleted",
-    "reportDataConfigs.comments.replyTo": "Replying to @{{name}}",
-    "reportDataConfigs.comments.replyTag": "Reply",
-    "reportDataConfigs.comments.delete": "Delete",
-    "reportDataConfigs.comments.deleteConfirm": "Delete this comment?",
   },
 };

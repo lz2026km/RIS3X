@@ -1,0 +1,28 @@
+// [v3.0.6.27-1] 由 commonExtra.ts 拆分: en 命名空间字典, 仅在切换 en-US 时懒加载。
+export default {
+  en: {
+    "common.total": "Total",
+    "common.records": "records",
+    "common.search": "Search",
+    "common.refresh": "Refresh",
+    "common.export": "Export",
+    "common.noData": "No data",
+    "common.success": "Success",
+    "common.delete": "Delete",
+    "common.error": "Operation failed",
+    "common.confirm": "Confirm",
+    "common.cancel": "Cancel",
+    "common.submit": "Submit",
+    confidence: "Confidence",
+    findings: "Findings",
+    recommendations: "Recommendations",
+    historyTrend: "Historical Trend",
+    viewer: "Viewer",
+    upload: "Upload",
+    series: "Series",
+    instance: "Instance",
+    fullscreen: "Fullscreen",
+    exitFullscreen: "Exit Fullscreen",
+    ruleConfigTitle: "Rule Configuration",
+  },
+};

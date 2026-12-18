@@ -1036,7 +1036,7 @@ export default function OrchestratorPage() {
           }
           extra={<Badge count={flow._count?.executions ?? 0} showZero />}
           actions={[
-            <Tooltip title={t("triggerFlow")}>
+            <Tooltip key="trigger" title={t("triggerFlow")}>
               <Button
                 aria-label="播放"
                 type="text"
@@ -1044,7 +1044,7 @@ export default function OrchestratorPage() {
                 onClick={() => handleTriggerFlow(flow.id)}
               />
             </Tooltip>,
-            <Tooltip title={appT("orchestratorPage.view")}>
+            <Tooltip key="view" title={appT("orchestratorPage.view")}>
               <Button
                 aria-label="操作"
                 type="text"

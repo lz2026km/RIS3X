@@ -2558,6 +2558,7 @@ const ScheduledReportsPanel = () => {
               }}
             >
               <label
+                aria-label={s.name}
                 style={{
                   position: "relative",
                   display: "inline-block",

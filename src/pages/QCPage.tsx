@@ -3951,6 +3951,7 @@ export default function QCPage() {
               <ChartContainer height={220}>
                 <RechartsPie>
                   <Pie
+                    aria-label={t("a11yE.qcIssueDist")}
                     data={dashboardData.issueDistribution}
                     cx="50%"
                     cy="50%"
@@ -4719,6 +4720,7 @@ export default function QCPage() {
               <ChartContainer height={130}>
                 <RechartsPie>
                   <Pie
+                    aria-label={t("a11yE.qcGradeDist")}
                     data={gradeDistributionData}
                     cx="50%"
                     cy="50%"
@@ -5557,6 +5559,7 @@ export default function QCPage() {
                 <ChartContainer height={180}>
                   <RechartsPie>
                     <Pie
+                      aria-label={t("a11yE.qcPassRate")}
                       data={[
                         {
                           name: t("qcPage.compliant"),
@@ -5582,6 +5585,7 @@ export default function QCPage() {
                 <ChartContainer height={180}>
                   <RechartsPie>
                     <Pie
+                      aria-label={t("a11yE.qcExcellentRate")}
                       data={[
                         {
                           name: t("qcPage.excellentGood"),
@@ -7792,6 +7796,7 @@ export default function QCPage() {
                       <ChartContainer height={180}>
                         <PieChart>
                           <Pie
+                            aria-label={t("a11yE.qcMonthlyIssues")}
                             data={reportSummaryData.monthly.issues}
                             cx="50%"
                             cy="50%"

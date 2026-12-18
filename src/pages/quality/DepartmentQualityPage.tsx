@@ -575,6 +575,7 @@ export default function DepartmentQualityPage() {
               >
                 <PieChart>
                   <Pie
+                    aria-label="评分等级分布"
                     data={SCORE_DIST}
                     cx="50%"
                     cy="50%"

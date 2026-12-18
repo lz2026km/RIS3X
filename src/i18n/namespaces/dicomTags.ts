@@ -18,23 +18,4 @@ export default {
     "wadoRs.partialDownload":
       "已下载 {{ok}} 个实例，{{failed}} 个失败（共 {{count}} 个）",
   },
-  en: {
-    "dcm.tagsTab": "Tags",
-    "dcmTags.emptySelection": "Select an image",
-    "dcmTags.searchPlaceholder": "Search tag, name or value",
-    "dcmTags.modeTag": "By Tag",
-    "dcmTags.modeName": "By Name",
-    "dcmTags.tagCount": "{{count}} tags",
-    "dcmTags.loadFailed": "Unable to read tags",
-    "dcmTags.emptyResponse": "No tag metadata returned for this instance",
-    "dcmTags.retry": "Retry",
-    "dcmTags.noResults": "No matching tags",
-    "dcmTags.copy": "Copy",
-    "dcmTags.unknownTag": "Unknown Tag",
-    "dcmTags.unknownGroup": "Other Group",
-    "dcmTags.binaryBytes": "<binary {{bytes}} bytes>",
-    "dcmTags.bulkData": "<bulk data>",
-    "wadoRs.partialDownload":
-      "Downloaded {{ok}} of {{count}} instances, {{failed}} failed",
-  },
 };

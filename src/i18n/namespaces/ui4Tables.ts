@@ -1,5 +1,6 @@
 // [G005 UI-4] 表格统一规范文案
 // 由 appI18n.ts 通过 import.meta.glob('./namespaces/*.ts') 自动合并。
+
 export default {
   zh: {
     // 导出 CSV
@@ -19,20 +20,5 @@ export default {
     "ui4Tables.bulk.clear": "取消选择",
     "ui4Tables.bulk.exportSelected": "导出所选",
     "ui4Tables.drillDown.title": "记录详情",
-  },
-  en: {
-    "ui4Tables.export.label": "Export",
-    "ui4Tables.export.tooltip": "Export current view as CSV",
-    "ui4Tables.export.failed": "Export failed",
-    "ui4Tables.density.label": "Density",
-    "ui4Tables.density.tooltip": "Toggle table density",
-    "ui4Tables.density.compact": "Compact",
-    "ui4Tables.density.comfortable": "Comfortable",
-    "ui4Tables.total": "{{count}} total",
-    "ui4Tables.empty": "No data",
-    "ui4Tables.bulk.selected": "{n} selected",
-    "ui4Tables.bulk.clear": "Clear selection",
-    "ui4Tables.bulk.exportSelected": "Export selected",
-    "ui4Tables.drillDown.title": "Record Detail",
   },
 };

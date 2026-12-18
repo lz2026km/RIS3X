@@ -2977,8 +2977,14 @@ export default function FollowUpPage() {
       )}
 
       {showModal && selectedPatient && (
-        <div style={modalOverlayStyle} onClick={() => setShowModal(false)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+        <div
+          style={modalOverlayStyle}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          }}
+        >
+          <div style={modalStyle}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.detailTitle")}
             </Title>
@@ -3160,9 +3166,12 @@ export default function FollowUpPage() {
       {showCreateModal && (
         <div
           style={modalOverlayStyle}
-          onClick={() => setShowCreateModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
         >
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+          <div style={modalStyle}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.createTitle")}
             </Title>
@@ -3350,12 +3359,12 @@ export default function FollowUpPage() {
       {showTemplateModal && (
         <div
           style={modalOverlayStyle}
-          onClick={() => setShowTemplateModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowTemplateModal(false);
+          }}
         >
-          <div
-            style={{ ...modalStyle, width: "720px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div style={{ ...modalStyle, width: "720px" }}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.templateLibrary")}
             </Title>
@@ -3702,11 +3711,14 @@ export default function FollowUpPage() {
 
       {/* [v3.0.6.11-99 Wave3B] 模板应用弹窗: 选患者 → 按间隔批量生成 */}
       {tplApply && (
-        <div style={modalOverlayStyle} onClick={() => setTplApply(null)}>
-          <div
-            style={{ ...modalStyle, width: "440px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          style={modalOverlayStyle}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTplApply(null);
+          }}
+        >
+          <div style={{ ...modalStyle, width: "440px" }}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.applyTemplateTitle", { name: tplApply.name })}
             </Title>
@@ -3809,12 +3821,12 @@ export default function FollowUpPage() {
       {showFromExamModal && (
         <div
           style={modalOverlayStyle}
-          onClick={() => setShowFromExamModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowFromExamModal(false);
+          }}
         >
-          <div
-            style={{ ...modalStyle, width: "460px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div style={{ ...modalStyle, width: "460px" }}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.examLinkTitle")}
             </Title>
@@ -3886,8 +3898,14 @@ export default function FollowUpPage() {
 
       {/* [v3.0.6.11-103 Wave 1B] 编辑随访计划 (PUT /followups/:id) */}
       {showEditModal && editPlan && (
-        <div style={modalOverlayStyle} onClick={() => setShowEditModal(false)}>
-          <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+        <div
+          style={modalOverlayStyle}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowEditModal(false);
+          }}
+        >
+          <div style={modalStyle}>
             <Title level={5} style={modalTitleStyle}>
               {t("followUp.editTitle", { id: editPlan.patientId })}
             </Title>
@@ -4023,12 +4041,12 @@ export default function FollowUpPage() {
       {showFromReportModal && (
         <div
           style={modalOverlayStyle}
-          onClick={() => setShowFromReportModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowFromReportModal(false);
+          }}
         >
-          <div
-            style={{ ...modalStyle, width: "460px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div style={{ ...modalStyle, width: "460px" }}>
             <Title level={5} style={modalTitleStyle}>
               {t("followup.fromReport.title")}
             </Title>
@@ -4107,11 +4125,14 @@ export default function FollowUpPage() {
 
       {/* [v3.0.6.11-104 Wave 3D] 随访完成前录入结构化结果 (下拉 + 描述) */}
       {resultModal && (
-        <div style={modalOverlayStyle} onClick={() => setResultModal(null)}>
-          <div
-            style={{ ...modalStyle, width: "460px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          style={modalOverlayStyle}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setResultModal(null);
+          }}
+        >
+          <div style={{ ...modalStyle, width: "460px" }}>
             <Title level={5} style={modalTitleStyle}>
               {t("w3d.followup.resultTitle")}
             </Title>

@@ -137,7 +137,7 @@ export const CriticalValueEscalation: React.FC<
       ]);
       setRules(r);
       setLevels(l);
-    } catch (e) {
+    } catch {
       message.error(t("criticalValueEscalation.loadFailed"));
     } finally {
       setLoading(false);
@@ -160,7 +160,7 @@ export const CriticalValueEscalation: React.FC<
       );
       onRuleChange?.(updated);
       load();
-    } catch (e) {
+    } catch {
       message.error(t("criticalValueEscalation.opFailed"));
     }
   };
@@ -218,7 +218,7 @@ export const CriticalValueEscalation: React.FC<
       setEditModal(false);
       setEditing(null);
       load();
-    } catch (e) {
+    } catch {
       message.error(t("criticalValueEscalation.saveFailed"));
     }
   };

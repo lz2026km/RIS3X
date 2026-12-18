@@ -374,6 +374,7 @@ const OrthoSpecialtyPage = () => {
                   {t("ortho.joint")}
                 </label>
                 <AppSelectField
+                  aria-label={t("ortho.joint")}
                   value={newStudy.joint}
                   onChange={(v) =>
                     setNewStudy({ ...newStudy, joint: String(v ?? "") as any })
@@ -411,6 +412,7 @@ const OrthoSpecialtyPage = () => {
                     {t("ortho.modality")}
                   </label>
                   <AppSelectField
+                    aria-label={t("ortho.modality")}
                     value={newStudy.modality}
                     onChange={(v) =>
                       setNewStudy({ ...newStudy, modality: String(v ?? "") })
@@ -441,6 +443,7 @@ const OrthoSpecialtyPage = () => {
                     {t("ortho.klGrade")}
                   </label>
                   <AppSelectField
+                    aria-label={t("ortho.klGrade")}
                     value={newStudy.klGrade}
                     onChange={(v) =>
                       setNewStudy({ ...newStudy, klGrade: String(v ?? "") })
@@ -687,6 +690,7 @@ const OrthoSpecialtyPage = () => {
                 />
               </div>
               <AppSelectField
+                aria-label={t("ortho.allJoints")}
                 value={jointFilter}
                 onChange={(v) => setJointFilter(String(v ?? ""))}
                 placeholder={t("ortho.allJoints")}
@@ -703,7 +707,12 @@ const OrthoSpecialtyPage = () => {
               />
             </div>
           </div>
-          <div style={{ maxHeight: 320, overflowY: "auto" }}>
+          <div
+            role="region"
+            aria-label={t("ortho.jointImageList")}
+            tabIndex={0}
+            style={{ maxHeight: 320, overflowY: "auto" }}
+          >
             <DataTable
               rowKey="id"
               dataSource={filtered}

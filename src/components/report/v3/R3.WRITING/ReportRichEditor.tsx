@@ -820,7 +820,7 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
                   content: (
                     <Input
                       placeholder="https://"
-                      autoFocus
+                      ref={(el) => el?.focus()}
                       onChange={(e) => {
                         url = e.target.value;
                       }}

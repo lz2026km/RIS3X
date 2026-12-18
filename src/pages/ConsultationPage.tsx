@@ -78,25 +78,33 @@ const STATUS_CONFIG: Record<
   待回复: {
     bg: "#f59e0b22",
     color: "var(--color-warning-500)",
-    label: "待回复",
+    label: t("secondaryI.consultation.statusPendingReply"),
   },
-  已回复: { bg: "#22c55e22", color: "#059669", label: "已回复" },
+  已回复: {
+    bg: "#22c55e22",
+    color: "#059669",
+    label: t("secondaryI.consultation.statusReplied"),
+  },
   已拒绝: {
     bg: "var(--bg-deep)",
     color: "var(--text-secondary)",
-    label: "已拒绝",
+    label: t("secondaryI.consultation.statusRejected"),
   },
   已取消: {
     bg: "var(--bg-deep)",
     color: "var(--text-secondary)",
-    label: "已取消",
+    label: t("secondaryI.consultation.statusCancelled"),
   },
   进行中: {
     bg: "#3b82f622",
     color: "var(--color-primary-500)",
-    label: "进行中",
+    label: t("secondaryI.consultation.statusInProgress"),
   },
-  已完成: { bg: "#22c55e22", color: "#059669", label: "已完成" },
+  已完成: {
+    bg: "#22c55e22",
+    color: "#059669",
+    label: t("secondaryI.consultation.statusCompleted"),
+  },
 };
 
 const TYPE_CONFIG: Record<string, { bg: string; color: string }> = {
@@ -113,15 +121,23 @@ const RECORDING_STATUS_CONFIG: Record<
   准备中: {
     bg: "var(--bg-deep)",
     color: "var(--text-secondary)",
-    label: "准备中",
+    label: t("secondaryI.consultation.recPreparing"),
   },
-  录制中: { bg: "#ef444422", color: "var(--color-error-500)", label: "录制中" },
+  录制中: {
+    bg: "#ef444422",
+    color: "var(--color-error-500)",
+    label: t("secondaryI.consultation.recRecording"),
+  },
   已暂停: {
     bg: "#f59e0b22",
     color: "var(--color-warning-500)",
-    label: "已暂停",
+    label: t("secondaryI.consultation.recPaused"),
   },
-  已完成: { bg: "#22c55e22", color: "#059669", label: "已完成" },
+  已完成: {
+    bg: "#22c55e22",
+    color: "#059669",
+    label: t("secondaryI.consultation.recCompleted"),
+  },
 };
 
 interface RecordingArchive {
@@ -319,6 +335,15 @@ const CONSULT_STATUS_KEYS: Record<string, string> = {
 };
 const consultStatusLabel = (v: string): string =>
   CONSULT_STATUS_KEYS[v] ? t(CONSULT_STATUS_KEYS[v]!) : v;
+
+const consultTypeLabel = (v: string): string =>
+  v === "疑难病例"
+    ? t("secondaryI.consultation.typeDifficult")
+    : v === "远程会诊"
+      ? t("secondaryI.consultation.typeRemote")
+      : v === "二次意见"
+        ? t("secondaryI.consultation.typeSecondOpinion")
+        : v;
 
 export default function ConsultationPage() {
   const [activeTab, setActiveTab] = useState<
@@ -605,7 +630,8 @@ export default function ConsultationPage() {
           </span>
         </div>
         <div style={{ fontSize: 12, color: GRAY }}>
-          {c.modality} · {c.bodyPart} · {c.consultationType || c.type}
+          {c.modality} · {c.bodyPart} ·{" "}
+          {consultTypeLabel(c.consultationType || c.type)}
         </div>
       </div>
       <StatusTag
@@ -926,7 +952,7 @@ export default function ConsultationPage() {
       [t("apptPage.labelBodyPart"), selected.bodyPart],
       [
         t("consultation.consultType"),
-        selected.consultationType || selected.type,
+        consultTypeLabel(selected.consultationType || selected.type),
       ],
       [t("consultation.requestingDept"), selected.requestingDepartment],
       [t("consultation.consultedDept"), selected.consultedDepartment],
@@ -1472,7 +1498,9 @@ ${printKeyValueHtml(rows)}
                         gap: 5,
                       }}
                     >
-                      {f}
+                      {f === "全部"
+                        ? t("secondaryI.consultation.filterAll")
+                        : (STATUS_CONFIG[f]?.label ?? f)}
                       <span
                         style={{
                           background: isActive
@@ -1683,7 +1711,7 @@ ${printKeyValueHtml(rows)}
                               fontSize: 12,
                             }}
                           >
-                            {c.consultationType}
+                            {consultTypeLabel(c.consultationType)}
                           </span>
                         </div>
                         <div
@@ -3614,7 +3642,13 @@ ${printKeyValueHtml(rows)}
                                 : "var(--color-error-600)",
                         }}
                       >
-                        {v}
+                        {v === "可用"
+                          ? t("secondaryI.consultation.archiveAvailable")
+                          : v === "处理中"
+                            ? t("secondaryI.consultation.archiveProcessing")
+                            : v === "已损坏"
+                              ? t("secondaryI.consultation.archiveCorrupted")
+                              : v}
                       </span>
                     ),
                   },

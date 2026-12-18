@@ -137,7 +137,7 @@ const statsData = [
   {
     label: t("cancerScreen.statLdct"),
     value: "8,642",
-    unit: "人",
+    unit: t("secondaryI.cancer.unitPerson"),
     icon: Wind,
     color: "var(--color-primary-600)",
     bg: "#3b82f622",
@@ -145,8 +145,8 @@ const statsData = [
   {
     label: t("cancerScreen.statBreast"),
     value: "5,826",
-    unit: "人",
-    sub: "含钼靶/超声",
+    unit: t("secondaryI.cancer.unitPerson"),
+    sub: t("secondaryI.cancer.subBreastModalities"),
     icon: Heart,
     color: "#ec4899",
     bg: "#ec489922",
@@ -154,7 +154,7 @@ const statsData = [
   {
     label: t("cancerScreen.statHighRisk"),
     value: "1,284",
-    unit: "例",
+    unit: t("secondaryI.cancer.unitCase"),
     sub: "LDCT 14.9%",
     icon: AlertTriangle,
     color: "#ea580c",
@@ -163,8 +163,8 @@ const statsData = [
   {
     label: t("cancerScreen.statEarlyCancer"),
     value: "326",
-    unit: "例",
-    sub: "检出率2.37%",
+    unit: t("secondaryI.cancer.unitCase"),
+    sub: t("secondaryI.cancer.subDetectionRate"),
     icon: Target,
     color: "var(--color-error-600)",
     bg: "#ef444422",
@@ -172,7 +172,7 @@ const statsData = [
   {
     label: t("cancerScreen.statBirads"),
     value: "412",
-    unit: "例",
+    unit: t("secondaryI.cancer.unitCase"),
     icon: Scan,
     color: "#7c3aed",
     bg: "#8b5cf622",
@@ -180,7 +180,7 @@ const statsData = [
   {
     label: t("cancerScreen.statMonthlyNew"),
     value: "628",
-    unit: "人",
+    unit: t("secondaryI.cancer.unitPerson"),
     trend: "up",
     icon: TrendingUp,
     color: "var(--color-info-600)",
@@ -699,7 +699,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statLdct"),
             value: d.ldctCount.toLocaleString(),
-            unit: "人",
+            unit: t("secondaryI.cancer.unitPerson"),
             icon: Wind,
             color: "var(--color-primary-600)",
             bg: "#3b82f622",
@@ -707,8 +707,8 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statBreast"),
             value: d.breastCount.toLocaleString(),
-            unit: "人",
-            sub: "含钼靶/超声",
+            unit: t("secondaryI.cancer.unitPerson"),
+            sub: t("secondaryI.cancer.subBreastModalities"),
             icon: Heart,
             color: "#ec4899",
             bg: "#ec489922",
@@ -716,7 +716,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statHighRisk"),
             value: d.highRiskCount.toLocaleString(),
-            unit: "例",
+            unit: t("secondaryI.cancer.unitCase"),
             sub: "LDCT 14.9%",
             icon: AlertTriangle,
             color: "#ea580c",
@@ -725,8 +725,8 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statEarlyCancer"),
             value: d.earlyCancerCount.toLocaleString(),
-            unit: "例",
-            sub: "检出率2.37%",
+            unit: t("secondaryI.cancer.unitCase"),
+            sub: t("secondaryI.cancer.subDetectionRate"),
             icon: Target,
             color: "var(--color-error-600)",
             bg: "#ef444422",
@@ -734,7 +734,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statBirads"),
             value: d.birads4Plus.toLocaleString(),
-            unit: "例",
+            unit: t("secondaryI.cancer.unitCase"),
             icon: Scan,
             color: "#7c3aed",
             bg: "#8b5cf622",
@@ -742,7 +742,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statMonthlyNew"),
             value: d.monthlyNew.toLocaleString(),
-            unit: "人",
+            unit: t("secondaryI.cancer.unitPerson"),
             trend: "up",
             icon: TrendingUp,
             color: "var(--color-info-600)",
@@ -1370,7 +1370,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statLdct"),
             value: d.ldctCount.toLocaleString(),
-            unit: "人",
+            unit: t("secondaryI.cancer.unitPerson"),
             icon: Wind,
             color: "var(--color-primary-600)",
             bg: "#3b82f622",
@@ -1378,8 +1378,8 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statBreast"),
             value: d.breastCount.toLocaleString(),
-            unit: "人",
-            sub: "含钼靶/超声",
+            unit: t("secondaryI.cancer.unitPerson"),
+            sub: t("secondaryI.cancer.subBreastModalities"),
             icon: Heart,
             color: "#ec4899",
             bg: "#ec489922",
@@ -1387,7 +1387,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statHighRisk"),
             value: d.highRiskCount.toLocaleString(),
-            unit: "例",
+            unit: t("secondaryI.cancer.unitCase"),
             sub: "LDCT 14.9%",
             icon: AlertTriangle,
             color: "#ea580c",
@@ -1396,8 +1396,8 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statEarlyCancer"),
             value: d.earlyCancerCount.toLocaleString(),
-            unit: "例",
-            sub: "检出率2.37%",
+            unit: t("secondaryI.cancer.unitCase"),
+            sub: t("secondaryI.cancer.subDetectionRate"),
             icon: Target,
             color: "var(--color-error-600)",
             bg: "#ef444422",
@@ -1405,7 +1405,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statBirads"),
             value: d.birads4Plus.toLocaleString(),
-            unit: "例",
+            unit: t("secondaryI.cancer.unitCase"),
             icon: Scan,
             color: "#7c3aed",
             bg: "#8b5cf622",
@@ -1413,7 +1413,7 @@ const CancerScreenPage = () => {
           {
             label: t("cancerScreen.statMonthlyNew"),
             value: d.monthlyNew.toLocaleString(),
-            unit: "人",
+            unit: t("secondaryI.cancer.unitPerson"),
             trend: "up",
             icon: TrendingUp,
             color: "var(--color-info-600)",
@@ -3445,7 +3445,7 @@ const CancerScreenPage = () => {
                     value: trend
                       .reduce((s, t) => s + (t.screenings ?? 0), 0)
                       .toLocaleString(),
-                    unit: "人",
+                    unit: t("secondaryI.cancer.unitPerson"),
                     color: "var(--color-primary-600)",
                   },
                   {
@@ -3453,7 +3453,7 @@ const CancerScreenPage = () => {
                     value: trend
                       .reduce((s, t) => s + (t.detections ?? 0), 0)
                       .toLocaleString(),
-                    unit: "例",
+                    unit: t("secondaryI.cancer.unitCase"),
                     color: "var(--color-error-600)",
                   },
                   {
@@ -3468,7 +3468,7 @@ const CancerScreenPage = () => {
                   {
                     label: t("w3b.screenMonth"),
                     value: String(trend.length),
-                    unit: "月",
+                    unit: t("secondaryI.cancer.unitMonth"),
                     color: "var(--color-info-600)",
                   },
                 ].map((item, i) => (

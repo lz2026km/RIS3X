@@ -1,5 +1,6 @@
 // [v3.0.6.21-2] Round B a11y 遗留修复: 纯图标按钮 / 无标签控件的可访问名
 // 扁平键 zh + en, 由 appI18n.ts 通过 import.meta.glob('./namespaces/*.ts') 自动合并。
+
 export default {
   zh: {
     "a11yB.dicom.zoomIn": "放大",
@@ -24,29 +25,5 @@ export default {
     "a11yB.appointment.roomModality": "诊室模态",
     "a11yB.appointment.roomStatus": "诊室状态",
     "a11yB.appointment.reminderChannel": "提醒渠道",
-  },
-  en: {
-    "a11yB.dicom.zoomIn": "Zoom in",
-    "a11yB.dicom.zoomOut": "Zoom out",
-    "a11yB.dicom.rotateCw": "Rotate clockwise",
-    "a11yB.dicom.rotateCcw": "Rotate counterclockwise",
-    "a11yB.dicom.fullscreen": "Enter fullscreen",
-    "a11yB.dicom.exitFullscreen": "Exit fullscreen",
-    "a11yB.dicom.prevImage": "Previous image",
-    "a11yB.dicom.nextImage": "Next image",
-    "a11yB.dicom.layoutMode": "Switch to {{layout}} grid layout",
-    "a11yB.dicom.toggleGrid": "Show or hide grid",
-    "a11yB.dicom.selectExam": "Select exam",
-    "a11yB.dicom.seriesSlider": "Series selector",
-    "a11yB.registration.consentType": "Consent type",
-    "a11yB.registration.pregnancy": "Pregnancy status",
-    "a11yB.registration.isolation": "Isolation flag",
-    "a11yB.registration.payMethod": "Payment method",
-    "a11yB.appointment.rescheduleTime": "Reschedule time",
-    "a11yB.appointment.modality": "Modality",
-    "a11yB.appointment.priority": "Priority",
-    "a11yB.appointment.roomModality": "Room modality",
-    "a11yB.appointment.roomStatus": "Room status",
-    "a11yB.appointment.reminderChannel": "Reminder channel",
   },
 };

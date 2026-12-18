@@ -363,6 +363,7 @@ export const EmrTemplatesPage: React.FC = () => {
                     <List.Item
                       actions={[
                         <Button
+                          key="edit"
                           size="small"
                           icon={<Edit3 size={12} />}
                           onClick={() => openTemplateModal("edit", tpl)}
@@ -370,6 +371,7 @@ export const EmrTemplatesPage: React.FC = () => {
                           {t("w9.emrTpl.edit")}
                         </Button>,
                         <Button
+                          key="duplicate"
                           size="small"
                           icon={<Copy size={12} />}
                           onClick={() => handleDuplicate(tpl)}

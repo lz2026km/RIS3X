@@ -3,10 +3,16 @@
  * 危急值告警中心 (30 点)
  * 功能:自动危急值检测 / 多渠道通知 / 响应追踪 / 闭环 / 统计
  */
-import { criticalValueService } from '../../../../services/quality/criticalValueService';
-import type { CriticalEvent, CriticalStatus, CriticalLevel, NotificationChannel, CriticalKPI } from '../../../../types/R3/R3.CRITICAL';
-import { SmsSender } from '../../../critical/SmsSender';
-import { VoiceCallButton } from '../../../critical/VoiceCallButton';
+import { criticalValueService } from "../../../../services/quality/criticalValueService";
+import type {
+  CriticalEvent,
+  CriticalStatus,
+  CriticalLevel,
+  NotificationChannel,
+  CriticalKPI,
+} from "../../../../types/R3/R3.CRITICAL";
+import { SmsSender } from "../../../critical/SmsSender";
+import { VoiceCallButton } from "../../../critical/VoiceCallButton";
 import {
   Card,
   Tag,
@@ -28,54 +34,159 @@ import {
   Drawer,
   Timeline,
   Divider,
-} from 'antd';
-import { AlertOctagon, Bell, Phone, MessageSquare, Smartphone, CheckCircle2, Clock, PhoneCall, Send, Mail, Search, RefreshCw, Activity, TrendingUp, Zap, X, Stethoscope, type LucideIcon } from 'lucide-react';
-import { BellOff } from 'lucide-react'
-import React, { useEffect, useMemo, useState } from 'react';
-import { t } from '../../../../i18n/appI18n';
+} from "antd";
+import {
+  AlertOctagon,
+  Bell,
+  Phone,
+  MessageSquare,
+  Smartphone,
+  CheckCircle2,
+  Clock,
+  PhoneCall,
+  Send,
+  Mail,
+  Search,
+  RefreshCw,
+  Activity,
+  TrendingUp,
+  Zap,
+  X,
+  Stethoscope,
+  type LucideIcon,
+} from "lucide-react";
+import { BellOff } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { t } from "../../../../i18n/appI18n";
 
-const STATUS_META: Record<CriticalStatus, { color: string; label: string; bg: string; icon: React.ReactNode }> = {
-  pending: { color: 'var(--color-error-600)', label: t('criticalValue.status.pending'), bg: 'var(--color-error-bg)', icon: <PhoneCall size={12} /> },
-  notified: { color: 'var(--color-warning-500)', label: t('criticalValue.status.notified'), bg: 'var(--color-warning-bg)', icon: <Bell size={12} /> },
-  acknowledged: { color: 'var(--color-primary-500)', label: t('criticalValue.status.acknowledged'), bg: 'var(--color-info-bg)', icon: <CheckCircle2 size={12} /> },
-  resolved: { color: '#10b981', label: t('criticalValue.status.resolved'), bg: 'var(--color-success-bg)', icon: <CheckCircle2 size={12} /> },
-  overdue: { color: '#7f1d1d', label: t('criticalValue.status.overdue'), bg: 'var(--color-error-bg)', icon: <Clock size={12} /> },
-  escalated: { color: '#7c3aed', label: t('criticalValue.status.escalated'), bg: 'var(--color-info-bg)', icon: <TrendingUp size={12} /> },
-  cancelled: { color: '#64748b', label: t('criticalValue.status.cancelled'), bg: 'var(--border-color)', icon: <X size={12} /> },
+const STATUS_META: Record<
+  CriticalStatus,
+  { color: string; label: string; bg: string; icon: React.ReactNode }
+> = {
+  pending: {
+    color: "var(--color-error-600)",
+    label: t("criticalValue.status.pending"),
+    bg: "var(--color-error-bg)",
+    icon: <PhoneCall size={12} />,
+  },
+  notified: {
+    color: "var(--color-warning-500)",
+    label: t("criticalValue.status.notified"),
+    bg: "var(--color-warning-bg)",
+    icon: <Bell size={12} />,
+  },
+  acknowledged: {
+    color: "var(--color-primary-500)",
+    label: t("criticalValue.status.acknowledged"),
+    bg: "var(--color-info-bg)",
+    icon: <CheckCircle2 size={12} />,
+  },
+  resolved: {
+    color: "#10b981",
+    label: t("criticalValue.status.resolved"),
+    bg: "var(--color-success-bg)",
+    icon: <CheckCircle2 size={12} />,
+  },
+  overdue: {
+    color: "#7f1d1d",
+    label: t("criticalValue.status.overdue"),
+    bg: "var(--color-error-bg)",
+    icon: <Clock size={12} />,
+  },
+  escalated: {
+    color: "#7c3aed",
+    label: t("criticalValue.status.escalated"),
+    bg: "var(--color-info-bg)",
+    icon: <TrendingUp size={12} />,
+  },
+  cancelled: {
+    color: "#64748b",
+    label: t("criticalValue.status.cancelled"),
+    bg: "var(--border-color)",
+    icon: <X size={12} />,
+  },
 };
 
-const LEVEL_META: Record<CriticalLevel, { color: string; label: string; bg: string }> = {
-  critical: { color: '#7f1d1d', label: t('criticalValue.level.critical'), bg: 'var(--color-error-bg)' },
-  urgent: { color: 'var(--color-error-600)', label: t('criticalValue.level.urgent'), bg: 'var(--color-error-bg)' },
-  warning: { color: 'var(--color-warning-500)', label: t('criticalValue.level.warning'), bg: 'var(--color-warning-bg)' },
-  info: { color: 'var(--color-primary-500)', label: t('criticalValue.level.info'), bg: 'var(--color-info-bg)' },
+const LEVEL_META: Record<
+  CriticalLevel,
+  { color: string; label: string; bg: string }
+> = {
+  critical: {
+    color: "#7f1d1d",
+    label: t("criticalValue.level.critical"),
+    bg: "var(--color-error-bg)",
+  },
+  urgent: {
+    color: "var(--color-error-600)",
+    label: t("criticalValue.level.urgent"),
+    bg: "var(--color-error-bg)",
+  },
+  warning: {
+    color: "var(--color-warning-500)",
+    label: t("criticalValue.level.warning"),
+    bg: "var(--color-warning-bg)",
+  },
+  info: {
+    color: "var(--color-primary-500)",
+    label: t("criticalValue.level.info"),
+    bg: "var(--color-info-bg)",
+  },
 };
 
-const CHANNEL_META: Record<NotificationChannel, { icon: LucideIcon; color: string; label: string }> = {
-  phone: { icon: Phone, color: '#10b981', label: t('criticalValue.channel.phone') },
-  sms: { icon: MessageSquare, color: 'var(--color-primary-500)', label: t('criticalValue.channel.sms') },
-  wechat: { icon: Smartphone, color: '#10b981', label: t('criticalValue.channel.wechat') },
-  inApp: { icon: Bell, color: '#7c3aed', label: t('criticalValue.channel.inApp') },
-  email: { icon: Mail, color: 'var(--color-warning-500)', label: t('criticalValue.channel.email') },
-  pager: { icon: Send, color: 'var(--color-error-600)', label: t('criticalValue.channel.pager') },
+const CHANNEL_META: Record<
+  NotificationChannel,
+  { icon: LucideIcon; color: string; label: string }
+> = {
+  phone: {
+    icon: Phone,
+    color: "#10b981",
+    label: t("criticalValue.channel.phone"),
+  },
+  sms: {
+    icon: MessageSquare,
+    color: "var(--color-primary-500)",
+    label: t("criticalValue.channel.sms"),
+  },
+  wechat: {
+    icon: Smartphone,
+    color: "#10b981",
+    label: t("criticalValue.channel.wechat"),
+  },
+  inApp: {
+    icon: Bell,
+    color: "#7c3aed",
+    label: t("criticalValue.channel.inApp"),
+  },
+  email: {
+    icon: Mail,
+    color: "var(--color-warning-500)",
+    label: t("criticalValue.channel.email"),
+  },
+  pager: {
+    icon: Send,
+    color: "var(--color-error-600)",
+    label: t("criticalValue.channel.pager"),
+  },
 };
 
-const CURRENT_USER_ID = 'U001';
-const CURRENT_USER_NAME = '张明远';
+const CURRENT_USER_ID = "U001";
+const CURRENT_USER_NAME = "张明远";
 
 function timeAgo(iso: string): string {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return t('criticalValue.justNow');
-  if (m < 60) return t('w9e.criticalValueAlerter.timeMinutesAgo', { count: m });
+  if (m < 1) return t("criticalValue.justNow");
+  if (m < 60) return t("w9e.criticalValueAlerter.timeMinutesAgo", { count: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return t('w9e.criticalValueAlerter.timeHoursAgo', { count: h });
-  return t('w9e.criticalValueAlerter.timeDaysAgo', { count: Math.floor(h / 24) });
+  if (h < 24) return t("w9e.criticalValueAlerter.timeHoursAgo", { count: h });
+  return t("w9e.criticalValueAlerter.timeDaysAgo", {
+    count: Math.floor(h / 24),
+  });
 }
 
 function formatHM(iso?: string): string {
-  if (!iso) return '-';
+  if (!iso) return "-";
   const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 export interface CriticalValueAlerterProps {
@@ -100,22 +211,35 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
   const [events, setEvents] = useState<CriticalEvent[]>([]);
   const [kpi, setKpi] = useState<CriticalKPI | null>(null);
   const [loading, setLoading] = useState(true);
-  const [filterLevel, setFilterLevel] = useState<CriticalLevel | 'all'>(level ?? 'all');
-  const [filterStatus, setFilterStatus] = useState<CriticalStatus | 'all'>(status ?? 'all');
-  const [search, setSearch] = useState('');
+  const [filterLevel, setFilterLevel] = useState<CriticalLevel | "all">(
+    level ?? "all",
+  );
+  const [filterStatus, setFilterStatus] = useState<CriticalStatus | "all">(
+    status ?? "all",
+  );
+  const [search, setSearch] = useState("");
   const [detailEvent, setDetailEvent] = useState<CriticalEvent | null>(null);
-  const [notifyModal, setNotifyModal] = useState<{ open: boolean; event: CriticalEvent | null }>({ open: false, event: null });
-  const [notifyChannels, setNotifyChannels] = useState<NotificationChannel[]>(['phone', 'inApp']);
-  const [recipient, setRecipient] = useState('');
+  const [notifyModal, setNotifyModal] = useState<{
+    open: boolean;
+    event: CriticalEvent | null;
+  }>({ open: false, event: null });
+  const [notifyChannels, setNotifyChannels] = useState<NotificationChannel[]>([
+    "phone",
+    "inApp",
+  ]);
+  const [recipient, setRecipient] = useState("");
 
   const load = async () => {
     setLoading(true);
     try {
-      const [list, k] = await Promise.all([criticalValueService.listEvents(), criticalValueService.getKPI()]);
+      const [list, k] = await Promise.all([
+        criticalValueService.listEvents(),
+        criticalValueService.getKPI(),
+      ]);
       setEvents(list);
       setKpi(k);
-    } catch (e) {
-      message.error(t('criticalValue.loadFailed'));
+    } catch {
+      message.error(t("criticalValue.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -132,8 +256,10 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
 
   const filtered = useMemo(() => {
     return events
-      .filter((e) => (filterLevel === 'all' ? true : e.level === filterLevel))
-      .filter((e) => (filterStatus === 'all' ? true : e.status === filterStatus))
+      .filter((e) => (filterLevel === "all" ? true : e.level === filterLevel))
+      .filter((e) =>
+        filterStatus === "all" ? true : e.status === filterStatus,
+      )
       .filter((e) => {
         if (!search) return true;
         const q = search.toLowerCase();
@@ -150,62 +276,77 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
   const stats = useMemo(
     () => ({
       total: events.length,
-      pending: events.filter((e) => e.status === 'pending').length,
-      notified: events.filter((e) => e.status === 'notified').length,
-      acknowledged: events.filter((e) => e.status === 'acknowledged').length,
-      resolved: events.filter((e) => e.status === 'resolved').length,
-      overdue: events.filter((e) => e.status === 'overdue').length,
+      pending: events.filter((e) => e.status === "pending").length,
+      notified: events.filter((e) => e.status === "notified").length,
+      acknowledged: events.filter((e) => e.status === "acknowledged").length,
+      resolved: events.filter((e) => e.status === "resolved").length,
+      overdue: events.filter((e) => e.status === "overdue").length,
       onTimeRate:
         events.length > 0
-          ? ((events.filter((e) => e.onTimeNotification).length / events.length) * 100).toFixed(1)
-          : '100',
+          ? (
+              (events.filter((e) => e.onTimeNotification).length /
+                events.length) *
+              100
+            ).toFixed(1)
+          : "100",
     }),
     [events],
   );
 
   const handleAcknowledge = async (eventId: string) => {
     try {
-      await criticalValueService.acknowledgeEvent(eventId, CURRENT_USER_ID, CURRENT_USER_NAME);
-      message.success(t('criticalValue.ackReceived'));
+      await criticalValueService.acknowledgeEvent(
+        eventId,
+        CURRENT_USER_ID,
+        CURRENT_USER_NAME,
+      );
+      message.success(t("criticalValue.ackReceived"));
       load();
-    } catch (e) {
-      message.error(t('criticalValue.opFailed'));
+    } catch {
+      message.error(t("criticalValue.opFailed"));
     }
   };
 
   const handleResolve = async (eventId: string) => {
     try {
       await criticalValueService.resolveEvent(eventId);
-      message.success(t('criticalValue.resolveArchived'));
+      message.success(t("criticalValue.resolveArchived"));
       load();
-    } catch (e) {
-      message.error(t('criticalValue.opFailed'));
+    } catch {
+      message.error(t("criticalValue.opFailed"));
     }
   };
 
   const handleEscalate = async (eventId: string) => {
-    let reason = '';
+    let reason = "";
     Modal.confirm({
-      title: t('criticalValue.escalateReasonTitle'),
+      title: t("criticalValue.escalateReasonTitle"),
       content: (
         <Input.TextArea
           rows={3}
-          autoFocus
-          onChange={(e) => { reason = e.target.value; }}
+          ref={(el) => el?.focus()}
+          onChange={(e) => {
+            reason = e.target.value;
+          }}
         />
       ),
-      okText: t('criticalValue.escalate'),
-      cancelText: t('criticalValue.cancel'),
+      okText: t("criticalValue.escalate"),
+      cancelText: t("criticalValue.cancel"),
       onOk: async () => {
         if (!reason || reason.length < 5) {
-          message.warning(t('criticalValue.reasonTooShort'));
+          message.warning(t("criticalValue.reasonTooShort"));
           return;
         }
         try {
-          await criticalValueService.escalateEvent(eventId, 'D900', '科主任(升级)', reason);
-          message.success(t('criticalValue.escalatedToDirector'));
-        } catch (e) {
-          message.error(t('criticalValue.opFailed'));
+          await criticalValueService.escalateEvent(
+            eventId,
+            "D900",
+            "科主任(升级)",
+            reason,
+          );
+          message.success(t("criticalValue.escalatedToDirector"));
+        } catch {
+          message.error(t("criticalValue.opFailed"));
         }
       },
     });
@@ -213,106 +354,164 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
 
   const openNotify = (event: CriticalEvent) => {
     setNotifyModal({ open: true, event });
-    setNotifyChannels(['phone', 'inApp']);
-    setRecipient('');
+    setNotifyChannels(["phone", "inApp"]);
+    setRecipient("");
   };
 
   const submitNotify = async () => {
     if (!notifyModal.event) return;
     if (!recipient.trim()) {
-      message.warning(t('criticalValue.enterRecipient'));
+      message.warning(t("criticalValue.enterRecipient"));
       return;
     }
     if (notifyChannels.length === 0) {
-      message.warning(t('criticalValue.selectChannel'));
+      message.warning(t("criticalValue.selectChannel"));
       return;
     }
     try {
-      await criticalValueService.notifyEvent(notifyModal.event.id, notifyChannels, 'D-CLN', recipient);
-      message.success(t('w9e.criticalValueAlerter.notifiedChannels', { count: notifyChannels.length, recipient }));
+      await criticalValueService.notifyEvent(
+        notifyModal.event.id,
+        notifyChannels,
+        "D-CLN",
+        recipient,
+      );
+      message.success(
+        t("w9e.criticalValueAlerter.notifiedChannels", {
+          count: notifyChannels.length,
+          recipient,
+        }),
+      );
       setNotifyModal({ open: false, event: null });
       load();
-    } catch (e) {
-      message.error(t('criticalValue.notifyFailed'));
+    } catch {
+      message.error(t("criticalValue.notifyFailed"));
     }
   };
 
   return (
-    <div data-testid="critical-value-alerter" role="region" aria-label={t('criticalValue.centerTitle')}>
+    <div
+      data-testid="critical-value-alerter"
+      role="region"
+      aria-label={t("criticalValue.centerTitle")}
+    >
       <div
         style={{
-          background: 'linear-gradient(135deg, var(--color-error-600) 0%, #7f1d1d 100%)',
-          color: '#fff',
-          padding: '12px 16px',
+          background:
+            "linear-gradient(135deg, var(--color-error-600) 0%, #7f1d1d 100%)",
+          color: "#fff",
+          padding: "12px 16px",
           borderRadius: 8,
-          marginBottom: 'var(--space-3, 12px)',
+          marginBottom: "var(--space-3, 12px)",
         }}
       >
-        <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+        <Space style={{ width: "100%", justifyContent: "space-between" }}>
           <Space>
             <AlertOctagon size={18} />
-            <strong style={{ fontSize: 16 }}>{t('criticalValue.centerTitle')}</strong>
+            <strong style={{ fontSize: 16 }}>
+              {t("criticalValue.centerTitle")}
+            </strong>
             <Tag color="purple">R3.QUALITY.211-217</Tag>
-            <Tag color="cyan">{t('criticalValue.autoDetect')}</Tag>
+            <Tag color="cyan">{t("criticalValue.autoDetect")}</Tag>
           </Space>
           <Space>
-            <Tooltip title={t('criticalValue.refresh')}>
-              <Button size="small" icon={<RefreshCw size={12} />} onClick={load}>
-                {t('criticalValue.refresh')}
+            <Tooltip title={t("criticalValue.refresh")}>
+              <Button
+                size="small"
+                icon={<RefreshCw size={12} />}
+                onClick={load}
+              >
+                {t("criticalValue.refresh")}
               </Button>
             </Tooltip>
           </Space>
         </Space>
-        <Row gutter={12} style={{ marginTop: 'var(--space-3, 12px)' }}>
+        <Row gutter={12} style={{ marginTop: "var(--space-3, 12px)" }}>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.thisMonthTotal')}</span>}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.thisMonthTotal")}
+                </span>
+              }
               value={kpi?.totalThisMonth ?? stats.total}
-              styles={{ content: {  color: '#fff', fontSize: 18  } }}
+              styles={{ content: { color: "#fff", fontSize: 18 } }}
               prefix={<Activity size={14} />}
             />
           </Col>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.status.pending')}</span>}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.status.pending")}
+                </span>
+              }
               value={stats.pending}
-              styles={{ content: {  color: stats.pending > 0 ? '#fca5a5' : '#fff', fontSize: 18  } }}
+              styles={{
+                content: {
+                  color: stats.pending > 0 ? "#fca5a5" : "#fff",
+                  fontSize: 18,
+                },
+              }}
               prefix={<PhoneCall size={14} />}
             />
           </Col>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.status.acknowledged')}</span>}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.status.acknowledged")}
+                </span>
+              }
               value={stats.acknowledged}
-              styles={{ content: {  color: '#fff', fontSize: 18  } }}
+              styles={{ content: { color: "#fff", fontSize: 18 } }}
               prefix={<CheckCircle2 size={14} />}
             />
           </Col>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.status.resolved')}</span>}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.status.resolved")}
+                </span>
+              }
               value={stats.resolved}
-              styles={{ content: {  color: '#bbf7d0', fontSize: 18  } }}
+              styles={{ content: { color: "#bbf7d0", fontSize: 18 } }}
               prefix={<CheckCircle2 size={14} />}
             />
           </Col>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.onTimeRate')}</span>}
-              value={(kpi?.onTimeNotificationRate ?? parseFloat(stats.onTimeRate)).toFixed(1)}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.onTimeRate")}
+                </span>
+              }
+              value={(
+                kpi?.onTimeNotificationRate ?? parseFloat(stats.onTimeRate)
+              ).toFixed(1)}
               suffix="%"
-              styles={{ content: { 
-                color: (kpi?.onTimeNotificationRate ?? parseFloat(stats.onTimeRate)) >= 90 ? '#bbf7d0' : '#fca5a5',
-                fontSize: 18,
-               } }}
+              styles={{
+                content: {
+                  color:
+                    (kpi?.onTimeNotificationRate ??
+                      parseFloat(stats.onTimeRate)) >= 90
+                      ? "#bbf7d0"
+                      : "#fca5a5",
+                  fontSize: 18,
+                },
+              }}
               prefix={<Zap size={14} />}
             />
           </Col>
           <Col span={4}>
             <Statistic
-              title={<span style={{ color: '#fff' }}>{t('criticalValue.avgResponseMin')}</span>}
-              value={kpi?.avgResponseTimeMinutes?.toFixed(1) ?? '-'}
-              styles={{ content: {  color: '#fff', fontSize: 18  } }}
+              title={
+                <span style={{ color: "#fff" }}>
+                  {t("criticalValue.avgResponseMin")}
+                </span>
+              }
+              value={kpi?.avgResponseTimeMinutes?.toFixed(1) ?? "-"}
+              styles={{ content: { color: "#fff", fontSize: 18 } }}
               prefix={<Clock size={14} />}
             />
           </Col>
@@ -320,25 +519,38 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
       </div>
 
       {showStatistics && kpi && (
-        <Row gutter={12} style={{ marginBottom: 'var(--space-3, 12px)' }}>
+        <Row gutter={12} style={{ marginBottom: "var(--space-3, 12px)" }}>
           <Col span={6}>
-            <Card size="small" title={t('criticalValue.byLevel')}>
-              <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+            <Card size="small" title={t("criticalValue.byLevel")}>
+              <Space orientation="vertical" size={4} style={{ width: "100%" }}>
                 {(Object.keys(kpi.byLevel) as CriticalLevel[]).map((lv) => {
                   const v = kpi.byLevel[lv] ?? 0;
-                  const total = Object.values(kpi.byLevel).reduce((a, b) => a + b, 0) || 1;
+                  const total =
+                    Object.values(kpi.byLevel).reduce((a, b) => a + b, 0) || 1;
                   const pct = Math.round((v / total) * 100);
                   return (
                     <div key={lv}>
-                      <Space style={{ width: '100%', justifyContent: 'space-between', fontSize: 12 }}>
+                      <Space
+                        style={{
+                          width: "100%",
+                          justifyContent: "space-between",
+                          fontSize: 12,
+                        }}
+                      >
                         <span>
-                          <Badge color={LEVEL_META[lv].color} /> {LEVEL_META[lv].label}
+                          <Badge color={LEVEL_META[lv].color} />{" "}
+                          {LEVEL_META[lv].label}
                         </span>
                         <span>
                           {v} ({pct}%)
                         </span>
                       </Space>
-                      <Progress percent={pct} showInfo={false} strokeColor={LEVEL_META[lv].color} size="small" />
+                      <Progress
+                        percent={pct}
+                        showInfo={false}
+                        strokeColor={LEVEL_META[lv].color}
+                        size="small"
+                      />
                     </div>
                   );
                 })}
@@ -346,36 +558,43 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
             </Card>
           </Col>
           <Col span={6}>
-            <Card size="small" title={t('criticalValue.topRules')}>
+            <Card size="small" title={t("criticalValue.topRules")}>
               <List
                 size="small"
                 dataSource={kpi.topRules.slice(0, 5)}
                 renderItem={(r) => (
-                  <List.Item style={{ padding: '4px 0' }}>
+                  <List.Item style={{ padding: "4px 0" }}>
                     <Space>
                       <Tag color="red">{r.ruleCode}</Tag>
                       <span style={{ fontSize: 12 }}>{r.ruleName}</span>
                     </Space>
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>{r.count}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600 }}>
+                      {r.count}
+                    </span>
                   </List.Item>
                 )}
               />
             </Card>
           </Col>
           <Col span={6}>
-            <Card size="small" title={t('criticalValue.doctorRanking')}>
+            <Card size="small" title={t("criticalValue.doctorRanking")}>
               <List
                 size="small"
                 dataSource={kpi.byDoctor.slice(0, 5)}
                 renderItem={(d) => (
-                  <List.Item style={{ padding: '4px 0' }}>
+                  <List.Item style={{ padding: "4px 0" }}>
                     <Space>
                       <Stethoscope size={12} color="#7c3aed" />
                       <span style={{ fontSize: 12 }}>{d.doctorName}</span>
                     </Space>
                     <Space size={4}>
-                      <Tag color="blue">{d.reportedCount}{t('criticalValue.times')}</Tag>
-                      <Tag color={d.onTimeRate >= 0.9 ? 'green' : 'orange'}>{Math.round(d.onTimeRate * 100)}%</Tag>
+                      <Tag color="blue">
+                        {d.reportedCount}
+                        {t("criticalValue.times")}
+                      </Tag>
+                      <Tag color={d.onTimeRate >= 0.9 ? "green" : "orange"}>
+                        {Math.round(d.onTimeRate * 100)}%
+                      </Tag>
                     </Space>
                   </List.Item>
                 )}
@@ -383,23 +602,45 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
             </Card>
           </Col>
           <Col span={6}>
-            <Card size="small" title={t('criticalValue.trend30d')}>
-              <Space orientation="vertical" size={2} style={{ width: '100%' }}>
-                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12 }}>{t('criticalValue.dualReviewCompletion')}</span>
-                  <Tag color="green">{kpi.dualReviewCompletion.toFixed(1)}%</Tag>
+            <Card size="small" title={t("criticalValue.trend30d")}>
+              <Space orientation="vertical" size={2} style={{ width: "100%" }}>
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <span style={{ fontSize: 12 }}>
+                    {t("criticalValue.dualReviewCompletion")}
+                  </span>
+                  <Tag color="green">
+                    {kpi.dualReviewCompletion.toFixed(1)}%
+                  </Tag>
                 </Space>
-                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12 }}>{t('criticalValue.missedReports')}</span>
-                  <Tag color={kpi.missedReports > 0 ? 'red' : 'green'}>{kpi.missedReports}</Tag>
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <span style={{ fontSize: 12 }}>
+                    {t("criticalValue.missedReports")}
+                  </span>
+                  <Tag color={kpi.missedReports > 0 ? "red" : "green"}>
+                    {kpi.missedReports}
+                  </Tag>
                 </Space>
-                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12 }}>{t('criticalValue.p95Response')}</span>
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <span style={{ fontSize: 12 }}>
+                    {t("criticalValue.p95Response")}
+                  </span>
                   <Tag>{kpi.p95ResponseTimeMinutes.toFixed(1)} min</Tag>
                 </Space>
-                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12 }}>{t('criticalValue.medianResponse')}</span>
-                  <Tag color="blue">{kpi.medianResponseTimeMinutes.toFixed(1)} min</Tag>
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <span style={{ fontSize: 12 }}>
+                    {t("criticalValue.medianResponse")}
+                  </span>
+                  <Tag color="blue">
+                    {kpi.medianResponseTimeMinutes.toFixed(1)} min
+                  </Tag>
                 </Space>
               </Space>
             </Card>
@@ -407,37 +648,43 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
         </Row>
       )}
 
-      <Card size="small" style={{ marginBottom: 'var(--space-3, 12px)' }}>
+      <Card size="small" style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Space wrap>
           <Input
             allowClear
             prefix={<Search size={12} />}
-            placeholder={t('criticalValue.searchPlaceholder')}
+            placeholder={t("criticalValue.searchPlaceholder")}
             style={{ width: 220 }}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <Segmented
             value={filterLevel}
-            onChange={(v) => setFilterLevel(v as CriticalLevel | 'all')}
+            onChange={(v) => setFilterLevel(v as CriticalLevel | "all")}
             options={[
-              { label: t('criticalValue.all'), value: 'all' },
-              { label: t('criticalValue.level.critical'), value: 'critical' },
-              { label: t('criticalValue.level.urgent'), value: 'urgent' },
-              { label: t('criticalValue.level.warning'), value: 'warning' },
-              { label: t('criticalValue.level.info'), value: 'info' },
+              { label: t("criticalValue.all"), value: "all" },
+              { label: t("criticalValue.level.critical"), value: "critical" },
+              { label: t("criticalValue.level.urgent"), value: "urgent" },
+              { label: t("criticalValue.level.warning"), value: "warning" },
+              { label: t("criticalValue.level.info"), value: "info" },
             ]}
           />
           <Segmented
             value={filterStatus}
-            onChange={(v) => setFilterStatus(v as CriticalStatus | 'all')}
+            onChange={(v) => setFilterStatus(v as CriticalStatus | "all")}
             options={[
-              { label: t('criticalValue.allStatus'), value: 'all' },
-              { label: t('criticalValue.status.pending'), value: 'pending' },
-              { label: t('criticalValue.status.notified'), value: 'notified' },
-              { label: t('criticalValue.status.acknowledged'), value: 'acknowledged' },
-              { label: t('criticalValue.status.resolved'), value: 'resolved' },
-              { label: t('criticalValue.status.escalated'), value: 'escalated' },
+              { label: t("criticalValue.allStatus"), value: "all" },
+              { label: t("criticalValue.status.pending"), value: "pending" },
+              { label: t("criticalValue.status.notified"), value: "notified" },
+              {
+                label: t("criticalValue.status.acknowledged"),
+                value: "acknowledged",
+              },
+              { label: t("criticalValue.status.resolved"), value: "resolved" },
+              {
+                label: t("criticalValue.status.escalated"),
+                value: "escalated",
+              },
             ]}
           />
         </Space>
@@ -446,13 +693,20 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
       <List
         loading={loading}
         dataSource={filtered}
-        locale={{ emptyText: <Empty image={<BellOff size={48} style={{opacity:0.4}}/>} description={t('criticalValue.noEvents')} /> }}
+        locale={{
+          emptyText: (
+            <Empty
+              image={<BellOff size={48} style={{ opacity: 0.4 }} />}
+              description={t("criticalValue.noEvents")}
+            />
+          ),
+        }}
         style={{
-          background: 'var(--bg-card)',
+          background: "var(--bg-card)",
           borderRadius: 8,
-          padding: 'var(--space-1, 4px)',
+          padding: "var(--space-1, 4px)",
           maxHeight: 600,
-          overflowY: 'auto',
+          overflowY: "auto",
         }}
         renderItem={(e) => {
           const sm = STATUS_META[e.status];
@@ -466,29 +720,32 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
               }}
               data-testid={`critical-event-${e.id}`}
               role="button"
-              aria-label={t('w9e.criticalValueAlerter.eventAria', { patient: e.patientName, rule: e.ruleName })}
+              aria-label={t("w9e.criticalValueAlerter.eventAria", {
+                patient: e.patientName,
+                rule: e.ruleName,
+              })}
               tabIndex={0}
               style={{
-                cursor: 'pointer',
+                cursor: "pointer",
                 padding: 10,
                 borderRadius: 6,
                 marginBottom: 6,
                 background:
-                  e.status === 'pending'
-                    ? 'var(--color-error-bg)'
-                    : e.status === 'overdue'
-                      ? 'var(--color-error-bg)'
-                      : e.status === 'escalated'
-                        ? 'var(--color-info-bg)'
-                        : 'transparent',
+                  e.status === "pending"
+                    ? "var(--color-error-bg)"
+                    : e.status === "overdue"
+                      ? "var(--color-error-bg)"
+                      : e.status === "escalated"
+                        ? "var(--color-info-bg)"
+                        : "transparent",
                 borderLeft:
-                  e.status === 'pending'
-                    ? '4px solid var(--color-error-600)'
-                    : e.status === 'overdue'
-                      ? '4px solid #7f1d1d'
-                      : e.status === 'escalated'
-                        ? '4px solid #7c3aed'
-                        : '4px solid transparent',
+                  e.status === "pending"
+                    ? "4px solid var(--color-error-600)"
+                    : e.status === "overdue"
+                      ? "4px solid #7f1d1d"
+                      : e.status === "escalated"
+                        ? "4px solid #7c3aed"
+                        : "4px solid transparent",
               }}
             >
               <List.Item.Meta
@@ -499,9 +756,9 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       height: 36,
                       borderRadius: 6,
                       background: sm.bg,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
                     <AlertOctagon size={20} color={sm.color} />
@@ -510,40 +767,59 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                 title={
                   <Space wrap>
                     <strong>{e.patientName}</strong>
-                    <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                      {e.gender} · {e.age}{t('criticalValue.yearsOld')} · {e.modality}/{e.bodyPart}
+                    <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                      {e.gender} · {e.age}
+                      {t("criticalValue.yearsOld")} · {e.modality}/{e.bodyPart}
                     </span>
-                    <Tag color={lm.color} style={{ marginLeft: 'var(--space-1, 4px)' }}>
+                    <Tag
+                      color={lm.color}
+                      style={{ marginLeft: "var(--space-1, 4px)" }}
+                    >
                       {lm.label}
                     </Tag>
                     <Tag color={sm.color}>{sm.label}</Tag>
                     {e.veto && (
                       <Tag color="red" data-testid={`veto-${e.id}`}>
-                        {t('criticalValue.veto')}
+                        {t("criticalValue.veto")}
                       </Tag>
                     )}
                     {e.dualReviewRequired && (
                       <Tag color="purple" data-testid={`dual-${e.id}`}>
-                        {t('criticalValue.dualReview')}
+                        {t("criticalValue.dualReview")}
                       </Tag>
                     )}
                   </Space>
                 }
                 description={
                   <div>
-                    <div style={{ fontSize: 12, color: '#334155' }}>
+                    <div style={{ fontSize: 12, color: "#334155" }}>
                       <strong>{e.ruleCode}</strong> · {e.ruleName}
                     </div>
-                    <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>{e.detail}</div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 'var(--space-1, 4px)' }}>
-                      <Clock size={10} /> {t('criticalValue.report')} {timeAgo(e.reportedAt)} by {e.reportedByName}(
+                    <div
+                      style={{ fontSize: 12, color: "#475569", marginTop: 2 }}
+                    >
+                      {e.detail}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: "#64748b",
+                        marginTop: "var(--space-1, 4px)",
+                      }}
+                    >
+                      <Clock size={10} /> {t("criticalValue.report")}{" "}
+                      {timeAgo(e.reportedAt)} by {e.reportedByName}(
                       {e.reportedByTitle})
                       {e.receivingDoctorName && (
-                        <span style={{ color: '#10b981' }}> · {t('criticalValue.receivedBy')}{e.receivingDoctorName}</span>
+                        <span style={{ color: "#10b981" }}>
+                          {" "}
+                          · {t("criticalValue.receivedBy")}
+                          {e.receivingDoctorName}
+                        </span>
                       )}
                     </div>
                     {e.channels.length > 0 && (
-                      <div style={{ marginTop: 'var(--space-1, 4px)' }}>
+                      <div style={{ marginTop: "var(--space-1, 4px)" }}>
                         <Space size={4} wrap>
                           {e.channels.map((ch) => {
                             const cm = CHANNEL_META[ch];
@@ -566,18 +842,24 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       <div
                         style={{
                           fontSize: 12,
-                          marginTop: 'var(--space-1, 4px)',
-                          color: e.onTimeNotification ? '#10b981' : 'var(--color-error-600)',
+                          marginTop: "var(--space-1, 4px)",
+                          color: e.onTimeNotification
+                            ? "#10b981"
+                            : "var(--color-error-600)",
                         }}
                       >
-                        {t('criticalValue.response')} {e.responseTimeMinutes} {t('criticalValue.minutes')} · {e.onTimeNotification ? t('criticalValue.onTime') : t('criticalValue.overdue')}
+                        {t("criticalValue.response")} {e.responseTimeMinutes}{" "}
+                        {t("criticalValue.minutes")} ·{" "}
+                        {e.onTimeNotification
+                          ? t("criticalValue.onTime")
+                          : t("criticalValue.overdue")}
                       </div>
                     )}
                   </div>
                 }
               />
               <Space orientation="vertical" size={2} align="end">
-                {e.status === 'pending' && (
+                {e.status === "pending" && (
                   <Button
                     size="small"
                     type="primary"
@@ -587,15 +869,15 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       openNotify(e);
                     }}
                   >
-                    {t('criticalValue.multiChannelNotify')}
+                    {t("criticalValue.multiChannelNotify")}
                   </Button>
                 )}
-                {e.status === 'pending' || e.status === 'notified' ? (
+                {e.status === "pending" || e.status === "notified" ? (
                   <Space size={2}>
                     <span onClick={(ev) => ev.stopPropagation()}>
                       <SmsSender
                         size="small"
-                        text={t('criticalValue.channel.sms')}
+                        text={t("criticalValue.channel.sms")}
                         patientName={e.patientName}
                         ruleName={e.ruleName}
                         reportedBy={e.reportedByName}
@@ -605,7 +887,7 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                     <span onClick={(ev) => ev.stopPropagation()}>
                       <VoiceCallButton
                         size="small"
-                        text={t('criticalValue.voice')}
+                        text={t("criticalValue.voice")}
                         patientName={e.patientName}
                         ruleName={e.ruleName}
                         modality={e.modality}
@@ -614,7 +896,7 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                     </span>
                   </Space>
                 ) : null}
-                {e.status === 'notified' && (
+                {e.status === "notified" && (
                   <Button
                     size="small"
                     type="primary"
@@ -623,10 +905,10 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       handleAcknowledge(e.id);
                     }}
                   >
-                    {t('criticalValue.confirm')}
+                    {t("criticalValue.confirm")}
                   </Button>
                 )}
-                {e.status === 'acknowledged' && (
+                {e.status === "acknowledged" && (
                   <Button
                     size="small"
                     type="primary"
@@ -636,15 +918,17 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       handleResolve(e.id);
                     }}
                   >
-                    {t('criticalValue.handle')}
+                    {t("criticalValue.handle")}
                   </Button>
                 )}
-                {e.status === 'resolved' && (
+                {e.status === "resolved" && (
                   <Tag color="green" icon={<CheckCircle2 size={10} />}>
-                    {t('criticalValue.closedLoop')}
+                    {t("criticalValue.closedLoop")}
                   </Tag>
                 )}
-                {(e.status === 'pending' || e.status === 'notified' || e.status === 'acknowledged') && (
+                {(e.status === "pending" ||
+                  e.status === "notified" ||
+                  e.status === "acknowledged") && (
                   <Button
                     size="small"
                     danger
@@ -654,7 +938,7 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       handleEscalate(e.id);
                     }}
                   >
-                    {t('criticalValue.escalate')}
+                    {t("criticalValue.escalate")}
                   </Button>
                 )}
               </Space>
@@ -667,8 +951,12 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
         title={
           <Space>
             <AlertOctagon size={16} color="var(--color-error-600)" />
-            <span>{t('criticalValue.detailTitle')}</span>
-            {detailEvent && <Tag color={LEVEL_META[detailEvent.level].color}>{LEVEL_META[detailEvent.level].label}</Tag>}
+            <span>{t("criticalValue.detailTitle")}</span>
+            {detailEvent && (
+              <Tag color={LEVEL_META[detailEvent.level].color}>
+                {LEVEL_META[detailEvent.level].label}
+              </Tag>
+            )}
           </Space>
         }
         open={!!detailEvent}
@@ -676,55 +964,80 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
         width={560}
       >
         {detailEvent && (
-          <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-            <Card size="small" title={t('criticalValue.basicInfo')}>
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Card size="small" title={t("criticalValue.basicInfo")}>
               <Row gutter={[8, 8]}>
                 <Col span={12}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.patient')}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.patient")}
+                  </div>
                   <div>
-                    {detailEvent.patientName}({detailEvent.gender} · {detailEvent.age}{t('criticalValue.yearsOld')})
+                    {detailEvent.patientName}({detailEvent.gender} ·{" "}
+                    {detailEvent.age}
+                    {t("criticalValue.yearsOld")})
                   </div>
                 </Col>
                 <Col span={12}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.exam')}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.exam")}
+                  </div>
                   <div>
                     {detailEvent.modality} / {detailEvent.bodyPart}
                   </div>
                 </Col>
                 <Col span={12}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.reportingDoctor')}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.reportingDoctor")}
+                  </div>
                   <div>
                     {detailEvent.reportedByName}({detailEvent.reportedByTitle})
                   </div>
                 </Col>
                 <Col span={12}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.reportTime')}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.reportTime")}
+                  </div>
                   <div>{new Date(detailEvent.reportedAt).toLocaleString()}</div>
                 </Col>
                 <Col span={24}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.criticalRule')}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.criticalRule")}
+                  </div>
                   <div>
                     <Tag color="red">{detailEvent.ruleCode}</Tag>
                     {detailEvent.ruleName}
-                    {detailEvent.veto && <Tag color="red">{t('criticalValue.veto')}</Tag>}
-                    {detailEvent.dualReviewRequired && <Tag color="purple">{t('criticalValue.needsDualReview')}</Tag>}
+                    {detailEvent.veto && (
+                      <Tag color="red">{t("criticalValue.veto")}</Tag>
+                    )}
+                    {detailEvent.dualReviewRequired && (
+                      <Tag color="purple">
+                        {t("criticalValue.needsDualReview")}
+                      </Tag>
+                    )}
                   </div>
                 </Col>
                 <Col span={24}>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.findings')}</div>
-                  <div style={{ color: 'var(--color-error-600)', fontWeight: 600 }}>{detailEvent.detail}</div>
+                  <div style={{ fontSize: 12, color: "#64748b" }}>
+                    {t("criticalValue.findings")}
+                  </div>
+                  <div
+                    style={{ color: "var(--color-error-600)", fontWeight: 600 }}
+                  >
+                    {detailEvent.detail}
+                  </div>
                 </Col>
               </Row>
             </Card>
 
-            <Card size="small" title={t('criticalValue.notifyAndResponse')}>
+            <Card size="small" title={t("criticalValue.notifyAndResponse")}>
               <Timeline
                 items={[
                   {
-                    color: 'red',
+                    color: "red",
                     children: (
                       <>
-                        <strong>{t('criticalValue.reportGenerated')}</strong> {formatHM(detailEvent.reportedAt)} ·{' '}
+                        <strong>{t("criticalValue.reportGenerated")}</strong>{" "}
+                        {formatHM(detailEvent.reportedAt)} ·{" "}
                         {detailEvent.reportedByName}
                       </>
                     ),
@@ -732,10 +1045,13 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                   ...(detailEvent.receivingTime
                     ? [
                         {
-                          color: 'orange',
+                          color: "orange",
                           children: (
                             <>
-                              <strong>{t('criticalValue.notifyReceivingDoctor')}</strong> {formatHM(detailEvent.receivingTime)} ·{' '}
+                              <strong>
+                                {t("criticalValue.notifyReceivingDoctor")}
+                              </strong>{" "}
+                              {formatHM(detailEvent.receivingTime)} ·{" "}
                               {detailEvent.receivingDoctorName}
                             </>
                           ),
@@ -745,15 +1061,23 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                   ...(detailEvent.acknowledgedTime
                     ? [
                         {
-                          color: 'blue',
+                          color: "blue",
                           children: (
                             <>
-                              <strong>{t('criticalValue.doctorConfirmed')}</strong> {formatHM(detailEvent.acknowledgedTime)} ·{' '}
+                              <strong>
+                                {t("criticalValue.doctorConfirmed")}
+                              </strong>{" "}
+                              {formatHM(detailEvent.acknowledgedTime)} ·{" "}
                               {detailEvent.acknowledgedByName}
-                              {detailEvent.responseTimeMinutes !== undefined && (
+                              {detailEvent.responseTimeMinutes !==
+                                undefined && (
                                 <Tag
-                                  color={detailEvent.onTimeNotification ? 'green' : 'red'}
-                                  style={{ marginLeft: 'var(--space-2, 8px)' }}
+                                  color={
+                                    detailEvent.onTimeNotification
+                                      ? "green"
+                                      : "red"
+                                  }
+                                  style={{ marginLeft: "var(--space-2, 8px)" }}
                                 >
                                   {detailEvent.responseTimeMinutes}min
                                 </Tag>
@@ -766,10 +1090,13 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                   ...(detailEvent.resolvedTime
                     ? [
                         {
-                          color: 'green',
+                          color: "green",
                           children: (
                             <>
-                              <strong>{t('criticalValue.resolutionClosedLoop')}</strong> {formatHM(detailEvent.resolvedTime)}
+                              <strong>
+                                {t("criticalValue.resolutionClosedLoop")}
+                              </strong>{" "}
+                              {formatHM(detailEvent.resolvedTime)}
                             </>
                           ),
                         },
@@ -778,13 +1105,15 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                   ...(detailEvent.escalatedAt
                     ? [
                         {
-                          color: 'purple',
+                          color: "purple",
                           children: (
                             <>
-                              <strong>{t('criticalValue.escalate')}</strong> {formatHM(detailEvent.escalatedAt)} →{' '}
+                              <strong>{t("criticalValue.escalate")}</strong>{" "}
+                              {formatHM(detailEvent.escalatedAt)} →{" "}
                               {detailEvent.escalatedToName}
-                              <div style={{ fontSize: 12, color: '#64748b' }}>
-                                {t('criticalValue.reason')}{detailEvent.escalationReason}
+                              <div style={{ fontSize: 12, color: "#64748b" }}>
+                                {t("criticalValue.reason")}
+                                {detailEvent.escalationReason}
                               </div>
                             </>
                           ),
@@ -795,8 +1124,16 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
               />
               {detailEvent.channels.length > 0 && (
                 <>
-                  <Divider style={{ margin: '8px 0' }} />
-                  <div style={{ fontSize: 12, color: '#64748b', marginBottom: 'var(--space-1, 4px)' }}>{t('criticalValue.usedChannels')}</div>
+                  <Divider style={{ margin: "8px 0" }} />
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "#64748b",
+                      marginBottom: "var(--space-1, 4px)",
+                    }}
+                  >
+                    {t("criticalValue.usedChannels")}
+                  </div>
                   <Space wrap>
                     {detailEvent.channelAttempts.map((a, i) => {
                       const cm = CHANNEL_META[a.channel];
@@ -804,10 +1141,11 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                       return (
                         <Tag
                           key={i}
-                          color={a.success ? 'green' : 'red'}
+                          color={a.success ? "green" : "red"}
                           icon={<Icon size={10} color={cm.color} />}
                         >
-                          {cm.label} {a.success ? '' : ''} {formatHM(a.attemptedAt)}
+                          {cm.label} {a.success ? "" : ""}{" "}
+                          {formatHM(a.attemptedAt)}
                         </Tag>
                       );
                     })}
@@ -817,24 +1155,34 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
             </Card>
 
             {detailEvent.dualReview && (
-              <Card size="small" title={t('criticalValue.dualReviewRecord')}>
+              <Card size="small" title={t("criticalValue.dualReviewRecord")}>
                 <Row gutter={8}>
                   <Col span={12}>
-                    <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.firstReview')}</div>
-                    <div>{detailEvent.dualReview.firstReviewerName ?? t('criticalValue.pendingReview')}</div>
-                    <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                    <div style={{ fontSize: 12, color: "#64748b" }}>
+                      {t("criticalValue.firstReview")}
+                    </div>
+                    <div>
+                      {detailEvent.dualReview.firstReviewerName ??
+                        t("criticalValue.pendingReview")}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#94a3b8" }}>
                       {detailEvent.dualReview.firstReviewAt
                         ? formatHM(detailEvent.dualReview.firstReviewAt)
-                        : '-'}
+                        : "-"}
                     </div>
                   </Col>
                   <Col span={12}>
-                    <div style={{ fontSize: 12, color: '#64748b' }}>{t('criticalValue.secondReview')}</div>
-                    <div>{detailEvent.dualReview.secondReviewerName ?? t('criticalValue.pendingReview')}</div>
-                    <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                    <div style={{ fontSize: 12, color: "#64748b" }}>
+                      {t("criticalValue.secondReview")}
+                    </div>
+                    <div>
+                      {detailEvent.dualReview.secondReviewerName ??
+                        t("criticalValue.pendingReview")}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#94a3b8" }}>
                       {detailEvent.dualReview.secondReviewAt
                         ? formatHM(detailEvent.dualReview.secondReviewAt)
-                        : '-'}
+                        : "-"}
                     </div>
                   </Col>
                 </Row>
@@ -842,17 +1190,21 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
             )}
 
             {detailEvent.sop && detailEvent.sop.length > 0 && (
-              <Card size="small" title={t('criticalValue.sop6')}>
+              <Card size="small" title={t("criticalValue.sop6")}>
                 <Timeline
                   items={detailEvent.sop.map((s) => ({
-                    color: s.completed ? 'green' : 'gray',
+                    color: s.completed ? "green" : "gray",
                     children: (
                       <>
                         <strong>
                           {s.step}. {s.title}
-                        </strong>{' '}
-                        <span style={{ fontSize: 12, color: '#64748b' }}>({s.deadlineMinutes}min)</span>
-                        <div style={{ fontSize: 12, color: '#475569' }}>{s.description}</div>
+                        </strong>{" "}
+                        <span style={{ fontSize: 12, color: "#64748b" }}>
+                          ({s.deadlineMinutes}min)
+                        </span>
+                        <div style={{ fontSize: 12, color: "#475569" }}>
+                          {s.description}
+                        </div>
                       </>
                     ),
                   }))}
@@ -860,16 +1212,18 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
               </Card>
             )}
 
-            <Card size="small" title={t('criticalValue.metadata')}>
+            <Card size="small" title={t("criticalValue.metadata")}>
               <Space orientation="vertical" size={2} style={{ fontSize: 12 }}>
                 <div>
-                  <strong>{t('criticalValue.eventId')}</strong> {detailEvent.id}
+                  <strong>{t("criticalValue.eventId")}</strong> {detailEvent.id}
                 </div>
                 <div>
-                  <strong>{t('criticalValue.hash')}</strong> <code>{detailEvent.hash}</code>
+                  <strong>{t("criticalValue.hash")}</strong>{" "}
+                  <code>{detailEvent.hash}</code>
                 </div>
                 <div>
-                  <strong>{t('criticalValue.escalationLevel')}</strong> {detailEvent.escalationLevel}
+                  <strong>{t("criticalValue.escalationLevel")}</strong>{" "}
+                  {detailEvent.escalationLevel}
                 </div>
               </Space>
             </Card>
@@ -878,40 +1232,64 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
       </Drawer>
 
       <Modal
-        title={t('criticalValue.multiChannelNotify')}
+        title={t("criticalValue.multiChannelNotify")}
         open={notifyModal.open}
         onCancel={() => setNotifyModal({ open: false, event: null })}
         onOk={submitNotify}
-        okText={t('criticalValue.send')}
-        cancelText={t('criticalValue.cancel')}
+        okText={t("criticalValue.send")}
+        cancelText={t("criticalValue.cancel")}
       >
         {notifyModal.event && (
-          <Space orientation="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: "100%" }}>
             <div>
-              <strong>{notifyModal.event.patientName}</strong> · {notifyModal.event.ruleName}
+              <strong>{notifyModal.event.patientName}</strong> ·{" "}
+              {notifyModal.event.ruleName}
             </div>
             <div>
-              <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t('criticalValue.recipientDoctor')}</div>
+              <div
+                style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}
+              >
+                {t("criticalValue.recipientDoctor")}
+              </div>
               <Input
-                placeholder={t('criticalValue.recipientPlaceholder')}
+                placeholder={t("criticalValue.recipientPlaceholder")}
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
               />
             </div>
             <div>
-              <div style={{ fontSize: 12, marginBottom: 'var(--space-1, 4px)' }}>{t('criticalValue.notifyChannels')}</div>
+              <div
+                style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}
+              >
+                {t("criticalValue.notifyChannels")}
+              </div>
               <Select
                 mode="multiple"
-                style={{ width: '100%' }}
+                style={{ width: "100%" }}
                 value={notifyChannels}
                 onChange={(v) => setNotifyChannels(v as NotificationChannel[])}
                 options={[
-                  { label: t('criticalValue.channelOption.phone'), value: 'phone' },
-                  { label: t('criticalValue.channelOption.sms'), value: 'sms' },
-                  { label: t('criticalValue.channelOption.wechat'), value: 'wechat' },
-                  { label: t('criticalValue.channelOption.inApp'), value: 'inApp' },
-                  { label: t('criticalValue.channelOption.email'), value: 'email' },
-                  { label: t('criticalValue.channelOption.pager'), value: 'pager' },
+                  {
+                    label: t("criticalValue.channelOption.phone"),
+                    value: "phone",
+                  },
+                  { label: t("criticalValue.channelOption.sms"), value: "sms" },
+                  {
+                    label: t("criticalValue.channelOption.wechat"),
+                    value: "wechat",
+                  },
+                  {
+                    label: t("criticalValue.channelOption.inApp"),
+                    value: "inApp",
+                  },
+                  {
+                    label: t("criticalValue.channelOption.email"),
+                    value: "email",
+                  },
+                  {
+                    label: t("criticalValue.channelOption.pager"),
+                    value: "pager",
+                  },
                 ]}
               />
             </div>

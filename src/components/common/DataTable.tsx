@@ -879,17 +879,29 @@ export function DataTable<RecordType extends object>({
               el.removeAttribute("aria-label");
             });
         });
-      root.querySelectorAll<HTMLElement>(".ant-table-body").forEach((el) => {
-        const css = window.getComputedStyle(el);
-        if (!/(auto|scroll)/.test(`${css.overflowX} ${css.overflowY}`)) return;
-        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "0");
-        if (!el.hasAttribute("role")) el.setAttribute("role", "region");
-        if (!el.hasAttribute("aria-label"))
-          el.setAttribute(
-            "aria-label",
-            t("a11yLighthouse.table.scrollRegionLabel"),
-          );
-      });
+      // [v3.0.6.27-1] .ant-table-content 是仅有横向滚动 (scroll.x) 时的滚动容器;
+      // 有 .ant-table-body 时它是外层包装, 不重复设焦点。
+      // [v3.0.6.27-1] 用 role="group" 而非 "region": 一页多表时同名的 region 地标
+      // 会触发 landmark-unique (旧版全量偶发失败的根因), group 不是地标不受此限。
+      root
+        .querySelectorAll<HTMLElement>(".ant-table-body, .ant-table-content")
+        .forEach((el) => {
+          if (
+            el.classList.contains("ant-table-content") &&
+            el.querySelector(".ant-table-body")
+          )
+            return;
+          const css = window.getComputedStyle(el);
+          if (!/(auto|scroll)/.test(`${css.overflowX} ${css.overflowY}`))
+            return;
+          if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "0");
+          if (!el.hasAttribute("role")) el.setAttribute("role", "group");
+          if (!el.hasAttribute("aria-label"))
+            el.setAttribute(
+              "aria-label",
+              t("a11yLighthouse.table.scrollRegionLabel"),
+            );
+        });
     };
     sanitize();
     const observer = new MutationObserver(() => sanitize());

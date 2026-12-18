@@ -1,6 +1,7 @@
 // [v3.0.6.24-2] Round D: 二级页面 UI 标签第三轮 i18n 补齐
 // 由 appI18n.ts 的 import.meta.glob("./namespaces/*.ts") 自动合并, 不改 appI18n.ts。
 // 仅覆盖 UI 标签/按钮/表头/提示语/空态/单位/文件名; 医疗数据内容保留中文。
+
 export default {
   zh: {
     // ---- ClinicalDataPage ----
@@ -59,64 +60,5 @@ export default {
     // ---- TermLibraryPage ----
     "secondaryE.term.uncategorized": "未分类",
     // @@ZH-END@@
-  },
-  en: {
-    // @@EN-START@@
-    // ---- StatisticsPage ----
-    "secondaryE.stats.gradeExcellent": "Excellent",
-    "secondaryE.stats.gradeGood": "Good",
-    "secondaryE.stats.gradeQualified": "Qualified",
-    "secondaryE.stats.gradeUnqualified": "Unqualified",
-    "secondaryE.stats.revenueWan": "¥{{amount}}",
-
-    // ---- DevicePage ----
-    "secondaryE.common.weekdayMon": "Mon",
-    "secondaryE.common.weekdayTue": "Tue",
-    "secondaryE.common.weekdayWed": "Wed",
-    "secondaryE.common.weekdayThu": "Thu",
-    "secondaryE.common.weekdayFri": "Fri",
-    "secondaryE.common.weekdaySat": "Sat",
-    "secondaryE.common.weekdaySun": "Sun",
-    "secondaryE.device.csvHeader":
-      "Device ID,Name,Modality,Status,Utilization(%)",
-    "secondaryE.device.exportFileName": "devices-export-{{count}}",
-    "secondaryE.device.unitDevices": "{{count}} devices",
-    "secondaryE.device.unitHours": "{{count}} h",
-    "secondaryE.device.unitWan": "¥{{amount}}",
-    "secondaryE.device.unitDays": "{{count}} days",
-
-    // ---- TermLibraryPage ----
-    "secondaryE.term.uncategorized": "Uncategorized",
-    // ---- InsuranceAuditPage ----
-    "secondaryE.insurance.voucherTypeExam": "Exam fee",
-    "secondaryE.insurance.voucherTypeDrug": "Drug fee",
-    "secondaryE.insurance.voucherTypeMaterial": "Material fee",
-    "secondaryE.insurance.drugCatCt": "CT contrast",
-    "secondaryE.insurance.drugCatMri": "MRI contrast",
-    "secondaryE.insurance.voucherCancelled": "Voided",
-    "secondaryE.insurance.avgReviewMinutes": "{{value}} min",
-    // ---- ClinicalDataPage ----
-    "secondaryE.clinical.dimCompleteness": "Completeness",
-    "secondaryE.clinical.dimTimeliness": "Timeliness",
-    "secondaryE.clinical.dimAccuracy": "Accuracy",
-    "secondaryE.clinical.dimConsistency": "Consistency",
-    "secondaryE.clinical.subCompleteness": "Completeness",
-    "secondaryE.clinical.subTimeliness": "Timeliness",
-    "secondaryE.clinical.subAccuracy": "Accuracy",
-    "secondaryE.clinical.subConsistency": "Consistency",
-
-    // ---- SchedulePage ----
-    "secondaryE.schedule.weekdaySun": "Sun",
-    "secondaryE.schedule.weekdayMon": "Mon",
-    "secondaryE.schedule.weekdayTue": "Tue",
-    "secondaryE.schedule.weekdayWed": "Wed",
-    "secondaryE.schedule.weekdayThu": "Thu",
-    "secondaryE.schedule.weekdayFri": "Fri",
-    "secondaryE.schedule.weekdaySat": "Sat",
-    "secondaryE.schedule.dateCht": "{{weekday}}, {{month}}/{{day}}",
-    "secondaryE.schedule.rangeSameMonth": "{{sm}}/{{sd}} - {{ed}}",
-    "secondaryE.schedule.rangeCrossMonth": "{{sm}}/{{sd}} - {{em}}/{{ed}}",
-    "secondaryE.schedule.exportFileName": "schedule-{{date}}",
-    // @@EN-END@@
   },
 };

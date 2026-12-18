@@ -72,6 +72,7 @@ function AdvancedFilterPanel({
       >
         <div>
           <label
+            htmlFor="patient-search-date-range"
             style={{
               fontSize: 12,
               fontWeight: 600,
@@ -84,6 +85,7 @@ function AdvancedFilterPanel({
           </label>
           {/* [v3.0.6.16-2] 两个裸 date 输入合并为 RangePicker (支持快捷区间/locale 跟随) */}
           <RangePicker
+            id="patient-search-date-range"
             size="small"
             style={{ width: "100%" }}
             value={[
@@ -102,6 +104,7 @@ function AdvancedFilterPanel({
 
         <div>
           <label
+            htmlFor="patient-search-diagnosis"
             style={{
               fontSize: 12,
               fontWeight: 600,
@@ -113,6 +116,7 @@ function AdvancedFilterPanel({
             诊断分类
           </label>
           <AppSelectField
+            id="patient-search-diagnosis"
             value={filters.diagnosisCategory || "全部"}
             onChange={(v) =>
               onChange({ ...filters, diagnosisCategory: String(v ?? "") })

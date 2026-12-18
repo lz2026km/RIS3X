@@ -71,7 +71,7 @@ export const BulkExportDialog: React.FC<BulkExportDialogProps> = ({
       unsub();
       setResult(res);
       setProgress(null);
-    } catch (e) {
+    } catch {
       setProgress(null);
     } finally {
       setRunning(false);
@@ -152,6 +152,7 @@ export const BulkExportDialog: React.FC<BulkExportDialogProps> = ({
         <div style={{ padding: "var(--space-5, 20px)" }}>
           <div style={{ marginBottom: "var(--space-4, 16px)" }}>
             <label
+              htmlFor="bulk-export-format"
               style={{
                 fontSize: 12,
                 fontWeight: 600,
@@ -163,6 +164,7 @@ export const BulkExportDialog: React.FC<BulkExportDialogProps> = ({
               导出格式
             </label>
             <AppSelectField
+              id="bulk-export-format"
               value={format}
               onChange={(v) => setFormat(String(v ?? "") as ExportFormatV2)}
               style={{

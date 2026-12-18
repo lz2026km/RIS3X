@@ -184,7 +184,7 @@ export const InitialCheckList: React.FC<InitialCheckListProps> = ({
           a.hoursToDeadline - b.hoursToDeadline,
       );
       setTasks(sorted.slice(0, limit));
-    } catch (e) {
+    } catch {
       message.error(t("reportReview.initial.loadFailed"));
     } finally {
       setLoading(false);

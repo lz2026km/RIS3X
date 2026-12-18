@@ -303,8 +303,11 @@ export const RoutingRuleBuilder: React.FC<RoutingRuleBuilderProps> = ({
               }}
             >
               <div>
-                <label style={labelStyle}>规则名称</label>
+                <label htmlFor="routing-rule-name" style={labelStyle}>
+                  规则名称
+                </label>
                 <input
+                  id="routing-rule-name"
                   value={selected.name}
                   onChange={(e) =>
                     handleUpdateRule({ ...selected, name: e.target.value })
@@ -314,8 +317,11 @@ export const RoutingRuleBuilder: React.FC<RoutingRuleBuilderProps> = ({
                 />
               </div>
               <div>
-                <label style={labelStyle}>优先级</label>
+                <label htmlFor="routing-rule-priority" style={labelStyle}>
+                  优先级
+                </label>
                 <input
+                  id="routing-rule-priority"
                   type="number"
                   value={selected.priority}
                   onChange={(e) =>
@@ -329,8 +335,11 @@ export const RoutingRuleBuilder: React.FC<RoutingRuleBuilderProps> = ({
                 />
               </div>
               <div>
-                <label style={labelStyle}>启用</label>
+                <label htmlFor="routing-rule-active" style={labelStyle}>
+                  启用
+                </label>
                 <AppSelectField
+                  id="routing-rule-active"
                   value={selected.active ? "yes" : "no"}
                   onChange={(v) =>
                     handleUpdateRule({

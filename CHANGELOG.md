@@ -1,3 +1,32 @@
+## v3.0.6.27-1 (2026-12-18) — 深色无障碍扩页 / warnings 清理 / i18n 拆包
+
+> **背景**: 按 A→E 执行：axe 守卫 32→40 页（浅/深双主题）、ESLint warnings 第二轮、i18n 第七轮、i18n 命名空间按语言拆包、测试稳定性根治。
+> **验证**: 前端 tsc 0 / vitest 58 文件 895 用例 / 后端 tsc 0 / jest 378 套件 4125 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 40 页 × 浅深双主题 80/80 / E2E chromium 410/410 + 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.26-1` / e9b8aee9）
+
+| 指标         | 数据                                                                  |
+| ------------ | --------------------------------------------------------------------- |
+| ① 增加行数   | **+12,837 / -11,700**（306 个文件；语义 diff，含 en 字典拆分搬移）    |
+| ② 增加功能   | **5 项**（A→E）                                                       |
+| ③ 增加文件数 | **+111 新增 / -0 删除**（110 个 `*.en.ts` 拆分文件 + 3 个新命名空间） |
+| ④ 总代码行数 | **1,061,907 行**（代码 1,009,048；演示数据 52,859）                   |
+
+### 说明
+
+- **A axe 扩页 32→40**: 新增 8 页（乳腺运营 / 骨科专科 / 神经专科 / 心血管数据库 / 医联体 / FHIR 服务 / 科室质量 / 会签中心），并对 40 页全部执行浅色 + 深色双主题全量 serious/critical 扫描，豁免仍为空（80/80 通过）。修复的真实缺陷：`DataTable` 横向滚动容器 `.ant-table-content` 不可键盘聚焦（现补 `tabindex`/`role`/标签）；骨科 4 个、心血管 2 个下拉缺 `aria-label`；骨科表格滚动区与多处图表缺可访问名（DepartmentQuality、QCPage ×5、StatisticsPage ×6、InsuranceAuditPage 等 Pie 补 `aria-label`）；`design-system.css` 深/浅双主题补充字面色 AA 兜底层，并修正 warning 兜底 700→800 阶（浅橙底仅 ~4.4:1）。
+- **B ESLint warnings 第二轮**: warnings **4,777 → 4,576**（errors 保持 0）。`prefer-const` 37→0、`no-unused-vars` 38→0、`react/jsx-key` 6→0、`no-autofocus` 6→0、`label-has-associated-control` 17→0；3 个 a11y 热点文件（CriticalValueModals / FollowUpPage / AppointmentManagementPage）的 `click-events-have-key-events` + `no-static-element-interactions` 共 102 条 → 0（遮罩改 `role=presentation`，面板补 dialog 语义与键盘处理，未新增原生 button）。
+- **C i18n 第七轮**: 新增 `secondaryI18nI`（zh/en 各 142 键），6 页接入（成本分析、科室、首页、会诊、肿瘤筛查、模板管理）；统计分析页与报告书写页经全量扫描已无剩余硬编码 UI 文案，未改动。
+- **D i18n 命名空间按语言拆包**: 110 个 `namespaces/*.ts` 拆为「zh 主文件 + `*.en.ts`」，en 字典改为切换 en-US 时与 en 基础字典并行懒加载并保持原合并优先级。拆分逐模块深比较验证（110 模块、zh/en 各 9,805 键，0 差异）。`i18n-app` chunk **1,422KB → 997KB（-425KB, -30%）**，全站 JS 26.11MB → 25.68MB。测试同步更新（userCredentials.namespace.test 改为分别读取 zh/en）。
+- **E 测试稳定性根治**: 复现全量高度负载下的偶发失败，真实根因是 `DataTable` 滚动区把每个表格设成同名 `role="region"` 地标，一页多表时违反 `landmark-unique`（旧版偶发失败同源）。改为非地标 `role="group"`；同时补用例隔离（每例清空 localStorage/sessionStorage 并固定浅色主题、销毁 antd message/notification Portal、axe 前 `act` 冲刷异步更新）。修复前在 E2E 并行负载下复现失败，修复后同负载 18/18 通过，全量 895/895。
+
+### 如实登记
+
+- ① 行数含 en 字典拆分造成的同量搬移（新文件 +N / 旧文件 -N），语义代码净变化远小于表面数字。
+- chromium 全量 410 在最终 `role` 属性微调前执行；微调后已复测全量 axe 80/80 与 25 条表格相关路由 E2E。
+- `no-explicit-any`（3,792）与 jsx-a11y 结构性 warning（约 660）仍在预算内，非本轮范围。
+- 5 浏览器全量 2050 用例仍采用「chromium 全量 + 其余 4 浏览器抽样」验证。
+
 ## v3.0.6.26-1 (2026-12-18) — 深色无障碍 / 代码质量 / 拆包
 
 > **背景**: 按 A→E 执行：axe 深色主题专项 + 核心页扩到 32、ESLint 20 errors 清零、i18n 第六轮、dicom-vendor 拆包与性能复测、重装浏览器恢复 E2E 并收紧守卫预算。

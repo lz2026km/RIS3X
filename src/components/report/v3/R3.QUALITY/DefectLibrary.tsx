@@ -147,7 +147,7 @@ export const DefectLibrary: React.FC<{ onSelect?: (code: string) => void }> = ({
       };
       const data = await defectService.listDefects(filter);
       setDefects(data);
-    } catch (e) {
+    } catch {
       message.error(t("defectLibrary.loadFailed"));
     } finally {
       setLoading(false);

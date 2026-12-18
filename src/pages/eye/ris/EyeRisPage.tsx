@@ -40,23 +40,46 @@ import {
   Bell,
 } from "lucide-react";
 import React, { useState, useMemo, useEffect } from "react";
-import { Inbox } from 'lucide-react'
+import { Inbox } from "lucide-react";
 import { t } from "../../../i18n/appI18n";
 import { DataTable } from "../../../components/common";
 
+const MODALITY_LABELS: Record<string, string> = {
+  fundus_photo: t("eyeRis.modalityFundusPhoto"),
+  oct: "OCT",
+  ffa: "FFA",
+  icga: "ICGA",
+  visual_field: t("eyeRis.modalityVisualField"),
+  topography: t("eyeRis.modalityTopography"),
+  pentacam: "Pentacam",
+  iol_master: "IOL Master",
+  ubm: "UBM",
+  slit_lamp: t("eyeRis.modalitySlitLamp"),
+  oct_a: "OCTA",
+  corneal_endothelium: t("eyeRis.modalityCornealEndothelium"),
+  tear_film: t("eyeRis.modalityTearFilm"),
+  fundus_autofluorescence: t("eyeRis.modalityFundusAf"),
+};
+const PRIORITY_LABELS_EYE_RIS: Record<string, string> = {
+  routine: t("eyeRis.priorityRoutine"),
+  urgent: t("eyeRis.priorityUrgent"),
+  emergent: t("eyeRis.priorityEmergent"),
+  stat: t("eyeRis.priorityStat"),
+};
+const REFERRAL_STATUS_LABELS_DICT: Record<string, string> = {
+  pending: t("eyeRis.referralPending"),
+  accepted: t("eyeRis.referralAccepted"),
+  completed: t("eyeRis.referralCompleted"),
+  rejected: t("eyeRis.referralRejected"),
+};
+const SURGERY_STATUS_LABELS_DICT: Record<string, string> = {
+  scheduled: t("eyeRis.surgeryScheduled"),
+  pre_checked: t("eyeRis.surgeryPreChecked"),
+  completed: t("eyeRis.surgeryCompleted"),
+  cancelled: t("eyeRis.surgeryCancelled"),
+};
 
-const MODALITY_LABELS: Record<string, string> = { fundus_photo: t('eyeRis.modalityFundusPhoto'), oct: 'OCT', ffa: 'FFA', icga: 'ICGA', visual_field: t('eyeRis.modalityVisualField'), topography: t('eyeRis.modalityTopography'), pentacam: 'Pentacam', iol_master: 'IOL Master', ubm: 'UBM', slit_lamp: t('eyeRis.modalitySlitLamp'), oct_a: 'OCTA', corneal_endothelium: t('eyeRis.modalityCornealEndothelium'), tear_film: t('eyeRis.modalityTearFilm'), fundus_autofluorescence: t('eyeRis.modalityFundusAf') };
-const PRIORITY_LABELS_EYE_RIS: Record<string, string> = { routine: t('eyeRis.priorityRoutine'), urgent: t('eyeRis.priorityUrgent'), emergent: t('eyeRis.priorityEmergent'), stat: t('eyeRis.priorityStat') };
-const REFERRAL_STATUS_LABELS_DICT: Record<string, string> = { pending: t('eyeRis.referralPending'), accepted: t('eyeRis.referralAccepted'), completed: t('eyeRis.referralCompleted'), rejected: t('eyeRis.referralRejected') };
-const SURGERY_STATUS_LABELS_DICT: Record<string, string> = { scheduled: t('eyeRis.surgeryScheduled'), pre_checked: t('eyeRis.surgeryPreChecked'), completed: t('eyeRis.surgeryCompleted'), cancelled: t('eyeRis.surgeryCancelled') };
-
-const FLOW_STEP_KEYS = [
-  "scheduled",
-  "arrived",
-  "in_progress",
-  "completed",
-] as const;
-type FlowStepKey = (typeof FLOW_STEP_KEYS)[number];
+type FlowStepKey = "scheduled" | "arrived" | "in_progress" | "completed";
 
 const stepIndex: Record<FlowStepKey, number> = {
   scheduled: 0,
@@ -67,7 +90,9 @@ const stepIndex: Record<FlowStepKey, number> = {
 
 const EyeRisPage: React.FC = () => {
   const [appointments, setAppointments] = useState<EyeAppointment[]>([]);
-  const [surgeryAppointments, setSurgeryAppointments] = useState<SurgeryAppointment[]>([]);
+  const [surgeryAppointments, setSurgeryAppointments] = useState<
+    SurgeryAppointment[]
+  >([]);
   const [followUps, setFollowUps] = useState<FollowUpReminder[]>([]);
   const [referrals, setReferrals] = useState<EyeReferral[]>([]);
   const [criticalValues, _setCriticalValues] = useState<CriticalValue[]>([]);
@@ -78,11 +103,18 @@ const EyeRisPage: React.FC = () => {
   const [callLoadingId, setCallLoadingId] = useState<string | null>(null);
   // [G005 Wave1B] 转诊接受 / 手术排程 (eyeApi.acceptReferral / scheduleSurgery / deleteSurgery)
   const [acceptLoadingId, setAcceptLoadingId] = useState<string | null>(null);
-  const [surgeryModal, setSurgeryModal] = useState<{ open: boolean; submitting: boolean }>({ open: false, submitting: false });
+  const [surgeryModal, setSurgeryModal] = useState<{
+    open: boolean;
+    submitting: boolean;
+  }>({ open: false, submitting: false });
   const [surgeryForm] = Form.useForm();
 
   const updateAppointmentStatus = (id: string, status: string) => {
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, status: status as EyeAppointment["status"] } : a));
+    setAppointments((prev) =>
+      prev.map((a) =>
+        a.id === id ? { ...a, status: status as EyeAppointment["status"] } : a,
+      ),
+    );
   };
 
   const handleCheckin = async (record: EyeAppointment) => {
@@ -91,14 +123,18 @@ const EyeRisPage: React.FC = () => {
       const res = await eyeApi.checkinAppointment(record.id);
       if (res.success) {
         updateAppointmentStatus(record.id, "arrived");
-        message.success(t('w9d.eyeRis.checkedIn', { name: record.patientName }));
+        message.success(
+          t("w9d.eyeRis.checkedIn", { name: record.patientName }),
+        );
       } else {
         message.warning(res.error?.message ?? t("eyeRis.checkinUnavailable"));
         updateAppointmentStatus(record.id, "arrived");
       }
     } catch {
       updateAppointmentStatus(record.id, "arrived");
-      message.success(t('w9d.eyeRis.checkedInLocal', { name: record.patientName }));
+      message.success(
+        t("w9d.eyeRis.checkedInLocal", { name: record.patientName }),
+      );
     } finally {
       setCheckinLoadingId(null);
     }
@@ -110,14 +146,21 @@ const EyeRisPage: React.FC = () => {
       const res = await eyeApi.startAppointment(record.id);
       if (res.success) {
         updateAppointmentStatus(record.id, "in_progress");
-        message.success(t('w9d.eyeRis.called', { name: record.patientName, modality: MODALITY_LABELS[record.modality] || record.modality }));
+        message.success(
+          t("w9d.eyeRis.called", {
+            name: record.patientName,
+            modality: MODALITY_LABELS[record.modality] || record.modality,
+          }),
+        );
       } else {
         message.warning(res.error?.message ?? t("eyeRis.callUnavailable"));
         updateAppointmentStatus(record.id, "in_progress");
       }
     } catch {
       updateAppointmentStatus(record.id, "in_progress");
-      message.success(t('w9d.eyeRis.calledLocal', { name: record.patientName }));
+      message.success(
+        t("w9d.eyeRis.calledLocal", { name: record.patientName }),
+      );
     } finally {
       setCallLoadingId(null);
     }
@@ -129,14 +172,28 @@ const EyeRisPage: React.FC = () => {
     try {
       const res = await eyeApi.acceptReferral(r.id);
       if (res.success) {
-        setReferrals(prev => prev.map(x => x.id === r.id ? { ...x, status: "accepted" as const } : x));
-        message.success(t('w9d.eyeRis.referralAccepted', { name: r.patientName }));
+        setReferrals((prev) =>
+          prev.map((x) =>
+            x.id === r.id ? { ...x, status: "accepted" as const } : x,
+          ),
+        );
+        message.success(
+          t("w9d.eyeRis.referralAccepted", { name: r.patientName }),
+        );
       } else {
-        message.warning(res.error?.message ?? t("eyeRis.acceptReferralUnavailable"));
+        message.warning(
+          res.error?.message ?? t("eyeRis.acceptReferralUnavailable"),
+        );
       }
     } catch {
-      setReferrals(prev => prev.map(x => x.id === r.id ? { ...x, status: "accepted" as const } : x));
-      message.success(t('w9d.eyeRis.referralAcceptedLocal', { name: r.patientName }));
+      setReferrals((prev) =>
+        prev.map((x) =>
+          x.id === r.id ? { ...x, status: "accepted" as const } : x,
+        ),
+      );
+      message.success(
+        t("w9d.eyeRis.referralAcceptedLocal", { name: r.patientName }),
+      );
     } finally {
       setAcceptLoadingId(null);
     }
@@ -145,34 +202,48 @@ const EyeRisPage: React.FC = () => {
   // [G005 Wave1B] 预约手术: POST /eye/ris/surgeries
   const handleScheduleSurgery = async () => {
     let values: any = {};
-    try { values = await surgeryForm.validateFields(); } catch { return; }
-    setSurgeryModal(prev => ({ ...prev, submitting: true }));
+    try {
+      values = await surgeryForm.validateFields();
+    } catch {
+      return;
+    }
+    setSurgeryModal((prev) => ({ ...prev, submitting: true }));
     try {
       const res = await eyeApi.scheduleSurgery({
         patientName: values.patientName,
         procedure: values.procedure,
         surgeonName: values.surgeonName,
-        scheduledDate: values.scheduledDate ? values.scheduledDate.format('YYYY-MM-DD') : new Date().toISOString().slice(0, 10),
-        eyeSide: values.eyeSide || 'OD',
-        orRoom: values.orRoom || '手术室 1',
-        status: 'scheduled',
-        preOpDiagnosis: values.preOpDiagnosis || '',
-        anesthesiaType: 'local',
+        scheduledDate: values.scheduledDate
+          ? values.scheduledDate.format("YYYY-MM-DD")
+          : new Date().toISOString().slice(0, 10),
+        eyeSide: values.eyeSide || "OD",
+        orRoom: values.orRoom || "手术室 1",
+        status: "scheduled",
+        preOpDiagnosis: values.preOpDiagnosis || "",
+        anesthesiaType: "local",
         estimatedDuration: 60,
       });
       if (res.success) {
-        message.success(t('w9d.eyeRis.surgeryScheduled', { name: values.patientName, procedure: values.procedure }));
+        message.success(
+          t("w9d.eyeRis.surgeryScheduled", {
+            name: values.patientName,
+            procedure: values.procedure,
+          }),
+        );
         setSurgeryModal({ open: false, submitting: false });
         surgeryForm.resetFields();
         const surgRes = await eyeApi.getSurgeries();
-        if (surgRes.success && Array.isArray(surgRes.data)) setSurgeryAppointments(surgRes.data as unknown as SurgeryAppointment[]);
+        if (surgRes.success && Array.isArray(surgRes.data))
+          setSurgeryAppointments(
+            surgRes.data as unknown as SurgeryAppointment[],
+          );
       } else {
         message.error(res.error?.message ?? t("eyeRis.scheduleFailed"));
-        setSurgeryModal(prev => ({ ...prev, submitting: false }));
+        setSurgeryModal((prev) => ({ ...prev, submitting: false }));
       }
     } catch (e: any) {
       message.error(e?.message ?? t("eyeRis.scheduleFailed"));
-      setSurgeryModal(prev => ({ ...prev, submitting: false }));
+      setSurgeryModal((prev) => ({ ...prev, submitting: false }));
     }
   };
 
@@ -181,14 +252,22 @@ const EyeRisPage: React.FC = () => {
     try {
       const res = await eyeApi.deleteSurgery(s.id);
       if (res.success) {
-        setSurgeryAppointments(prev => prev.filter(x => x.id !== s.id));
-        message.success(t('w9d.eyeRis.surgeryCancelled', { name: s.patientName }));
+        setSurgeryAppointments((prev) => prev.filter((x) => x.id !== s.id));
+        message.success(
+          t("w9d.eyeRis.surgeryCancelled", { name: s.patientName }),
+        );
       } else {
         message.warning(res.error?.message ?? t("eyeRis.cancelUnavailable"));
       }
     } catch {
-      setSurgeryAppointments(prev => prev.map(x => x.id === s.id ? { ...x, status: "cancelled" as const } : x));
-      message.success(t('w9d.eyeRis.surgeryCancelledLocal', { name: s.patientName }));
+      setSurgeryAppointments((prev) =>
+        prev.map((x) =>
+          x.id === s.id ? { ...x, status: "cancelled" as const } : x,
+        ),
+      );
+      message.success(
+        t("w9d.eyeRis.surgeryCancelledLocal", { name: s.patientName }),
+      );
     }
   };
 
@@ -206,24 +285,38 @@ const EyeRisPage: React.FC = () => {
           eyeApi.getReports().catch(() => ({ success: false, data: [] })),
         ]);
         if (cancelled) return;
-        if (aptRes.success && Array.isArray(aptRes.data)) setAppointments(aptRes.data as unknown as EyeAppointment[]);
-        if (surgRes.success && Array.isArray(surgRes.data)) setSurgeryAppointments(surgRes.data as unknown as SurgeryAppointment[]);
-        if (fuRes.success && Array.isArray(fuRes.data)) setFollowUps(fuRes.data as unknown as FollowUpReminder[]);
-        if (refRes.success && Array.isArray(refRes.data)) setReferrals(refRes.data as unknown as EyeReferral[]);
-        if (!aptRes.success && !surgRes.success && !fuRes.success && !refRes.success) setLoadError(t('w9.states.error'));
+        if (aptRes.success && Array.isArray(aptRes.data))
+          setAppointments(aptRes.data as unknown as EyeAppointment[]);
+        if (surgRes.success && Array.isArray(surgRes.data))
+          setSurgeryAppointments(
+            surgRes.data as unknown as SurgeryAppointment[],
+          );
+        if (fuRes.success && Array.isArray(fuRes.data))
+          setFollowUps(fuRes.data as unknown as FollowUpReminder[]);
+        if (refRes.success && Array.isArray(refRes.data))
+          setReferrals(refRes.data as unknown as EyeReferral[]);
+        if (
+          !aptRes.success &&
+          !surgRes.success &&
+          !fuRes.success &&
+          !refRes.success
+        )
+          setLoadError(t("w9.states.error"));
       } catch {
-        setLoadError(t('w9.states.error'));
+        setLoadError(t("w9.states.error"));
       }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [reloadTick]);
 
   const today = new Date().toISOString().split("T")[0] ?? "";
   const todayApts = appointments.filter((a) => a.scheduledDate === today);
-  const upcomingApts = appointments.filter(
-    (a) => a.scheduledDate > today,
-  ).slice(0, 5);
+  const upcomingApts = appointments
+    .filter((a) => a.scheduledDate > today)
+    .slice(0, 5);
 
   // A9-A7-P1-4/5: 窄屏自动 vertical Steps
   const bp = useBreakpoint();
@@ -251,13 +344,17 @@ const EyeRisPage: React.FC = () => {
   }, [todayApts]);
 
   // [G005 W2-B] 5 张表受控分页 (usePagination: current/total/onChange)
-  const { pageData: todayAptsPage, pagination: todayAptsPagination } = usePagination(todayApts, 10);
-  const { pageData: upcomingAptsPage, pagination: upcomingAptsPagination } = usePagination(upcomingApts, 10);
-  const { pageData: followUpsPage, pagination: followUpsPagination } = usePagination(followUps, 10);
-  const { pageData: referralsPage, pagination: referralsPagination } = usePagination(referrals, 10);
-  const { pageData: surgeryAptsPage, pagination: surgeryAptsPagination } = usePagination(surgeryAppointments, 10);
+  const { pageData: todayAptsPage, pagination: todayAptsPagination } =
+    usePagination(todayApts, 10);
+  const { pageData: upcomingAptsPage, pagination: upcomingAptsPagination } =
+    usePagination(upcomingApts, 10);
+  const { pageData: followUpsPage, pagination: followUpsPagination } =
+    usePagination(followUps, 10);
+  const { pageData: referralsPage, pagination: referralsPagination } =
+    usePagination(referrals, 10);
+  const { pageData: surgeryAptsPage, pagination: surgeryAptsPagination } =
+    usePagination(surgeryAppointments, 10);
 
-  
   const statusLabels: Record<string, string> = {
     scheduled: t("eyeRis.statusScheduled"),
     arrived: t("eyeRis.statusArrived"),
@@ -277,8 +374,15 @@ const EyeRisPage: React.FC = () => {
 
   if (loading) {
     return (
-      <PageContainer background="slate" maxWidth="full" padding={16} testId="eye-ris-page">
-        <div style={{ textAlign: "center", padding: 60 }}><Spin tip={t("eyeRis.loadingRis")} /></div>
+      <PageContainer
+        background="slate"
+        maxWidth="full"
+        padding={16}
+        testId="eye-ris-page"
+      >
+        <div style={{ textAlign: "center", padding: 60 }}>
+          <Spin tip={t("eyeRis.loadingRis")} />
+        </div>
       </PageContainer>
     );
   }
@@ -296,7 +400,9 @@ const EyeRisPage: React.FC = () => {
         variant="inline"
         actions={
           <>
-            <Tag color="green">{t("eyeRis.tagTodayAppointments")} {todayApts.length}</Tag>
+            <Tag color="green">
+              {t("eyeRis.tagTodayAppointments")} {todayApts.length}
+            </Tag>
             <Tag color="orange">
               {t("eyeRis.tagCriticalValues")}{" "}
               {criticalValues.filter((c) => c.status === "open").length}
@@ -309,14 +415,20 @@ const EyeRisPage: React.FC = () => {
         }
       />
 
-      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
+      {loadError && (
+        <ErrorBanner
+          message={loadError}
+          onRetry={() => setReloadTick((n) => n + 1)}
+          retryLabel={t("w9.states.retry")}
+        />
+      )}
 
       <CriticalValueAlert
         items={criticalValues.filter((c) => c.status !== "resolved")}
       />
 
       <Row gutter={12}>
-        <Col span={24} style={{ marginBottom: 'var(--space-3, 12px)' }}>
+        <Col span={24} style={{ marginBottom: "var(--space-3, 12px)" }}>
           <Card
             size="small"
             title={
@@ -329,15 +441,48 @@ const EyeRisPage: React.FC = () => {
               current={flowCurrent}
               size="small"
               direction={isNarrow ? "vertical" : "horizontal"}
-              style={{ marginBottom: 'var(--space-3, 12px)' }}
+              style={{ marginBottom: "var(--space-3, 12px)" }}
               items={[
-                { title: t('eyeRis.stepRegister'), description: isNarrow ? t('eyeRis.stepRegisterDesc') : undefined },
-                { title: t('eyeRis.stepWaiting'), description: isNarrow ? t('eyeRis.stepWaitingDesc') : undefined },
-                { title: t('eyeRis.stepExam'), description: isNarrow ? t('eyeRis.stepExamDesc') : undefined },
-                { title: t('eyeRis.stepImageUpload'), description: isNarrow ? t('eyeRis.stepImageUploadDesc') : undefined },
-                { title: t('eyeRis.stepAiAnalysis'), description: isNarrow ? t('eyeRis.stepAiAnalysisDesc') : undefined },
-                { title: t('eyeRis.stepReport'), description: isNarrow ? t('eyeRis.stepReportDesc') : undefined },
-                { title: t('eyeRis.stepReview'), description: isNarrow ? t('eyeRis.stepReviewDesc') : undefined },
+                {
+                  title: t("eyeRis.stepRegister"),
+                  description: isNarrow
+                    ? t("eyeRis.stepRegisterDesc")
+                    : undefined,
+                },
+                {
+                  title: t("eyeRis.stepWaiting"),
+                  description: isNarrow
+                    ? t("eyeRis.stepWaitingDesc")
+                    : undefined,
+                },
+                {
+                  title: t("eyeRis.stepExam"),
+                  description: isNarrow ? t("eyeRis.stepExamDesc") : undefined,
+                },
+                {
+                  title: t("eyeRis.stepImageUpload"),
+                  description: isNarrow
+                    ? t("eyeRis.stepImageUploadDesc")
+                    : undefined,
+                },
+                {
+                  title: t("eyeRis.stepAiAnalysis"),
+                  description: isNarrow
+                    ? t("eyeRis.stepAiAnalysisDesc")
+                    : undefined,
+                },
+                {
+                  title: t("eyeRis.stepReport"),
+                  description: isNarrow
+                    ? t("eyeRis.stepReportDesc")
+                    : undefined,
+                },
+                {
+                  title: t("eyeRis.stepReview"),
+                  description: isNarrow
+                    ? t("eyeRis.stepReviewDesc")
+                    : undefined,
+                },
               ]}
             />
             <DataTable
@@ -345,10 +490,18 @@ const EyeRisPage: React.FC = () => {
               rowKey="id"
               pagination={{
                 ...todayAptsPagination,
-                showTotal: (n: number) => `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
+                showTotal: (n: number) =>
+                  `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
               }}
               scroll={{ x: "max-content" }}
-              locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eyeRis.noData")} /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("eyeRis.noData")}
+                  />
+                ),
+              }}
               columns={[
                 {
                   title: t("eyeRis.colTime"),
@@ -368,7 +521,9 @@ const EyeRisPage: React.FC = () => {
                   key: "modality",
                   width: 80,
                   render: (v: string) => (
-                    <Tag style={{ fontSize: 12 }}>{MODALITY_LABELS[v] || v}</Tag>
+                    <Tag style={{ fontSize: 12 }}>
+                      {MODALITY_LABELS[v] || v}
+                    </Tag>
                   ),
                 },
                 {
@@ -377,7 +532,12 @@ const EyeRisPage: React.FC = () => {
                   key: "eyeSide",
                   width: 40,
                 },
-                { title: t("eyeRis.colRoom"), dataIndex: "room", key: "room", width: 70 },
+                {
+                  title: t("eyeRis.colRoom"),
+                  dataIndex: "room",
+                  key: "room",
+                  width: 70,
+                },
                 {
                   title: t("eyeRis.colDoctor"),
                   dataIndex: "doctorName",
@@ -409,7 +569,10 @@ const EyeRisPage: React.FC = () => {
                       </Button>
                       <Button
                         size="small"
-                        disabled={record.status === "completed" || record.status === "cancelled"}
+                        disabled={
+                          record.status === "completed" ||
+                          record.status === "cancelled"
+                        }
                         loading={callLoadingId === record.id}
                         onClick={() => void handleCall(record)}
                       >
@@ -439,10 +602,18 @@ const EyeRisPage: React.FC = () => {
               rowKey="id"
               pagination={{
                 ...upcomingAptsPagination,
-                showTotal: (n: number) => `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
+                showTotal: (n: number) =>
+                  `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
               }}
               scroll={{ x: "max-content" }}
-              locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eyeRis.noData")} /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("eyeRis.noData")}
+                  />
+                ),
+              }}
               columns={[
                 {
                   title: t("eyeRis.colDate"),
@@ -501,10 +672,18 @@ const EyeRisPage: React.FC = () => {
               rowKey="id"
               pagination={{
                 ...followUpsPagination,
-                showTotal: (n: number) => `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
+                showTotal: (n: number) =>
+                  `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
               }}
               scroll={{ x: "max-content" }}
-              locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eyeRis.noData")} /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("eyeRis.noData")}
+                  />
+                ),
+              }}
               columns={[
                 {
                   title: t("eyeRis.colPatient"),
@@ -531,7 +710,8 @@ const EyeRisPage: React.FC = () => {
                   dataIndex: "overdue",
                   key: "overdue",
                   width: 40,
-                  render: (v: boolean) => v && <Badge dot color="var(--color-error-500)" />,
+                  render: (v: boolean) =>
+                    v && <Badge dot color="var(--color-error-500)" />,
                 },
               ]}
             />
@@ -551,10 +731,18 @@ const EyeRisPage: React.FC = () => {
               rowKey="id"
               pagination={{
                 ...referralsPagination,
-                showTotal: (n: number) => `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
+                showTotal: (n: number) =>
+                  `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
               }}
               scroll={{ x: "max-content" }}
-              locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eyeRis.noData")} /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("eyeRis.noData")}
+                  />
+                ),
+              }}
               columns={[
                 {
                   title: t("eyeRis.colPatient"),
@@ -574,7 +762,9 @@ const EyeRisPage: React.FC = () => {
                   dataIndex: "status",
                   key: "status",
                   width: 60,
-                  render: (v: string) => <Tag>{REFERRAL_STATUS_LABELS_DICT[v] || v}</Tag>,
+                  render: (v: string) => (
+                    <Tag>{REFERRAL_STATUS_LABELS_DICT[v] || v}</Tag>
+                  ),
                 },
                 {
                   title: t("eyeRis.colActions"),
@@ -598,7 +788,7 @@ const EyeRisPage: React.FC = () => {
         </Col>
       </Row>
 
-      <Row gutter={12} style={{ marginTop: 'var(--space-3, 12px)' }}>
+      <Row gutter={12} style={{ marginTop: "var(--space-3, 12px)" }}>
         <Col span={12}>
           <Card
             size="small"
@@ -608,7 +798,15 @@ const EyeRisPage: React.FC = () => {
               </>
             }
             extra={
-              <Button size="small" type="primary" icon={<Calendar size={12} />} onClick={() => { surgeryForm.resetFields(); setSurgeryModal({ open: true, submitting: false }); }}>
+              <Button
+                size="small"
+                type="primary"
+                icon={<Calendar size={12} />}
+                onClick={() => {
+                  surgeryForm.resetFields();
+                  setSurgeryModal({ open: true, submitting: false });
+                }}
+              >
                 {t("eyeRis.scheduleSurgery")}
               </Button>
             }
@@ -618,10 +816,18 @@ const EyeRisPage: React.FC = () => {
               rowKey="id"
               pagination={{
                 ...surgeryAptsPagination,
-                showTotal: (n: number) => `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
+                showTotal: (n: number) =>
+                  `${t("eyeRis.totalCount")} ${n} ${t("eyeRis.items")}`,
               }}
               scroll={{ x: "max-content" }}
-              locale={{ emptyText: <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("eyeRis.noData")} /> }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("eyeRis.noData")}
+                  />
+                ),
+              }}
               columns={[
                 {
                   title: t("eyeRis.colTime"),
@@ -662,8 +868,19 @@ const EyeRisPage: React.FC = () => {
                   key: "action",
                   width: 80,
                   render: (_: unknown, s: SurgeryAppointment) => (
-                    <Popconfirm title={t("eyeRis.cancelSurgeryConfirm")} onConfirm={() => void handleCancelSurgery(s)}>
-                      <Button size="small" danger disabled={s.status === "cancelled" || s.status === "completed"}>{t("eyeRis.cancel")}</Button>
+                    <Popconfirm
+                      title={t("eyeRis.cancelSurgeryConfirm")}
+                      onConfirm={() => void handleCancelSurgery(s)}
+                    >
+                      <Button
+                        size="small"
+                        danger
+                        disabled={
+                          s.status === "cancelled" || s.status === "completed"
+                        }
+                      >
+                        {t("eyeRis.cancel")}
+                      </Button>
                     </Popconfirm>
                   ),
                 },
@@ -672,7 +889,17 @@ const EyeRisPage: React.FC = () => {
           </Card>
         </Col>
         <Col span={12}>
-          <Card size="small" title={<Space>{t("eyeRis.criticalValueLoop")}<Tag color="orange" style={{ fontSize: 11 }}>{t("eyeRis.demoProcessTag")}</Tag></Space>}>
+          <Card
+            size="small"
+            title={
+              <Space>
+                {t("eyeRis.criticalValueLoop")}
+                <Tag color="orange" style={{ fontSize: 11 }}>
+                  {t("eyeRis.demoProcessTag")}
+                </Tag>
+              </Space>
+            }
+          >
             <Timeline
               items={[
                 {
@@ -697,28 +924,62 @@ const EyeRisPage: React.FC = () => {
         confirmLoading={surgeryModal.submitting}
         width={420}
       >
-        <Form form={surgeryForm} layout="vertical" size="small" style={{ marginTop: 'var(--space-2, 8px)' }} initialValues={{ eyeSide: 'OD', orRoom: '手术室 1' }}>
-          <Form.Item label={t("eyeRis.fPatientName")} name="patientName" rules={[{ required: true, message: t("eyeRis.fPatientNameRequired") }]}>
+        <Form
+          form={surgeryForm}
+          layout="vertical"
+          size="small"
+          style={{ marginTop: "var(--space-2, 8px)" }}
+          initialValues={{ eyeSide: "OD", orRoom: "手术室 1" }}
+        >
+          <Form.Item
+            label={t("eyeRis.fPatientName")}
+            name="patientName"
+            rules={[
+              { required: true, message: t("eyeRis.fPatientNameRequired") },
+            ]}
+          >
             <Input placeholder={t("eyeRis.fPatientNamePlaceholder")} />
           </Form.Item>
-          <Form.Item label={t("eyeRis.fProcedure")} name="procedure" rules={[{ required: true, message: t("eyeRis.fProcedureRequired") }]}>
+          <Form.Item
+            label={t("eyeRis.fProcedure")}
+            name="procedure"
+            rules={[
+              { required: true, message: t("eyeRis.fProcedureRequired") },
+            ]}
+          >
             <Input placeholder={t("eyeRis.fProcedurePlaceholder")} />
           </Form.Item>
           <Row gutter={8}>
             <Col span={12}>
-              <Form.Item label={t("eyeRis.fSurgeryDate")} name="scheduledDate" rules={[{ required: true, message: t("eyeRis.fDateRequired") }]}>
-                <DatePicker style={{ width: '100%' }} />
+              <Form.Item
+                label={t("eyeRis.fSurgeryDate")}
+                name="scheduledDate"
+                rules={[{ required: true, message: t("eyeRis.fDateRequired") }]}
+              >
+                <DatePicker style={{ width: "100%" }} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item label={t("eyeRis.fEyeSide")} name="eyeSide">
-                <Select options={[{ value: 'OD', label: t('eyeRis.eyeRight') }, { value: 'OS', label: t('eyeRis.eyeLeft') }, { value: 'OU', label: t('eyeRis.eyeBoth') }]} />
+                <Select
+                  options={[
+                    { value: "OD", label: t("eyeRis.eyeRight") },
+                    { value: "OS", label: t("eyeRis.eyeLeft") },
+                    { value: "OU", label: t("eyeRis.eyeBoth") },
+                  ]}
+                />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={8}>
             <Col span={12}>
-              <Form.Item label={t("eyeRis.fSurgeon")} name="surgeonName" rules={[{ required: true, message: t("eyeRis.fSurgeonRequired") }]}>
+              <Form.Item
+                label={t("eyeRis.fSurgeon")}
+                name="surgeonName"
+                rules={[
+                  { required: true, message: t("eyeRis.fSurgeonRequired") },
+                ]}
+              >
                 <Input placeholder={t("eyeRis.fSurgeonPlaceholder")} />
               </Form.Item>
             </Col>

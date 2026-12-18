@@ -101,15 +101,16 @@ interface CoreViewportLike {
   ) => Promise<void> | void;
   setProperties?: (props: Record<string, unknown>) => void;
   getProperties?: () =>
-    | { voiRange?: { lower?: number; upper?: number } }
-    | undefined
-    | null;
+    { voiRange?: { lower?: number; upper?: number } } | undefined | null;
   setBlendMode?: (
     mode: number,
     filterActorUIDs?: unknown[],
     immediate?: boolean,
   ) => void;
-  setSlabThickness?: (slabThickness: number, filterActorUIDs?: unknown[]) => void;
+  setSlabThickness?: (
+    slabThickness: number,
+    filterActorUIDs?: unknown[],
+  ) => void;
   resetSlabThickness?: () => void;
   resetCamera?: (options?: Record<string, unknown>) => void;
   getSliceIndex?: () => number;
@@ -489,18 +490,14 @@ interface CreateSessionOptions {
 
 class MprAbortError extends Error {}
 
-async function createSession(
-  opts: CreateSessionOptions,
-): Promise<MprSession> {
+async function createSession(opts: CreateSessionOptions): Promise<MprSession> {
   await initCornerstone3D();
   if (opts.shouldAbort()) throw new MprAbortError("aborted");
 
-  const csCore = (await import(
-    "@cornerstonejs/core"
-  )) as unknown as CoreModuleLike;
-  const csTools = (await import(
-    "@cornerstonejs/tools"
-  )) as unknown as ToolsModuleLike;
+  const csCore =
+    (await import("@cornerstonejs/core")) as unknown as CoreModuleLike;
+  const csTools =
+    (await import("@cornerstonejs/tools")) as unknown as ToolsModuleLike;
 
   const volumeLoader = csCore.volumeLoader;
   if (!volumeLoader?.createAndCacheVolume) {
@@ -538,8 +535,7 @@ async function createSession(
 
     const orthoType =
       csCore.Enums?.ViewportType?.ORTHOGRAPHIC ?? "orthographic";
-    const volume3dType =
-      csCore.Enums?.ViewportType?.VOLUME_3D ?? "volume3d";
+    const volume3dType = csCore.Enums?.ViewportType?.VOLUME_3D ?? "volume3d";
     const orientations: Record<MprPaneId, string | undefined> = {
       axial: csCore.Enums?.OrientationAxis?.AXIAL ?? "axial",
       sagittal: csCore.Enums?.OrientationAxis?.SAGITTAL ?? "sagittal",
@@ -600,7 +596,10 @@ async function createSession(
       try {
         toolGroup.addTool(name);
       } catch (e) {
-        console.warn(`[Cornerstone3D][MPR] toolGroup.addTool(${name}) 失败:`, e);
+        console.warn(
+          `[Cornerstone3D][MPR] toolGroup.addTool(${name}) 失败:`,
+          e,
+        );
       }
     });
     if (toolNames.Crosshairs) {
@@ -760,7 +759,6 @@ export function useVolumeViewports(
       sessionRef.current = null;
       if (session) destroySession(session);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.enabled, options.layoutMode, imageIdsKey]);
 
   // 预设变化

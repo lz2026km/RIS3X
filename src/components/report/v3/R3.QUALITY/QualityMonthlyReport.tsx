@@ -78,7 +78,7 @@ export const QualityMonthlyReport: React.FC<{
       ]);
       setReport(data);
       setKpi(kpiData);
-    } catch (e) {
+    } catch {
       message.error(t("qualityMonthly.loadFailed"));
     } finally {
       setLoading(false);
@@ -181,7 +181,7 @@ export const QualityMonthlyReport: React.FC<{
           format: format.toUpperCase(),
         }),
       );
-    } catch (e) {
+    } catch {
       message.error(t("qualityMonthly.exportFailed"));
     } finally {
       setExporting(false);

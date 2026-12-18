@@ -544,7 +544,7 @@ export const VoiceDictation: React.FC<Props> = ({
       recognitionRef.current = recognition;
       try {
         recognition.start();
-      } catch (e) {
+      } catch {
         message.error(t("aiDraft.voice.startFailed"));
       }
     } else {
@@ -1127,32 +1127,30 @@ export const VoiceDictation: React.FC<Props> = ({
               })}
             </h5>
             <div className="space-y-1">
-              {session.segments
-                .slice(-5)
-                .map(
-                  (
-                    seg: {
-                      text: string;
-                      start: number;
-                      end: number;
-                      confidence: number;
-                    },
-                    i: number,
-                  ) => (
-                    <div
-                      key={i}
-                      className="text-xs p-1 bg-white border border-slate-200 rounded"
-                    >
-                      <div className="text-slate-700">{seg.text}</div>
-                      <div className="text-slate-400 text-[10px] mt-0.5">
-                        {(seg.start / 1000).toFixed(1)}s ~{" "}
-                        {(seg.end / 1000).toFixed(1)}s ·{" "}
-                        {t("aiDraft.voice.confidence")}{" "}
-                        {(seg.confidence * 100).toFixed(0)}%
-                      </div>
+              {session.segments.slice(-5).map(
+                (
+                  seg: {
+                    text: string;
+                    start: number;
+                    end: number;
+                    confidence: number;
+                  },
+                  i: number,
+                ) => (
+                  <div
+                    key={i}
+                    className="text-xs p-1 bg-white border border-slate-200 rounded"
+                  >
+                    <div className="text-slate-700">{seg.text}</div>
+                    <div className="text-slate-400 text-[10px] mt-0.5">
+                      {(seg.start / 1000).toFixed(1)}s ~{" "}
+                      {(seg.end / 1000).toFixed(1)}s ·{" "}
+                      {t("aiDraft.voice.confidence")}{" "}
+                      {(seg.confidence * 100).toFixed(0)}%
                     </div>
-                  ),
-                )}
+                  </div>
+                ),
+              )}
             </div>
           </div>
         )}
