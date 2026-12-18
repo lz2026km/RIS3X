@@ -3169,6 +3169,7 @@ export default function InsuranceAuditPage() {
                 >
                   <PieChart>
                     <Pie
+                      aria-label={t("insuranceAudit.deptUsageDist")}
                       data={deptUsageData}
                       cx="50%"
                       cy="50%"
@@ -3323,7 +3324,12 @@ export default function InsuranceAuditPage() {
                 {t("insuranceAudit.items")}
               </span>
             </div>
-            <div style={{ maxHeight: 200, overflowY: "auto" }}>
+            <div
+              role="region"
+              aria-label={t("insuranceAudit.violationWarning")}
+              tabIndex={0}
+              style={{ maxHeight: 200, overflowY: "auto" }}
+            >
               {violationAlerts.slice(0, 6).map((violation, idx) => (
                 <div
                   key={violation.id}
@@ -3484,6 +3490,7 @@ export default function InsuranceAuditPage() {
               />
             </div>
             <Select
+              aria-label={tr("typeFilterAria")}
               style={styles.select}
               value={filterType}
               onChange={(v) => setFilterType(v)}
@@ -3683,6 +3690,7 @@ export default function InsuranceAuditPage() {
               />
             </div>
             <Select
+              aria-label={tr("resultFilterAria")}
               style={styles.select}
               value={filterResult}
               onChange={(v) => setFilterResult(v)}

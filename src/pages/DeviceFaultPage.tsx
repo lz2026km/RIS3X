@@ -83,6 +83,48 @@ const PRIORITY_COLORS: Record<string, string> = {
   低: severityColor("neutral"),
 };
 
+// [v3.0.6.26-1] 状态/优先级/故障类型展示映射: 数据键保持中文, 渲染时再 t() 求值
+const FAULT_STATUS_I18N: Record<string, string> = {
+  待处理: "deviceFault.statusPending",
+  已受理: "secondaryH.deviceFault.statusAccepted",
+  维修中: "deviceFault.statusRepairing",
+  待验收: "deviceFault.statusAccepting",
+  已完成: "deviceFault.statusCompleted",
+  已取消: "secondaryH.deviceFault.statusCancelled",
+};
+const FAULT_PRIORITY_I18N: Record<string, string> = {
+  紧急: "deviceFault.priorityUrgent",
+  高: "deviceFault.priorityHigh",
+  中: "deviceFault.priorityMedium",
+  低: "deviceFault.priorityLow",
+};
+const FAULT_TYPE_I18N: Record<string, string> = {
+  硬件故障: "secondaryH.deviceFault.typeHardware",
+  软件故障: "secondaryH.deviceFault.typeSoftware",
+  机械故障: "secondaryH.deviceFault.typeMechanical",
+  电气故障: "secondaryH.deviceFault.typeElectrical",
+  系统故障: "secondaryH.deviceFault.typeSystem",
+  设备故障: "secondaryH.deviceFault.typeDevice",
+};
+const FAULT_MONTH_I18N: Record<string, string> = {
+  "1月": "secondaryG.common.monthJan",
+  "2月": "secondaryG.common.monthFeb",
+  "3月": "secondaryG.common.monthMar",
+  "4月": "secondaryG.common.monthApr",
+  "5月": "secondaryG.common.monthMay",
+  "6月": "secondaryG.common.monthJun",
+};
+const faultStatusLabel = (v: string): string =>
+  FAULT_STATUS_I18N[v] ? t(FAULT_STATUS_I18N[v]) : v;
+const faultPriorityLabel = (v: string): string =>
+  FAULT_PRIORITY_I18N[v] ? t(FAULT_PRIORITY_I18N[v]) : v;
+const faultTypeLabel = (v: string): string =>
+  FAULT_TYPE_I18N[v] ? t(FAULT_TYPE_I18N[v]) : v;
+const faultMonthLabel = (v: string): string =>
+  FAULT_MONTH_I18N[v] ? t(FAULT_MONTH_I18N[v]) : v;
+const withFaultMonthLabel = <T extends { month: string }>(rows: T[]): T[] =>
+  rows.map((r) => ({ ...r, month: faultMonthLabel(r.month) }));
+
 // ============================================================
 // 模拟数据
 // ============================================================
@@ -534,7 +576,7 @@ function StatusBadge({ status }: { status: string }) {
       <span
         style={{ width: 6, height: 6, borderRadius: "50%", background: color }}
       />
-      {status}
+      {faultStatusLabel(status)}
     </span>
   );
 }
@@ -557,7 +599,7 @@ function PriorityBadge({ priority }: { priority: string }) {
       }}
     >
       {priority === "紧急" && <Zap size={10} />}
-      {priority}
+      {faultPriorityLabel(priority)}
     </span>
   );
 }
@@ -1108,7 +1150,9 @@ export default function DeviceFaultPage() {
                   dataIndex: "faultType",
                   key: "faultType",
                   render: (v: string) => (
-                    <span style={{ fontSize: 12, color: C.textMid }}>{v}</span>
+                    <span style={{ fontSize: 12, color: C.textMid }}>
+                      {faultTypeLabel(v)}
+                    </span>
                   ),
                 },
                 {
@@ -1693,7 +1737,10 @@ export default function DeviceFaultPage() {
                 >
                   <RePieChart>
                     <Pie
-                      data={FAULT_TYPE_STATS}
+                      data={FAULT_TYPE_STATS.map((d) => ({
+                        ...d,
+                        name: faultTypeLabel(d.name),
+                      }))}
                       cx="50%"
                       cy="50%"
                       outerRadius={68}
@@ -1707,7 +1754,13 @@ export default function DeviceFaultPage() {
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value: number) => `${value} 次`} />
+                    <Tooltip
+                      formatter={(value: number) =>
+                        t("secondaryH.deviceFault.tooltipTimes", {
+                          count: value,
+                        })
+                      }
+                    />
                   </RePieChart>
                 </ChartContainer>
               </div>
@@ -1744,7 +1797,7 @@ export default function DeviceFaultPage() {
                   state={MONTHLY_FAULT_TREND.length === 0 ? "empty" : "ready"}
                   emptyDescription={t("deviceFault.emptyTrend")}
                 >
-                  <AreaChart data={MONTHLY_FAULT_TREND}>
+                  <AreaChart data={withFaultMonthLabel(MONTHLY_FAULT_TREND)}>
                     <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
                     <XAxis
                       dataKey="month"
@@ -1823,7 +1876,13 @@ export default function DeviceFaultPage() {
                       tick={{ fontSize: 12, fill: C.textMid }}
                       width={70}
                     />
-                    <Tooltip formatter={(value: number) => `${value} 次`} />
+                    <Tooltip
+                      formatter={(value: number) =>
+                        t("secondaryH.deviceFault.tooltipTimes", {
+                          count: value,
+                        })
+                      }
+                    />
                     <Bar
                       dataKey="faultCount"
                       fill={C.danger}
@@ -1866,7 +1925,7 @@ export default function DeviceFaultPage() {
                   state={REPAIR_COST_STATS.length === 0 ? "empty" : "ready"}
                   emptyDescription={t("deviceFault.emptyCost")}
                 >
-                  <BarChart data={REPAIR_COST_STATS}>
+                  <BarChart data={withFaultMonthLabel(REPAIR_COST_STATS)}>
                     <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
                     <XAxis
                       dataKey="month"
@@ -1875,7 +1934,9 @@ export default function DeviceFaultPage() {
                     <YAxis tick={{ fontSize: 12, fill: C.textMid }} />
                     <Tooltip
                       formatter={(value: number) =>
-                        `${(value / 10000).toFixed(1)} 万`
+                        t("secondaryH.deviceFault.tooltipWan", {
+                          value: (value / 10000).toFixed(1),
+                        })
                       }
                     />
                     <Bar
@@ -1964,7 +2025,7 @@ export default function DeviceFaultPage() {
               styles={{ body: { padding: 0 } }}
             >
               <div style={{ fontSize: 30, fontWeight: 800, color: C.warning }}>
-                4.2次
+                {t("secondaryH.deviceFault.monthlyAvgValue", { count: "4.2" })}
               </div>
               <div
                 style={{
@@ -1988,7 +2049,7 @@ export default function DeviceFaultPage() {
               styles={{ body: { padding: 0 } }}
             >
               <div style={{ fontSize: 30, fontWeight: 800, color: C.danger }}>
-                ¥46.2万
+                {t("secondaryH.deviceFault.annualCostValue")}
               </div>
               <div
                 style={{
@@ -2055,7 +2116,7 @@ export default function DeviceFaultPage() {
                 {t("deviceFault.addFaultTitle")}
               </h3>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowAddModal(false)}
                 style={{
                   border: "none",
@@ -2127,7 +2188,7 @@ export default function DeviceFaultPage() {
                       "机械故障",
                       "电气故障",
                       "系统故障",
-                    ].map((ft) => ({ value: ft, label: ft }))}
+                    ].map((ft) => ({ value: ft, label: faultTypeLabel(ft) }))}
                     style={{
                       width: "100%",
                       padding: "8px 12px",
@@ -2157,7 +2218,7 @@ export default function DeviceFaultPage() {
                     }
                     options={["紧急", "高", "中", "低"].map((p) => ({
                       value: p,
-                      label: p,
+                      label: faultPriorityLabel(p),
                     }))}
                     style={{
                       width: "100%",
@@ -2358,7 +2419,7 @@ export default function DeviceFaultPage() {
                 {selectedRecord.id}
               </h3>
               <button
-                aria-label="关闭"
+                aria-label={t("secondaryC.common.close")}
                 onClick={() => setShowDetailModal(false)}
                 style={{
                   border: "none",
@@ -2418,7 +2479,7 @@ export default function DeviceFaultPage() {
                     marginTop: 2,
                   }}
                 >
-                  {selectedRecord.faultType}
+                  {faultTypeLabel(selectedRecord.faultType)}
                 </div>
               </div>
               <div

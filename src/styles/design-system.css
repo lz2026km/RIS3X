@@ -1719,3 +1719,485 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 [style*="background-color: rgb(22, 163, 74)"] {
   background: #15803d !important;
 }
+
+/* ============================================================================
+   [v3.0.6.26-1] Round A: 深色主题对比度兜底层 (仅 [data-theme="dark"], 浅色零影响)
+   ----------------------------------------------------------------------------
+   根因: 大量内联样式直接引用浅色语义色 (primary-600/800/900、success-800、
+   error-600/700、warning-600/800、info-600...) 或字面 rgb 颜色, 在深色底
+   (#0f172a / #1e293b / #334155) 上无法达到 WCAG AA 4.5:1。
+   策略:
+     1) 深色令牌修正: --text-inverse 在深色主题改用 #fff, 适配主色按钮/统计卡;
+     2) 内联 color 属性选择器: 按「属性以 color: 开头」或「; color: 」定位,
+        不误伤 background-color / border-color;
+     3) 内联字面色 (React 序列化为 rgb()) 映射到 300 阶浅色;
+     4) antd Tag 类名颜色统一改用 300 阶浅色;
+     5) 深色模式下残留的内联浅色背景改为深色表面或深色透明语义底。
+   ============================================================================ */
+[data-theme="dark"] {
+  --text-inverse: #ffffff;
+  --a11y-ink-primary: #93c5fd;
+  --a11y-ink-success: #86efac;
+  --a11y-ink-warning: #fcd34d;
+  --a11y-ink-error: #fca5a5;
+  --a11y-ink-info: #67e8f9;
+  --a11y-ink-purple: #d8b4fe;
+  --a11y-ink-pink: #f9a8d4;
+  --a11y-ink-muted: #cbd5e1;
+}
+
+[data-theme="dark"] .text-accent {
+  color: var(--a11y-ink-primary);
+}
+[data-theme="dark"] .text-success {
+  color: var(--a11y-ink-success);
+}
+[data-theme="dark"] .text-warning {
+  color: var(--a11y-ink-warning);
+}
+[data-theme="dark"] .text-error {
+  color: var(--a11y-ink-error);
+}
+
+/* --- 1) 内联语义令牌文字色 → 300 阶浅色 --- */
+[data-theme="dark"] [style^="color: var(--color-primary"],
+[data-theme="dark"] [style*="; color: var(--color-primary"] {
+  color: var(--a11y-ink-primary) !important;
+}
+[data-theme="dark"] [style^="color: var(--color-success"],
+[data-theme="dark"] [style*="; color: var(--color-success"] {
+  color: var(--a11y-ink-success) !important;
+}
+[data-theme="dark"] [style^="color: var(--color-warning"],
+[data-theme="dark"] [style*="; color: var(--color-warning"] {
+  color: var(--a11y-ink-warning) !important;
+}
+[data-theme="dark"] [style^="color: var(--color-error"],
+[data-theme="dark"] [style*="; color: var(--color-error"],
+[data-theme="dark"] [style^="color: var(--color-critical"],
+[data-theme="dark"] [style*="; color: var(--color-critical"] {
+  color: var(--a11y-ink-error) !important;
+}
+[data-theme="dark"] [style^="color: var(--color-info"],
+[data-theme="dark"] [style*="; color: var(--color-info"] {
+  color: var(--a11y-ink-info) !important;
+}
+
+/* --- 2) 内联字面色: 文字色 (React 序列化为 rgb(r, g, b)) --- */
+/* 蓝色系 → primary-300 */
+[data-theme="dark"] [style^="color: rgb(37, 99, 235)"],
+[data-theme="dark"] [style*="; color: rgb(37, 99, 235)"],
+[data-theme="dark"] [style^="color: rgb(29, 78, 216)"],
+[data-theme="dark"] [style*="; color: rgb(29, 78, 216)"],
+[data-theme="dark"] [style^="color: rgb(30, 64, 175)"],
+[data-theme="dark"] [style*="; color: rgb(30, 64, 175)"],
+[data-theme="dark"] [style^="color: rgb(30, 58, 138)"],
+[data-theme="dark"] [style*="; color: rgb(30, 58, 138)"],
+[data-theme="dark"] [style^="color: rgb(59, 130, 246)"],
+[data-theme="dark"] [style*="; color: rgb(59, 130, 246)"],
+[data-theme="dark"] [style^="color: rgb(67, 56, 202)"],
+[data-theme="dark"] [style*="; color: rgb(67, 56, 202)"],
+[data-theme="dark"] [style^="color: rgb(79, 70, 229)"],
+[data-theme="dark"] [style*="; color: rgb(79, 70, 229)"],
+[data-theme="dark"] [style^="color: rgb(99, 102, 241)"],
+[data-theme="dark"] [style*="; color: rgb(99, 102, 241)"] {
+  color: var(--a11y-ink-primary) !important;
+}
+
+/* 绿色/青色系 → success-300 */
+[data-theme="dark"] [style^="color: rgb(22, 163, 74)"],
+[data-theme="dark"] [style*="; color: rgb(22, 163, 74)"],
+[data-theme="dark"] [style^="color: rgb(34, 197, 94)"],
+[data-theme="dark"] [style*="; color: rgb(34, 197, 94)"],
+[data-theme="dark"] [style^="color: rgb(21, 128, 61)"],
+[data-theme="dark"] [style*="; color: rgb(21, 128, 61)"],
+[data-theme="dark"] [style^="color: rgb(22, 101, 52)"],
+[data-theme="dark"] [style*="; color: rgb(22, 101, 52)"],
+[data-theme="dark"] [style^="color: rgb(6, 95, 70)"],
+[data-theme="dark"] [style*="; color: rgb(6, 95, 70)"],
+[data-theme="dark"] [style^="color: rgb(4, 120, 87)"],
+[data-theme="dark"] [style*="; color: rgb(4, 120, 87)"],
+[data-theme="dark"] [style^="color: rgb(5, 150, 105)"],
+[data-theme="dark"] [style*="; color: rgb(5, 150, 105)"],
+[data-theme="dark"] [style^="color: rgb(16, 185, 129)"],
+[data-theme="dark"] [style*="; color: rgb(16, 185, 129)"],
+[data-theme="dark"] [style^="color: rgb(20, 184, 166)"],
+[data-theme="dark"] [style*="; color: rgb(20, 184, 166)"],
+[data-theme="dark"] [style^="color: rgb(15, 118, 110)"],
+[data-theme="dark"] [style*="; color: rgb(15, 118, 110)"],
+[data-theme="dark"] [style^="color: rgb(13, 148, 136)"],
+[data-theme="dark"] [style*="; color: rgb(13, 148, 136)"] {
+  color: var(--a11y-ink-success) !important;
+}
+
+/* 琥珀/橙色系 → warning-300 */
+[data-theme="dark"] [style^="color: rgb(180, 83, 9)"],
+[data-theme="dark"] [style*="; color: rgb(180, 83, 9)"],
+[data-theme="dark"] [style^="color: rgb(146, 64, 14)"],
+[data-theme="dark"] [style*="; color: rgb(146, 64, 14)"],
+[data-theme="dark"] [style^="color: rgb(217, 119, 6)"],
+[data-theme="dark"] [style*="; color: rgb(217, 119, 6)"],
+[data-theme="dark"] [style^="color: rgb(245, 158, 11)"],
+[data-theme="dark"] [style*="; color: rgb(245, 158, 11)"],
+[data-theme="dark"] [style^="color: rgb(234, 88, 12)"],
+[data-theme="dark"] [style*="; color: rgb(234, 88, 12)"],
+[data-theme="dark"] [style^="color: rgb(194, 65, 12)"],
+[data-theme="dark"] [style*="; color: rgb(194, 65, 12)"],
+[data-theme="dark"] [style^="color: rgb(154, 52, 18)"],
+[data-theme="dark"] [style*="; color: rgb(154, 52, 18)"],
+[data-theme="dark"] [style^="color: rgb(161, 98, 7)"],
+[data-theme="dark"] [style*="; color: rgb(161, 98, 7)"],
+[data-theme="dark"] [style^="color: rgb(202, 138, 4)"],
+[data-theme="dark"] [style*="; color: rgb(202, 138, 4)"] {
+  color: var(--a11y-ink-warning) !important;
+}
+
+/* 红色系 → error-300 */
+[data-theme="dark"] [style^="color: rgb(185, 28, 28)"],
+[data-theme="dark"] [style*="; color: rgb(185, 28, 28)"],
+[data-theme="dark"] [style^="color: rgb(220, 38, 38)"],
+[data-theme="dark"] [style*="; color: rgb(220, 38, 38)"],
+[data-theme="dark"] [style^="color: rgb(239, 68, 68)"],
+[data-theme="dark"] [style*="; color: rgb(239, 68, 68)"],
+[data-theme="dark"] [style^="color: rgb(127, 29, 29)"],
+[data-theme="dark"] [style*="; color: rgb(127, 29, 29)"],
+[data-theme="dark"] [style^="color: rgb(153, 27, 27)"],
+[data-theme="dark"] [style*="; color: rgb(153, 27, 27)"],
+[data-theme="dark"] [style^="color: rgb(248, 113, 113)"],
+[data-theme="dark"] [style*="; color: rgb(248, 113, 113)"],
+[data-theme="dark"] [style^="color: rgb(190, 18, 60)"],
+[data-theme="dark"] [style*="; color: rgb(190, 18, 60)"],
+[data-theme="dark"] [style^="color: rgb(225, 29, 72)"],
+[data-theme="dark"] [style*="; color: rgb(225, 29, 72)"],
+[data-theme="dark"] [style^="color: rgb(244, 63, 94)"],
+[data-theme="dark"] [style*="; color: rgb(244, 63, 94)"],
+[data-theme="dark"] [style^="color: rgb(251, 113, 133)"],
+[data-theme="dark"] [style*="; color: rgb(251, 113, 133)"] {
+  color: var(--a11y-ink-error) !important;
+}
+
+/* 青色系 → info-300 */
+[data-theme="dark"] [style^="color: rgb(8, 145, 178)"],
+[data-theme="dark"] [style*="; color: rgb(8, 145, 178)"],
+[data-theme="dark"] [style^="color: rgb(3, 105, 161)"],
+[data-theme="dark"] [style*="; color: rgb(3, 105, 161)"],
+[data-theme="dark"] [style^="color: rgb(14, 116, 144)"],
+[data-theme="dark"] [style*="; color: rgb(14, 116, 144)"],
+[data-theme="dark"] [style^="color: rgb(21, 94, 117)"],
+[data-theme="dark"] [style*="; color: rgb(21, 94, 117)"],
+[data-theme="dark"] [style^="color: rgb(6, 182, 212)"],
+[data-theme="dark"] [style*="; color: rgb(6, 182, 212)"],
+[data-theme="dark"] [style^="color: rgb(14, 165, 233)"],
+[data-theme="dark"] [style*="; color: rgb(14, 165, 233)"],
+[data-theme="dark"] [style^="color: rgb(2, 132, 199)"],
+[data-theme="dark"] [style*="; color: rgb(2, 132, 199)"],
+[data-theme="dark"] [style^="color: rgb(56, 189, 248)"],
+[data-theme="dark"] [style*="; color: rgb(56, 189, 248)"] {
+  color: var(--a11y-ink-info) !important;
+}
+
+/* 紫色系 → violet-300 */
+[data-theme="dark"] [style^="color: rgb(124, 58, 237)"],
+[data-theme="dark"] [style*="; color: rgb(124, 58, 237)"],
+[data-theme="dark"] [style^="color: rgb(109, 40, 217)"],
+[data-theme="dark"] [style*="; color: rgb(109, 40, 217)"],
+[data-theme="dark"] [style^="color: rgb(91, 33, 182)"],
+[data-theme="dark"] [style*="; color: rgb(91, 33, 182)"],
+[data-theme="dark"] [style^="color: rgb(139, 92, 246)"],
+[data-theme="dark"] [style*="; color: rgb(139, 92, 246)"],
+[data-theme="dark"] [style^="color: rgb(168, 85, 247)"],
+[data-theme="dark"] [style*="; color: rgb(168, 85, 247)"],
+[data-theme="dark"] [style^="color: rgb(192, 132, 252)"],
+[data-theme="dark"] [style*="; color: rgb(192, 132, 252)"] {
+  color: var(--a11y-ink-purple) !important;
+}
+
+/* 粉色系 → pink-300 */
+[data-theme="dark"] [style^="color: rgb(219, 39, 119)"],
+[data-theme="dark"] [style*="; color: rgb(219, 39, 119)"],
+[data-theme="dark"] [style^="color: rgb(190, 24, 93)"],
+[data-theme="dark"] [style*="; color: rgb(190, 24, 93)"],
+[data-theme="dark"] [style^="color: rgb(157, 23, 77)"],
+[data-theme="dark"] [style*="; color: rgb(157, 23, 77)"],
+[data-theme="dark"] [style^="color: rgb(236, 72, 153)"],
+[data-theme="dark"] [style*="; color: rgb(236, 72, 153)"],
+[data-theme="dark"] [style^="color: rgb(244, 114, 182)"],
+[data-theme="dark"] [style*="; color: rgb(244, 114, 182)"] {
+  color: var(--a11y-ink-pink) !important;
+}
+
+/* 中性灰/深板岩 → 浅色文字 */
+[data-theme="dark"] [style^="color: rgb(100, 116, 139)"],
+[data-theme="dark"] [style*="; color: rgb(100, 116, 139)"],
+[data-theme="dark"] [style^="color: rgb(113, 126, 147)"],
+[data-theme="dark"] [style*="; color: rgb(113, 126, 147)"],
+[data-theme="dark"] [style^="color: rgb(71, 85, 105)"],
+[data-theme="dark"] [style*="; color: rgb(71, 85, 105)"],
+[data-theme="dark"] [style^="color: rgb(51, 65, 85)"],
+[data-theme="dark"] [style*="; color: rgb(51, 65, 85)"],
+[data-theme="dark"] [style^="color: rgb(148, 163, 184)"],
+[data-theme="dark"] [style*="; color: rgb(148, 163, 184)"] {
+  color: var(--a11y-ink-muted) !important;
+}
+[data-theme="dark"] [style^="color: rgb(15, 23, 42)"],
+[data-theme="dark"] [style*="; color: rgb(15, 23, 42)"],
+[data-theme="dark"] [style^="color: rgb(30, 41, 59)"],
+[data-theme="dark"] [style*="; color: rgb(30, 41, 59)"] {
+  color: #f1f5f9 !important;
+}
+
+/* --- 3) antd 预设/自定义 Tag 深色前景 --- */
+[data-theme="dark"] .ant-tag-blue,
+[data-theme="dark"] .ant-tag-blue .ant-tag-text,
+[data-theme="dark"] .ant-tag-geekblue,
+[data-theme="dark"] .ant-tag-geekblue .ant-tag-text,
+[data-theme="dark"] .ant-tag-processing {
+  color: var(--a11y-ink-primary) !important;
+}
+[data-theme="dark"] .ant-tag-green,
+[data-theme="dark"] .ant-tag-green .ant-tag-text,
+[data-theme="dark"] .ant-tag-success {
+  color: var(--a11y-ink-success) !important;
+}
+[data-theme="dark"] .ant-tag-red,
+[data-theme="dark"] .ant-tag-red .ant-tag-text,
+[data-theme="dark"] .ant-tag-error {
+  color: var(--a11y-ink-error) !important;
+}
+[data-theme="dark"] .ant-tag-gold,
+[data-theme="dark"] .ant-tag-gold .ant-tag-text,
+[data-theme="dark"] .ant-tag-orange,
+[data-theme="dark"] .ant-tag-orange .ant-tag-text,
+[data-theme="dark"] .ant-tag-warning {
+  color: var(--a11y-ink-warning) !important;
+}
+[data-theme="dark"] .ant-tag-purple,
+[data-theme="dark"] .ant-tag-purple .ant-tag-text {
+  color: var(--a11y-ink-purple) !important;
+}
+[data-theme="dark"] .ant-tag-magenta,
+[data-theme="dark"] .ant-tag-magenta .ant-tag-text,
+[data-theme="dark"] .ant-tag-pink {
+  color: var(--a11y-ink-pink) !important;
+}
+[data-theme="dark"] .ant-tag-cyan {
+  color: var(--a11y-ink-info) !important;
+}
+[data-theme="dark"] .ant-tag-volcano {
+  color: #fdba74 !important;
+}
+[data-theme="dark"] .ant-tag-lime {
+  color: #bef264 !important;
+}
+
+/* --- 4) 深色模式下残留的内联浅色背景 → 深色表面/语义底 --- */
+[data-theme="dark"] [style*="background: rgb(255, 255, 255)"],
+[data-theme="dark"] [style*="background-color: rgb(255, 255, 255)"],
+[data-theme="dark"] [style*="background: rgb(248, 250, 252)"],
+[data-theme="dark"] [style*="background-color: rgb(248, 250, 252)"],
+[data-theme="dark"] [style*="background: rgb(241, 245, 249)"],
+[data-theme="dark"] [style*="background-color: rgb(241, 245, 249)"],
+[data-theme="dark"] [style*="background: rgb(245, 245, 245)"],
+[data-theme="dark"] [style*="background-color: rgb(245, 245, 245)"],
+[data-theme="dark"] [style*="background: rgb(250, 250, 250)"],
+[data-theme="dark"] [style*="background-color: rgb(250, 250, 250)"],
+[data-theme="dark"] [style*="background: rgb(243, 244, 246)"],
+[data-theme="dark"] [style*="background-color: rgb(243, 244, 246)"],
+[data-theme="dark"] [style*="background: rgb(229, 231, 235)"],
+[data-theme="dark"] [style*="background-color: rgb(229, 231, 235)"] {
+  background: var(--bg-card) !important;
+  background-color: var(--bg-card) !important;
+}
+[data-theme="dark"] [style*="background: rgb(239, 246, 255)"],
+[data-theme="dark"] [style*="background-color: rgb(239, 246, 255)"],
+[data-theme="dark"] [style*="background: rgb(216, 231, 248)"],
+[data-theme="dark"] [style*="background-color: rgb(216, 231, 248)"],
+[data-theme="dark"] [style*="background: rgb(219, 234, 254)"],
+[data-theme="dark"] [style*="background-color: rgb(219, 234, 254)"] {
+  background: rgba(37, 99, 235, 0.16) !important;
+  background-color: rgba(37, 99, 235, 0.16) !important;
+}
+[data-theme="dark"] [style*="background: rgb(237, 233, 254)"],
+[data-theme="dark"] [style*="background-color: rgb(237, 233, 254)"],
+[data-theme="dark"] [style*="background: rgb(243, 232, 255)"],
+[data-theme="dark"] [style*="background-color: rgb(243, 232, 255)"] {
+  background: rgba(124, 58, 237, 0.2) !important;
+  background-color: rgba(124, 58, 237, 0.2) !important;
+}
+[data-theme="dark"] [style*="background: rgb(255, 251, 235)"],
+[data-theme="dark"] [style*="background-color: rgb(255, 251, 235)"],
+[data-theme="dark"] [style*="background: rgb(254, 243, 199)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 243, 199)"],
+[data-theme="dark"] [style*="background: rgb(254, 249, 195)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 249, 195)"] {
+  background: rgba(251, 191, 36, 0.14) !important;
+  background-color: rgba(251, 191, 36, 0.14) !important;
+}
+[data-theme="dark"] [style*="background: rgb(254, 242, 242)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 242, 242)"],
+[data-theme="dark"] [style*="background: rgb(254, 226, 226)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 226, 226)"],
+[data-theme="dark"] [style*="background: rgb(255, 241, 242)"],
+[data-theme="dark"] [style*="background-color: rgb(255, 241, 242)"] {
+  background: rgba(248, 113, 113, 0.14) !important;
+  background-color: rgba(248, 113, 113, 0.14) !important;
+}
+[data-theme="dark"] [style*="background: rgb(240, 253, 244)"],
+[data-theme="dark"] [style*="background-color: rgb(240, 253, 244)"],
+[data-theme="dark"] [style*="background: rgb(236, 253, 245)"],
+[data-theme="dark"] [style*="background-color: rgb(236, 253, 245)"],
+[data-theme="dark"] [style*="background: rgb(220, 252, 231)"],
+[data-theme="dark"] [style*="background-color: rgb(220, 252, 231)"],
+[data-theme="dark"] [style*="background: rgb(209, 250, 229)"],
+[data-theme="dark"] [style*="background-color: rgb(209, 250, 229)"] {
+  background: rgba(74, 222, 128, 0.14) !important;
+  background-color: rgba(74, 222, 128, 0.14) !important;
+}
+
+/* --- [v3.0.6.26-1] Round A 二轮: 深色主题剩余对比度问题收口 --- */
+[data-theme="dark"] {
+  /* 深色辅助文字从 #94a3b8 提亮: 叠加 opacity:0.7 后仍能满足 AA */
+  --text-muted: #c7d2e0;
+}
+
+/* 「白字」惯用写法 color: var(--bg-card, #fff) 在深色下会解析成深色卡片底, 统一还原为白 */
+[data-theme="dark"] [style^="color: var(--bg-card"],
+[data-theme="dark"] [style*="; color: var(--bg-card"] {
+  color: #ffffff !important;
+}
+
+/* antd Tabs 激活项: 覆盖 antd CSS-in-JS 注入的 colorPrimary (#1d4ed8) */
+[data-theme="dark"]
+  .ant-tabs
+  .ant-tabs-tab.ant-tabs-tab-active
+  .ant-tabs-tab-btn,
+[data-theme="dark"] .ant-tabs-tab-active .ant-tabs-tab-btn,
+[data-theme="dark"]
+  .ant-tabs
+  .ant-tabs-tab.ant-tabs-tab-active
+  .ant-tabs-tab-btn
+  * {
+  color: var(--a11y-ink-primary) !important;
+}
+[data-theme="dark"] .ant-tabs-top > .ant-tabs-nav::before,
+[data-theme="dark"] .ant-tabs-bottom > .ant-tabs-nav::before {
+  border-color: var(--border-color);
+}
+
+/* antd Segmented 选中项文字 */
+[data-theme="dark"] .ant-segmented-item-label {
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .ant-segmented-item-selected,
+[data-theme="dark"] .ant-segmented-item-selected .ant-segmented-item-label {
+  color: var(--a11y-ink-primary) !important;
+}
+
+/* 内联 background: white / 关键字白底, 以及浅蓝灰高亮底 */
+[data-theme="dark"] [style*="background: white;"],
+[data-theme="dark"] [style*="background-color: white;"] {
+  background: var(--bg-card) !important;
+  background-color: var(--bg-card) !important;
+}
+[data-theme="dark"] [style*="background: rgb(232, 240, 248);"],
+[data-theme="dark"] [style*="background-color: rgb(232, 240, 248);"] {
+  background: var(--bg-elevated) !important;
+  background-color: var(--bg-elevated) !important;
+}
+
+/* 深色下语义实底 + 白字: 改用深一档实色, 保证白字 >= 4.5:1 */
+[data-theme="dark"] [style^="background: var(--color-success);"],
+[data-theme="dark"] [style*="; background: var(--color-success);"],
+[data-theme="dark"] [style^="background-color: var(--color-success);"],
+[data-theme="dark"] [style*="; background-color: var(--color-success);"],
+[data-theme="dark"] [style^="background: var(--color-success-500);"],
+[data-theme="dark"] [style*="; background: var(--color-success-500);"],
+[data-theme="dark"] [style^="background: var(--color-success-600);"],
+[data-theme="dark"] [style*="; background: var(--color-success-600);"],
+[data-theme="dark"] [style^="background-color: var(--color-success-500);"],
+[data-theme="dark"] [style*="; background-color: var(--color-success-500);"],
+[data-theme="dark"] [style^="background-color: var(--color-success-600);"],
+[data-theme="dark"] [style*="; background-color: var(--color-success-600);"],
+[data-theme="dark"] [style*="background: rgb(74, 222, 128);"],
+[data-theme="dark"] [style*="background-color: rgb(74, 222, 128);"],
+[data-theme="dark"] [style*="background: rgb(34, 197, 94);"],
+[data-theme="dark"] [style*="background-color: rgb(34, 197, 94);"] {
+  background: #15803d !important;
+  background-color: #15803d !important;
+}
+[data-theme="dark"] [style^="background: var(--color-error);"],
+[data-theme="dark"] [style*="; background: var(--color-error);"],
+[data-theme="dark"] [style^="background-color: var(--color-error);"],
+[data-theme="dark"] [style*="; background-color: var(--color-error);"],
+[data-theme="dark"] [style^="background: var(--color-error-500);"],
+[data-theme="dark"] [style*="; background: var(--color-error-500);"],
+[data-theme="dark"] [style^="background: var(--color-error-600);"],
+[data-theme="dark"] [style*="; background: var(--color-error-600);"],
+[data-theme="dark"] [style^="background-color: var(--color-error-500);"],
+[data-theme="dark"] [style*="; background-color: var(--color-error-500);"],
+[data-theme="dark"] [style^="background-color: var(--color-error-600);"],
+[data-theme="dark"] [style*="; background-color: var(--color-error-600);"],
+[data-theme="dark"] [style*="background: rgb(248, 113, 113);"],
+[data-theme="dark"] [style*="background-color: rgb(248, 113, 113);"],
+[data-theme="dark"] [style*="background: rgb(239, 68, 68);"],
+[data-theme="dark"] [style*="background-color: rgb(239, 68, 68);"] {
+  background: #b91c1c !important;
+  background-color: #b91c1c !important;
+}
+[data-theme="dark"] [style^="background: var(--color-primary-500);"],
+[data-theme="dark"] [style*="; background: var(--color-primary-500);"],
+[data-theme="dark"] [style^="background-color: var(--color-primary-500);"],
+[data-theme="dark"] [style*="; background-color: var(--color-primary-500);"] {
+  background: var(--color-primary-700) !important;
+  background-color: var(--color-primary-700) !important;
+}
+[data-theme="dark"] [style*="background: rgb(139, 92, 246);"],
+[data-theme="dark"] [style*="background-color: rgb(139, 92, 246);"] {
+  background: #7c3aed !important;
+  background-color: #7c3aed !important;
+}
+
+/* --- [v3.0.6.26-1] Round A 三轮: 浅色下新增页 token 形式内联色 AA 兜底 ---
+   仅补前端 token 形式 (var(--color-*-600)) 与字面 rgb; 深色主题由上方
+   [data-theme="dark"] 更高优先级规则覆盖为 300 阶浅色。 */
+[style^="color: var(--color-primary-600)"],
+[style*="; color: var(--color-primary-600)"] {
+  color: var(--color-primary-700) !important;
+}
+[style^="color: var(--color-success-600)"],
+[style*="; color: var(--color-success-600)"] {
+  color: var(--color-success-800) !important;
+}
+[style^="color: var(--color-warning-600)"],
+[style*="; color: var(--color-warning-600)"] {
+  color: var(--color-warning-700) !important;
+}
+[style^="color: var(--color-error-600)"],
+[style*="; color: var(--color-error-600)"] {
+  color: var(--color-error-700) !important;
+}
+[style*="color: rgb(236, 72, 153)"],
+[style*="color: rgb(219, 39, 119)"] {
+  color: #be185d !important;
+}
+
+/* 实底 + 白字按钮在浅色下也需 >= 4.5:1: 深一档实色 */
+[style^="background: var(--color-success-600);"],
+[style*="; background: var(--color-success-600);"],
+[style^="background-color: var(--color-success-600);"],
+[style*="; background-color: var(--color-success-600);"] {
+  background: #15803d !important;
+  background-color: #15803d !important;
+}
+[style^="background: var(--color-primary-500);"],
+[style*="; background: var(--color-primary-500);"],
+[style^="background-color: var(--color-primary-500);"],
+[style*="; background-color: var(--color-primary-500);"] {
+  background: var(--color-primary-700) !important;
+  background-color: var(--color-primary-700) !important;
+}
+[style*="background: rgb(139, 92, 246);"],
+[style*="background-color: rgb(139, 92, 246);"] {
+  background: #7c3aed !important;
+  background-color: #7c3aed !important;
+}

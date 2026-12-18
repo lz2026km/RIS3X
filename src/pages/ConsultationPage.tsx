@@ -1492,7 +1492,12 @@ ${printKeyValueHtml(rows)}
               </div>
 
               {/* List */}
-              <div style={{ maxHeight: 600, overflowY: "auto" }}>
+              <div
+                role="region"
+                aria-label={t("a11yE.consultationList")}
+                tabIndex={0}
+                style={{ maxHeight: 600, overflowY: "auto" }}
+              >
                 {filtered.length === 0 ? (
                   <div
                     style={{

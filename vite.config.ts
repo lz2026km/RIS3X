@@ -357,7 +357,12 @@ export default defineConfig({
             if (id.includes("/dexie/") || id.includes("/dexie-react-hooks/")) {
               return "db-vendor";
             }
-            // DICOM (~3MB, corner stone 全家桶)
+            // [v3.0.6.26-1] Cornerstone 工具库单独分包: 原 dicom-vendor 单块 ~3.1MB,
+            // 拆分后可并行下载、独立缓存失效, 峰值单块明显下降
+            if (id.includes("/@cornerstonejs/tools/")) {
+              return "cornerstone-tools-vendor";
+            }
+            // DICOM (~2MB, cornerstone 核心/解码器 + dcmjs + dicom-parser)
             if (
               id.includes("/@cornerstonejs/") ||
               id.includes("/dcmjs/") ||

@@ -1405,6 +1405,7 @@ function ExamVolumeTab() {
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsPatientType")}
                     data={patientTypeData.map((d) => ({
                       ...d,
                       name: patientTypeLabel(d.name),
@@ -2226,6 +2227,7 @@ function RevenueTab({ onExport }: { onExport?: () => void }) {
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsModalityRevenue")}
                     data={revenueByModality}
                     cx="50%"
                     cy="50%"
@@ -2532,6 +2534,7 @@ function QualityControlTab() {
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsQualityDist")}
                     data={qualityDistribution}
                     cx="50%"
                     cy="50%"
@@ -4236,6 +4239,7 @@ function PatientAnalysisTab() {
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsPatientSource")}
                     data={patientSourceData}
                     cx="50%"
                     cy="50%"
@@ -4337,6 +4341,7 @@ function PatientAnalysisTab() {
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsGenderDist")}
                     data={genderDistribution}
                     cx="50%"
                     cy="50%"
@@ -5336,6 +5341,7 @@ function BusinessAnalysisTab({
               >
                 <StatPieChart>
                   <Pie
+                    aria-label={appT("a11yE.statsCostBreakdown")}
                     data={costBreakdown}
                     cx="50%"
                     cy="50%"

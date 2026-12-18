@@ -8,6 +8,8 @@
   "searchVoucherPlaceholder": "Search patient name, ID, voucher ID, audit ID...",
   "allTypes": "All Types",
   "allResults": "All Results",
+  "typeFilterAria": "Filter by audit type",
+  "resultFilterAria": "Filter by audit result",
   "allStatus": "All",
   "refresh": "Refresh",
   "export": "Export",

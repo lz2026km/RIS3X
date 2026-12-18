@@ -101,6 +101,46 @@ const QUALITY_DIM_I18N: Record<string, string> = {
 const uiLabel = (map: Record<string, string>, key: string): string =>
   map[key] ? t(map[key]) : key;
 
+// [v3.0.6.26-1] 患者类型/性别/同步数据类型/质量指标展示映射: 数据键保持中文, 渲染时再 t() 求值
+const PATIENT_TYPE_I18N: Record<string, string> = {
+  门诊: "clinicalData.outpatient",
+  住院: "clinicalData.inpatient",
+  体检: "clinicalData.physicalExam",
+  急诊: "clinicalData.emergency",
+};
+const GENDER_I18N: Record<string, string> = {
+  男: "secondaryH.common.male",
+  女: "secondaryH.common.female",
+};
+const RECORD_TYPE_I18N: Record<string, string> = {
+  患者信息: "secondaryH.clinical.recordTypePatient",
+  检查申请: "secondaryH.clinical.recordTypeOrder",
+  报告结果: "secondaryH.clinical.recordTypeReport",
+  医嘱信息: "secondaryH.clinical.recordTypeAdvice",
+  诊断信息: "secondaryH.clinical.recordTypeDiagnosis",
+};
+const DIM_DESC_I18N: Record<string, string> = {
+  数据字段完整程度: "secondaryH.clinical.dimDescCompleteness",
+  数据更新时效性: "secondaryH.clinical.dimDescTimeliness",
+  数据准确可信程度: "secondaryH.clinical.dimDescAccuracy",
+  跨系统数据一致程度: "secondaryH.clinical.dimDescConsistency",
+};
+const METRIC_NAME_I18N: Record<string, string> = {
+  患者信息完整率: "secondaryH.clinical.metricPatientInfoCompleteness",
+  检查报告完整率: "secondaryH.clinical.metricExamReportCompleteness",
+  诊断信息完整率: "secondaryH.clinical.metricDiagnosisCompleteness",
+  身份信息准确率: "secondaryH.clinical.metricIdentityAccuracy",
+  检查数据准确率: "secondaryH.clinical.metricExamDataAccuracy",
+  报告数据准确率: "secondaryH.clinical.metricReportDataAccuracy",
+  实时同步及时率: "secondaryH.clinical.metricRealtimeSyncTimeliness",
+  报告出具及时率: "secondaryH.clinical.metricReportIssueTimeliness",
+  危急值通知及时率: "secondaryH.clinical.metricCriticalNotifyTimeliness",
+  跨系统数据一致率: "secondaryH.clinical.metricCrossSystemConsistency",
+  历史数据一致率: "secondaryH.clinical.metricHistoryConsistency",
+  诊断编码标准化率: "secondaryH.clinical.metricDiagnosisCodingStandard",
+  检查项目标准化率: "secondaryH.clinical.metricExamItemStandard",
+};
+
 interface SyncRecord {
   id: string;
   systemName: string;
@@ -1425,7 +1465,8 @@ const Patient360View = () => {
                       <div
                         style={{ fontSize: "12px", color: COLORS.textMuted }}
                       >
-                        ID: {patient.id} | {patient.patientType} |{" "}
+                        ID: {patient.id} |{" "}
+                        {uiLabel(PATIENT_TYPE_I18N, patient.patientType)} |{" "}
                         {t("clinicalData.visitsCount", {
                           count: pData.totalVisits,
                         })}
@@ -1666,7 +1707,7 @@ const Patient360View = () => {
                   {t("clinicalData.genderAge")}
                 </div>
                 <div style={{ fontWeight: 600 }}>
-                  {patientData.gender} /{" "}
+                  {uiLabel(GENDER_I18N, patientData.gender)} /{" "}
                   {t("clinicalData.yearsOld", { age: patientData.age })}
                 </div>
               </div>
@@ -1704,7 +1745,9 @@ const Patient360View = () => {
                 >
                   {t("clinicalData.patientType")}
                 </div>
-                <div style={{ fontWeight: 600 }}>{patientData.patientType}</div>
+                <div style={{ fontWeight: 600 }}>
+                  {uiLabel(PATIENT_TYPE_I18N, patientData.patientType)}
+                </div>
               </div>
             </div>
 
@@ -2722,6 +2765,7 @@ const CrossSystemSync = () => {
               title: t("clinicalData.thDataType"),
               dataIndex: "recordType",
               key: "recordType",
+              render: (v: string) => uiLabel(RECORD_TYPE_I18N, v),
             },
             {
               title: t("clinicalData.thPatient"),
@@ -2965,7 +3009,7 @@ const DataQualityMonitor = () => {
   ];
 
   const radarData = categoryStats.map((c) => ({
-    category: c.category,
+    category: uiLabel(QUALITY_DIM_I18N, c.category),
     score: c.avgScore,
     fullMark: 100,
   }));
@@ -3106,7 +3150,7 @@ const DataQualityMonitor = () => {
                   marginBottom: "8px",
                 }}
               >
-                {dim.description}
+                {uiLabel(DIM_DESC_I18N, dim.description)}
               </div>
 
               <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
@@ -3121,7 +3165,7 @@ const DataQualityMonitor = () => {
                       color: COLORS.textMuted,
                     }}
                   >
-                    {m}
+                    {uiLabel(METRIC_NAME_I18N, m)}
                   </span>
                 ))}
               </div>
@@ -3447,7 +3491,9 @@ const DataQualityMonitor = () => {
               key: "metric",
               render: (_, metric) => (
                 <div>
-                  <div style={{ fontWeight: 500 }}>{metric.metric}</div>
+                  <div style={{ fontWeight: 500 }}>
+                    {uiLabel(METRIC_NAME_I18N, metric.metric)}
+                  </div>
                   <div
                     style={{
                       fontSize: "11px",
@@ -3786,7 +3832,7 @@ const CDRSearchView = ({
                       <span
                         style={{ fontSize: "12px", color: COLORS.textMuted }}
                       >
-                        {result.gender} |{" "}
+                        {uiLabel(GENDER_I18N, result.gender)} |{" "}
                         {t("clinicalData.yearsOld", { age: result.age })}
                       </span>
                     </div>

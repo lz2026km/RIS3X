@@ -122,6 +122,32 @@ const BREAST_TEMPLATES: TemplateItem[] = [
   { id: "breast-mri", name: "乳腺MRI", category: "乳腺" },
 ];
 
+// [v3.0.6.26-1] 结构化模板名称/性别展示映射: 模板 id 与数据值保持不变, 渲染时再 t() 求值
+const AI_TEMPLATE_NAME_I18N: Record<string, string> = {
+  "ct-brain": "secondaryH.aiStructured.tplCtBrain",
+  "ct-chest": "secondaryH.aiStructured.tplCtChest",
+  "ct-abdomen": "secondaryH.aiStructured.tplCtAbdomen",
+  "mr-brain": "secondaryH.aiStructured.tplMrBrain",
+  "mr-spine": "secondaryH.aiStructured.tplMrSpine",
+  "mr-joint": "secondaryH.aiStructured.tplMrJoint",
+  "dxr-chest": "secondaryH.aiStructured.tplDxrChest",
+  "dxr-spine": "secondaryH.aiStructured.tplDxrSpine",
+  "dxr-limb": "secondaryH.aiStructured.tplDxrLimb",
+  "breast-mmg": "secondaryH.aiStructured.tplBreastMmg",
+  "breast-us": "secondaryH.aiStructured.tplBreastUs",
+  "breast-mri": "secondaryH.aiStructured.tplBreastMri",
+};
+const aiTemplateName = (template: TemplateItem): string => {
+  const key = AI_TEMPLATE_NAME_I18N[template.id];
+  return key ? t(key) : template.name;
+};
+const aiGenderLabel = (gender: string): string =>
+  gender === "男"
+    ? t("secondaryH.common.male")
+    : gender === "女"
+      ? t("secondaryH.common.female")
+      : gender;
+
 const HISTORY_REPORTS: HistoryReport[] = [];
 
 // ============================================================================
@@ -727,7 +753,10 @@ const AIStructuredReportPage: React.FC = () => {
     const metaRows: Array<readonly [string, unknown]> = [
       [t("aiStructured.patientName"), formData.patientName],
       [t("aiStructured.patientId"), formData.patientId],
-      [t("exportPrint.genderAge"), `${formData.gender} / ${formData.age}`],
+      [
+        t("exportPrint.genderAge"),
+        `${aiGenderLabel(formData.gender)} / ${formData.age}`,
+      ],
       [t("aiStructured.examDate"), formData.examDate],
       [t("aiStructured.examMethod"), formData.finding.examMethod],
       [t("aiStructured.examPart"), formData.finding.examPart],
@@ -1286,7 +1315,7 @@ ${printKeyValueHtml(recommendationRows)}
                         : "#334155",
                   }}
                 >
-                  {template.name}
+                  {aiTemplateName(template)}
                 </span>
               </div>
             ))}

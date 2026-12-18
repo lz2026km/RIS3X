@@ -1,3 +1,31 @@
+## v3.0.6.26-1 (2026-12-18) — 深色无障碍 / 代码质量 / 拆包
+
+> **背景**: 按 A→E 执行：axe 深色主题专项 + 核心页扩到 32、ESLint 20 errors 清零、i18n 第六轮、dicom-vendor 拆包与性能复测、重装浏览器恢复 E2E 并收紧守卫预算。
+> **验证**: 前端 tsc 0 / vitest 58 文件 895 用例 / 后端 tsc 0 / jest 378 套件 4125 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 32 页 × 浅深双主题 64/64 / E2E chromium 410/410 + 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.25-1` / 48946303）
+
+| 指标         | 数据                                                |
+| ------------ | --------------------------------------------------- |
+| ① 增加行数   | **+1,482 / -139**（41 个文件；语义 diff）           |
+| ② 增加功能   | **5 项**（A→E）                                     |
+| ③ 增加文件数 | **+2 新增 / -0 删除**                               |
+| ④ 总代码行数 | **1,056,715 行**（代码 1,004,754；演示数据 51,961） |
+
+### 说明
+
+- **A 深色主题 axe + 扩页 24→32**: 守卫新增 8 个核心页（统计分析 / 设备管理 / 远程会诊 / 诊断词库 / 模板管理 / 医保审核 / 肿瘤筛查 / 设备全生命周期），并对全部 32 页以浅色 + 深色双主题执行全量 serious/critical 扫描，豁免保持为空。修复真实缺陷：诊断词库卡片 `role=button` 嵌套 473 个可交互元素（移除卡片 role、收藏按钮补 `aria-label`、收藏列表区域可聚焦）；模板管理 / 医保审核 / 设备生命周期 Select 缺 `aria-label`；医保审核 / 会诊 / 诊断词库滚动区不可聚焦；统计 / 医保审核 Recharts 饼图 sector 缺可访问名（`Pie` 透传 `aria-label`）。`design-system.css` 新增深色对比度兜底层：`--text-inverse` 与 `--text-muted` 深色修正；内联 `color: var(--color-*)` 与字面色映射到 300 阶浅色（严格锚定 `;`，避免误伤 `var(--token)NN` 这类追加透明度后缀的写法）；antd Tag / Tabs / Segmented 深色前景；深色下残留内联浅色背景（含 `background: white`）转深色表面；语义实底 + 白字改深一档实色。同时补浅色下 token 形式内联色 AA 兜底。
+- **B ESLint 20 errors → 0**: barrel `export *` 改等价显式命名导出（6 文件，AST 校验导出全集 0 缺失）；空接口 / 空解构 / 无用转义 / `no-unused-expressions` / `prefer-as-const` 逐项修复；未使用任何 `eslint-disable`。
+- **C i18n 第六轮**: 新增 `secondaryI18nH`（zh/en 各 133 键，一一对应），8 页接入：设备管理、设备故障、术语库、临床数据、国家上报、AI 结构化报告、检查记录、排班；数据键与筛选/比较逻辑保持原值。
+- **D 性能（dicom-vendor 拆包）**: 3,085KB 单块按包拆为 `cornerstone-tools-vendor` 897.30KB（gzip 246.94KB）+ `dicom-vendor` 2,259.98KB（gzip 620.51KB），单块峰值 −26.8%，并行下载与缓存粒度更细；DICOM 查看器 3 条路由 E2E 通过；关键页热缓存主内容就绪 1.9–3.9s（DOM 96–219ms）。
+- **E 验证基础设施与预算收紧**: 重装 Playwright chromium / firefox / webkit 浏览器（环境重置清空后恢复 E2E）。守卫预算按当前实测只减不增：hexTotal 5459→5279、nativeButton 1859→1829、maxContentScroll 339→279、tinyFont 1430→1311、numericScrollX 60→46、clickableNoRole 139→38、nativeTable 26→24、rawHeading 13→12、scrollYNumeric 44→28；`a11y-config-guard` 10→12 项（新增深色主题守卫与 ≥32 核心路由校验）。
+
+### 如实登记
+
+- 全量 axe 首轮 `/smart-route` 深色扫描遇 Playwright `Target crashed`（浏览器上下文崩溃，非 axe 违规），单测与全量复跑均通过。
+- 5 浏览器全量 2050 用例仍采用「chromium 全量 + 其余 4 浏览器关键路由抽样」验证。
+- 后端本轮无代码改动，仅回归验证（tsc 0 / jest 378 套件 4125 用例）。
+
 ## v3.0.6.25-1 (2026-12-17) — 加载性能 / 无障碍 / 工具链
 
 > **背景**: 按 A→D 执行：全站加载性能二轮、页面 i18n 第五轮、跨大版本工具链升级、axe 守卫扩到 24 页。

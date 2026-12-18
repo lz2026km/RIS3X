@@ -1230,12 +1230,67 @@ const NR_STATUS_LABEL_KEY: Record<string, string> = {
   已通过: "nationalReportPage.statusPassed",
   草稿: "secondaryG.national.draft",
 };
+// [v3.0.6.26-1] 校验项/质量问题/上报备注展示映射: 数据键保持中文, 渲染时再 t() 求值
+const NR_REPORT_TYPE_I18N: Record<string, string> = {
+  辐射剂量: "nationalReport.typeDose",
+  检查统计: "nationalReport.typeExam",
+  报告质量: "nationalReport.typeQuality",
+  dose: "nationalReport.typeDose",
+  exam: "nationalReport.typeExam",
+  quality: "nationalReport.typeQuality",
+};
+const NR_VALIDATION_FIELD_I18N: Record<string, string> = {
+  检查人数: "secondaryH.national.fieldExamCount",
+  阳性率: "secondaryH.national.fieldPositiveRate",
+  合格率: "secondaryH.national.fieldQualifiedRate",
+  DLP总量: "secondaryH.national.fieldTotalDlp",
+  预警次数: "secondaryH.national.fieldAlertCount",
+  高剂量人数: "secondaryH.national.fieldHighDoseCount",
+  上报月份: "secondaryH.national.fieldReportMonth",
+  签名完整性: "secondaryH.national.fieldSignatureIntegrity",
+};
+const NR_VALIDATION_MSG_I18N: Record<string, string> = {
+  字段完整: "secondaryH.national.msgFieldsComplete",
+  "阳性率在合理范围(20-60%)": "secondaryH.national.msgPositiveRange",
+  所有设备类型合格率已填写: "secondaryH.national.msgAllRatesFilled",
+  "CT的DLP总量较上月增长15%，需确认": "secondaryH.national.msgDlpGrowth",
+  预警次数在正常范围: "secondaryH.national.msgAlertNormal",
+  "DSA高剂量人数占比超过30%": "secondaryH.national.msgHighDoseRatio",
+  上报月份与数据周期一致: "secondaryH.national.msgMonthConsistent",
+  数字签名已生成: "secondaryH.national.msgSignatureGenerated",
+};
+const NR_ISSUE_I18N: Record<string, string> = {
+  描述不准确: "secondaryH.national.issueInaccurateDesc",
+  测量数据缺失: "secondaryH.national.issueMissingMeasure",
+  结论不明确: "secondaryH.national.issueUnclearConclusion",
+  图像质量描述不足: "secondaryH.national.issueInsufficientImageQualityDesc",
+  病史采集不全: "secondaryH.national.issueIncompleteHistory",
+};
+const NR_MEASURE_I18N: Record<string, string> = {
+  加强培训: "secondaryH.national.measureStrengthenTraining",
+  完善模板: "secondaryH.national.measureImproveTemplate",
+  增加复核环节: "secondaryH.national.measureAddReview",
+  优化检查流程: "secondaryH.national.measureOptimizeWorkflow",
+  加强病史采集培训: "secondaryH.national.measureHistoryTraining",
+};
+const NR_NOTE_I18N: Record<string, string> = {
+  国家辐射防护中心确认通过: "secondaryH.national.noteConfirmedByNhc",
+  上报成功: "secondaryH.national.noteSubmitSuccess",
+  质量数据上报成功: "secondaryH.national.noteQualitySubmitSuccess",
+};
+const nrMapLabel = (map: Record<string, string>, value: string): string =>
+  map[value] ? t(map[value]) : value;
+const nrStatusLabel = (status: string): string =>
+  NR_STATUS_LABEL_KEY[status] ? t(NR_STATUS_LABEL_KEY[status]) : status;
+const nrReportTypeLabel = (value: string): string =>
+  nrMapLabel(NR_REPORT_TYPE_I18N, value);
+
 const getStatusBadge = (status: string) => (
   <StatusTag
     status={status}
     tone={severityTone(NR_STATUS_LEVEL[status] ?? "neutral")}
   >
-    {NR_STATUS_LABEL_KEY[status] ? t(NR_STATUS_LABEL_KEY[status]) : status}
+    {nrStatusLabel(status)}
   </StatusTag>
 );
 
@@ -1944,10 +1999,10 @@ const PreSubmissionValidation = () => {
                     color: "var(--text-primary)",
                   }}
                 >
-                  {check.field}
+                  {nrMapLabel(NR_VALIDATION_FIELD_I18N, check.field)}
                 </div>
                 <div style={{ fontSize: 12, color: COLORS.textMuted }}>
-                  {check.message}
+                  {nrMapLabel(NR_VALIDATION_MSG_I18N, check.message)}
                 </div>
               </div>
               <span
@@ -2057,7 +2112,9 @@ const SubmissionAuditTrail = () => {
               title: t("nationalReport.thReportType"),
               dataIndex: "reportType",
               render: (value: string) => (
-                <span style={{ fontWeight: 600 }}>{value}</span>
+                <span style={{ fontWeight: 600 }}>
+                  {nrReportTypeLabel(value)}
+                </span>
               ),
             },
             {
@@ -2488,7 +2545,8 @@ const ScheduledReportsPanel = () => {
                   {s.name}
                 </div>
                 <div style={{ fontSize: 12, color: COLORS.textMuted }}>
-                  {s.type} · {scheduleLabels[s.schedule]} · {s.format}
+                  {nrReportTypeLabel(s.type)} · {scheduleLabels[s.schedule]} ·{" "}
+                  {s.format}
                 </div>
               </div>
             </div>
@@ -4009,7 +4067,7 @@ export default function NationalReportPage() {
                               fontSize: 10,
                             }}
                           >
-                            {issue}
+                            {nrMapLabel(NR_ISSUE_I18N, issue)}
                           </span>
                         ))}
                       </div>
@@ -4108,7 +4166,8 @@ export default function NationalReportPage() {
                   {
                     title: t("nationalReport.thNote"),
                     dataIndex: "note",
-                    render: (value: string) => value || "-",
+                    render: (value: string) =>
+                      value ? nrMapLabel(NR_NOTE_I18N, value) : "-",
                   },
                 ]}
               />
@@ -4313,7 +4372,7 @@ export default function NationalReportPage() {
                           : item.reportType === "exam"
                             ? t("nationalReport.typeExam")
                             : t("nationalReport.typeQuality"),
-                      status: item.status,
+                      status: nrStatusLabel(item.status),
                     })}
                   </div>
                   <div style={{ fontSize: "11px", color: COLORS.textMuted }}>
@@ -4550,7 +4609,9 @@ export default function NationalReportPage() {
                           <span style={{ color: COLORS.textMuted }}>
                             {t("nationalReport.fReportType")}
                           </span>
-                          <b>{detailItem.reportType ?? "-"}</b>
+                          <b>
+                            {nrReportTypeLabel(detailItem.reportType ?? "-")}
+                          </b>
                         </div>
                         <div>
                           <span style={{ color: COLORS.textMuted }}>
@@ -4649,7 +4710,7 @@ export default function NationalReportPage() {
                                     fontSize: 12,
                                   }}
                                 >
-                                  {issue}
+                                  {nrMapLabel(NR_ISSUE_I18N, issue)}
                                 </span>
                               ),
                             )}
@@ -4686,7 +4747,7 @@ export default function NationalReportPage() {
                                     fontSize: 12,
                                   }}
                                 >
-                                  {m}
+                                  {nrMapLabel(NR_MEASURE_I18N, m)}
                                 </span>
                               ),
                             )}

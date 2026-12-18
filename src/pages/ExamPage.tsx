@@ -191,6 +191,13 @@ const examLabel = (v: string): string => {
   const key = EXAM_LABEL_KEYS[v];
   return key ? t(key) : v;
 };
+// [v3.0.6.26-1] 性别展示映射: 数据值保持中文, 渲染时再 t() 求值
+const genderLabel = (v: string): string =>
+  v === "男"
+    ? t("secondaryH.common.male")
+    : v === "女"
+      ? t("secondaryH.common.female")
+      : v;
 
 // [v3.0.6.25-1] 转科原因 UI 标签映射 (数据键不变, 渲染时求值)
 const transferReasonText = (v: string): string =>
@@ -1976,7 +1983,7 @@ export default function ExamPage() {
                 {exam.patientName}
               </div>
               <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                {exam.gender} · {exam.age}
+                {genderLabel(exam.gender)} · {exam.age}
                 {t("examPage.ageSuffix")} {examLabel(exam.patientType)}
               </div>
             </div>
@@ -2712,7 +2719,7 @@ export default function ExamPage() {
                     {record.patientName}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    {record.gender} · {record.age}
+                    {genderLabel(record.gender)} · {record.age}
                     {t("examPage.ageSuffix")} {examLabel(record.patientType)}
                   </div>
                 </div>
@@ -3127,7 +3134,7 @@ export default function ExamPage() {
                       >
                         <title>
                           {t("w9a.examPage.modalityCountTip", {
-                            modality: d.modality,
+                            modality: examLabel(d.modality),
                             count: d.count,
                           })}
                         </title>
@@ -3304,7 +3311,7 @@ export default function ExamPage() {
                     transition: "height 0.3s",
                   }}
                   title={t("w9a.examPage.avgMinutesTip", {
-                    modality: d.modality,
+                    modality: examLabel(d.modality),
                     min: d.avgMin,
                   })}
                 />
@@ -3897,10 +3904,7 @@ export default function ExamPage() {
               const typeMap = new Map<string, number>();
               const prioMap = new Map<string, number>();
               allExams.forEach((e) => {
-                const st =
-                  STATUS_CONFIG[e.status]?.label ||
-                  e.status ||
-                  t("examPage.unknown");
+                const st = String(e.status || "");
                 statusMap.set(st, (statusMap.get(st) || 0) + 1);
                 const pt = String(e.patientType || "门诊");
                 typeMap.set(pt, (typeMap.get(pt) || 0) + 1);
@@ -3911,6 +3915,7 @@ export default function ExamPage() {
                 title: string,
                 data: Map<string, number>,
                 colors: Record<string, string>,
+                labelFn?: (key: string) => string,
               ) => {
                 const rows = [...data.entries()].sort((a, b) => b[1] - a[1]);
                 const max = Math.max(1, ...rows.map(([, c]) => c));
@@ -3944,7 +3949,7 @@ export default function ExamPage() {
                             flexShrink: 0,
                           }}
                         >
-                          {k}
+                          {labelFn ? labelFn(k) : k}
                         </span>
                         <div
                           style={{
@@ -3982,25 +3987,41 @@ export default function ExamPage() {
               };
               return (
                 <div>
-                  {distRow(t("examPage.examStatus"), statusMap, {
-                    待检查: "var(--color-primary)",
-                    检查中: "var(--color-warning)",
-                    已报告: "var(--color-success)",
-                    已发布: "var(--color-modality-mr)",
-                    待报告: "var(--color-info-500)",
-                    已登记: "var(--text-secondary)",
-                  })}
-                  {distRow(t("examPage.patientType"), typeMap, {
-                    门诊: "var(--color-primary)",
-                    住院: "var(--color-modality-mr)",
-                    急诊: "var(--color-error)",
-                    体检: "#10b981",
-                  })}
-                  {distRow(t("examPage.priority"), prioMap, {
-                    普通: "var(--text-muted)",
-                    紧急: "var(--color-warning)",
-                    危重: "var(--color-error)",
-                  })}
+                  {distRow(
+                    t("examPage.examStatus"),
+                    statusMap,
+                    {
+                      待检查: "var(--color-primary)",
+                      检查中: "var(--color-warning)",
+                      已报告: "var(--color-success)",
+                      已发布: "var(--color-modality-mr)",
+                      待报告: "var(--color-info-500)",
+                      已登记: "var(--text-secondary)",
+                    },
+                    (k) =>
+                      STATUS_CONFIG[k]?.label || k || t("examPage.unknown"),
+                  )}
+                  {distRow(
+                    t("examPage.patientType"),
+                    typeMap,
+                    {
+                      门诊: "var(--color-primary)",
+                      住院: "var(--color-modality-mr)",
+                      急诊: "var(--color-error)",
+                      体检: "#10b981",
+                    },
+                    examLabel,
+                  )}
+                  {distRow(
+                    t("examPage.priority"),
+                    prioMap,
+                    {
+                      普通: "var(--text-muted)",
+                      紧急: "var(--color-warning)",
+                      危重: "var(--color-error)",
+                    },
+                    examLabel,
+                  )}
                 </div>
               );
             })()}

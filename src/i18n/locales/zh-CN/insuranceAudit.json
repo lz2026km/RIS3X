@@ -8,6 +8,8 @@
   "searchVoucherPlaceholder": "搜索患者姓名、ID、凭证ID、关联审核ID...",
   "allTypes": "全部类型",
   "allResults": "全部结果",
+  "typeFilterAria": "按审核类型筛选",
+  "resultFilterAria": "按审核结果筛选",
   "allStatus": "全部",
   "refresh": "刷新",
   "export": "导出",

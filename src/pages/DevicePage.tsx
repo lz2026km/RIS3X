@@ -1121,6 +1121,55 @@ const monthLabel = (v: string): string =>
 const withMonthLabel = <T extends { month: string }>(rows: T[]): T[] =>
   rows.map((r) => ({ ...r, month: monthLabel(r.month) }));
 
+// [v3.0.6.26-1] 质控/故障代码枚举展示映射: 数据键保持中文, 渲染时再 t() 求值
+const QA_FREQ_I18N: Record<string, string> = {
+  每日: "secondaryH.device.qaFrequencyDaily",
+  每周: "secondaryH.device.qaFrequencyWeekly",
+  每月: "secondaryH.device.qaFrequencyMonthly",
+};
+const QA_TEST_I18N: Record<string, string> = {
+  CT值准确性: "secondaryH.device.qaTestCtValue",
+  层厚精度: "secondaryH.device.qaTestSliceThickness",
+  空间分辨率: "secondaryH.device.qaTestSpatialResolution",
+  SNR信噪比: "secondaryH.device.qaTestSnr",
+  均匀性: "secondaryH.device.qaTestUniformity",
+  剂量线性: "secondaryH.device.qaTestDoseLinearity",
+  对比度分辨率: "secondaryH.device.qaTestContrastResolution",
+  图像均匀性: "secondaryH.device.qaTestImageUniformity",
+};
+const QA_TEST_SHORT_I18N: Record<string, string> = {
+  CT值准确性: "secondaryH.device.qaShortCtValue",
+  层厚精度: "secondaryH.device.qaShortSliceThickness",
+  空间分辨率: "secondaryH.device.qaShortSpatialResolution",
+  SNR信噪比: "secondaryH.device.qaShortSnr",
+  均匀性: "secondaryH.device.qaShortUniformity",
+  剂量线性: "secondaryH.device.qaShortDoseLinearity",
+  对比度分辨率: "secondaryH.device.qaShortContrastResolution",
+  图像均匀性: "secondaryH.device.qaShortImageUniformity",
+};
+const FAULT_CAT_I18N: Record<string, string> = {
+  X线系统: "secondaryH.device.faultCatXray",
+  探测器: "secondaryH.device.faultCatDetector",
+  机械系统: "secondaryH.device.faultCatMechanical",
+  冷却系统: "secondaryH.device.faultCatCooling",
+  电气系统: "secondaryH.device.faultCatElectrical",
+  网络系统: "secondaryH.device.faultCatNetwork",
+};
+const FAULT_DESC_I18N: Record<string, string> = {
+  球管灯丝断路: "secondaryH.device.faultDescTubeFilament",
+  高压发生器故障: "secondaryH.device.faultDescHighVoltage",
+  平板探测器无响应: "secondaryH.device.faultDescFlatPanelNoResponse",
+  闪烁体老化: "secondaryH.device.faultDescScintillatorAging",
+  C型臂驱动电机故障: "secondaryH.device.faultDescCArmMotor",
+  检查床升降异常: "secondaryH.device.faultDescTableLift",
+  冷水机组报警: "secondaryH.device.faultDescChillerAlarm",
+  液氦压力异常: "secondaryH.device.faultDescHeliumPressure",
+  电源模块故障: "secondaryH.device.faultDescPowerModule",
+  DICOM通信超时: "secondaryH.device.faultDescDicomTimeout",
+};
+const i18nByMap = (map: Record<string, string>, value: string): string =>
+  map[value] ? t(map[value]) : value;
+
 // 使用时段热力图数据
 const HEATMAP_DATA = Array.from({ length: 7 }, (_, dayIdx) => {
   const dayNames = [
@@ -1713,7 +1762,9 @@ function QATestPlannerPanel() {
                 key: "testType",
                 width: 120,
                 render: (v: string) => (
-                  <span style={{ color: C.textMid }}>{v}</span>
+                  <span style={{ color: C.textMid }}>
+                    {i18nByMap(QA_TEST_I18N, v)}
+                  </span>
                 ),
               },
               {
@@ -1723,7 +1774,9 @@ function QATestPlannerPanel() {
                 width: 90,
                 align: "center",
                 render: (v: string) => (
-                  <span style={{ color: C.textLight }}>{v}</span>
+                  <span style={{ color: C.textLight }}>
+                    {i18nByMap(QA_FREQ_I18N, v)}
+                  </span>
                 ),
               },
               {
@@ -1910,7 +1963,7 @@ function QATestPlannerPanel() {
                         maxWidth: "100%",
                       }}
                     >
-                      {t.testType.slice(0, 3)}
+                      {i18nByMap(QA_TEST_SHORT_I18N, t.testType)}
                     </span>
                   ))}
                 </div>
@@ -4082,13 +4135,13 @@ export default function DevicePage() {
               <ChartBar
                 data={FAULT_CODES.sort((a, b) => b.count - a.count)
                   .slice(0, 5)
-                  .map((f) => ({
-                    name:
-                      f.description.length > 8
-                        ? f.description.slice(0, 8) + "..."
-                        : f.description,
-                    count: f.count,
-                  }))}
+                  .map((f) => {
+                    const desc = i18nByMap(FAULT_DESC_I18N, f.description);
+                    return {
+                      name: desc.length > 8 ? desc.slice(0, 8) + "..." : desc,
+                      count: f.count,
+                    };
+                  })}
                 layout="vertical"
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
@@ -4154,7 +4207,7 @@ export default function DevicePage() {
                     color: C.primary,
                   }}
                 >
-                  {v}
+                  {i18nByMap(FAULT_CAT_I18N, v)}
                 </span>
               ),
             },
@@ -4166,7 +4219,7 @@ export default function DevicePage() {
                 <span
                   style={{ color: C.textDark, fontWeight: 600, fontSize: 12 }}
                 >
-                  {v}
+                  {i18nByMap(FAULT_DESC_I18N, v)}
                 </span>
               ),
             },

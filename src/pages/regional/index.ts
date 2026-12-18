@@ -1,5 +1,33 @@
-export * from './RegionalReportServiceWire'
-export { default as RegionalReportFilter } from './RegionalReportFilter'
+export {
+  COLORS,
+  styles,
+  getStatusColor,
+  getSeverityColor,
+  formatDateTime,
+  consultationService,
+  reportService,
+  criticalValueService,
+  teleradiologyService,
+  remoteSyncService,
+  statsService,
+  exportService,
+} from "./RegionalReportServiceWire";
+export type {
+  Institution,
+  Consultation,
+  Report,
+  CriticalValueReport,
+  RemoteDiagnosis,
+  CoSignRecord,
+  Signature,
+  ReportVersion,
+  StatData,
+  ShareRecord,
+  SLARecord,
+  WireFailureReason,
+  WireResult,
+} from "./RegionalReportServiceWire";
+export { default as RegionalReportFilter } from "./RegionalReportFilter";
 export {
   InstitutionList,
   ConsultationList,
@@ -10,7 +38,7 @@ export {
   ReportSharingSection,
   SLAAndTATSection,
   RegionalStatsDashboard,
-} from './RegionalReportList'
+} from "./RegionalReportList";
 export {
   ConsultationDetail,
   ReportDetail,
@@ -19,4 +47,4 @@ export {
   StatCards,
   RightPanel,
   ModalContent,
-} from './RegionalReportDetail'
+} from "./RegionalReportDetail";

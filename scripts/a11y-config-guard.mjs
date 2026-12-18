@@ -74,6 +74,20 @@ check('CSP 保留 default-src', csp.includes("default-src 'self'"), "缺少 defa
 check('CSP 保留 script-src', csp.includes('script-src '), '缺少 script-src');
 check('CSP 保留 connect-src', csp.includes('connect-src '), '缺少 connect-src');
 
+// [v3.0.6.26-1] 深色主题专项 + 核心页扩到 32 页 (浅色/深色双主题均须覆盖)
+check(
+  'a11y spec 含深色主题守卫',
+  /const A11Y_THEMES\s*=\s*\[[\s\S]*?key:\s*["']dark["']/.test(a11y) &&
+    /seedA11ySession\(page,\s*theme\.key\)/.test(a11y),
+  '缺少深色主题扫描',
+);
+const a11yRouteCount = (a11y.match(/\{\s*name:\s*"[^"]+",\s*path:\s*"[^"]+"\s*\}/g) || []).length;
+check(
+  'a11y spec 核心路由 >= 32',
+  a11yRouteCount >= 32,
+  `当前仅 ${a11yRouteCount} 条核心路由`,
+);
+
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log(`[a11y-config-guard] ${r.ok ? 'OK  ' : 'FAIL'} ${r.name}${r.ok ? '' : ' — ' + r.detail}`);

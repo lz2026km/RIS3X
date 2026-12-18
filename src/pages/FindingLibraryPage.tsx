@@ -5594,16 +5594,7 @@ export default function FindingLibraryPage() {
       <Card
         bordered={false}
         key={finding.id}
-        role="button"
-        tabIndex={0}
         onClick={() => openDetail(finding)}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openDetail(finding);
-          }
-        }}
         onMouseEnter={() => setHoveredId(finding.id)}
         onMouseLeave={() => setHoveredId(null)}
         style={{
@@ -5652,6 +5643,7 @@ export default function FindingLibraryPage() {
               </div>
             </div>
             <button
+              aria-label={isFav ? tv3("favored") : tv3("favorite")}
               onClick={(e) => toggleFavorite(finding.id, e)}
               style={{
                 border: "none",
@@ -6746,7 +6738,7 @@ export default function FindingLibraryPage() {
                     }}
                   >
                     <span>{bp}</span>
-                    <span style={{ fontSize: 12, opacity: 0.7 }}>{count}</span>
+                    <span style={{ fontSize: 12 }}>{count}</span>
                   </button>
                 );
               })}
@@ -6864,7 +6856,12 @@ export default function FindingLibraryPage() {
           </div>
 
           {/* 收藏列表 */}
-          <div style={{ flex: 1, overflow: "auto" }}>
+          <div
+            role="region"
+            aria-label={tv3("findingFavoritesList")}
+            tabIndex={0}
+            style={{ flex: 1, overflow: "auto" }}
+          >
             <div
               style={{
                 padding: "10px 14px 6px",

@@ -65,6 +65,21 @@ const CORE_ROUTES = [
   { name: "智能路由", path: "/smart-route" },
   { name: "质控 PDCA 闭环", path: "/qc/pdca" },
   { name: "DICOM 专业查看器", path: "/dicom-viewer" },
+  // [v3.0.6.26-1] Round A 新增 8 页
+  { name: "统计分析", path: "/statistics" },
+  { name: "设备管理", path: "/devices" },
+  { name: "远程会诊", path: "/consultation" },
+  { name: "诊断词库", path: "/finding-library" },
+  { name: "模板管理", path: "/template-management" },
+  { name: "医保审核", path: "/insurance-audit" },
+  { name: "肿瘤筛查", path: "/cancer-screen" },
+  { name: "设备全生命周期", path: "/equipment-lifecycle" },
+] as const;
+
+// [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖
+const A11Y_THEMES = [
+  { key: "light", label: "浅色" },
+  { key: "dark", label: "深色" },
 ] as const;
 
 interface ViolationLike {
@@ -105,6 +120,39 @@ async function openPage(
   await page.waitForTimeout(2500);
 }
 
+async function seedA11ySession(
+  page: import("@playwright/test").Page,
+  theme: "light" | "dark",
+): Promise<void> {
+  await page.addInitScript((mode: string) => {
+    try {
+      // [v3.0.6.26-1] 固定主题, 避免系统偏好让对比度结果不稳定
+      window.localStorage.setItem("g005-ris-theme", mode);
+      window.localStorage.setItem(
+        "ris_current_user",
+        JSON.stringify({
+          id: "A001",
+          name: "系统管理员",
+          role: "管理员",
+          department: "信息科",
+          token: "admin-200x200",
+        }),
+      );
+      window.localStorage.setItem(
+        "g005_auth",
+        JSON.stringify({
+          token: "admin-200x200",
+          role: "管理员",
+          userId: "A001",
+          username: "系统管理员",
+        }),
+      );
+    } catch (_) {
+      /* localStorage 在部分上下文不可用 */
+    }
+  }, theme);
+}
+
 test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.24-2]", () => {
   // [v3.0.6.25-1] 24 页 x 完整 axe 扫描在并行 worker 下较重, 默认 30s 容易超时
   test.describe.configure({ timeout: 120_000 });
@@ -113,83 +161,62 @@ test.describe("Lighthouse a11y 核心页回归守卫 [v3.0.6.24-2]", () => {
   test.use({ serviceWorkers: "block" });
 
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      try {
-        // [v3.0.6.23-1] 固定浅色主题, 避免系统深色偏好让对比度结果不稳定
-        window.localStorage.setItem("g005-ris-theme", "light");
-        window.localStorage.setItem(
-          "ris_current_user",
-          JSON.stringify({
-            id: "A001",
-            name: "系统管理员",
-            role: "管理员",
-            department: "信息科",
-            token: "admin-200x200",
-          }),
-        );
-        window.localStorage.setItem(
-          "g005_auth",
-          JSON.stringify({
-            token: "admin-200x200",
-            role: "管理员",
-            userId: "A001",
-            username: "系统管理员",
-          }),
-        );
-      } catch (_) {
-        /* localStorage 在部分上下文不可用 */
-      }
-    });
+    await seedA11ySession(page, "light");
   });
 
-  for (const route of CORE_ROUTES) {
-    test(`${route.name} (${route.path}) 全量 serious/critical axe 违规为 0`, async ({
-      page,
-    }) => {
-      await openPage(page, route.path);
+  for (const theme of A11Y_THEMES) {
+    for (const route of CORE_ROUTES) {
+      test(`[${theme.label}] ${route.name} (${route.path}) 全量 serious/critical axe 违规为 0`, async ({
+        page,
+      }) => {
+        if (theme.key !== "light") {
+          await seedA11ySession(page, theme.key);
+        }
+        await openPage(page, route.path);
 
-      // [v3.0.6.23-1] 完整 axe 扫描: 所有 serious/critical 均纳入断言
-      const full = await new AxeBuilder({ page }).analyze();
-      const seriousCritical = full.violations.filter(
-        (v) => v.impact === "serious" || v.impact === "critical",
-      );
-
-      // [v3.0.6.23-1] 诊断信息: 原 Lighthouse 4 规则命中情况
-      const lhHits = seriousCritical.filter((v) => LH_RULE_SET.has(v.id));
-      if (lhHits.length > 0) {
-        console.info(
-          `[a11y-guard] ${route.path} Lighthouse 规则提示:\n${formatViolations(lhHits)}`,
+        // [v3.0.6.23-1] 完整 axe 扫描: 所有 serious/critical 均纳入断言
+        const full = await new AxeBuilder({ page }).analyze();
+        const seriousCritical = full.violations.filter(
+          (v) => v.impact === "serious" || v.impact === "critical",
         );
-      }
 
-      // [v3.0.6.23-1] 诊断信息: 逐条登记的豁免 (正常应为空)
-      const exempted = seriousCritical.filter((v) => EXEMPT_IDS.has(v.id));
-      if (exempted.length > 0) {
-        const detail = SERIOUS_CRITICAL_EXEMPTIONS.filter((e) =>
-          exempted.some((v) => v.id === e.id),
-        )
-          .map((e) => `${e.id}: ${e.reason}`)
-          .join("\n");
-        console.info(
-          `[a11y-guard] ${route.path} 已登记豁免:\n${detail}\n${formatViolations(exempted)}`,
+        // [v3.0.6.23-1] 诊断信息: 原 Lighthouse 4 规则命中情况
+        const lhHits = seriousCritical.filter((v) => LH_RULE_SET.has(v.id));
+        if (lhHits.length > 0) {
+          console.info(
+            `[a11y-guard] ${route.path} Lighthouse 规则提示:\n${formatViolations(lhHits)}`,
+          );
+        }
+
+        // [v3.0.6.23-1] 诊断信息: 逐条登记的豁免 (正常应为空)
+        const exempted = seriousCritical.filter((v) => EXEMPT_IDS.has(v.id));
+        if (exempted.length > 0) {
+          const detail = SERIOUS_CRITICAL_EXEMPTIONS.filter((e) =>
+            exempted.some((v) => v.id === e.id),
+          )
+            .map((e) => `${e.id}: ${e.reason}`)
+            .join("\n");
+          console.info(
+            `[a11y-guard] ${route.path} 已登记豁免:\n${detail}\n${formatViolations(exempted)}`,
+          );
+        }
+
+        const blocking = seriousCritical.filter((v) => !EXEMPT_IDS.has(v.id));
+        expect(
+          blocking,
+          `全量 serious/critical axe 违规:\n${formatViolations(blocking)}`,
+        ).toEqual([]);
+
+        // [v3.0.6.23-1] 非阻断提示仅留痕 (minor/moderate/best-practice)
+        const informational = full.violations.filter(
+          (v) => v.impact !== "serious" && v.impact !== "critical",
         );
-      }
-
-      const blocking = seriousCritical.filter((v) => !EXEMPT_IDS.has(v.id));
-      expect(
-        blocking,
-        `全量 serious/critical axe 违规:\n${formatViolations(blocking)}`,
-      ).toEqual([]);
-
-      // [v3.0.6.23-1] 非阻断提示仅留痕 (minor/moderate/best-practice)
-      const informational = full.violations.filter(
-        (v) => v.impact !== "serious" && v.impact !== "critical",
-      );
-      if (informational.length > 0) {
-        console.info(
-          `[a11y-guard] ${route.path} 非阻断提示 (${informational.length} 条规则):\n${formatViolations(informational)}`,
-        );
-      }
-    });
+        if (informational.length > 0) {
+          console.info(
+            `[a11y-guard] ${route.path} 非阻断提示 (${informational.length} 条规则):\n${formatViolations(informational)}`,
+          );
+        }
+      });
+    }
   }
 });

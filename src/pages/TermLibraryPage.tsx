@@ -400,6 +400,32 @@ const WS_STANDARDS: WsStandardEntry[] = [
 
 const DEPT_LIST = ["CT", "MR", "DXR", "超声", "乳腺", "DSA", "放射"];
 
+// [v3.0.6.26-1] 词库分类/科室枚举展示映射: 数据键保持中文, 渲染时再 t() 求值
+const TERM_CATEGORY_I18N: Record<string, string> = {
+  CT描述: "secondaryH.term.categoryCtDesc",
+  MR描述: "secondaryH.term.categoryMrDesc",
+  DR描述: "secondaryH.term.categoryDrDesc",
+  结论术语: "secondaryH.term.categoryConclusion",
+  急诊模板: "secondaryH.term.categoryEmergency",
+  肿瘤评估: "secondaryH.term.categoryOncology",
+  "CT-头部": "secondaryH.term.categoryCtHead",
+  "CT-胸部": "secondaryH.term.categoryCtChest",
+  "CT-腹部": "secondaryH.term.categoryCtAbdomen",
+  "MR-头部": "secondaryH.term.categoryMrHead",
+  "MR-脊柱": "secondaryH.term.categoryMrSpine",
+  "DR-胸部": "secondaryH.term.categoryDrChest",
+  "DR-四肢": "secondaryH.term.categoryDrExtremity",
+};
+const TERM_DEPT_I18N: Record<string, string> = {
+  超声: "secondaryH.term.deptUltrasound",
+  乳腺: "secondaryH.term.deptBreast",
+  放射: "secondaryH.term.deptRadiology",
+};
+const termCategoryLabel = (v: string): string =>
+  TERM_CATEGORY_I18N[v] ? t9(TERM_CATEGORY_I18N[v]) : v;
+const termDeptLabel = (v: string): string =>
+  TERM_DEPT_I18N[v] ? t9(TERM_DEPT_I18N[v]) : v;
+
 const INIT_CATEGORIES: TermCategory[] = [
   {
     id: "CAT-CT-HEAD",
@@ -1069,7 +1095,7 @@ export default function TermLibraryPage() {
             dot: "#6d28d9",
           }}
         >
-          {v}
+          {termCategoryLabel(v)}
         </StatusTag>
       ),
     },
@@ -2049,7 +2075,7 @@ export default function TermLibraryPage() {
                       dot: "#6d28d9",
                     }}
                   >
-                    {v}
+                    {termCategoryLabel(v)}
                   </StatusTag>
                 ),
               },
@@ -3287,7 +3313,7 @@ export default function TermLibraryPage() {
                       : "var(--text-secondary)",
                 }}
               >
-                {cat.name}
+                {termCategoryLabel(cat.name)}
               </span>
               <span
                 style={{
@@ -3702,7 +3728,10 @@ export default function TermLibraryPage() {
                         value: "全部",
                         label: t9("termLibrary.allDepartments"),
                       },
-                      ...DEPT_LIST.map((d) => ({ value: d, label: d })),
+                      ...DEPT_LIST.map((d) => ({
+                        value: d,
+                        label: termDeptLabel(d),
+                      })),
                     ]}
                     style={{
                       padding: "6px 10px",
@@ -3800,7 +3829,7 @@ export default function TermLibraryPage() {
                               dot: MODALITY_COLORS[v] || "var(--text-muted)",
                             }}
                           >
-                            {v}
+                            {termDeptLabel(v)}
                           </StatusTag>
                         ),
                       },
@@ -4394,7 +4423,7 @@ export default function TermLibraryPage() {
                         },
                         ...allCategoryNames.map((c) => ({
                           value: c,
-                          label: c,
+                          label: termCategoryLabel(c),
                         })),
                       ]}
                     />
@@ -4657,7 +4686,10 @@ export default function TermLibraryPage() {
                     options={(allCategoryNames.length > 0
                       ? allCategoryNames
                       : ["CT描述", "MR描述", "结论术语", "急诊模板", "肿瘤评估"]
-                    ).map((c) => ({ value: c, label: c }))}
+                    ).map((c) => ({
+                      value: c,
+                      label: termCategoryLabel(c),
+                    }))}
                     style={{
                       width: "100%",
                       padding: "9px 12px",

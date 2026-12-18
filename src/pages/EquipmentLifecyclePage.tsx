@@ -2239,6 +2239,7 @@ export default function EquipmentLifecyclePage() {
               />
             </div>
             <AppSelectField
+              aria-label={t("equipLifecycle.thStatus")}
               style={s.select}
               value={statusFilter}
               onChange={(v) => setStatusFilter(String(v ?? ""))}
@@ -2279,6 +2280,7 @@ export default function EquipmentLifecyclePage() {
               <Plus size={16} /> {t("equipLifecycle.newMaintPlan")}
             </button>
             <Select
+              aria-label={t("equipLifecycle.filterByDevice")}
               size="small"
               allowClear
               style={{
@@ -2490,6 +2492,7 @@ export default function EquipmentLifecyclePage() {
             >
               <Monitor size={16} /> {t("equipLifecycle.oeeTitle")}
               <AppSelectField
+                aria-label={t("equipLifecycle.filterByDevice")}
                 style={{
                   ...s.select,
                   marginLeft: "auto",
@@ -3779,6 +3782,7 @@ export default function EquipmentLifecyclePage() {
                   {t("equipLifecycle.formModality")}
                 </div>
                 <AppSelectField
+                  aria-label={t("equipLifecycle.formModality")}
                   style={{
                     border: "1px solid var(--border-color)",
                     borderRadius: 6,
@@ -3807,6 +3811,7 @@ export default function EquipmentLifecyclePage() {
                   {t("equipLifecycle.formStatus")}
                 </div>
                 <AppSelectField
+                  aria-label={t("equipLifecycle.formStatus")}
                   style={{
                     border: "1px solid var(--border-color)",
                     borderRadius: 6,
@@ -4352,6 +4357,7 @@ export default function EquipmentLifecyclePage() {
               {t("equipLifecycle.thStatus")}
             </div>
             <Select
+              aria-label={t("equipLifecycle.thStatus")}
               style={{ width: "100%" }}
               value={editForm.status}
               onChange={(v) => setEditForm({ ...editForm, status: v })}

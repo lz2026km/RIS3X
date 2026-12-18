@@ -468,6 +468,16 @@ const formatDateCht = (d: Date): string => {
   });
 };
 
+// [v3.0.6.26-1] 夜班时段/节假日名称展示映射: 数据值保持中文, 渲染时再 t() 求值
+const shiftTimeLabel = (time: string): string =>
+  time === "18:00-次日08:00" ? t("secondaryH.schedule.shiftNightTime") : time;
+const holidayNameLabel = (name: string): string =>
+  name === "劳动节"
+    ? t("secondaryH.schedule.holidayLaborDay")
+    : name === "调休上班"
+      ? t("secondaryH.schedule.holidayAdjustmentWorkday")
+      : name;
+
 // 判断是否为周末
 const isWeekend = (d: Date): boolean => {
   const day = d.getDay();
@@ -2166,7 +2176,7 @@ export default function SchedulePage() {
                     {config.label}
                   </span>
                   <span style={{ fontSize: 12, color: C.textMid }}>
-                    {config.time}
+                    {shiftTimeLabel(config.time)}
                   </span>
                 </div>
               ))}
@@ -2282,7 +2292,7 @@ export default function SchedulePage() {
                       >
                         <div>
                           <span style={{ fontWeight: 500, color: C.textDark }}>
-                            {h.name}
+                            {holidayNameLabel(h.name)}
                           </span>
                           <span
                             style={{
@@ -2376,7 +2386,7 @@ export default function SchedulePage() {
                       >
                         <div>
                           <span style={{ fontWeight: 500, color: C.textDark }}>
-                            {h.name}
+                            {holidayNameLabel(h.name)}
                           </span>
                           <span
                             style={{
@@ -3802,7 +3812,14 @@ export default function SchedulePage() {
               {[
                 {
                   label: t("schedulePage.totalLaborCost"),
-                  value: `¥${(costData.reduce((s, c) => s + c.totalCost, 0) / 10000).toFixed(2)}万`,
+                  value: t("secondaryH.schedule.costWanValue", {
+                    wan: (
+                      costData.reduce((s, c) => s + c.totalCost, 0) / 10000
+                    ).toFixed(2),
+                    k: (
+                      costData.reduce((s, c) => s + c.totalCost, 0) / 1000
+                    ).toFixed(1),
+                  }),
                   color: C.primary,
                   icon: DollarSign,
                 },
@@ -3826,7 +3843,9 @@ export default function SchedulePage() {
                 },
                 {
                   label: t("schedulePage.monthlyTrend"),
-                  value: `${costTrend.length}个月`,
+                  value: t("secondaryH.schedule.costMonths", {
+                    count: costTrend.length,
+                  }),
                   color: C.accent,
                   icon: Calendar,
                 },
@@ -4192,7 +4211,7 @@ export default function SchedulePage() {
                   options={Object.entries(SHIFT_CONFIG).map(
                     ([key, config]) => ({
                       value: key,
-                      label: `${config.label}（${config.time}）`,
+                      label: `${config.label}（${shiftTimeLabel(config.time)}）`,
                     }),
                   )}
                 />
@@ -4299,7 +4318,7 @@ export default function SchedulePage() {
                   options={Object.entries(SHIFT_CONFIG).map(
                     ([key, config]) => ({
                       value: key,
-                      label: `${config.label}（${config.time}）`,
+                      label: `${config.label}（${shiftTimeLabel(config.time)}）`,
                     }),
                   )}
                 />

@@ -2472,6 +2472,7 @@ export default function TemplateManagementPage() {
           <div style={styles.filterGroup}>
             <Filter size={16} style={{ color: C.textMid }} />
             <Select
+              aria-label={t9("templateMgmt.thModality")}
               value={filterModality}
               onChange={(v) => {
                 setFilterModality(v);
@@ -2488,6 +2489,7 @@ export default function TemplateManagementPage() {
           </div>
           <div style={styles.filterGroup}>
             <Select
+              aria-label={t9("templateMgmt.thStatus")}
               value={filterStatus}
               onChange={(v) => {
                 setFilterStatus(v);
@@ -2764,15 +2766,18 @@ export default function TemplateManagementPage() {
                           style={styles.actionBtn}
                           onClick={() => handlePreview(tpl)}
                           title={t9("templateMgmt.actionPreview")}
+                          aria-label={t9("templateMgmt.actionPreview")}
                         >
                           <Eye size={16} />
                         </button>
                         <ActionButton
                           action="edit"
+                          aria-label={t9("templateMgmt.actionEdit")}
                           onClick={() => handleEdit(tpl)}
                         />
                         <ActionButton
                           action="delete"
+                          aria-label={t9("templateMgmt.actionDelete")}
                           onClick={() => void handleDelete(tpl.id)}
                         />
                       </div>
