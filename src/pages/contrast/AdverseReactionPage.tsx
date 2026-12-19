@@ -1716,6 +1716,7 @@ export default function AdverseReactionPage() {
 
         {showStats && stats && (
           <div
+            role="presentation"
             style={{
               position: "fixed",
               top: 0,
@@ -1728,9 +1729,12 @@ export default function AdverseReactionPage() {
               justifyContent: "center",
               zIndex: 1000,
             }}
-            onClick={() => setShowStats(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowStats(false);
+            }}
           >
             <div
+              role="presentation"
               style={{
                 background: "var(--bg-card, #161b22)",
                 border: "1px solid var(--border-default, #30363d)",
@@ -1911,6 +1915,7 @@ export default function AdverseReactionPage() {
         {/* [v3.0.6.11-104 Wave 3D] 过敏分级处置指引 (CONTRAST_ALLERGY_TREATMENT 4 级) */}
         {showAllergyGuide && (
           <div
+            role="presentation"
             style={{
               position: "fixed",
               top: 0,
@@ -1923,9 +1928,12 @@ export default function AdverseReactionPage() {
               justifyContent: "center",
               zIndex: 1000,
             }}
-            onClick={() => setShowAllergyGuide(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowAllergyGuide(false);
+            }}
           >
             <div
+              role="presentation"
               style={{
                 background: "var(--bg-card, #161b22)",
                 border: "1px solid var(--border-default, #30363d)",

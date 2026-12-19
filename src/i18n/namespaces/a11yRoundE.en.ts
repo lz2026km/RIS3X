@@ -13,5 +13,6 @@ export default {
     "a11yE.qcPassRate": "Pass rate",
     "a11yE.qcExcellentRate": "Excellent rate",
     "a11yE.qcMonthlyIssues": "Monthly issue distribution",
+    "a11yE.selectReport": "Select report",
   },
 };

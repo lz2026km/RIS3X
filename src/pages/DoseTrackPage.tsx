@@ -1041,7 +1041,7 @@ function DoseAnalyticsSection({
       }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
-  }, [today, patientDoseRecords]);
+  }, [today]);
 
   const overTotal = drlOverDevice.reduce((s, d) => s + d.over, 0);
 

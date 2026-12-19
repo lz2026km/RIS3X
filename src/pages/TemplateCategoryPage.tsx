@@ -1459,6 +1459,7 @@ export default function TemplateCategoryPage() {
       {/* [v3.0.6.11-96 Wave3B P1] 新建/编辑分类 Modal (name/description/sortOrder) */}
       {catModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1471,9 +1472,12 @@ export default function TemplateCategoryPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setCatModal(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCatModal(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,
@@ -1679,6 +1683,7 @@ export default function TemplateCategoryPage() {
       {/* [v3.0.6.11-98 Wave3B P1] 移动分类 Modal: 选择目标父分类 (DTO 无 parent 字段 → 本地重排序 + sortOrder) */}
       {moveModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1691,9 +1696,12 @@ export default function TemplateCategoryPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setMoveModal(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMoveModal(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,

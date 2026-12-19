@@ -10,10 +10,12 @@ import {
   MOCK_DENTAL_CHARTS,
   getDentalChartById,
   getDentalChartsByPatient,
+  type DentalChart,
 } from "../../data/dental/dentalChartMock";
 import {
   MOCK_DENTAL_STUDIES,
   getDentalStudiesByModality,
+  type DentalStudyDto,
 } from "../../data/dental/dentalImagingMock";
 import {
   MOCK_CAD_DESIGNS,
@@ -68,6 +70,43 @@ import {
 } from "../../data/dental/dentalSchedMock";
 
 const DENTAL_API = "/api/v1/dental";
+
+// ── store 集合名/记录类型: store 内部存 unknown, 读取时按真实类型收窄 ──
+type StoreRecord = { id: string; [key: string]: unknown };
+// 搜索字段兼容: 历史代码按 "indication" 检索 (DTO 实为 indications), 保持行为不变
+type DentalStudySearchRow = DentalStudyDto & { indication?: string };
+type CadDesign = (typeof MOCK_CAD_DESIGNS)[number];
+type ImplantPlan3d = (typeof MOCK_IMPLANT_PLANS_3D)[number];
+type AlignerPlan = (typeof MOCK_ALIGNER_PLANS)[number];
+type DentalReferral = {
+  id: string;
+  patientId: string;
+  patient: string;
+  source: string;
+  target: string;
+  reason: string;
+  doctor: string;
+  status: string;
+  createdAt: string;
+  acceptedAt?: string;
+};
+type TeleSession = {
+  id: string;
+  title: string;
+  patientId: string;
+  patientName: string;
+  expert: string;
+  reason: string;
+  status: string;
+  hostDoctor: string;
+  participants?: Array<{
+    userId: string;
+    name: string;
+    role: string;
+    joinedAt: string;
+  }>;
+  createdAt: string;
+};
 
 // [v3.0.6.16-6] 库存项改为模块级可变数组, 供 GET/POST/PUT/DELETE 共享 (此前仅 GET + 本地假删除)
 const DENTAL_INVENTORY: Array<{
@@ -132,11 +171,11 @@ const dentalImagingModule = [
     const url = new URL(request.url);
     // [G005-P1] 容错空 studyId: 前端拼出 /studies/ (尾斜杠=空 id) 时返回首个 study 对象而非列表, 避免页面拿到数组
     if (url.pathname.endsWith("/")) {
-      let first: any = null;
+      let first: DentalStudyDto | null = null;
       try {
-        first = list<any>("dental_studies")[0];
+        first = list<DentalStudyDto>("dental_studies")[0] ?? null;
       } catch {}
-      if (!first) first = MOCK_DENTAL_STUDIES[0];
+      if (!first) first = MOCK_DENTAL_STUDIES[0] ?? null;
       if (!first)
         return HttpResponse.json(
           { success: false, error: { code: "NOT_FOUND" } },
@@ -146,16 +185,18 @@ const dentalImagingModule = [
     }
     const toothNo = url.searchParams.get("toothNo");
     // [v3.0.6.8-81] 优先查 store 中新增的, fallback 到 mock
-    let storeItems: any[] = [];
+    let storeItems: DentalStudyDto[] = [];
     try {
-      storeItems = list<any>("dental_studies");
+      storeItems = list<DentalStudyDto>("dental_studies");
     } catch {}
     const combined = [...storeItems, ...MOCK_DENTAL_STUDIES];
     const dedup = Array.from(new Map(combined.map((s) => [s.id, s])).values());
-    let filtered = dedup;
+    let filtered: DentalStudySearchRow[] = dedup;
     if (toothNo) {
       const tn = parseInt(toothNo);
-      filtered = dedup.filter((s: any) => s.toothNumbers?.includes(tn));
+      filtered = dedup.filter((s: DentalStudyDto) =>
+        s.toothNumbers?.includes(tn),
+      );
     }
     // [G005 dental-demo-fill] 默认返回全量 (600 影像, patientId 均指向真实患者)
     const opts = fullListOpts(url, filtered.length);
@@ -175,12 +216,12 @@ const dentalImagingModule = [
     await delay(50);
     // [G005-P1] 容错空 id: 返回首个 study (200), 不 500; 非空 id 先查 store, fallback mock
     const id = String(params.id ?? "").trim();
-    let s: any = null;
+    let s: DentalStudyDto | null = null;
     if (id) {
       try {
-        s = get<any>("dental_studies", id);
+        s = get<DentalStudyDto>("dental_studies", id) ?? null;
       } catch {}
-      if (!s) s = MOCK_DENTAL_STUDIES.find((x) => x.id === id);
+      if (!s) s = MOCK_DENTAL_STUDIES.find((x) => x.id === id) ?? null;
       if (!s)
         return HttpResponse.json(
           { success: false, error: { code: "NOT_FOUND" } },
@@ -188,9 +229,9 @@ const dentalImagingModule = [
         );
     } else {
       try {
-        s = list<any>("dental_studies")[0];
+        s = list<DentalStudyDto>("dental_studies")[0] ?? null;
       } catch {}
-      if (!s) s = MOCK_DENTAL_STUDIES[0];
+      if (!s) s = MOCK_DENTAL_STUDIES[0] ?? null;
       if (!s)
         return HttpResponse.json(
           { success: false, error: { code: "NOT_FOUND" } },
@@ -201,7 +242,7 @@ const dentalImagingModule = [
   }),
   http.post(`${DENTAL_API}/studies`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DentalStudyDto>;
     const newItem = {
       ...body,
       id: body.id || `STU${Date.now()}`,
@@ -214,11 +255,15 @@ const dentalImagingModule = [
   }),
   http.put(`${DENTAL_API}/studies/:id`, async ({ params, request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
-    const updated = update<any>("dental_studies", params.id as string, {
-      ...body,
-      updatedAt: new Date().toISOString(),
-    });
+    const body = (await request.json()) as Partial<DentalStudyDto>;
+    const updated = update<DentalStudyDto>(
+      "dental_studies",
+      params.id as string,
+      {
+        ...body,
+        updatedAt: new Date().toISOString(),
+      },
+    );
     return HttpResponse.json({ success: true, data: updated });
   }),
   http.delete(`${DENTAL_API}/studies/:id`, async ({ params }) => {
@@ -252,11 +297,11 @@ const dentalImagingModule = [
       // [v3.0.6.8-81] 写回 study.segments
       try {
         const existing =
-          get<any>("dental_studies", params.id as string) ||
+          get<DentalStudyDto>("dental_studies", params.id as string) ||
           MOCK_DENTAL_STUDIES.find((x) => x.id === params.id);
         if (existing) {
           const segs = existing.segments || [];
-          update<any>("dental_studies", params.id as string, {
+          update<StoreRecord>("dental_studies", params.id as string, {
             segments: [...segs, newSeg],
           });
         }
@@ -472,16 +517,16 @@ const dentalChartAiModule = [
     await delay(50);
     const url = new URL(request.url);
     const pid = url.searchParams.get("patientId");
-    let storeItems: any[] = [];
+    let storeItems: DentalChart[] = [];
     try {
-      storeItems = list<any>("dental_charts");
+      storeItems = list<DentalChart>("dental_charts");
     } catch {}
     const combined = [...storeItems, ...MOCK_DENTAL_CHARTS];
     const dedup = Array.from(
       new Map(combined.map((c) => [c.id ?? c.patientId, c])).values(),
     );
     let filtered = dedup;
-    if (pid) filtered = dedup.filter((c: any) => c.patientId === pid);
+    if (pid) filtered = dedup.filter((c: DentalChart) => c.patientId === pid);
     const result = applyQuery(filtered, fullListOpts(url, filtered.length), [
       "patientName",
       "patientId",
@@ -495,10 +540,10 @@ const dentalChartAiModule = [
   http.get(`${DENTAL_API}/charts/:id`, async ({ params }) => {
     await delay(30);
     const id = String(params.id ?? "").trim();
-    let c: any = id ? getDentalChartById(id) : undefined;
+    let c: DentalChart | undefined = id ? getDentalChartById(id) : undefined;
     if (!c && id) {
       try {
-        c = get<any>("dental_charts", id);
+        c = get<DentalChart>("dental_charts", id);
       } catch {}
       if (!c) c = getDentalChartsByPatient(id)[0];
     }
@@ -514,8 +559,8 @@ const dentalChartAiModule = [
   http.get(`${DENTAL_API}/chart/:patientId`, async ({ params }) => {
     await delay(50);
     const chart =
-      list<any>("dental_charts").length > 0
-        ? get<any>("dental_charts", params.patientId as string)
+      list<DentalChart>("dental_charts").length > 0
+        ? get<DentalChart>("dental_charts", params.patientId as string)
         : null;
     if (chart) return HttpResponse.json({ success: true, data: chart });
     // 从 mock 获取
@@ -712,7 +757,10 @@ const dentalChartAiModule = [
   // AI 反馈
 ];
 
-import { MOCK_DENTAL_TREATMENTS } from "../../data/dental/dentalTreatmentMock";
+import {
+  MOCK_DENTAL_TREATMENTS,
+  type DentalTreatment,
+} from "../../data/dental/dentalTreatmentMock";
 
 // ============= Day 3: 治疗管理 (20 端点) =============
 const dentalTreatmentModule = [
@@ -754,13 +802,13 @@ const dentalTreatmentModule = [
     await delay(40);
     const t =
       MOCK_DENTAL_TREATMENTS.find((x) => x.id === params.id) ||
-      get<any>("dental_treatments", params.id as string);
+      get<DentalTreatment>("dental_treatments", params.id as string);
     if (!t) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({ success: true, data: t });
   }),
   http.post(`${DENTAL_API}/treatments`, async ({ request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DentalTreatment>;
     const newItem = {
       ...body,
       id: body.id || `TREAT${Date.now()}`,
@@ -773,7 +821,7 @@ const dentalTreatmentModule = [
   }),
   http.put(`${DENTAL_API}/treatments/:id`, async ({ params, request }) => {
     await delay(60);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DentalTreatment>;
     return HttpResponse.json({
       success: true,
       data: { id: params.id, ...body, updatedAt: new Date().toISOString() },
@@ -823,13 +871,13 @@ const dentalTreatmentModule = [
     if (id) {
       try {
         const existing =
-          get<any>("dental_treatments", id) ??
+          get<DentalTreatment>("dental_treatments", id) ??
           MOCK_DENTAL_TREATMENTS.find((x) => x.id === id);
         if (existing)
-          update<any>("dental_treatments", id, {
+          update<StoreRecord>("dental_treatments", id, {
             status: "InProgress",
             startedAt,
-          } as any);
+          });
       } catch {}
     }
     return HttpResponse.json({
@@ -845,13 +893,13 @@ const dentalTreatmentModule = [
     if (id) {
       try {
         const existing =
-          get<any>("dental_treatments", id) ??
+          get<DentalTreatment>("dental_treatments", id) ??
           MOCK_DENTAL_TREATMENTS.find((x) => x.id === id);
         if (existing)
-          update<any>("dental_treatments", id, {
+          update<StoreRecord>("dental_treatments", id, {
             status: "Completed",
             completedAt,
-          } as any);
+          });
       } catch {}
     }
     return HttpResponse.json({
@@ -863,10 +911,10 @@ const dentalTreatmentModule = [
   http.get(`${DENTAL_API}/ortho/plans`, async () => {
     await delay(50);
     // [v3.0.6.11-60] 合并 store 新建病例
-    let storeItems: any[] = [];
+    let storeItems: DentalTreatment[] = [];
     try {
-      storeItems = list<any>("dental_treatments").filter(
-        (t: any) => t.type === "Orthodontic",
+      storeItems = list<DentalTreatment>("dental_treatments").filter(
+        (t) => t.type === "Orthodontic",
       );
     } catch {}
     return HttpResponse.json({
@@ -882,7 +930,7 @@ const dentalTreatmentModule = [
   }),
   http.post(`${DENTAL_API}/ortho/plans`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json(
       { success: true, data: { planId: `ORTHO${Date.now()}`, ...body } },
       { status: 201 },
@@ -910,7 +958,7 @@ const dentalCadModule = [
   // 开始设计
   http.post(`${DENTAL_API}/cad/design`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const newDesign = {
       id: `CAD-${Date.now()}`,
       ...body,
@@ -938,11 +986,11 @@ const dentalCadModule = [
   // 获取设计
   http.get(`${DENTAL_API}/cad/design/:id`, async ({ params }) => {
     await delay(40);
-    let d: any = null;
+    let d: CadDesign | null = null;
     try {
-      d = get<any>("cad_designs", params.id as string);
+      d = get<CadDesign>("cad_designs", params.id as string) ?? null;
     } catch {}
-    if (!d) d = MOCK_CAD_DESIGNS.find((x) => x.id === params.id);
+    if (!d) d = MOCK_CAD_DESIGNS.find((x) => x.id === params.id) ?? null;
     if (!d) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({ success: true, data: d });
   }),
@@ -952,12 +1000,12 @@ const dentalCadModule = [
     await delay(50);
     const url = new URL(request.url);
     const patientId = url.searchParams.get("patientId");
-    let items: any[] = [];
+    let items: CadDesign[] = [];
     try {
-      items = list<any>("cad_designs");
+      items = list<CadDesign>("cad_designs");
     } catch {}
     if (!items.length) items = MOCK_CAD_DESIGNS;
-    if (patientId) items = items.filter((d: any) => d.patientId === patientId);
+    if (patientId) items = items.filter((d) => d.patientId === patientId);
     return HttpResponse.json({
       success: true,
       data: items,
@@ -969,7 +1017,7 @@ const dentalCadModule = [
     `${DENTAL_API}/cad/design/:id/margin-line`,
     async ({ params, request }) => {
       await delay(60);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { marginLine?: number[][] };
       return HttpResponse.json({
         success: true,
         data: {
@@ -985,7 +1033,7 @@ const dentalCadModule = [
     `${DENTAL_API}/cad/design/:id/anatomy`,
     async ({ params, request }) => {
       await delay(40);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, ...body, updatedAt: new Date().toISOString() },
@@ -1130,9 +1178,9 @@ const dentalImplant3dModule = [
     const brandId = url.searchParams.get("brandId");
     const toothNo = url.searchParams.get("toothNo");
     const models = brandId
-      ? (MOCK_IMPLANT_BRANDS.find((b: any) => b.id === brandId)?.models ?? [])
-      : MOCK_IMPLANT_BRANDS.flatMap((b: any) => b.models);
-    const data = models.map((m: any) => ({
+      ? (MOCK_IMPLANT_BRANDS.find((b) => b.id === brandId)?.models ?? [])
+      : MOCK_IMPLANT_BRANDS.flatMap((b) => b.models);
+    const data = models.map((m) => ({
       ...m,
       brandId,
       toothNo: toothNo ? Number(toothNo) : undefined,
@@ -1221,7 +1269,7 @@ const dentalImplant3dModule = [
   // 3D 种植规划 CRUD
   http.post(`${DENTAL_API}/implant/plan-3d`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const newPlan = {
       id: `IMP3D-${Date.now()}`,
       ...body,
@@ -1240,19 +1288,19 @@ const dentalImplant3dModule = [
   }),
   http.get(`${DENTAL_API}/implant/plan-3d/:id`, async ({ params }) => {
     await delay(40);
-    let p: any = null;
+    let p: ImplantPlan3d | null = null;
     try {
-      p = get<any>("implant_plans_3d", params.id as string);
+      p = get<ImplantPlan3d>("implant_plans_3d", params.id as string) ?? null;
     } catch {}
-    if (!p) p = MOCK_IMPLANT_PLANS_3D.find((x) => x.id === params.id);
+    if (!p) p = MOCK_IMPLANT_PLANS_3D.find((x) => x.id === params.id) ?? null;
     if (!p) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({ success: true, data: p });
   }),
   http.get(`${DENTAL_API}/implant/plan-3d`, async () => {
     await delay(50);
-    let items: any[] = [];
+    let items: ImplantPlan3d[] = [];
     try {
-      items = list<any>("implant_plans_3d");
+      items = list<ImplantPlan3d>("implant_plans_3d");
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -1263,7 +1311,7 @@ const dentalImplant3dModule = [
     `${DENTAL_API}/implant/plan-3d/:id/placement`,
     async ({ params, request }) => {
       await delay(60);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, ...body, updatedAt: new Date().toISOString() },
@@ -1274,7 +1322,10 @@ const dentalImplant3dModule = [
     `${DENTAL_API}/implant/plan-3d/:id/implant`,
     async ({ params, request }) => {
       await delay(50);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as {
+        brand?: string;
+        model?: string;
+      };
       return HttpResponse.json({
         success: true,
         data: {
@@ -1309,7 +1360,7 @@ const dentalImplant3dModule = [
     `${DENTAL_API}/implant/plan-3d/:id/bone-density-roi`,
     async ({ params, request }) => {
       await delay(100);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { roi?: unknown };
       return HttpResponse.json({
         success: true,
         data: {
@@ -1324,7 +1375,7 @@ const dentalImplant3dModule = [
     `${DENTAL_API}/implant/plan-3d/:id/nerve-mark`,
     async ({ params, request }) => {
       await delay(60);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { points?: unknown };
       return HttpResponse.json({
         success: true,
         data: { planId: params.id, markedPoints: body.points },
@@ -1371,7 +1422,7 @@ const dentalGuideModule = [
   }),
   http.post(`${DENTAL_API}/guide`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const newGuide = {
       id: `GUIDE-${Date.now()}`,
       ...body,
@@ -1390,10 +1441,15 @@ const dentalGuideModule = [
   http.put(`${DENTAL_API}/guide/:id/sleeve`, async ({ params, request }) => {
     await delay(40);
     const id = params.id as string;
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      sleeveType?: string;
+      diameter?: number;
+      height?: number;
+      angle?: number;
+    };
     const guide =
-      get<any>("surgical_guides", id) ??
-      MOCK_SURGICAL_GUIDES.find((g: any) => g.id === id) ??
+      get<StoreRecord>("surgical_guides", id) ??
+      MOCK_SURGICAL_GUIDES.find((g) => g.id === id) ??
       null;
     if (!guide) {
       return HttpResponse.json(
@@ -1415,7 +1471,8 @@ const dentalGuideModule = [
     if (body.height !== undefined) patch.height = Number(body.height);
     if (body.angle !== undefined) patch.angle = Number(body.angle);
     const updated =
-      update<any>("surgical_guides", id, patch) ?? Object.assign(guide, patch);
+      update<StoreRecord>("surgical_guides", id, patch) ??
+      Object.assign(guide, patch);
     return HttpResponse.json({
       success: true,
       data: {
@@ -1475,7 +1532,7 @@ const dentalCephModule = [
   }),
   http.post(`${DENTAL_API}/ceph/studies`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const newStudy = {
       id: `CEPH-${Date.now()}`,
       ...body,
@@ -1496,7 +1553,9 @@ const dentalCephModule = [
   }),
   http.put(`${DENTAL_API}/ceph/:id/landmarks`, async ({ params, request }) => {
     await delay(60);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      landmarks?: Record<string, { x: number; y: number }>;
+    };
     return HttpResponse.json({
       success: true,
       data: {
@@ -1553,7 +1612,7 @@ const dentalAlignerModule = [
   }),
   http.post(`${DENTAL_API}/ortho/aligner-plans`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const newPlan = {
       id: `ALIGN-${Date.now()}`,
       ...body,
@@ -1568,11 +1627,11 @@ const dentalAlignerModule = [
   }),
   http.get(`${DENTAL_API}/ortho/aligner-plans/:id`, async ({ params }) => {
     await delay(30);
-    let p: any = null;
+    let p: AlignerPlan | null = null;
     try {
-      p = get<any>("aligner_plans", params.id as string);
+      p = get<AlignerPlan>("aligner_plans", params.id as string) ?? null;
     } catch {}
-    if (!p) p = MOCK_ALIGNER_PLANS.find((x) => x.id === params.id);
+    if (!p) p = MOCK_ALIGNER_PLANS.find((x) => x.id === params.id) ?? null;
     if (!p) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({ success: true, data: p });
   }),
@@ -1595,7 +1654,7 @@ const dentalAlignerModule = [
     `${DENTAL_API}/ortho/aligner-plans/:id/stage/:stage`,
     async ({ params, request }) => {
       await delay(50);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: {
@@ -1714,7 +1773,7 @@ const dentalEmrModule = [
         summary: {
           treatments: t.length,
           appointments: a.length,
-          unpaid: b.reduce((s: number, x: any) => s + x.selfPay, 0),
+          unpaid: b.reduce((s, x) => s + x.selfPay, 0),
         },
       },
     });
@@ -1823,7 +1882,7 @@ const dentalBillingModule = [
   }),
   http.post(`${DENTAL_API}/billing/invoices`, async ({ request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const invoice = {
       id: `INV-${Date.now()}`,
       ...body,
@@ -1932,7 +1991,7 @@ const dentalSchedModule = [
   }),
   http.post(`${DENTAL_API}/schedule/appointments`, async ({ request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     const apt = {
       id: `APT-${Date.now()}`,
       ...body,
@@ -1948,7 +2007,7 @@ const dentalSchedModule = [
     `${DENTAL_API}/schedule/appointments/:id`,
     async ({ params, request }) => {
       await delay(50);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, ...body, updatedAt: new Date().toISOString() },
@@ -1987,7 +2046,7 @@ const dentalSchedModule = [
     `${DENTAL_API}/chart/:patientId/psr`,
     async ({ params, request }) => {
       await delay(60);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json(
         {
           success: true,
@@ -2014,8 +2073,8 @@ const dentalAiEnhanceModule = [
     const rawPid = String(params.pid ?? "").trim();
     let pid = rawPid || "P100001";
     try {
-      const fromStore = list<any>("dental_studies").find(
-        (st: any) => st.patientId === rawPid,
+      const fromStore = list<DentalStudyDto>("dental_studies").find(
+        (st) => st.patientId === rawPid,
       );
       if (fromStore?.patientId) pid = String(fromStore.patientId);
     } catch {}
@@ -2124,7 +2183,7 @@ const dentalManagementModule = [
   }),
   http.post(`${DENTAL_API}/patients`, async ({ request }) => {
     await delay(50);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json(
       { success: true, data: { id: `P${Date.now()}`, ...body } },
       { status: 201 },
@@ -2132,7 +2191,7 @@ const dentalManagementModule = [
   }),
   http.put(`${DENTAL_API}/patients/:id`, async ({ params, request }) => {
     await delay(40);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({
       success: true,
       data: { id: params.id, ...body },
@@ -2230,7 +2289,7 @@ const dentalManagementModule = [
   }),
   http.post(`${DENTAL_API}/tele/sessions`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<TeleSession>;
     const now = new Date().toISOString();
     const session = {
       id: `TEL-${Date.now()}`,
@@ -2249,7 +2308,7 @@ const dentalManagementModule = [
   }),
   http.delete(`${DENTAL_API}/tele/sessions/:id`, async ({ params }) => {
     await delay(50);
-    const idx = teleSessions.findIndex((s: any) => s.id === params.id);
+    const idx = teleSessions.findIndex((s) => s.id === params.id);
     if (idx < 0)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND" } },
@@ -2263,7 +2322,7 @@ const dentalManagementModule = [
     `${DENTAL_API}/tele/sessions/:id/join`,
     async ({ params, request }) => {
       await delay(80);
-      const session: any = teleSessions.find((s: any) => s.id === params.id);
+      const session = teleSessions.find((s) => s.id === params.id);
       if (!session)
         return HttpResponse.json(
           {
@@ -2272,7 +2331,10 @@ const dentalManagementModule = [
           },
           { status: 404 },
         );
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        name?: string;
+        role?: string;
+      };
       session.status = "in_progress";
       session.participants = [
         ...(session.participants ?? []),
@@ -2290,7 +2352,7 @@ const dentalManagementModule = [
     `${DENTAL_API}/tele-sessions/:id/join`,
     async ({ params, request }) => {
       await delay(80);
-      const session: any = teleSessions.find((s: any) => s.id === params.id);
+      const session = teleSessions.find((s) => s.id === params.id);
       if (!session)
         return HttpResponse.json(
           {
@@ -2299,7 +2361,10 @@ const dentalManagementModule = [
           },
           { status: 404 },
         );
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        name?: string;
+        role?: string;
+      };
       session.status = "in_progress";
       session.participants = [
         ...(session.participants ?? []),
@@ -2359,7 +2424,7 @@ const dentalManagementModule = [
   }),
   http.post(`${DENTAL_API}/referrals`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DentalReferral>;
     const item = {
       id: `REF-${Date.now()}`,
       patientId: body.patientId || "P100001",
@@ -2376,7 +2441,7 @@ const dentalManagementModule = [
   }),
   http.post(`${DENTAL_API}/referrals/:id/accept`, async ({ params }) => {
     await delay(80);
-    const item = dentalReferrals.find((r: any) => r.id === params.id);
+    const item = dentalReferrals.find((r) => r.id === params.id);
     if (!item)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND" } },
@@ -2391,7 +2456,7 @@ const dentalManagementModule = [
     await delay(40);
     const id = String(params.id ?? "").trim();
     const item = id
-      ? dentalReferrals.find((r: any) => r.id === id)
+      ? dentalReferrals.find((r) => r.id === id)
       : dentalReferrals[0];
     if (!item)
       return HttpResponse.json(
@@ -2403,7 +2468,7 @@ const dentalManagementModule = [
   // [G005-P1] 转诊撤销 (DentalRadFusionPages handleRevoke 调用 DELETE /dental/referrals/:id)
   http.delete(`${DENTAL_API}/referrals/:id`, async ({ params }) => {
     await delay(50);
-    const idx = dentalReferrals.findIndex((r: any) => r.id === params.id);
+    const idx = dentalReferrals.findIndex((r) => r.id === params.id);
     if (idx < 0)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND" } },
@@ -2415,7 +2480,7 @@ const dentalManagementModule = [
 ];
 
 // [W3-2] 口腔模块内存数据源 (跨页面共享, 页面刷新前持久)
-export const dentalReferrals: any[] = [
+export const dentalReferrals: DentalReferral[] = [
   {
     id: "REF-001",
     patientId: "P100001",
@@ -2465,7 +2530,7 @@ export const dentalReferrals: any[] = [
   },
 ];
 
-export const teleSessions: any[] = [
+export const teleSessions: TeleSession[] = [
   {
     id: "TEL-001",
     title: "种植复杂病例会诊",

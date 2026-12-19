@@ -653,6 +653,7 @@ export default function CdsManagementPage() {
 
       {showNewRuleModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -662,9 +663,12 @@ export default function CdsManagementPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowNewRuleModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowNewRuleModal(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card, #161b22)",
               border: "1px solid var(--border-default, #30363d)",
@@ -858,6 +862,7 @@ export default function CdsManagementPage() {
       {/* [v3.0.6.11-98 Wave3B P1] 规则编辑 Modal (受控表单 + 本地更新, cdsApi 无 update 端点) */}
       {editRule && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -867,9 +872,12 @@ export default function CdsManagementPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => !editSaving && setEditRule(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !editSaving) setEditRule(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card, #161b22)",
               border: "1px solid var(--border-default, #30363d)",

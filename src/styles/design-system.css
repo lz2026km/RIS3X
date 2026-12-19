@@ -2304,3 +2304,22 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   [style*="color: rgb(124, 45, 18)"] {
   color: #fdba74 !important;
 }
+
+/* --- [v3.0.6.29-1] Round A: 实底语义色 + 白字的 AA 收口 (扩页 48->56) --- */
+[style*="background: var(--color-success-600);"],
+[style$="background: var(--color-success-600)"],
+[style*="background: rgb(5, 150, 105)"] {
+  background: var(--color-success-700, #15803d) !important;
+  background-color: var(--color-success-700, #15803d) !important;
+}
+[style*="background: var(--color-info-600);"],
+[style$="background: var(--color-info-600)"],
+[style*="background: rgb(8, 145, 178)"] {
+  background: var(--color-info-800, #155e75) !important;
+  background-color: var(--color-info-800, #155e75) !important;
+}
+[style*="background: rgb(49, 130, 206);"],
+[style$="background: rgb(49, 130, 206)"] {
+  background: var(--color-primary-800, #1e40af) !important;
+  background-color: var(--color-primary-800, #1e40af) !important;
+}

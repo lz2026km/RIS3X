@@ -5,7 +5,7 @@
 import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, create, update, remove } from "./store";
-import { parseQuery, applyQuery } from "./queryBuilder";
+import { parseQuery, applyQuery, type QueryOptions } from "./queryBuilder";
 import {
   DEVICE_BY_ID,
   DEVICE_MASTER,
@@ -23,6 +23,93 @@ const API_BASE =
       : "http://localhost:5191/api/v1";
 
 const API = `${API_BASE}/device-mgmt`;
+
+// ── store 集合名/记录类型: store 的 Collection 联合未包含 device-mgmt 动态集合,
+//    统一在此收窄 (运行时 store 按字符串键存 Map, 行为不变) ──
+type StoreCollection = Parameters<typeof list>[0];
+const storeKey = (key: string): StoreCollection => key as StoreCollection;
+const runQuery = <T extends object>(items: T[], opts: QueryOptions) =>
+  applyQuery(items as Array<Record<string, unknown>>, opts);
+
+// ── device-mgmt 各动态集合的记录形状 (store 内部存 unknown, 读取时按此收窄) ──
+type EquipmentLifecycleRecord = (typeof FALLBACK_LIFECYCLE)[number] & {
+  retirementStatus?: string;
+  retiredReason?: string;
+};
+type MgmtDevice = (typeof MASTER_DEVICES)[number];
+type FaultRecord = {
+  id: string;
+  deviceId: string;
+  deviceName?: string;
+  description: string;
+  severity: string;
+  status: string;
+  rootCause?: string;
+  downtimeHours?: number;
+  occurredAt?: string;
+  resolvedAt?: string | null;
+  reportedBy?: string;
+  createdAt?: string;
+};
+type MaterialRecord = {
+  id: string;
+  code?: string;
+  name?: string;
+  quantity?: number;
+  unit?: string;
+  createdAt?: string;
+};
+type DoseRecord = {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  deviceId?: string;
+  deviceName?: string;
+  doseValue?: number;
+  doseUnit?: string;
+  examType?: string;
+  recordedAt?: string;
+};
+type ReactionRecord = {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  contrastAgent?: string;
+  reaction?: string;
+  severity?: string;
+  occurredAt?: string;
+  createdAt?: string;
+};
+type ContrastItem = {
+  id: string;
+  name?: string;
+  volume?: number;
+  unit?: string;
+  quantity?: number;
+};
+type ContrastQualityRecord = {
+  id: string;
+  contrastType?: string;
+  batchNo?: string;
+  qualityStatus?: string;
+  expiryDate?: string;
+};
+type MaintenancePlan = {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  maintenanceDate: string;
+  intervalDays: number;
+  type: string;
+  content: string;
+  estimatedCost: number | null;
+  assignee: string;
+  status: string;
+  nextDate: string;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
@@ -99,12 +186,12 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: EquipmentLifecycleRecord[] = [];
     try {
-      items = list<any>("equipmentLifecycle" as any);
+      items = list<EquipmentLifecycleRecord>(storeKey("equipmentLifecycle"));
     } catch {}
     if (!items.length) items = FALLBACK_LIFECYCLE;
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -113,9 +200,9 @@ export const deviceMgmtHandlers = [
 
   http.get(`${API}/equipment-lifecycle/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: EquipmentLifecycleRecord[] = [];
     try {
-      items = list<any>("equipmentLifecycle" as any);
+      items = list<EquipmentLifecycleRecord>(storeKey("equipmentLifecycle"));
     } catch {}
     if (!items.length) items = FALLBACK_LIFECYCLE;
     const found = items.find((i) => i.id === params.id) ?? items[0];
@@ -124,11 +211,15 @@ export const deviceMgmtHandlers = [
 
   http.put(`${API}/equipment-lifecycle/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<EquipmentLifecycleRecord>;
     const existing = { id: String(params.id ?? ""), ...FALLBACK_LIFECYCLE[0] };
-    const updated = { ...existing, ...body, id: params.id };
+    const updated = { ...existing, ...body, id: params.id as string };
     try {
-      update("equipmentLifecycle" as any, params.id as string, updated);
+      update<EquipmentLifecycleRecord>(
+        storeKey("equipmentLifecycle"),
+        params.id as string,
+        updated,
+      );
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
@@ -138,7 +229,9 @@ export const deviceMgmtHandlers = [
     `${API}/equipment-lifecycle/:id/retire-request`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        reason?: string;
+      };
       const existing = {
         id: String(params.id ?? ""),
         ...FALLBACK_LIFECYCLE[0],
@@ -149,7 +242,11 @@ export const deviceMgmtHandlers = [
         retiredReason: body?.reason ?? "",
       };
       try {
-        update("equipmentLifecycle" as any, params.id as string, updated);
+        update<EquipmentLifecycleRecord>(
+          storeKey("equipmentLifecycle"),
+          params.id as string,
+          updated,
+        );
       } catch {}
       return HttpResponse.json({ success: true, data: updated });
     },
@@ -159,7 +256,9 @@ export const deviceMgmtHandlers = [
     `${API}/equipment-lifecycle/:id/retire-approve`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        approved?: boolean;
+      };
       const existing = {
         id: String(params.id ?? ""),
         ...FALLBACK_LIFECYCLE[0],
@@ -171,7 +270,11 @@ export const deviceMgmtHandlers = [
         status: approved ? "RETIRED" : existing.status,
       };
       try {
-        update("equipmentLifecycle" as any, params.id as string, updated);
+        update<EquipmentLifecycleRecord>(
+          storeKey("equipmentLifecycle"),
+          params.id as string,
+          updated,
+        );
       } catch {}
       return HttpResponse.json({ success: true, data: updated });
     },
@@ -261,7 +364,7 @@ export const deviceMgmtHandlers = [
     const url = new URL(request.url);
     const month = url.searchParams.get("month");
     const plans = getMaintenancePlans();
-    const byMonth = new Map<string, any[]>();
+    const byMonth = new Map<string, MaintenancePlan[]>();
     let pendingCount = 0;
     let overdueCount = 0;
     let totalCost = 0;
@@ -303,12 +406,12 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: MgmtDevice[] = [];
     try {
-      items = list<any>("mgmtDevices" as any);
+      items = list<MgmtDevice>(storeKey("mgmtDevices"));
     } catch {}
     if (!items.length) items = MASTER_DEVICES;
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -317,9 +420,9 @@ export const deviceMgmtHandlers = [
 
   http.get(`${API}/devices/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: MgmtDevice[] = [];
     try {
-      items = list<any>("mgmtDevices" as any);
+      items = list<MgmtDevice>(storeKey("mgmtDevices"));
     } catch {}
     if (!items.length) items = MASTER_DEVICES;
     const found = items.find((i) => i.id === params.id) ?? items[0];
@@ -328,11 +431,11 @@ export const deviceMgmtHandlers = [
 
   http.put(`${API}/devices/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const existing = { id: params.id, ...MASTER_DEVICES[0] };
-    const updated = { ...existing, ...body, id: params.id };
+    const body = (await request.json()) as Partial<MgmtDevice>;
+    const existing = { id: params.id as string, ...MASTER_DEVICES[0] };
+    const updated = { ...existing, ...body, id: params.id as string };
     try {
-      update("mgmtDevices" as any, params.id as string, updated);
+      update<MgmtDevice>(storeKey("mgmtDevices"), params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
@@ -341,13 +444,13 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: FaultRecord[] = [];
     try {
-      items = list<any>("faults" as any);
+      items = list<FaultRecord>(storeKey("faults"));
     } catch {}
     // [G005] 故障史 5 条, deviceId 全部来自 DEVICE_MASTER
     if (!items.length) items = FAILURE_HISTORY;
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -355,14 +458,14 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}/faults`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<FaultRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("faults" as any, newItem);
+      create(storeKey("faults"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
@@ -370,11 +473,13 @@ export const deviceMgmtHandlers = [
   http.patch(`${API}/faults/:id`, async ({ params, request }) => {
     await delay(delayMs());
     const id = params.id as string;
-    const body = (await request.json().catch(() => ({}))) as any;
-    let existing: any = null;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<FaultRecord>;
+    let existing: FaultRecord | null = null;
     try {
       existing =
-        list<any>("faults" as any).find((f: any) => f.id === id) ?? null;
+        list<FaultRecord>(storeKey("faults")).find((f) => f.id === id) ?? null;
     } catch {}
     const base = existing ?? {
       id,
@@ -387,7 +492,7 @@ export const deviceMgmtHandlers = [
     };
     const updated = { ...base, ...body, id };
     try {
-      update("faults" as any, id, updated);
+      update<FaultRecord>(storeKey("faults"), id, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
@@ -395,9 +500,9 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: MaterialRecord[] = [];
     try {
-      items = list<any>("materials" as any);
+      items = list<MaterialRecord>(storeKey("materials"));
     } catch {}
     if (!items.length)
       items = [
@@ -409,7 +514,7 @@ export const deviceMgmtHandlers = [
           unit: "支",
         },
       ];
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -417,14 +522,14 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}/materials`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<MaterialRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("materials" as any, newItem);
+      create(storeKey("materials"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
@@ -432,9 +537,9 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: DoseRecord[] = [];
     try {
-      items = list<any>("doseRecords" as any);
+      items = list<DoseRecord>(storeKey("doseRecords"));
     } catch {}
     if (!items.length)
       items = [
@@ -461,7 +566,7 @@ export const deviceMgmtHandlers = [
           recordedAt: "2026-08-01T10:15:00Z",
         },
       ];
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -469,14 +574,14 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}/dose-tracking`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DoseRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       recordedAt: body.recordedAt ?? new Date().toISOString(),
     };
     try {
-      create("doseRecords" as any, newItem);
+      create(storeKey("doseRecords"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
@@ -484,9 +589,9 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: ReactionRecord[] = [];
     try {
-      items = list<any>("reactions" as any);
+      items = list<ReactionRecord>(storeKey("reactions"));
     } catch {}
     if (!items.length)
       items = [
@@ -500,7 +605,7 @@ export const deviceMgmtHandlers = [
           occurredAt: isoAt(-4, 11),
         },
       ];
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -508,14 +613,14 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}/contrast/adverse-reactions`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<ReactionRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("reactions" as any, newItem);
+      create(storeKey("reactions"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
@@ -523,9 +628,9 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: ContrastItem[] = [];
     try {
-      items = list<any>("items" as any);
+      items = list<ContrastItem>(storeKey("items"));
     } catch {}
     if (!items.length)
       items = [
@@ -539,10 +644,10 @@ export const deviceMgmtHandlers = [
   }),
   http.put(`${API}/contrast/inventory/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const updated = { id: params.id, ...body };
+    const body = (await request.json()) as Partial<ContrastItem>;
+    const updated = { id: params.id as string, ...body };
     try {
-      update("items" as any, params.id as string, updated);
+      update<ContrastItem>(storeKey("items"), params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
@@ -562,7 +667,9 @@ export const deviceMgmtHandlers = [
   // [W1-B] 注射指令下发: POST /device-mgmt/contrast/injection
   http.post(`${API}/contrast/injection`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      id?: string;
+    } & Record<string, unknown>;
     const newItem = {
       id: body.id || uuidv4(),
       action: "SEND",
@@ -571,7 +678,7 @@ export const deviceMgmtHandlers = [
       createdAt: new Date().toISOString(),
     };
     try {
-      create("injectionCommands" as any, newItem);
+      create(storeKey("injectionCommands"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
@@ -579,9 +686,9 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: ContrastQualityRecord[] = [];
     try {
-      items = list<any>("contrastQuality" as any);
+      items = list<ContrastQualityRecord>(storeKey("contrastQuality"));
     } catch {}
     if (!items.length)
       items = [
@@ -611,12 +718,12 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: MgmtDevice[] = [];
     try {
-      items = list<any>("mgmtDevices" as any);
+      items = list<MgmtDevice>(storeKey("mgmtDevices"));
     } catch {}
     if (!items.length) items = MASTER_DEVICES;
-    const result = applyQuery(items, opts);
+    const result = runQuery(items, opts);
     return HttpResponse.json({
       success: true,
       data: { items: result.data, total: result.total },
@@ -631,13 +738,11 @@ export const deviceMgmtHandlers = [
     const plans = getMaintenancePlans();
     const items = plans
       .filter(
-        (p: any) =>
+        (p) =>
           p.status !== "COMPLETED" &&
           new Date(p.maintenanceDate).getTime() <= horizon,
       )
-      .sort((a: any, b: any) =>
-        a.maintenanceDate.localeCompare(b.maintenanceDate),
-      );
+      .sort((a, b) => a.maintenanceDate.localeCompare(b.maintenanceDate));
     return HttpResponse.json({
       success: true,
       data: { items, total: items.length, days },
@@ -649,11 +754,9 @@ export const deviceMgmtHandlers = [
     const deviceId = url.searchParams.get("deviceId");
     const status = url.searchParams.get("status");
     let items = getMaintenancePlans();
-    if (deviceId) items = items.filter((p: any) => p.deviceId === deviceId);
-    if (status) items = items.filter((p: any) => p.status === status);
-    items.sort((a: any, b: any) =>
-      a.maintenanceDate.localeCompare(b.maintenanceDate),
-    );
+    if (deviceId) items = items.filter((p) => p.deviceId === deviceId);
+    if (status) items = items.filter((p) => p.status === status);
+    items.sort((a, b) => a.maintenanceDate.localeCompare(b.maintenanceDate));
     return HttpResponse.json({
       success: true,
       data: { items, total: items.length },
@@ -661,7 +764,7 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}/maintenance-plans`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<MaintenancePlan>;
     const maintenanceDate = body.maintenanceDate ?? new Date().toISOString();
     const intervalDays = Number(body.intervalDays ?? 90);
     const nextDate = new Date(
@@ -684,15 +787,15 @@ export const deviceMgmtHandlers = [
       updatedAt: new Date().toISOString(),
     };
     try {
-      create("maintenancePlans" as any, plan);
+      create(storeKey("maintenancePlans"), plan);
     } catch {}
     return HttpResponse.json({ success: true, data: plan }, { status: 201 });
   }),
   http.put(`${API}/maintenance-plans/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<MaintenancePlan>;
     const plans = getMaintenancePlans();
-    const existing = plans.find((p: any) => p.id === params.id);
+    const existing = plans.find((p) => p.id === params.id);
     if (!existing)
       return HttpResponse.json(
         {
@@ -704,7 +807,7 @@ export const deviceMgmtHandlers = [
     const merged = {
       ...existing,
       ...body,
-      id: params.id,
+      id: params.id as string,
       updatedAt: new Date().toISOString(),
     };
     if (body.maintenanceDate || body.intervalDays) {
@@ -716,7 +819,11 @@ export const deviceMgmtHandlers = [
     if (body.status === "COMPLETED" && !merged.completedAt)
       merged.completedAt = new Date().toISOString();
     try {
-      update("maintenancePlans" as any, params.id as string, merged);
+      update<MaintenancePlan>(
+        storeKey("maintenancePlans"),
+        params.id as string,
+        merged,
+      );
     } catch {}
     return HttpResponse.json({ success: true, data: merged });
   }),
@@ -724,10 +831,10 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     let existed = false;
     try {
-      existed = !!getMaintenancePlans().find((p: any) => p.id === params.id);
+      existed = !!getMaintenancePlans().find((p) => p.id === params.id);
     } catch {}
     try {
-      remove("maintenancePlans" as any, params.id as string);
+      remove(storeKey("maintenancePlans"), params.id as string);
     } catch {}
     return new HttpResponse(null, { status: existed ? 204 : 404 });
   }),
@@ -737,7 +844,7 @@ export const deviceMgmtHandlers = [
     const url = new URL(request.url);
     const deviceId = url.searchParams.get("deviceId");
     const result = url.searchParams.get("result");
-    let items: any[] = CALIBRATION_RECORDS;
+    let items = CALIBRATION_RECORDS;
     if (deviceId) items = items.filter((c) => c.deviceId === deviceId);
     if (result) items = items.filter((c) => c.result === result);
     return HttpResponse.json({
@@ -749,7 +856,7 @@ export const deviceMgmtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const deviceId = url.searchParams.get("deviceId");
-    let items: any[] = FAILURE_HISTORY;
+    let items = FAILURE_HISTORY;
     if (deviceId) items = items.filter((f) => f.deviceId === deviceId);
     return HttpResponse.json({
       success: true,
@@ -758,9 +865,9 @@ export const deviceMgmtHandlers = [
   }),
   http.get(`${API}/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: MgmtDevice[] = [];
     try {
-      items = list<any>("mgmtDevices" as any);
+      items = list<MgmtDevice>(storeKey("mgmtDevices"));
     } catch {}
     if (!items.length) items = MASTER_DEVICES;
     const found = items.find((i) => i.id === params.id) ?? items[0];
@@ -768,31 +875,31 @@ export const deviceMgmtHandlers = [
   }),
   http.post(`${API}`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<MgmtDevice>;
     const newItem = {
       id: body.id || `DEV-${Date.now()}`,
       ...body,
       state: body.state ?? "IDLE",
     };
     try {
-      create("mgmtDevices" as any, newItem);
+      create(storeKey("mgmtDevices"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
   http.patch(`${API}/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const existing = { id: params.id, ...MASTER_DEVICES[0] };
-    const updated = { ...existing, ...body, id: params.id };
+    const body = (await request.json()) as Partial<MgmtDevice>;
+    const existing = { id: params.id as string, ...MASTER_DEVICES[0] };
+    const updated = { ...existing, ...body, id: params.id as string };
     try {
-      update("mgmtDevices" as any, params.id as string, updated);
+      update<MgmtDevice>(storeKey("mgmtDevices"), params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
   http.delete(`${API}/:id`, async ({ params }) => {
     await delay(delayMs());
     try {
-      remove("mgmtDevices" as any, params.id as string);
+      remove(storeKey("mgmtDevices"), params.id as string);
     } catch {}
     return new HttpResponse(null, { status: 204 });
   }),
@@ -1016,9 +1123,9 @@ const FAILURE_HISTORY = FAILURE_DEVICES.map((deviceId, i) => {
   };
 });
 
-function getMaintenancePlans(): any[] {
+function getMaintenancePlans(): MaintenancePlan[] {
   try {
-    const items = list<any>("maintenancePlans" as any);
+    const items = list<MaintenancePlan>(storeKey("maintenancePlans"));
     if (items && items.length) return items;
   } catch {}
   return MAINTENANCE_WORK_ORDERS.map((p) => ({ ...p }));

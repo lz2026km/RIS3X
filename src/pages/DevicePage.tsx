@@ -5,7 +5,7 @@
 // 3. 提取列表/表格为独立组件
 // 4. 提取对话框/编辑面板为独立组件
 // G005 放射科RIS系统 - 设备管理页面 v3.0.4-refactored
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import dayjs from "dayjs";
 import {
   Monitor,
@@ -2314,8 +2314,11 @@ export default function DevicePage() {
     }
   };
 
+  // [v3.0.6.29-1] 挂载时仅加载一次; 用 latest-ref 避免把每次渲染重建的函数塞进依赖
+  const loadMaintenancePlansRef = useRef(loadMaintenancePlans);
+  loadMaintenancePlansRef.current = loadMaintenancePlans;
   useEffect(() => {
-    void loadMaintenancePlans();
+    void loadMaintenancePlansRef.current();
   }, []);
 
   const TABS = [

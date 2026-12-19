@@ -767,6 +767,7 @@ export default function AIMedicalDevicePage() {
               )}
             </div>
             <Select
+              aria-label={t("aiMedicalDevice.allStatus")}
               value={deviceStateFilter}
               onChange={(v) => {
                 setDeviceStateFilter(v);

@@ -278,8 +278,73 @@ import { segmentationV2Handlers } from "./segmentationV2Handlers"; // Wave 2C �
 import { pathologyHandlers } from "./pathologyHandlers"; // Wave 2B 病理切片 WSI
 import { INITIAL_CHECK_SUMMARY } from "@data/reportInitialCheckMock";
 import { APPOINTMENT_RECORDS, initialModalityDevices } from "@data/initialData";
+import type {
+  ExamReportRecord,
+  RadiologyKPIDaily,
+  QualityScoreRecord,
+} from "@data/_generators/medicalDataGen";
+import type { PatientMaster, DeviceMaster, DoctorMaster } from "@data/master";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+// ── store 记录: 动态集合内部存 unknown, 读取时统一按宽松记录处理,
+//    具体字段在消费点收窄 (运行时 store 按字符串键存 Map, 行为不变) ──
+type MockRow = { id: string; [key: string]: unknown };
+// 检查/报告行: EXAM_REPORT_PRE 实体 + 运行时追加字段 (state/techNotes/...)
+type ExamRow = ExamReportRecord & { id: string; [key: string]: unknown };
+type PatientRow = PatientMaster & { [key: string]: unknown };
+type DeviceRow = DeviceMaster & { [key: string]: unknown };
+type DoctorRow = DoctorMaster & { [key: string]: unknown };
+type KpiRow = RadiologyKPIDaily & { [key: string]: unknown };
+type QualityRow = QualityScoreRecord & { [key: string]: unknown };
+type CommitteeMember = {
+  memberId: string;
+  name: string;
+  title?: string;
+  department?: string;
+  opinion?: unknown;
+  agree?: unknown;
+  suggestion?: unknown;
+  votedAt?: string;
+};
+type TemplateRow = {
+  id: string;
+  name?: string;
+  category?: string;
+  modality?: string;
+  bodyPart?: string;
+  templateType?: string;
+  body?: string;
+  structure?: unknown;
+  version?: number;
+  usage?: number;
+  status?: string;
+  shared?: boolean;
+  tags?: string[];
+  createdById?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectReason?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+};
+type CommitteeRow = {
+  id: string;
+  reportId?: string;
+  reportTitle?: string;
+  title?: string;
+  status?: string;
+  members: CommitteeMember[];
+  createdBy?: string;
+  createdAt?: string;
+  resolution?: {
+    resolution: string;
+    generatedAt: string;
+    appendedToReport?: string;
+  };
+  [key: string]: unknown;
+};
 
 // v3.0.6.8-13: 动态 API_BASE,基于当前 origin
 // 原: 'http://localhost:5173/api/v1' 硬编码导致不同端口(5199)无法匹配
@@ -484,7 +549,7 @@ export const reportHandlers = [
     // [v3.0.6.11-95 Wave3B P1] state/status 双参数兼容 (状态筛选同义)
     const stateParam =
       url.searchParams.get("state") ?? url.searchParams.get("status");
-    const all = list<any>("exams");
+    const all = list<ExamRow>("exams");
     let source = all;
     const stateKeys = stateParam
       ? stateParam
@@ -528,7 +593,7 @@ export const reportHandlers = [
       }
     }
     const qMap = new Map(
-      list<any>("qualityScores").map((q: any) => [q.reportId, q]),
+      list<QualityRow>("qualityScores").map((q: any) => [q.reportId, q]),
     );
     // [v3.0.6.11-95 Wave3B P1] list 筛选: patientId / doctorId / keyword (与后端对齐)
     const patientIdParam = url.searchParams.get("patientId");
@@ -583,7 +648,7 @@ export const reportHandlers = [
     //   reports 集合 (unified-reports.json, 含 findings/impression) 补齐正文, 供「上一例复制」/历史报告使用
     const reportBodyIndex = new Map<string, any>();
     try {
-      list<any>("reports").forEach((rp: any) => {
+      list<ExamRow>("reports").forEach((rp: any) => {
         if (rp?.examId) reportBodyIndex.set(String(rp.examId), rp);
         if (rp?.reportId) reportBodyIndex.set(String(rp.reportId), rp);
       });
@@ -684,7 +749,7 @@ export const reportHandlers = [
       pending: "PENDING_ASSIGNMENT",
     };
     for (const id of ids) {
-      const before = get<any>("exams", id);
+      const before = get<ExamRow>("exams", id);
       if (!before) {
         failed.push({ id, message: "报告不存在" });
         continue;
@@ -740,8 +805,9 @@ export const reportHandlers = [
         });
         continue;
       }
-      const updated = update<any>("exams", id, {
-        status: STATE_TO_STATUS[target] ?? "submitted",
+      const updated = update<ExamRow>("exams", id, {
+        status: (STATE_TO_STATUS[target] ??
+          "submitted") as ExamReportRecord["status"],
         state: target,
         rejectReason: target === "REJECTED" ? (body?.reason ?? "") : undefined,
       });
@@ -855,7 +921,7 @@ export const reportHandlers = [
   // 统计 (必须在 :id 之前)
   http.get(`${API_BASE}/reports/stats`, async () => {
     await delay(80);
-    const all = list<any>("exams");
+    const all = list<ExamRow>("exams");
     const byStatus: Record<string, number> = {};
     const byModality: Record<string, number> = {};
     const byPriority: Record<string, number> = {};
@@ -969,7 +1035,7 @@ export const reportHandlers = [
   // 详情
   http.get(`${API_BASE}/reports/:id`, async ({ params }) => {
     await delay(50);
-    const report = get<any>("exams", params.id as string);
+    const report = get<ExamRow>("exams", params.id as string);
     if (!report)
       return HttpResponse.json(
         {
@@ -981,7 +1047,7 @@ export const reportHandlers = [
     // [v3.0.6.11-98 Wave1B P0-3] 按 examId/reportId 从 reports 集合补齐正文 (findings/impression)
     let enriched = report;
     try {
-      const rp = (list<any>("reports") || []).find(
+      const rp = (list<ExamRow>("reports") || []).find(
         (x: any) =>
           String(x?.examId ?? "") === String(params.id) ||
           String(x?.reportId ?? "") === String(params.id),
@@ -1001,9 +1067,9 @@ export const reportHandlers = [
     } catch {
       /* 集合未就绪时保持原样 */
     }
-    const q = findOne<any>(
+    const q = findOne<QualityScoreRecord>(
       "qualityScores",
-      (x: any) => x.reportId === params.id,
+      (x) => x.reportId === params.id,
     );
     return HttpResponse.json({ success: true, data: toReportDto(enriched, q) });
   }),
@@ -1012,7 +1078,7 @@ export const reportHandlers = [
   //   常见诊断 = 关键词在 ≥2 份既往报告中出现; 无既往记录 seed 回退 (source: 'seed')
   http.get(`${API_BASE}/reports/:id/prior-summary`, async ({ params }) => {
     await delay(60);
-    const report = get<any>("exams", params.id as string);
+    const report = get<ExamRow>("exams", params.id as string);
     if (!report)
       return HttpResponse.json(
         {
@@ -1022,10 +1088,10 @@ export const reportHandlers = [
         { status: 404 },
       );
     const patientId = String(report.patientId ?? "");
-    const all = list<any>("exams");
+    const all = list<ExamRow>("exams");
     const reportBodyIndex = new Map<string, any>();
     try {
-      list<any>("reports").forEach((rp: any) => {
+      list<ExamRow>("reports").forEach((rp: any) => {
         if (rp?.examId) reportBodyIndex.set(String(rp.examId), rp);
         if (rp?.reportId) reportBodyIndex.set(String(rp.reportId), rp);
       });
@@ -1130,7 +1196,7 @@ export const reportHandlers = [
   // 差分 (新旧版本对比)
   http.get(`${API_BASE}/reports/:id/diff`, async ({ params }) => {
     await delay(80);
-    const report = get<any>("exams", params.id as string);
+    const report = get<ExamRow>("exams", params.id as string);
     if (!report) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({
       success: true,
@@ -1160,22 +1226,25 @@ export const reportHandlers = [
   // 创建
   http.post(`${API_BASE}/reports`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
-    const reportId = body.reportId || `RPT-${Date.now()}`;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const reportId = (body.reportId as string) || `RPT-${Date.now()}`;
     const newReport = {
       id: reportId,
       reportId,
       ...body,
       status: "draft",
-      examAt: body.examAt || new Date().toISOString(),
+      examAt: (body.examAt as string) || new Date().toISOString(),
       reportAt: new Date().toISOString(),
     };
-    create("exams", newReport);
+    create("exams", newReport as ExamRow);
     auditCreate("reports", newReport);
     const cosignTrigger = determineCosignTrigger({
-      reportDoctorTitle: body.doctorTitle ?? "住院医师",
+      reportDoctorTitle: (body.doctorTitle as string) ?? "住院医师",
       isCriticalValue: Boolean(body.hasCriticalValue),
-      examItem: body.examItem ?? body.modality ?? "",
+      examItem: (body.examItem as string) ?? (body.modality as string) ?? "",
       isVipPatient: Boolean(body.isVipPatient),
       qcScore: typeof body.qcScore === "number" ? body.qcScore : 100,
       isComplex: Boolean(body.isComplex),
@@ -1191,7 +1260,11 @@ export const reportHandlers = [
       });
     }
     return HttpResponse.json(
-      { success: true, data: toReportDto(newReport), meta: { cosignTrigger } },
+      {
+        success: true,
+        data: toReportDto(newReport as ExamRow),
+        meta: { cosignTrigger },
+      },
       { status: 201 },
     );
   }),
@@ -1200,10 +1273,13 @@ export const reportHandlers = [
   http.patch(`${API_BASE}/reports/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("exams", id);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<ExamRow>("exams", id);
     if (!before) return HttpResponse.json({ success: false }, { status: 404 });
-    const updated = update<any>("exams", id, body);
+    const updated = update<ExamRow>("exams", id, body);
     if (updated) auditUpdate("reports", before, updated);
     return HttpResponse.json({
       success: true,
@@ -1215,7 +1291,7 @@ export const reportHandlers = [
   http.delete(`${API_BASE}/reports/:id`, async ({ params }) => {
     await delay(100);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     const existed = remove("exams", id);
     if (existed) auditDelete({ resource: "reports", resourceId: id, before });
     return new HttpResponse(null, { status: existed ? 204 : 404 });
@@ -1225,7 +1301,7 @@ export const reportHandlers = [
   http.post(`${API_BASE}/reports/:id/submit`, async ({ params }) => {
     await delay(120);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (!before) return HttpResponse.json({ success: false }, { status: 404 });
     const reportStates = [
       "draft",
@@ -1260,7 +1336,7 @@ export const reportHandlers = [
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
+    const updated = update<ExamRow>("exams", id, {
       status: "submitted",
       reportAt: new Date().toISOString(),
     });
@@ -1276,7 +1352,7 @@ export const reportHandlers = [
         toState: "submitted",
       });
     }
-    return HttpResponse.json({ success: true, data: toReportDto(updated) });
+    return HttpResponse.json({ success: true, data: toReportDto(updated!) });
   }),
 
   // 审核
@@ -1291,7 +1367,7 @@ export const reportHandlers = [
   http.post(`${API_BASE}/reports/:id/archive`, async ({ params }) => {
     await delay(120);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (!before)
       return HttpResponse.json(
         {
@@ -1347,7 +1423,7 @@ export const reportHandlers = [
       policyEnabled: archivePolicyStore.enabled,
     };
     archiveTasks.unshift(task);
-    const updated = update<any>("exams", id, {
+    const updated = update<ExamRow>("exams", id, {
       status: "published",
       state: "ARCHIVED",
     });
@@ -1383,7 +1459,7 @@ export const reportHandlers = [
         reason?: string;
         qualityScore?: number;
       };
-      const before = get<any>("exams", id);
+      const before = get<ExamRow>("exams", id);
       if (!before)
         return HttpResponse.json(
           {
@@ -1495,8 +1571,8 @@ export const reportHandlers = [
           { status: 400 },
         );
       }
-      const updated = update<any>("exams", id, {
-        status: nextStatus,
+      const updated = update<ExamRow>("exams", id, {
+        status: nextStatus as ExamReportRecord["status"],
         state: target,
         rejectReason: target === "REJECTED" ? (body.reason ?? "") : undefined,
         // [G005 contract] 发布时持久化 qualityScore (对齐后端 Report.qualityScore)
@@ -1530,7 +1606,7 @@ export const reportHandlers = [
   http.post(`${API_BASE}/reports/:id/export`, async ({ params, request }) => {
     await delay(200);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (!before)
       return HttpResponse.json(
         {
@@ -1567,7 +1643,7 @@ export const reportHandlers = [
   // [v3.0.6.11-88 P0] 形状对齐后端: { status: 'completed'|'processing', exportedAt?, fileUrl? } (保留 downloadUrl 兼容旧调用)
   http.get(`${API_BASE}/reports/:id/export-status`, async ({ params }) => {
     await delay(60);
-    const report = get<any>("exams", params.id as string);
+    const report = get<ExamRow>("exams", params.id as string);
     if (!report)
       return HttpResponse.json(
         {
@@ -1597,7 +1673,7 @@ export const reportHandlers = [
     const id = raw.startsWith("report-")
       ? raw.replace(/^report-/, "").replace(/-\d+\.\w+$/, "")
       : raw.replace(/\.\w+$/, "");
-    const report = get<any>("exams", id);
+    const report = get<ExamRow>("exams", id);
     if (!report)
       return HttpResponse.json(
         {
@@ -1622,7 +1698,7 @@ export const reportHandlers = [
   http.get(`${API_BASE}/reports/:id/export.:format`, async ({ params }) => {
     await delay(80);
     const id = params.id as string;
-    const report = get<any>("exams", id);
+    const report = get<ExamRow>("exams", id);
     if (!report)
       return HttpResponse.json(
         {
@@ -2096,7 +2172,10 @@ export const appointmentHandlers = [
 
   http.put(`${API_BASE}/appointments/:id`, async ({ params, request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const idx = appointmentRecords.findIndex((a) => a.id === params.id);
     if (idx >= 0) {
       const updated = {
@@ -2118,15 +2197,18 @@ export const appointmentHandlers = [
   // [G005 Wave4A P1] 改约 (appointmentApi.update → PATCH, 后端 UpdateSchema) / 取消 (appointmentApi.cancel → DELETE)
   http.patch(`${API_BASE}/appointments/:id`, async ({ params, request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const idx = appointmentRecords.findIndex((a) => a.id === params.id);
     if (idx >= 0) {
-      const updated: any = {
+      const updated: Record<string, unknown> = {
         ...appointmentRecords[idx]!,
         updatedAt: new Date().toISOString(),
       };
       if (body.startAt) {
-        const startAt = new Date(body.startAt);
+        const startAt = new Date(body.startAt as string);
         updated.examDate = `${startAt.getFullYear()}-${String(startAt.getMonth() + 1).padStart(2, "0")}-${String(startAt.getDate()).padStart(2, "0")}`;
         updated.examTime = `${String(startAt.getHours()).padStart(2, "0")}:${String(startAt.getMinutes()).padStart(2, "0")}`;
       }
@@ -2186,7 +2268,7 @@ export const appointmentHandlers = [
 export const examListHandlers = [
   http.get(`${API_BASE}/exams`, async () => {
     await delay(80);
-    const all = list<any>("exams") || [];
+    const all = list<ExamRow>("exams") || [];
     const priority = (s: string) =>
       ["待登记", "待检查", "已登记", "已报到", "检查中"].includes(s) ? 0 : 1;
     const sorted = [...all].sort(
@@ -2225,7 +2307,7 @@ export const examListHandlers = [
     const url = new URL(request.url);
     const modality = url.searchParams.get("modality") ?? "";
     const state = url.searchParams.get("state") ?? "";
-    const all = list<any>("exams") || [];
+    const all = list<ExamRow>("exams") || [];
     const rows = all.filter(
       (e: any) =>
         (!modality || String(e.modality ?? "") === modality) &&
@@ -2274,14 +2356,17 @@ export const examListHandlers = [
   // [W4-A] 批量导入 (JSON 数组或 { items }, 无患者则报错列出, accession 重复跳过)
   http.post(`${API_BASE}/exams/import`, async ({ request }) => {
     await delay(200);
-    const body = (await request.json()) as any;
-    const rows: any[] = Array.isArray(body) ? body : (body?.items ?? []);
-    const patients = list<any>("patients") as any[];
-    const exams = list<any>("exams") as any[];
+    const body = (await request.json()) as unknown;
+    const rows: Record<string, unknown>[] = Array.isArray(body)
+      ? (body as Record<string, unknown>[])
+      : (((body as { items?: unknown })?.items as Record<string, unknown>[]) ??
+        []);
+    const patients = list<PatientRow>("patients");
+    const exams = list<ExamRow>("exams");
     const errors: { index: number; message: string }[] = [];
     let imported = 0;
     let skipped = 0;
-    rows.forEach((row: any, i: number) => {
+    rows.forEach((row, i: number) => {
       if (
         !row ||
         typeof row !== "object" ||
@@ -2296,7 +2381,7 @@ export const examListHandlers = [
         });
         return;
       }
-      const patient = patients.find((p: any) => p.id === row.patientId);
+      const patient = patients.find((p) => p.id === row.patientId);
       if (!patient) {
         errors.push({
           index: i,
@@ -2306,7 +2391,7 @@ export const examListHandlers = [
       }
       if (
         exams.some(
-          (e: any) =>
+          (e) =>
             String(e.accessionNumber ?? e.reportId ?? "") ===
             String(row.accessionNumber).trim(),
         )
@@ -2314,7 +2399,8 @@ export const examListHandlers = [
         skipped++;
         return;
       }
-      const newId = row.id || `EX-${String(Date.now()).slice(-6)}${i}`;
+      const newId =
+        (row.id as string) || `EX-${String(Date.now()).slice(-6)}${i}`;
       const rec = {
         ...row,
         id: newId,
@@ -2344,7 +2430,7 @@ export const examListHandlers = [
   http.get(`${API_BASE}/exams/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    let exam = get<any>("exams", id);
+    let exam = get<ExamRow>("exams", id);
     // [v3.0.6.11-96 Wave 3A P1] 演示检查 TMP001 兜底 (/exam/TMP001 独立详情路由 e2e/演示)
     if (!exam && id === "TMP001") {
       const demo = {
@@ -2378,7 +2464,7 @@ export const examListHandlers = [
         hasCriticalValue: false,
         criticalValueType: null,
       } as any;
-      create<any>("exams", demo);
+      create("exams", demo);
       exam = demo;
     }
     if (!exam)
@@ -2425,10 +2511,10 @@ export const examListHandlers = [
         { status: 400 },
       );
     }
-    const exams = list<any>("exams") || [];
+    const exams = list<ExamRow>("exams") || [];
     const found = ids
-      .map((id) => exams.find((e: any) => e.id === id))
-      .filter(Boolean) as any[];
+      .map((id) => exams.find((e) => e.id === id))
+      .filter((e): e is ExamRow => Boolean(e));
     if (found.length !== ids.length) {
       return HttpResponse.json(
         {
@@ -2439,7 +2525,7 @@ export const examListHandlers = [
       );
     }
     const patientIds = new Set(
-      found.map((e: any) => e.patientId ?? e.patientID ?? ""),
+      found.map((e) => e.patientId ?? e.patientID ?? ""),
     );
     if (patientIds.size > 1) {
       return HttpResponse.json(
@@ -2453,16 +2539,16 @@ export const examListHandlers = [
         { status: 400 },
       );
     }
-    const sources = found.filter((e: any) => e.id !== body.targetId);
+    const sources = found.filter((e) => e.id !== body.targetId);
     for (const src of sources) remove("exams", src.id);
     return HttpResponse.json(
       {
         success: true,
         data: {
           targetId: body.targetId,
-          patientId: found[0].patientId ?? found[0].patientID,
+          patientId: found[0]!.patientId ?? found[0]!.patientID,
           mergedSourceCount: sources.length,
-          removedSourceIds: sources.map((s: any) => s.id),
+          removedSourceIds: sources.map((s) => s.id),
           retainedSourceIds: [],
           movedReports: sources.length,
           mergedAt: new Date().toISOString(),
@@ -2476,7 +2562,7 @@ export const examListHandlers = [
   http.post(`${API_BASE}/exams/:id/split`, async ({ params, request }) => {
     await delay(200);
     const id = params.id as string;
-    const exam = get<any>("exams", id);
+    const exam = get<ExamRow>("exams", id);
     if (!exam)
       return HttpResponse.json(
         {
@@ -2539,8 +2625,8 @@ export const examListHandlers = [
     await delay(80);
     const id = params.id as string;
     const body = (await request.json()) as Record<string, unknown>;
-    const before = get<any>("exams", id);
-    const updated = update<any>("exams", id, body);
+    const before = get<ExamRow>("exams", id);
+    const updated = update<ExamRow>("exams", id, body);
     if (updated && before) auditUpdate("exams", before, updated);
     return HttpResponse.json(updated ?? null);
   }),
@@ -2569,7 +2655,7 @@ const handleBatchTransition = async (
   const succeeded: { id: string; state: string }[] = [];
   const failed: { id: string; message: string }[] = [];
   for (const id of ids) {
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (!before) {
       failed.push({ id, message: "检查不存在" });
       continue;
@@ -2584,10 +2670,10 @@ const handleBatchTransition = async (
     const patch: Record<string, unknown> = { status: target };
     if (action === "checkin") patch.checkinAt = new Date().toISOString();
     if (action === "complete") patch.completeAt = new Date().toISOString();
-    update<any>("exams", id, patch);
+    update<ExamRow>("exams", id, patch);
     // [v3.0.6.11-96 Wave 2B (A)] 完成 → 待报告闭环: 无报告实体时标记 PENDING_ASSIGNMENT (对齐后端 complete)
     if (action === "complete" && markPendingAssignmentOnComplete(before)) {
-      update<any>("exams", id, {
+      update<ExamRow>("exams", id, {
         state: "PENDING_ASSIGNMENT",
         pendingReportAt: new Date().toISOString(),
       });
@@ -2618,8 +2704,8 @@ export const worklistHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("exams");
-    const result = applyQuery<any>(all, opts, [
+    const all = list<ExamRow>("exams");
+    const result = applyQuery(all, opts, [
       "patientName",
       "examItem",
       "bodyPart",
@@ -2640,7 +2726,7 @@ export const worklistHandlers = [
   // 工作列表统计 (必须在 :id 之前)
   http.get(`${API_BASE}/worklist/stats`, async () => {
     await delay(80);
-    const all = list<any>("exams");
+    const all = list<ExamRow>("exams");
     const byStatus: Record<string, number> = {};
     const byModality: Record<string, number> = {};
     const byPriority: Record<string, number> = {};
@@ -2759,8 +2845,8 @@ export const worklistHandlers = [
   // [v3.0.6.11-100 Wave 1B] 检查间实时状态看板 (房间级, 由 exam+device 派生, 对齐后端 getRoomStatus)
   http.get(`${API_BASE}/worklist/room-status`, async () => {
     await delay(60);
-    const exams = list<any>("exams") || [];
-    const devices = list<any>("devices") || [];
+    const exams = list<ExamRow>("exams") || [];
+    const devices = list<DeviceRow>("devices") || [];
     const roomByDevice = new Map(
       (devices as any[]).map((d) => [d.id, d.room ?? d.location ?? "未分配"]),
     );
@@ -2897,7 +2983,7 @@ export const worklistHandlers = [
     await delay(60);
     const url = new URL(request.url);
     const dimension = url.searchParams.get("dimension") ?? "reason";
-    const exams = list<any>("exams") || [];
+    const exams = list<ExamRow>("exams") || [];
     const today = new Date();
     const retakes = (exams as any[]).filter(
       (e) => Number(e.retakeCount ?? 0) > 0,
@@ -3010,7 +3096,7 @@ export const worklistHandlers = [
   http.get(`${API_BASE}/worklist/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    let exam = get<any>("exams", id);
+    let exam = get<ExamRow>("exams", id);
     // [v3.0.6.11-100 Wave 1A] TMP001 演示检查兜底 (与 /exams/:id 一致; /exam/TMP001 详情页会调 /worklist/:id)
     if (!exam && id === "TMP001") {
       const demo = {
@@ -3030,7 +3116,7 @@ export const worklistHandlers = [
         priority: "普通",
         examAt: "2026-07-02T09:30:00Z",
       } as any;
-      create<any>("exams", demo);
+      create("exams", demo);
       exam = demo;
     }
     if (!exam)
@@ -3044,7 +3130,7 @@ export const worklistHandlers = [
     // [v3.0.6.11-100 Wave 1A] 多技师协作: 主备技师姓名解析 (对齐后端 getById)
     const resolveTech = (techId?: string | null) => {
       if (!techId) return null;
-      const u = get<any>("doctors", techId);
+      const u = get<DoctorRow>("doctors", techId);
       return { id: techId, fullName: u?.name ?? u?.fullName ?? "未知技师" };
     };
     return HttpResponse.json({
@@ -3053,8 +3139,12 @@ export const worklistHandlers = [
         ...toExamDto(exam),
         primaryTechnicianId: exam.primaryTechnicianId ?? null,
         backupTechnicianId: exam.backupTechnicianId ?? null,
-        primaryTechnician: resolveTech(exam.primaryTechnicianId),
-        backupTechnician: resolveTech(exam.backupTechnicianId),
+        primaryTechnician: resolveTech(
+          exam.primaryTechnicianId as string | null | undefined,
+        ),
+        backupTechnician: resolveTech(
+          exam.backupTechnicianId as string | null | undefined,
+        ),
       },
     });
   }),
@@ -3064,9 +3154,12 @@ export const worklistHandlers = [
   // 创建
   http.post(`${API_BASE}/worklist`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
-    const workId = body.reportId || body.id || `RPT-${Date.now()}`;
-    const newExam = { ...body, id: workId, reportId: workId };
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const workId = (body.reportId as string) || body.id || `RPT-${Date.now()}`;
+    const newExam = { ...body, id: workId, reportId: workId } as ExamRow;
     create("exams", newExam);
     auditCreate("worklist", newExam);
     return HttpResponse.json(
@@ -3079,9 +3172,12 @@ export const worklistHandlers = [
   http.put(`${API_BASE}/worklist/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("exams", id);
-    const updated = update<any>("exams", id, body);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<ExamRow>("exams", id);
+    const updated = update<ExamRow>("exams", id, body);
     if (updated) auditUpdate("worklist", before, updated);
     return HttpResponse.json({
       success: true,
@@ -3093,8 +3189,11 @@ export const worklistHandlers = [
   http.patch(`${API_BASE}/worklist/:id`, async ({ params, request }) => {
     await delay(80);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("exams", id);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<ExamRow>("exams", id);
     if (!before)
       return HttpResponse.json(
         {
@@ -3103,7 +3202,7 @@ export const worklistHandlers = [
         },
         { status: 404 },
       );
-    const updated = update<any>("exams", id, { ...before, ...body });
+    const updated = update<ExamRow>("exams", id, { ...before, ...body });
     if (updated) auditUpdate("worklist", before, updated);
     return HttpResponse.json({
       success: true,
@@ -3128,7 +3227,7 @@ export const worklistHandlers = [
       );
     let updatedCount = 0;
     for (const id of ids) {
-      const before = get<any>("exams", id);
+      const before = get<ExamRow>("exams", id);
       if (!before) continue;
       const patch: Record<string, unknown> = {};
       if (body.doctorId) {
@@ -3137,7 +3236,7 @@ export const worklistHandlers = [
       }
       if (body.deviceId) patch.deviceId = body.deviceId;
       if (body.roomId) patch.roomId = body.roomId;
-      const updated = update<any>("exams", id, patch);
+      const updated = update<ExamRow>("exams", id, patch);
       if (updated) {
         auditUpdate("worklist", before, updated);
         updatedCount += 1;
@@ -3178,7 +3277,7 @@ export const worklistHandlers = [
       deviceId?: string;
       roomId?: string;
     };
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (!before)
       return HttpResponse.json(
         {
@@ -3202,7 +3301,7 @@ export const worklistHandlers = [
     }
     if (body.deviceId) patch.deviceId = body.deviceId;
     if (body.roomId) patch.roomId = body.roomId;
-    const updated = update<any>("exams", id, patch);
+    const updated = update<ExamRow>("exams", id, patch);
     if (updated) auditUpdate("worklist", before, updated);
     return HttpResponse.json({
       success: true,
@@ -3220,7 +3319,7 @@ export const worklistHandlers = [
         primaryId?: string;
         backupId?: string;
       };
-      const before = get<any>("exams", id);
+      const before = get<ExamRow>("exams", id);
       if (!before)
         return HttpResponse.json(
           {
@@ -3237,7 +3336,7 @@ export const worklistHandlers = [
       const patch: Record<string, unknown> = {};
       if (body.primaryId) patch.primaryTechnicianId = body.primaryId;
       if (body.backupId) patch.backupTechnicianId = body.backupId;
-      const updated = update<any>("exams", id, patch);
+      const updated = update<ExamRow>("exams", id, patch);
       if (updated) auditUpdate("worklist", before, updated);
       return HttpResponse.json({
         success: true,
@@ -3261,7 +3360,7 @@ export const worklistHandlers = [
         toId?: string;
         note?: string;
       };
-      const before = get<any>("exams", id);
+      const before = get<ExamRow>("exams", id);
       if (!before)
         return HttpResponse.json(
           {
@@ -3275,7 +3374,7 @@ export const worklistHandlers = [
           { success: false, message: "fromId and toId are required" },
           { status: 400 },
         );
-      const updated = update<any>("exams", id, {
+      const updated = update<ExamRow>("exams", id, {
         primaryTechnicianId: body.toId,
       });
       if (updated) auditUpdate("worklist", before, updated);
@@ -3300,15 +3399,15 @@ export const worklistHandlers = [
   http.post(`${API_BASE}/worklist/:id/checkin`, async ({ params }) => {
     await delay(80);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "ARRIVED")) {
       return HttpResponse.json(
         { success: false, message: `Cannot checkin from ${before.status}` },
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "ARRIVED",
+    const updated = update<ExamRow>("exams", id, {
+      status: "ARRIVED" as ExamReportRecord["status"],
       checkinAt: new Date().toISOString(),
     });
     if (updated) {
@@ -3332,7 +3431,7 @@ export const worklistHandlers = [
   http.post(`${API_BASE}/worklist/:id/start`, async ({ params }) => {
     await delay(80);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "IN_PROGRESS")) {
       return HttpResponse.json(
         { success: false, message: `Cannot start from ${before.status}` },
@@ -3352,8 +3451,8 @@ export const worklistHandlers = [
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "IN_PROGRESS",
+    const updated = update<ExamRow>("exams", id, {
+      status: "IN_PROGRESS" as ExamReportRecord["status"],
       state: "IN_PROGRESS",
       startAt: new Date().toISOString(),
     });
@@ -3373,21 +3472,21 @@ export const worklistHandlers = [
   http.post(`${API_BASE}/worklist/:id/complete`, async ({ params }) => {
     await delay(80);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "COMPLETED")) {
       return HttpResponse.json(
         { success: false, message: `Cannot complete from ${before.status}` },
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "COMPLETED",
+    const updated = update<ExamRow>("exams", id, {
+      status: "COMPLETED" as ExamReportRecord["status"],
       completeAt: new Date().toISOString(),
     });
     if (updated) {
       // [v3.0.6.11-96 Wave 2B (A)] 完成 → 待报告闭环: 无报告实体时标记 PENDING_ASSIGNMENT (对齐后端 complete)
       if (markPendingAssignmentOnComplete(before)) {
-        update<any>("exams", id, {
+        update<ExamRow>("exams", id, {
           state: "PENDING_ASSIGNMENT",
           pendingReportAt: new Date().toISOString(),
         });
@@ -3413,15 +3512,15 @@ export const worklistHandlers = [
     await delay(80);
     const id = params.id as string;
     const body = (await request.json()) as { reason: string };
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "CANCELLED")) {
       return HttpResponse.json(
         { success: false, message: `Cannot cancel from ${before.status}` },
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "CANCELLED",
+    const updated = update<ExamRow>("exams", id, {
+      status: "CANCELLED" as ExamReportRecord["status"],
       cancelReason: body.reason,
       cancelledAt: new Date().toISOString(),
     });
@@ -3438,15 +3537,15 @@ export const worklistHandlers = [
     await delay(80);
     const id = params.id as string;
     const body = (await request.json()) as { reason?: string };
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "PAUSED")) {
       return HttpResponse.json(
         { success: false, message: `Cannot pause from ${before.status}` },
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "PAUSED",
+    const updated = update<ExamRow>("exams", id, {
+      status: "PAUSED" as ExamReportRecord["status"],
       state: "PAUSED",
       pausedAt: new Date().toISOString(),
       pauseReason: body?.reason ?? "",
@@ -3462,15 +3561,15 @@ export const worklistHandlers = [
   http.post(`${API_BASE}/worklist/:id/resume`, async ({ params }) => {
     await delay(80);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     if (before && !canTransitionWorklist(before.status, "IN_PROGRESS")) {
       return HttpResponse.json(
         { success: false, message: `Cannot resume from ${before.status}` },
         { status: 400 },
       );
     }
-    const updated = update<any>("exams", id, {
-      status: "IN_PROGRESS",
+    const updated = update<ExamRow>("exams", id, {
+      status: "IN_PROGRESS" as ExamReportRecord["status"],
       state: "IN_PROGRESS",
       pausedAt: null,
     });
@@ -3512,10 +3611,10 @@ export const worklistHandlers = [
         { status: 400 },
       );
     }
-    let before = get<any>("exams", id);
+    let before: ExamRow | null = get<ExamRow>("exams", id) ?? null;
     if (!before) {
       before =
-        list<any>("exams").find(
+        list<ExamRow>("exams").find(
           (e) => String(e.accessionNumber ?? e.studyId ?? "") === id,
         ) ?? null;
     }
@@ -3580,7 +3679,7 @@ export const worklistHandlers = [
         ];
       }
     }
-    const updated = update<any>("exams", id, patch);
+    const updated = update<ExamRow>("exams", id, patch);
     if (updated) {
       auditStatusChange("worklist", updated, before.status, target);
       recordWorkflowEvent({
@@ -3604,7 +3703,7 @@ export const worklistHandlers = [
   http.delete(`${API_BASE}/worklist/:id`, async ({ params }) => {
     await delay(100);
     const id = params.id as string;
-    const before = get<any>("exams", id);
+    const before = get<ExamRow>("exams", id);
     const existed = remove("exams", id);
     if (existed) auditDelete({ resource: "worklist", resourceId: id, before });
     return new HttpResponse(null, { status: existed ? 204 : 404 });
@@ -3619,8 +3718,8 @@ export const patientHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<unknown>("patients") as any[];
-    const result = applyQuery<any>(all, opts, [
+    const all = list<PatientRow>("patients");
+    const result = applyQuery(all, opts, [
       "name",
       "id",
       "phone",
@@ -3644,19 +3743,22 @@ export const patientHandlers = [
   // [W4-A] 批量导入 (JSON 数组或 { items }, 逐条创建 + idCard/name+phone 冲突跳过)
   http.post(`${API_BASE}/patients/import`, async ({ request }) => {
     await delay(200);
-    const body = (await request.json()) as any;
-    const rows: any[] = Array.isArray(body) ? body : (body?.items ?? []);
-    const all = list<any>("patients") as any[];
+    const body = (await request.json()) as unknown;
+    const rows: Record<string, unknown>[] = Array.isArray(body)
+      ? (body as Record<string, unknown>[])
+      : (((body as { items?: unknown })?.items as Record<string, unknown>[]) ??
+        []);
+    const all = list<PatientRow>("patients");
     const errors: { index: number; message: string }[] = [];
     let imported = 0;
     let skipped = 0;
-    rows.forEach((row: any, i: number) => {
+    rows.forEach((row, i: number) => {
       if (!row || typeof row !== "object" || !String(row.name ?? "").trim()) {
         errors.push({ index: i, message: `第 ${i + 1} 行: 姓名不能为空` });
         return;
       }
       const dup = all.find(
-        (p: any) =>
+        (p) =>
           (row.idCard && String(p.idCard ?? "") === String(row.idCard)) ||
           (String(row.name ?? "").trim() === String(p.name ?? "") &&
             (row.phone ?? "") !== "" &&
@@ -3666,7 +3768,8 @@ export const patientHandlers = [
         skipped++;
         return;
       }
-      const newId = row.id || `P${String(Date.now()).slice(-6)}${i}`;
+      const newId =
+        (row.id as string) || `P${String(Date.now()).slice(-6)}${i}`;
       const rec = {
         ...row,
         id: newId,
@@ -3698,7 +3801,7 @@ export const patientHandlers = [
     const url = new URL(request.url);
     const name = url.searchParams.get("name") ?? "";
     const phone = url.searchParams.get("phone") ?? "";
-    const all = list<any>("patients") as any[];
+    const all = list<PatientRow>("patients");
     const rows = all.filter(
       (p: any) =>
         (!name || String(p.name ?? "").includes(name)) &&
@@ -3739,10 +3842,10 @@ export const patientHandlers = [
   http.get(`${API_BASE}/patients/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    let p = get<any>("patients", id);
+    let p = get<PatientRow>("patients", id);
     // [W2-B-3] 测试/演示患者 TMP001 兜底 (patients/:id/360 等路由使用)
     if (!p && id === "TMP001") {
-      p = {
+      p = Object.assign({} as PatientRow, {
         id: "TMP001",
         name: "演示患者",
         gender: "男",
@@ -3766,7 +3869,7 @@ export const patientHandlers = [
         priority: "普通",
         isVIP: false,
         tags: [],
-      };
+      });
     }
     if (!p)
       return HttpResponse.json(
@@ -3784,10 +3887,10 @@ export const patientHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("exams").filter(
+    const all = list<ExamRow>("exams").filter(
       (e: any) => e.patientId === params.id,
     );
-    const result = applyQuery<any>(all, opts);
+    const result = applyQuery(all, opts);
     return HttpResponse.json({
       success: true,
       data: result.data.map(toExamDto),
@@ -3806,12 +3909,12 @@ export const patientHandlers = [
     const url = new URL(request.url);
     const opts = parseQuery(url);
     const qMap = new Map(
-      list<any>("qualityScores").map((q: any) => [q.reportId, q]),
+      list<QualityRow>("qualityScores").map((q: any) => [q.reportId, q]),
     );
-    const all = list<any>("exams").filter(
+    const all = list<ExamRow>("exams").filter(
       (e: any) => e.patientId === params.id,
     );
-    const result = applyQuery<any>(all, opts);
+    const result = applyQuery(all, opts);
     return HttpResponse.json({
       success: true,
       data: result.data.map((r: any) => toReportDto(r, qMap.get(r.reportId))),
@@ -3827,10 +3930,10 @@ export const patientHandlers = [
   // 患者时间线 (跨检查/报告)
   http.get(`${API_BASE}/patients/:id/timeline`, async ({ params }) => {
     await delay(80);
-    const exams = list<any>("exams").filter(
+    const exams = list<ExamRow>("exams").filter(
       (e: any) => e.patientId === params.id,
     );
-    const criticalEvents = list<any>("criticalEvents").filter(
+    const criticalEvents = list<MockRow>("criticalEvents").filter(
       (c: any) => c.patientId === params.id,
     );
     const timeline = [
@@ -3853,7 +3956,8 @@ export const patientHandlers = [
   // 创建 (POST /patients)
   http.post(`${API_BASE}/patients`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as PatientMaster &
+      Record<string, unknown>;
     const newId =
       body.id || `P${String(Date.now()).slice(-6).padStart(6, "0")}`;
     const newPatient = {
@@ -3873,9 +3977,12 @@ export const patientHandlers = [
   http.put(`${API_BASE}/patients/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("patients", id);
-    const updated = update<any>("patients", id, body);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<PatientRow>("patients", id);
+    const updated = update<PatientRow>("patients", id, body);
     if (updated) auditUpdate("patients", before, updated);
     return HttpResponse.json({
       success: true,
@@ -3887,7 +3994,7 @@ export const patientHandlers = [
   http.delete(`${API_BASE}/patients/:id`, async ({ params }) => {
     await delay(100);
     const id = params.id as string;
-    const before = get<any>("patients", id);
+    const before = get<PatientRow>("patients", id);
     const existed = remove("patients", id);
     if (existed) auditDelete({ resource: "patients", resourceId: id, before });
     return new HttpResponse(null, { status: existed ? 204 : 404 });
@@ -3903,8 +4010,8 @@ export const patientHandlers = [
       };
       const sourceId = body?.sourceId;
       const targetId = body?.targetId;
-      const source = sourceId ? get<any>("patients", sourceId) : null;
-      const target = targetId ? get<any>("patients", targetId) : null;
+      const source = sourceId ? get<PatientRow>("patients", sourceId) : null;
+      const target = targetId ? get<PatientRow>("patients", targetId) : null;
       if (!source)
         return HttpResponse.json(
           {
@@ -3939,26 +4046,29 @@ export const patientHandlers = [
           { status: 400 },
         );
 
-      const exams = list<any>("exams").filter(
+      const exams = list<ExamRow>("exams").filter(
         (e: any) => e.patientId === sourceId,
       );
-      const reports = list<any>("reports").filter(
+      const reports = list<ExamRow>("reports").filter(
         (r: any) => r.patientId === sourceId,
       );
-      const criticals = list<any>("criticalEvents").filter(
+      const criticals = list<MockRow>("criticalEvents").filter(
         (c: any) => c.patientId === sourceId,
       );
       exams.forEach((e: any) =>
-        update<any>("exams", e.id ?? e.reportId, { ...e, patientId: targetId }),
+        update<ExamRow>("exams", e.id ?? e.reportId, {
+          ...e,
+          patientId: targetId,
+        }),
       );
       reports.forEach((r: any) =>
-        update<any>("reports", r.id ?? r.reportId, {
+        update<MockRow>("reports", r.id ?? r.reportId, {
           ...r,
           patientId: targetId,
         }),
       );
       criticals.forEach((c: any) =>
-        update<any>("criticalEvents", c.id, { ...c, patientId: targetId }),
+        update<MockRow>("criticalEvents", c.id, { ...c, patientId: targetId }),
       );
       // appointments 为 handlers.ts 模块内可变记录集
       appointmentRecords = appointmentRecords.map((a: any) =>
@@ -4016,8 +4126,8 @@ export const deviceHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("devices");
-    const result = applyQuery<any>(all, opts, [
+    const all = list<DeviceRow>("devices");
+    const result = applyQuery(all, opts, [
       "id",
       "model",
       "brand",
@@ -4039,7 +4149,7 @@ export const deviceHandlers = [
   // 统计 (必须在 :id 之前)
   http.get(`${API_BASE}/devices/stats/today`, async () => {
     await delay(80);
-    const all = list<any>("devices");
+    const all = list<DeviceRow>("devices");
     const byStatus: Record<string, number> = {};
     const byModality: Record<string, number> = {};
     const byGrade: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 };
@@ -4079,7 +4189,7 @@ export const deviceHandlers = [
     await delay(60);
     const url = new URL(request.url);
     const cycle = Number(url.searchParams.get("cycleHours") ?? 2000) || 2000;
-    const all = list<any>("devices") || [];
+    const all = list<DeviceRow>("devices") || [];
     // 兜底 seed: 技师工作站 initialModalityDevices 使用 DEV-*-01 风格 id (store 主数据为 DEV-*-001)
     const existingIds = new Set((all as any[]).map((d) => d.id));
     const SEED_MAINTENANCE: Array<Record<string, unknown>> = [
@@ -4180,7 +4290,7 @@ export const deviceHandlers = [
         hoursUsed?: number;
         note?: string;
       };
-      const before = get<any>("devices", id);
+      const before = get<DeviceRow>("devices", id);
       if (!before)
         return HttpResponse.json(
           {
@@ -4195,7 +4305,7 @@ export const deviceHandlers = [
         note: body.note ?? "",
         at: new Date().toISOString(),
       };
-      const updated = update<any>("devices", id, {
+      const updated = update<DeviceRow>("devices", id, {
         lastMaintenanceAt: entry.at,
         maintenanceHours: 0,
         maintenanceLogs: [
@@ -4218,7 +4328,7 @@ export const deviceHandlers = [
   // 详情
   http.get(`${API_BASE}/devices/:id`, async ({ params }) => {
     await delay(50);
-    const d = get<any>("devices", params.id as string);
+    const d = get<DeviceRow>("devices", params.id as string);
     if (!d)
       return HttpResponse.json(
         {
@@ -4271,8 +4381,10 @@ export const deviceHandlers = [
     await delay(100);
     const id = params.id as string;
     const body = (await request.json()) as { status: string };
-    const before = get<any>("devices", id);
-    const updated = update<any>("devices", id, { status: body.status });
+    const before = get<DeviceRow>("devices", id);
+    const updated = update<DeviceRow>("devices", id, {
+      status: body.status as DeviceMaster["status"],
+    });
     if (updated) {
       auditUpdate("devices", before, updated);
       auditStatusChange("devices", updated, before?.status || "", body.status);
@@ -4288,7 +4400,8 @@ export const deviceHandlers = [
   // 创建 (POST /devices)
   http.post(`${API_BASE}/devices`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DeviceMaster &
+      Record<string, unknown>;
     const newDevice = { ...body, id: body.id || `DEV-${Date.now()}` };
     create("devices", newDevice);
     auditCreate("devices", newDevice);
@@ -4302,9 +4415,12 @@ export const deviceHandlers = [
   http.put(`${API_BASE}/devices/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("devices", id);
-    const updated = update<any>("devices", id, body);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<DeviceRow>("devices", id);
+    const updated = update<DeviceRow>("devices", id, body);
     if (updated) auditUpdate("devices", before, updated);
     return HttpResponse.json({
       success: true,
@@ -4316,9 +4432,12 @@ export const deviceHandlers = [
   http.patch(`${API_BASE}/devices/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("devices", id);
-    const updated = update<any>("devices", id, body);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<DeviceRow>("devices", id);
+    const updated = update<DeviceRow>("devices", id, body);
     if (updated) auditUpdate("devices", before, updated);
     return HttpResponse.json({
       success: true,
@@ -4330,7 +4449,7 @@ export const deviceHandlers = [
   http.delete(`${API_BASE}/devices/:id`, async ({ params }) => {
     await delay(100);
     const id = params.id as string;
-    const before = get<any>("devices", id);
+    const before = get<DeviceRow>("devices", id);
     const existed = remove("devices", id);
     if (existed) auditDelete({ resource: "devices", resourceId: id, before });
     return new HttpResponse(null, { status: existed ? 204 : 404 });
@@ -4439,7 +4558,7 @@ export const aiHandlers = [
 export const criticalValueHandlers = [
   http.get(`${API_BASE}/critical`, async () => {
     await delay(150);
-    const events = list<any>("criticalEvents");
+    const events = list<MockRow>("criticalEvents");
     return HttpResponse.json({ success: true, data: events });
   }),
 
@@ -4622,8 +4741,8 @@ function studyUidForPrintExam(exam: any): string {
 let printQueueCache: PrintTask[] | null = null;
 function getPrintQueue(): PrintTask[] {
   if (printQueueCache) return printQueueCache;
-  const exams = list<any>("exams");
-  const devices = list<any>("devices"); // DEVICE_MASTER 主数据
+  const exams = list<ExamRow>("exams");
+  const devices = list<DeviceRow>("devices"); // DEVICE_MASTER 主数据
   const deviceById = new Map<string, any>(
     devices.map((d: any) => [String(d.id), d]),
   );
@@ -4848,7 +4967,10 @@ export const printHandlers = [
 
   http.post(`${API_BASE}/print/printers`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const printer = {
       id: "PRT" + String(mswPrinterStore.length + 1).padStart(3, "0"),
       name: body.name || "未命名打印机",
@@ -4870,7 +4992,10 @@ export const printHandlers = [
 
   http.put(`${API_BASE}/print/printers/:id`, async ({ params, request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const idx = mswPrinterStore.findIndex((p) => p.id === params.id);
     if (idx < 0)
       return HttpResponse.json(
@@ -4965,10 +5090,22 @@ export const printHandlers = [
 
   http.post(`${API_BASE}/print/jobs`, async ({ request }) => {
     await delay(200);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      examId?: string;
+      filmSpec?: string;
+      copies?: number;
+      printer?: string;
+      patientId?: string;
+      patientName?: string;
+      modality?: string;
+      examType?: string;
+      studyDesc?: string;
+      studyType?: string;
+      studyUid?: string;
+    };
     const queue = getPrintQueue();
     const exam = body.examId
-      ? list<any>("exams").find(
+      ? list<ExamRow>("exams").find(
           (e: any) =>
             String(e.id ?? e.reportId ?? e.examId ?? "") ===
             String(body.examId),
@@ -5089,7 +5226,7 @@ export const statsHandlers = [
   // 今日 KPI (DAILY_KPI_PRE 最后一天) - 字段与 DAILY_KPI_PRE 原生 schema 对齐
   http.get(`${API_BASE}/stats/daily`, async () => {
     await delay(80);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const today = all[all.length - 1];
     if (!today)
       return HttpResponse.json({
@@ -5120,7 +5257,7 @@ export const statsHandlers = [
   // 周 KPI (DAILY_KPI_PRE 7 天聚合)
   http.get(`${API_BASE}/stats/weekly`, async () => {
     await delay(80);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const weekly = all.slice(-7);
     const totalExams = sumBy(weekly, (k: any) => k.examCount);
     const totalReports = sumBy(weekly, (k: any) => k.reportCount);
@@ -5145,7 +5282,7 @@ export const statsHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const month = url.searchParams.get("month") || "2026-06";
-    const all = list<any>("doctorPerformance").filter(
+    const all = list<MockRow>("doctorPerformance").filter(
       (d: any) => d.month === month,
     );
     const byDoctor = groupBy(all, (d: any) => d.doctorId);
@@ -5172,7 +5309,7 @@ export const statsHandlers = [
   // 质量评分 (QUALITY_SCORE_PRE 按月聚合)
   http.get(`${API_BASE}/stats/quality`, async () => {
     await delay(80);
-    const all = list<any>("qualityScores");
+    const all = list<QualityRow>("qualityScores");
     const avgScore = avgBy(all, (q: any) => q.totalScore);
     const byGrade: Record<string, number> = {};
     for (const q of all) {
@@ -5213,10 +5350,10 @@ export const statsHandlers = [
   // Dashboard 汇总
   http.get(`${API_BASE}/stats/dashboard`, async () => {
     await delay(80);
-    const exams = list<any>("exams");
-    const patients = list<any>("patients");
-    const criticalEvents = list<any>("criticalEvents");
-    const dailyKpi = list<any>("dailyKpi");
+    const exams = list<ExamRow>("exams");
+    const patients = list<PatientRow>("patients");
+    const criticalEvents = list<MockRow>("criticalEvents");
+    const dailyKpi = list<KpiRow>("dailyKpi");
     const today = dailyKpi[dailyKpi.length - 1] || {
       examCount: 0,
       reportCount: 0,
@@ -5224,10 +5361,10 @@ export const statsHandlers = [
     const openCritical = criticalEvents.filter(
       (c: any) => c.status !== "已闭环",
     ).length;
-    const deviceActive = list<any>("devices").filter(
+    const deviceActive = list<DeviceRow>("devices").filter(
       (d: any) => d.status === "运行中",
     ).length;
-    const doctorActive = list<any>("doctors").filter(
+    const doctorActive = list<DoctorRow>("doctors").filter(
       (d: any) => d.active,
     ).length;
     return HttpResponse.json({
@@ -5251,7 +5388,7 @@ export const statsHandlers = [
   // 按模态趋势
   http.get(`${API_BASE}/stats/by-modality`, async () => {
     await delay(80);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const byModality: Record<
       string,
       { total: number; days: number; avg: number }
@@ -5273,7 +5410,7 @@ export const statsHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const days = parseInt(url.searchParams.get("days") || "30");
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     return HttpResponse.json({
       success: true,
       data: all.slice(-days).map(toDailyKpiDto),
@@ -5283,7 +5420,7 @@ export const statsHandlers = [
   // Top N (按模态的检查数)
   http.get(`${API_BASE}/stats/top-modalities`, async () => {
     await delay(80);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const totals: Record<string, number> = {};
     for (const k of all) {
       for (const [m, v] of Object.entries(k.byModality || {})) {
@@ -5301,7 +5438,7 @@ export const statsHandlers = [
   // Top 设备
   http.get(`${API_BASE}/stats/top-devices`, async () => {
     await delay(80);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const totals: Record<string, number> = {};
     for (const k of all) {
       for (const d of k.topDevices || []) {
@@ -5320,7 +5457,7 @@ export const statsHandlers = [
   // 导出 CSV
   http.get(`${API_BASE}/stats/export.csv`, async () => {
     await delay(200);
-    const all = list<any>("dailyKpi");
+    const all = list<KpiRow>("dailyKpi");
     const header =
       "date,examCount,reportCount,criticalCount,cosignCount,avgTAT,defectCount,qcAvgScore";
     const rows = all.map(
@@ -5400,8 +5537,8 @@ export const userHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("doctors");
-    const result = applyQuery<any>(all, opts, [
+    const all = list<DoctorRow>("doctors");
+    const result = applyQuery(all, opts, [
       "name",
       "id",
       "subspecialty",
@@ -5432,7 +5569,7 @@ export const userHandlers = [
   http.get(`${API_BASE}/users/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    const u = get<any>("doctors", id);
+    const u = get<DoctorRow>("doctors", id);
     if (!u) {
       // 对齐后端 users.controller GET /users/:id (users.service.findById): 找不到时返回合成用户,避免 404/500
       return HttpResponse.json({
@@ -5461,7 +5598,8 @@ export const userHandlers = [
   // 创建
   http.post(`${API_BASE}/users`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DoctorMaster &
+      Record<string, unknown>;
     const newUser = {
       ...body,
       id: body.id || `D${String(Date.now()).slice(-3).padStart(3, "0")}`,
@@ -5478,9 +5616,12 @@ export const userHandlers = [
   http.patch(`${API_BASE}/users/:id`, async ({ params, request }) => {
     await delay(120);
     const id = params.id as string;
-    const body = (await request.json()) as any;
-    const before = get<any>("doctors", id);
-    const updated = update<any>("doctors", id, body);
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
+    const before = get<DoctorRow>("doctors", id);
+    const updated = update<DoctorRow>("doctors", id, body);
     if (updated) auditUpdate("users", before, updated);
     return HttpResponse.json({
       success: true,
@@ -5492,7 +5633,7 @@ export const userHandlers = [
   http.delete(`${API_BASE}/users/:id`, async ({ params }) => {
     await delay(100);
     const id = params.id as string;
-    const before = get<any>("doctors", id);
+    const before = get<DoctorRow>("doctors", id);
     const existed = remove("doctors", id);
     if (existed) auditDelete({ resource: "users", resourceId: id, before });
     return new HttpResponse(null, { status: existed ? 204 : 404 });
@@ -5510,7 +5651,7 @@ export const consultationHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("exams")
+    const all = list<ExamRow>("exams")
       .filter((e: any) => e.hasCriticalValue)
       .slice(0, 100);
     const consultations = all.map((e: any, idx: number) => {
@@ -5562,7 +5703,7 @@ export const consultationHandlers = [
   // 待会诊 (未完成)
   http.get(`${API_BASE}/consultations/pending`, async () => {
     await delay(50);
-    const all = list<any>("exams")
+    const all = list<ExamRow>("exams")
       .filter((e: any) => e.hasCriticalValue)
       .slice(0, 20);
     const pending = all.map((e: any) => ({
@@ -5580,7 +5721,7 @@ export const consultationHandlers = [
     `${API_BASE}/consultations/by-patient/:patientId`,
     async ({ params }) => {
       await delay(50);
-      const exams = list<any>("exams").filter(
+      const exams = list<ExamRow>("exams").filter(
         (e: any) => e.patientId === params.patientId && e.hasCriticalValue,
       );
       return HttpResponse.json({ success: true, data: exams });
@@ -5592,7 +5733,7 @@ export const consultationHandlers = [
     `${API_BASE}/consultations/by-doctor/:doctorId`,
     async ({ params }) => {
       await delay(50);
-      const exams = list<any>("exams").filter(
+      const exams = list<ExamRow>("exams").filter(
         (e: any) => e.reportDoctorId === params.doctorId && e.hasCriticalValue,
       );
       return HttpResponse.json({ success: true, data: exams });
@@ -5619,7 +5760,7 @@ export const consultationHandlers = [
   // [G005 Wave 2A] 委员会会诊 (多医生合议) — 静态子路由须在 :id 之前
   http.get(`${API_BASE}/consultations/committee`, async () => {
     await delay(80);
-    const items = list<any>("committee_consultations");
+    const items = list<MockRow>("committee_consultations");
     if (items.length === 0) {
       const now = Date.now();
       const seed = [
@@ -5721,8 +5862,14 @@ export const consultationHandlers = [
 
   http.post(`${API_BASE}/consultations/committee`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json()) as any;
-    const members = (body.members ?? []).map((m: any) => {
+    const body = (await request.json()) as {
+      id?: string;
+      members?: Array<string | { memberId: string }>;
+      reportId?: string;
+      title?: string;
+      createdBy?: string;
+    };
+    const members = (body.members ?? []).map((m) => {
       const memberId = typeof m === "string" ? m : m.memberId;
       const pool: Record<
         string,
@@ -5766,8 +5913,11 @@ export const consultationHandlers = [
     `${API_BASE}/consultations/:id/committee-vote`,
     async ({ params, request }) => {
       await delay(100);
-      const body = (await request.json()) as any;
-      const found = findOne<any>(
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
+      const found = findOne<CommitteeRow>(
         "committee_consultations",
         (c: any) => c.id === params.id,
       );
@@ -5808,8 +5958,11 @@ export const consultationHandlers = [
     `${API_BASE}/consultations/:id/committee-resolution`,
     async ({ params, request }) => {
       await delay(120);
-      const body = (await request.json()) as any;
-      const found = findOne<any>(
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
+      const found = findOne<CommitteeRow>(
         "committee_consultations",
         (c: any) => c.id === params.id,
       );
@@ -5832,7 +5985,7 @@ export const consultationHandlers = [
 
   http.get(`${API_BASE}/consultations/:id/committee`, async ({ params }) => {
     await delay(80);
-    const found = findOne<any>(
+    const found = findOne<CommitteeRow>(
       "committee_consultations",
       (c: any) => c.id === params.id,
     );
@@ -5861,18 +6014,21 @@ export const consultationHandlers = [
   http.get(`${API_BASE}/consultations/:id`, async ({ params }) => {
     await delay(50);
     const reportId = (params.id as string).replace("C-", "");
-    const exam = get<any>("exams", reportId);
+    const exam = get<ExamRow>("exams", reportId);
     if (!exam) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({
       success: true,
-      data: { id: params.id, examId: reportId, ...exam },
+      data: Object.assign({ id: params.id, examId: reportId }, exam),
     });
   }),
 
   // 创建
   http.post(`${API_BASE}/consultations`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const newCons = {
       id: `C-${Date.now()}`,
       ...body,
@@ -5972,7 +6128,7 @@ export const consultationHandlers = [
   http.get(`${API_BASE}/consultations/:id/comments`, async ({ params }) => {
     await delay(60);
     const id = params.id as string;
-    const all = list<any>("consultation_comments").filter(
+    const all = list<MockRow>("consultation_comments").filter(
       (c: any) => c.consultationId === id,
     );
     if (all.length === 0) {
@@ -6075,12 +6231,15 @@ export const queueHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const all = list<any>("exams").filter(
+    const all = list<ExamRow>("exams").filter(
       (e: any) => e.status === "submitted" || e.status === "reviewed",
     );
     const result = applyQuery(all, opts);
     const rooms = Object.fromEntries(
-      list<any>("devices").map((d: any) => [d.id, d.room ?? d.name ?? ""]),
+      list<DeviceRow>("devices").map((d: any) => [
+        d.id,
+        d.room ?? d.name ?? "",
+      ]),
     );
     const queueItems = result.data.map((e: any, idx: number) => {
       const statusZh = toQueueStatusZh(e, idx);
@@ -6126,7 +6285,7 @@ export const queueHandlers = [
   // 房间状态 (DEVICE_MASTER.room)
   http.get(`${API_BASE}/queue/rooms`, async () => {
     await delay(80);
-    const devices = list<any>("devices");
+    const devices = list<DeviceRow>("devices");
     const rooms = devices.map((d: any) => ({
       id: d.id,
       roomNumber: d.room,
@@ -6149,7 +6308,7 @@ export const queueHandlers = [
   // 房间详情
   http.get(`${API_BASE}/queue/rooms/:roomId`, async ({ params }) => {
     await delay(50);
-    const room = get<any>("devices", params.roomId as string);
+    const room = get<DeviceRow>("devices", params.roomId as string);
     if (!room) return HttpResponse.json({ success: false }, { status: 404 });
     return HttpResponse.json({
       success: true,
@@ -6166,8 +6325,8 @@ export const queueHandlers = [
   http.get(`${API_BASE}/queue/:roomId`, async ({ params }) => {
     await delay(60);
     const roomId = params.roomId as string;
-    const device = get<any>("devices", roomId);
-    const queue = list<any>("exams")
+    const device = get<DeviceRow>("devices", roomId);
+    const queue = list<ExamRow>("exams")
       .filter(
         (e: any) =>
           (e.deviceId === roomId || e.room === roomId) &&
@@ -6197,8 +6356,8 @@ export const queueHandlers = [
   http.get(`${API_BASE}/queue/:roomId/status`, async ({ params }) => {
     await delay(50);
     const roomId = params.roomId as string;
-    const device = get<any>("devices", roomId);
-    const queue = list<any>("exams").filter(
+    const device = get<DeviceRow>("devices", roomId);
+    const queue = list<ExamRow>("exams").filter(
       (e: any) => e.deviceId === roomId && e.status !== "completed",
     );
     return HttpResponse.json({
@@ -6225,7 +6384,7 @@ export const queueHandlers = [
       examId?: string;
       patientId?: string;
     };
-    const roomExams = list<any>("exams").filter(
+    const roomExams = list<ExamRow>("exams").filter(
       (e: any) => e.deviceId === roomId || e.room === roomId,
     );
     const target = body.examId
@@ -6466,8 +6625,8 @@ export const notificationHandlers = [
     const url = new URL(request.url);
     const unread = url.searchParams.get("unread");
     const opts = parseQuery(url);
-    const criticalEvents = list<any>("criticalEvents").slice(0, 50);
-    const exams = list<any>("exams")
+    const criticalEvents = list<MockRow>("criticalEvents").slice(0, 50);
+    const exams = list<ExamRow>("exams")
       .filter((e: any) => e.status === "submitted")
       .slice(0, 30);
     const notifs: any[] = [
@@ -6519,7 +6678,10 @@ export const notificationHandlers = [
   // 发送通知
   http.post(`${API_BASE}/notifications/send`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const notif = {
       id: `notif-${Date.now()}`,
       ...body,
@@ -6617,7 +6779,7 @@ function getCategoryStore(): any[] {
   return categoryStore;
 }
 
-function getTemplateStore(): any[] {
+function getTemplateStore(): TemplateRow[] {
   if (!templateStore) {
     templateStore = [
       // [v3.0.6.11-98 Wave2A P1] status 对齐审批流: approved/draft/pending/rejected (原 published→approved)
@@ -6866,7 +7028,10 @@ export const templateHandlers = [
   }),
   http.post(`${API_BASE}/templates/snippets`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const item = {
       id: `SNP-${String(getSnippetStore().length + 1).padStart(3, "0")}`,
       name: body.name || "未命名片段",
@@ -6904,7 +7069,10 @@ export const templateHandlers = [
   }),
   http.post(`${API_BASE}/templates/categories`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const now = new Date().toISOString();
     const item = {
       id: `TC-${String(getCategoryStore().length + 1).padStart(3, "0")}`,
@@ -6921,7 +7089,10 @@ export const templateHandlers = [
     `${API_BASE}/templates/categories/:id`,
     async ({ params, request }) => {
       await delay(80);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       const cat = getCategoryStore().find((c) => c.id === params.id);
       if (!cat)
         return HttpResponse.json(
@@ -6989,7 +7160,7 @@ export const templateHandlers = [
     if (keyword)
       data = data.filter(
         (t) =>
-          t.name.toLowerCase().includes(keyword.toLowerCase()) ||
+          (t.name as string).toLowerCase().includes(keyword.toLowerCase()) ||
           String(t.bodyPart).includes(keyword),
       );
     // [v3.0.6.11-98 Wave2A P1] 审批状态过滤 (书写页仅取 approved)
@@ -7058,9 +7229,11 @@ export const templateHandlers = [
           },
           { status: 400 },
         );
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        id?: string;
+      } & Record<string, unknown>;
       t.status = "approved";
-      t.approvedBy = body?.approvedBy ?? t.createdById;
+      t.approvedBy = (body.approvedBy as string | undefined) ?? t.createdById;
       t.approvedAt = new Date().toISOString();
       t.rejectReason = undefined;
       t.updatedAt = new Date().toISOString();
@@ -7083,9 +7256,12 @@ export const templateHandlers = [
         },
         { status: 400 },
       );
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      id?: string;
+    } & Record<string, unknown>;
     t.status = "rejected";
-    t.rejectReason = body?.reason?.trim() || "未填写原因";
+    t.rejectReason =
+      (body?.reason as string | undefined)?.trim() || "未填写原因";
     t.updatedAt = new Date().toISOString();
     return HttpResponse.json({ success: true, data: t });
   }),
@@ -7108,7 +7284,10 @@ export const templateHandlers = [
     `${API_BASE}/templates/:id/structure`,
     async ({ params, request }) => {
       await delay(120);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       const t = getTemplateStore().find((x) => x.id === params.id);
       if (!t) {
         return HttpResponse.json({
@@ -7142,26 +7321,31 @@ export const templateHandlers = [
   }),
   http.post(`${API_BASE}/templates`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const now = new Date().toISOString();
-    const item = {
+    const item: TemplateRow = {
       id: `TPL-${String(getTemplateStore().length + 1).padStart(3, "0")}`,
-      name: body.name || "未命名模板",
-      category: body.category || "自由文本",
-      modality: body.modality || "CT",
-      bodyPart: body.bodyPart || "",
+      name: (body.name as string) || "未命名模板",
+      category: (body.category as string) || "自由文本",
+      modality: (body.modality as string) || "CT",
+      bodyPart: (body.bodyPart as string) || "",
       // [v3.0.6.11-100 Wave2C P2] 模板类型 (FULL/SECTION/PHRASE, 缺省 SECTION)
-      templateType: ["FULL", "SECTION", "PHRASE"].includes(body.templateType)
-        ? body.templateType
+      templateType: ["FULL", "SECTION", "PHRASE"].includes(
+        body.templateType as string,
+      )
+        ? (body.templateType as string)
         : "SECTION",
-      body: body.body || "",
+      body: (body.body as string) || "",
       structure: Array.isArray(body.structure) ? body.structure : undefined,
-      tags: body.tags || [],
+      tags: (body.tags as string[]) || [],
       version: 1,
       usage: 0,
-      status: body.status || "draft",
+      status: (body.status as string) || "draft",
       shared: !!body.shared,
-      createdById: body.createdById || "u-admin",
+      createdById: (body.createdById as string) || "u-admin",
       createdAt: now,
       updatedAt: now,
     };
@@ -7170,7 +7354,10 @@ export const templateHandlers = [
   }),
   http.put(`${API_BASE}/templates/:id`, async ({ params, request }) => {
     await delay(120);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const t = getTemplateStore().find((x) => x.id === params.id);
     if (!t)
       return HttpResponse.json(
@@ -7182,7 +7369,10 @@ export const templateHandlers = [
   }),
   http.patch(`${API_BASE}/templates/:id`, async ({ params, request }) => {
     await delay(120);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const t = getTemplateStore().find((x) => x.id === params.id);
     if (!t)
       return HttpResponse.json(
@@ -7659,7 +7849,10 @@ export const dictionaryHandlers = [
   // 旧协议: 新增条目 (code→key, name→value)
   http.post(`${API_BASE}/dictionary`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const category = String(body?.category ?? "").trim();
     const key = String(body?.code ?? body?.key ?? "").trim();
     const value = String(body?.name ?? body?.value ?? "").trim();
@@ -7704,7 +7897,10 @@ export const dictionaryHandlers = [
   http.post(`${API_BASE}/dictionary/:category`, async ({ params, request }) => {
     await delay(150);
     const category = decodeURIComponent(String(params.category ?? ""));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     if (!category.trim())
       return HttpResponse.json(
         {
@@ -7763,7 +7959,10 @@ export const dictionaryHandlers = [
   http.put(`${API_BASE}/dictionary/:id`, async ({ params, request }) => {
     await delay(120);
     const id = String(params.id ?? "");
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     const idx = inMemoryDictEntries.findIndex((d) => d.id === id);
     if (idx < 0)
       return HttpResponse.json(
@@ -7820,7 +8019,10 @@ export const dictionaryHandlers = [
       await delay(120);
       const category = decodeURIComponent(String(params.category ?? ""));
       const key = decodeURIComponent(String(params.key ?? ""));
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       const idx = inMemoryDictEntries.findIndex(
         (d) => d.category === category && d.key === key,
       );
@@ -8214,7 +8416,7 @@ export const reviewHandlers = [
   // [v3.0.6.8-48] PR4: 初核 (initial check)
   http.get(`${API_BASE}/review/initial-check`, async () => {
     await delay(50);
-    const all = list<any>("exams").slice(0, 20);
+    const all = list<ExamRow>("exams").slice(0, 20);
     return HttpResponse.json({
       success: true,
       data: all.map((e: any) => ({
@@ -8253,7 +8455,10 @@ export const reviewHandlers = [
   }),
 
   http.post(`${API_BASE}/review/initial-check`, async ({ request }) => {
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     return HttpResponse.json(
       {
         success: true,
@@ -8266,7 +8471,9 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/initial-check/:id/approve`,
     async ({ params, request }) => {
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        id?: string;
+      } & Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: {
@@ -8282,7 +8489,10 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/initial-check/:id/reject`,
     async ({ params, request }) => {
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, status: "rejected", reason: body.reason },
@@ -8293,7 +8503,10 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/initial-check/:id/override`,
     async ({ params, request }) => {
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, status: "overridden", reason: body.reason },
@@ -8318,7 +8531,7 @@ export const reviewHandlers = [
   http.get(`${API_BASE}/review/final-check`, async () => {
     return HttpResponse.json({
       success: true,
-      data: list<any>("exams")
+      data: list<ExamRow>("exams")
         .slice(0, 20)
         .map((e: any) => ({
           id: e.reportId,
@@ -8345,7 +8558,10 @@ export const reviewHandlers = [
   }),
 
   http.post(`${API_BASE}/review/final-check`, async ({ request }) => {
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     return HttpResponse.json(
       {
         success: true,
@@ -8358,7 +8574,10 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/final-check/:id/score`,
     async ({ params, request }) => {
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, score: body.score, status: "in_progress" },
@@ -8369,7 +8588,9 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/final-check/:id/approve`,
     async ({ params, request }) => {
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as {
+        id?: string;
+      } & Record<string, unknown>;
       return HttpResponse.json({
         success: true,
         data: {
@@ -8385,7 +8606,10 @@ export const reviewHandlers = [
   http.post(
     `${API_BASE}/review/final-check/:id/reject`,
     async ({ params, request }) => {
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as { id?: string } & Record<
+        string,
+        unknown
+      >;
       return HttpResponse.json({
         success: true,
         data: { id: params.id, status: "rejected", reason: body.reason },
@@ -8412,7 +8636,7 @@ export const reviewHandlers = [
     await delay(80);
     return HttpResponse.json({
       success: true,
-      data: list<any>("exams")
+      data: list<ExamRow>("exams")
         .slice(0, 20)
         .map((e: any) => ({
           id: e.reportId,
@@ -8449,7 +8673,10 @@ export const reviewHandlers = [
   }),
 
   http.post(`${API_BASE}/reviews/:id/assign`, async ({ params, request }) => {
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     return HttpResponse.json({
       success: true,
       data: { id: params.id, assignee: body.assignee, status: "in_progress" },
@@ -8468,7 +8695,10 @@ export const reviewHandlers = [
   }),
 
   http.post(`${API_BASE}/reviews/:id/reject`, async ({ params, request }) => {
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { id?: string } & Record<
+      string,
+      unknown
+    >;
     return HttpResponse.json({
       success: true,
       data: { id: params.id, status: "rejected", reason: body.reason },

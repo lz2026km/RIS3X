@@ -5320,9 +5320,7 @@ export default function WorklistPage() {
       {patientInfoModalExam && (
         <div
           ref={patientInfoFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.editPatientInfo")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5338,9 +5336,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setPatientInfoModalExam(null);
           }}
-          onClick={() => setPatientInfoModalExam(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPatientInfoModalExam(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.editPatientInfo")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -5487,9 +5490,7 @@ export default function WorklistPage() {
       {deviceSelectModalExam && (
         <div
           ref={deviceSelectFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.assignDevice")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5505,9 +5506,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setDeviceSelectModalExam(null);
           }}
-          onClick={() => setDeviceSelectModalExam(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeviceSelectModalExam(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.assignDevice")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -5603,9 +5609,7 @@ export default function WorklistPage() {
       {doctorSelectModalExam && (
         <div
           ref={doctorSelectFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.assignDoctor")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5621,9 +5625,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setDoctorSelectModalExam(null);
           }}
-          onClick={() => setDoctorSelectModalExam(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDoctorSelectModalExam(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.assignDoctor")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -5768,13 +5777,7 @@ export default function WorklistPage() {
       {reportModalExam && (
         <div
           ref={reportFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={
-            normalizeExamStatus(reportModalExam.status) === "COMPLETED"
-              ? t("worklistPage.report.writeReport")
-              : t("worklistPage.report.viewReport")
-          }
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5790,9 +5793,18 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setReportModalExam(null);
           }}
-          onClick={() => setReportModalExam(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReportModalExam(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              normalizeExamStatus(reportModalExam.status) === "COMPLETED"
+                ? t("worklistPage.report.writeReport")
+                : t("worklistPage.report.viewReport")
+            }
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -5929,9 +5941,7 @@ export default function WorklistPage() {
       {confirmModalConfig?.open && (
         <div
           ref={confirmFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={confirmModalConfig.title}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5949,6 +5959,9 @@ export default function WorklistPage() {
           }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={confirmModalConfig.title}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -6012,9 +6025,7 @@ export default function WorklistPage() {
       {cancelTarget && (
         <div
           ref={cancelModalFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistActions.cancel.title")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6030,9 +6041,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setCancelTarget(null);
           }}
-          onClick={() => setCancelTarget(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCancelTarget(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistActions.cancel.title")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -6138,9 +6154,7 @@ export default function WorklistPage() {
       {rescheduleTarget && (
         <div
           ref={rescheduleModalFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistActions.reschedule.title")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6156,9 +6170,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setRescheduleTarget(null);
           }}
-          onClick={() => setRescheduleTarget(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRescheduleTarget(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistActions.reschedule.title")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -6353,9 +6372,7 @@ export default function WorklistPage() {
       {batchResultModalData?.open && (
         <div
           ref={batchResultFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.batchResult")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6371,9 +6388,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setBatchResultModalData(null);
           }}
-          onClick={() => setBatchResultModalData(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBatchResultModalData(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.batchResult")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -6474,9 +6496,7 @@ export default function WorklistPage() {
       {printPreviewModalData?.open && (
         <div
           ref={printPreviewFocusRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.printPreview")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6492,9 +6512,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setPrintPreviewModalData(null);
           }}
-          onClick={() => setPrintPreviewModalData(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPrintPreviewModalData(null);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.printPreview")}
             bordered={false}
             style={{
               background: "var(--bg-card)",
@@ -6654,9 +6679,7 @@ export default function WorklistPage() {
       {/* [G005 v3.0.6.11-99 Wave 10E-1] B1. 列配置面板 (localStorage 持久化) */}
       {showColumnConfig && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("worklistPage.columnConfig")}
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -6672,9 +6695,14 @@ export default function WorklistPage() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setShowColumnConfig(false);
           }}
-          onClick={() => setShowColumnConfig(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowColumnConfig(false);
+          }}
         >
           <Card
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("worklistPage.columnConfig")}
             bordered={false}
             style={{
               background: "var(--bg-card)",

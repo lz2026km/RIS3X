@@ -2758,7 +2758,7 @@ export default function InsuranceAuditPage() {
       const matchType = filterType === "全部" || a.examType === filterType;
       return matchSearch && matchType;
     });
-  }, [searchTerm, filterType]);
+  }, [searchTerm, filterType, pendingAudits]);
 
   // 过滤后的历史数据
   const filteredHistory = useMemo(() => {

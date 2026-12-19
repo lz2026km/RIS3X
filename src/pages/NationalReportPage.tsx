@@ -2733,6 +2733,7 @@ const ScheduledReportsPanel = () => {
 
       {showCreateModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2745,7 +2746,9 @@ const ScheduledReportsPanel = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowCreateModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
         >
           <Card
             bordered={false}
@@ -4466,8 +4469,15 @@ export default function NationalReportPage() {
 
       {/* [W2-B] 上报详情 Modal (getNationalReport / getDataReport) */}
       {detailOpen && (
-        <div style={styles.modal} onClick={() => setDetailOpen(false)}>
+        <div
+          role="presentation"
+          style={styles.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetailOpen(false);
+          }}
+        >
           <div
+            role="presentation"
             style={{ ...styles.modalContent, maxWidth: 640 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -4778,8 +4788,15 @@ export default function NationalReportPage() {
 
       {/* [W2-B] 新建上报 Modal (createNationalReport / createDataReport) */}
       {createOpen && (
-        <div style={styles.modal} onClick={() => setCreateOpen(false)}>
+        <div
+          role="presentation"
+          style={styles.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCreateOpen(false);
+          }}
+        >
           <div
+            role="presentation"
             style={{ ...styles.modalContent, maxWidth: 560 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -5131,8 +5148,18 @@ export default function NationalReportPage() {
 
       {/* 上报确认弹窗 */}
       {showSubmitModal && (
-        <div style={styles.modal} onClick={() => setShowSubmitModal(false)}>
-          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSubmitModal(false);
+          }}
+        >
+          <div
+            role="presentation"
+            style={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={styles.modalHeader}>
               <span>{t("nationalReport.confirmTitle")}</span>
               <X

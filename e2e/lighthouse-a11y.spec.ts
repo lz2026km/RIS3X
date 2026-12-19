@@ -92,6 +92,15 @@ const CORE_ROUTES = [
   { name: "DICOM 专业工作站", path: "/dicom-viewer-pro" },
   { name: "典型病例库", path: "/typical-cases" },
   { name: "操作日志", path: "/operation-log" },
+  // [v3.0.6.29-1] Round A 新增 8 页
+  { name: "通知中心", path: "/notification-center" },
+  { name: "区域影像", path: "/regional-imaging" },
+  { name: "科研管理", path: "/research" },
+  { name: "乳腺专科", path: "/mammo/breast-specialty" },
+  { name: "AI 医疗器械", path: "/ai-medical-device" },
+  { name: "打印管理", path: "/print-management" },
+  { name: "多学科协作", path: "/collaboration" },
+  { name: "绿色 IT", path: "/green-it" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

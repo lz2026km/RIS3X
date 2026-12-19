@@ -1652,6 +1652,7 @@ export default function TermLibraryPage() {
               </span>
             </div>
             <div
+              role="presentation"
               style={{
                 overflow: "hidden",
                 height: 350,
@@ -2744,6 +2745,7 @@ export default function TermLibraryPage() {
         </div>
         {showCategoryModal && (
           <div
+            role="presentation"
             style={{
               position: "fixed",
               top: 0,
@@ -2756,9 +2758,12 @@ export default function TermLibraryPage() {
               justifyContent: "center",
               zIndex: 1000,
             }}
-            onClick={() => setShowCategoryModal(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowCategoryModal(false);
+            }}
           >
             <div
+              role="presentation"
               style={{
                 background: "var(--bg-card)",
                 borderRadius: 12,
@@ -4557,7 +4562,10 @@ export default function TermLibraryPage() {
 
       {showModal && (
         <div
-          onClick={() => setShowModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          }}
           style={{
             position: "fixed",
             top: 0,
@@ -4572,6 +4580,7 @@ export default function TermLibraryPage() {
           }}
         >
           <div
+            role="presentation"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--bg-card)",

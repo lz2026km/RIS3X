@@ -3480,8 +3480,18 @@ export default function EquipmentLifecyclePage() {
 
       {/* 设备详情弹窗 */}
       {selectedDevice && (
-        <div style={s.modal} onClick={() => setSelectedDevice(null)}>
-          <div style={s.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedDevice(null);
+          }}
+        >
+          <div
+            role="presentation"
+            style={s.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 display: "flex",
@@ -3696,8 +3706,18 @@ export default function EquipmentLifecyclePage() {
 
       {/* 添加设备弹窗 */}
       {showAdd && (
-        <div style={s.modal} onClick={() => setShowAdd(false)}>
-          <div style={s.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAdd(false);
+          }}
+        >
+          <div
+            role="presentation"
+            style={s.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 display: "flex",
@@ -3872,8 +3892,15 @@ export default function EquipmentLifecyclePage() {
 
       {/* 报废确认弹窗 */}
       {showScrap && deviceToScrap && (
-        <div style={s.modal} onClick={() => setShowScrap(false)}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowScrap(false);
+          }}
+        >
           <div
+            role="presentation"
             style={{ ...s.modalContent, width: 480 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -3966,8 +3993,18 @@ export default function EquipmentLifecyclePage() {
 
       {/* 新建维保计划弹窗 */}
       {showMaintPlanModal && (
-        <div style={s.modal} onClick={() => setShowMaintPlanModal(false)}>
-          <div style={s.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowMaintPlanModal(false);
+          }}
+        >
+          <div
+            role="presentation"
+            style={s.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 display: "flex",
@@ -4123,8 +4160,18 @@ export default function EquipmentLifecyclePage() {
 
       {/* [G005 Wave4A P1] 编辑维保计划弹窗 */}
       {maintEditForm && (
-        <div style={s.modal} onClick={() => setMaintEditForm(null)}>
-          <div style={s.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMaintEditForm(null);
+          }}
+        >
+          <div
+            role="presentation"
+            style={s.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 display: "flex",
@@ -4246,8 +4293,18 @@ export default function EquipmentLifecyclePage() {
 
       {/* 维保记录详情弹窗 */}
       {selectedMaintRecord && (
-        <div style={s.modal} onClick={() => setSelectedMaintRecord(null)}>
-          <div style={s.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={s.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedMaintRecord(null);
+          }}
+        >
+          <div
+            role="presentation"
+            style={s.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 display: "flex",

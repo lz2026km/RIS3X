@@ -432,6 +432,7 @@ export default function GuidelineLibraryPage() {
 
       {showCreateModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -441,9 +442,12 @@ export default function GuidelineLibraryPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowCreateModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card, #161b22)",
               border: "1px solid var(--border-default, #30363d)",
@@ -738,6 +742,7 @@ export default function GuidelineLibraryPage() {
 
       {detailOpen && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -746,9 +751,12 @@ export default function GuidelineLibraryPage() {
             justifyContent: "flex-end",
             zIndex: 1000,
           }}
-          onClick={() => setDetailOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetailOpen(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               width: 480,
               maxWidth: "92vw",

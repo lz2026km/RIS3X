@@ -15,5 +15,6 @@ export default {
     "a11yE.qcPassRate": "合格率",
     "a11yE.qcExcellentRate": "优良率",
     "a11yE.qcMonthlyIssues": "本月问题分布",
+    "a11yE.selectReport": "选择报告",
   },
 };

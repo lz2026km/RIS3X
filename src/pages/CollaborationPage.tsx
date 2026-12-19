@@ -500,6 +500,7 @@ export default function CollaborationPage() {
             }}
           >
             <AppSelectField
+              aria-label={t("a11yE.selectReport")}
               value={selectedReportId}
               onChange={(v) => setSelectedReportId(String(v ?? ""))}
               options={
@@ -916,6 +917,9 @@ export default function CollaborationPage() {
 
           {/* 评论列表 */}
           <div
+            role="group"
+            aria-label={t("collab.comments")}
+            tabIndex={0}
             style={{
               flex: 1,
               overflowY: "auto",
@@ -1301,6 +1305,9 @@ export default function CollaborationPage() {
             <Activity size={13} /> {t("collab.realtimeActivity")}
           </div>
           <div
+            role="group"
+            aria-label={t("collab.realtimeActivity")}
+            tabIndex={0}
             style={{
               flex: 1,
               overflowY: "auto",

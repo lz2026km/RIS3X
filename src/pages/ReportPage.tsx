@@ -166,13 +166,13 @@ export default function ReportPage() {
     message: string;
     type: "success" | "error" | "info";
   }>({ show: false, message: "", type: "success" });
-  const showToast = (
-    message: string,
-    type: "success" | "error" | "info" = "success",
-  ) => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
-  };
+  const showToast = useCallback(
+    (message: string, type: "success" | "error" | "info" = "success") => {
+      setToast({ show: true, message, type });
+      setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
+    },
+    [],
+  );
   // [v3.0.6.11-103 Wave 2A] 报告统计报表 (overview/by-doctor/daily-trend)
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [exportModal, setExportModal] = useState<{

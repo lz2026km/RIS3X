@@ -1,6 +1,6 @@
 // [v3.0.6.8-54] 口腔影像列表页
 // [v3.0.6.8-81] 修复: 复用 shared constants
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import dayjs from "dayjs";
 import {
   Card,
@@ -112,10 +112,11 @@ export const DentalStudiesPage: React.FC = () => {
       setLoading(false);
     }
   };
-  // 仅挂载时加载一次；load 每次渲染重建且内部 setState，补入依赖会无限循环。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // [v3.0.6.29-1] 仅挂载时加载一次; 用 latest-ref 避免把每次渲染重建的函数塞进依赖。
+  const loadRef = useRef(load);
+  loadRef.current = load;
   useEffect(() => {
-    load();
+    void loadRef.current();
   }, []);
 
   const filtered = studies.filter((s) => {

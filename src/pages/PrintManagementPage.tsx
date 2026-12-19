@@ -2827,15 +2827,10 @@ export default function PrintManagementPage() {
             .map((printer) => (
               <div
                 key={printer.id}
-                role="button"
-                tabIndex={0}
+                // [v3.0.6.29-1] 容器内含可聚焦控件, 不能再作为 role=button (nested-interactive);
+                // 鼠标点击保留, 键盘用户通过内部控件操作。
+                role="presentation"
                 onClick={() => handleOpenPrinterModal(printer)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleOpenPrinterModal(printer);
-                  }
-                }}
                 style={{
                   padding: 10,
                   borderRadius: 4,
@@ -3026,6 +3021,7 @@ export default function PrintManagementPage() {
               {t("printMgmt.defaultCopies")}
             </label>
             <AppSelectField
+              aria-label={t("printMgmt.defaultCopies")}
               value={String(defaultCopies)}
               onChange={(v) => setDefaultCopies(Number(v))}
               style={{
@@ -3053,6 +3049,7 @@ export default function PrintManagementPage() {
               {t("printMgmt.defaultFilmSpec")}
             </label>
             <AppSelectField
+              aria-label={t("printMgmt.defaultFilmSpec")}
               value={defaultFilmSpec}
               onChange={(v) => setDefaultFilmSpec(String(v ?? ""))}
               style={{
@@ -3086,15 +3083,9 @@ export default function PrintManagementPage() {
           {dicomPresets.map((preset) => (
             <div
               key={preset.id}
-              role="button"
-              tabIndex={0}
+              // [v3.0.6.29-1] 同上: 容器内有可聚焦控件, 不用 role=button
+              role="presentation"
               onClick={() => setSelectedPreset(preset.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSelectedPreset(preset.id);
-                }
-              }}
               style={{
                 padding: 10,
                 borderRadius: 4,
@@ -3453,29 +3444,8 @@ export default function PrintManagementPage() {
             }}
           >
             {printHistory.slice(0, 5).map((item, idx) => (
-              <div
+              <label
                 key={item.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  const key = `batch-${idx}`;
-                  setSelectedQueueItems((prev) =>
-                    prev.includes(key)
-                      ? prev.filter((k) => k !== key)
-                      : [...prev, key],
-                  );
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    const key = `batch-${idx}`;
-                    setSelectedQueueItems((prev) =>
-                      prev.includes(key)
-                        ? prev.filter((k) => k !== key)
-                        : [...prev, key],
-                    );
-                  }
-                }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -3492,8 +3462,14 @@ export default function PrintManagementPage() {
                 <input
                   type="checkbox"
                   checked={selectedQueueItems.includes(`batch-${idx}`)}
-                  onChange={() => {}}
-                  tabIndex={-1}
+                  // [v3.0.6.29-1] label 包裹整行: 点击任意位置切换, 复选框本身键盘可达
+                  onChange={() =>
+                    setSelectedQueueItems((prev) =>
+                      prev.includes(`batch-${idx}`)
+                        ? prev.filter((k) => k !== `batch-${idx}`)
+                        : [...prev, `batch-${idx}`],
+                    )
+                  }
                   style={{ accentColor: C.primary }}
                 />
                 <span style={{ fontSize: 12, color: C.textDark }}>
@@ -3502,7 +3478,7 @@ export default function PrintManagementPage() {
                 <span style={{ fontSize: 12, color: C.textLight }}>
                   {item.modality} - {item.studyDesc}
                 </span>
-              </div>
+              </label>
             ))}
           </div>
         </div>

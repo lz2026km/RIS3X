@@ -1465,6 +1465,7 @@ export default function TemplateInheritancePage() {
       {/* [v3.0.6.11-98 Wave3B P1] 模板内容预览 Modal */}
       {previewNode && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1477,9 +1478,12 @@ export default function TemplateInheritancePage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setPreviewNode(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewNode(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,
@@ -1619,6 +1623,7 @@ export default function TemplateInheritancePage() {
       {/* [v3.0.6.11-98 Wave3B P1] 使用统计 Modal (本地派生 + 标注: 使用次数待模板用量上报接口) */}
       {showStatsModal && selectedNode && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1631,9 +1636,12 @@ export default function TemplateInheritancePage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowStatsModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowStatsModal(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,

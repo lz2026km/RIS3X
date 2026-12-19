@@ -1,6 +1,6 @@
 // [v3.0.6.8-94] Phase 4: 口腔 360° 患者视图
 // 对标: 领健·牙医管家 患者档案
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Card,
   Space,
@@ -257,10 +257,13 @@ export const DentalEmrPage: React.FC = () => {
     setBusy(false);
   };
 
-  // 仅挂载时加载默认患者；selectedId 变化由 Select onChange 负责加载，补入会重复请求。
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // [v3.0.6.29-1] 仅挂载时加载默认患者；selectedId 变化由 Select onChange 负责加载。
+  // 用 latest-ref 固定初始值与函数, 避免重复请求, 也无需 eslint-disable。
+  const loadPatientRef = useRef(loadPatient);
+  loadPatientRef.current = loadPatient;
+  const initialSelectedIdRef = useRef(selectedId);
   useEffect(() => {
-    loadPatient(selectedId);
+    void loadPatientRef.current(initialSelectedIdRef.current);
   }, []);
 
   return (
