@@ -8793,12 +8793,20 @@ export const reviewHandlers = [
   }),
 
   http.post(`${API_BASE}/reviews/:id/approve`, async ({ params }) => {
+    const completedAt = new Date().toISOString();
+    // [v3.0.6.32-1 D] 审核通过必须留痕 (此前只返回成功, 审计缺失节点)
+    auditStatusChange(
+      "reviews",
+      { id: params.id, completedAt },
+      "IN_REVIEW",
+      "APPROVED",
+    );
     return HttpResponse.json({
       success: true,
       data: {
         id: params.id,
         status: "approved",
-        completedAt: new Date().toISOString(),
+        completedAt,
       },
     });
   }),
@@ -8808,6 +8816,15 @@ export const reviewHandlers = [
       string,
       unknown
     >;
+    const reason = String(body.reason ?? "");
+    // [v3.0.6.32-1 D] 审核驳回必须留痕 (含原因)
+    auditStatusChange(
+      "reviews",
+      { id: params.id },
+      "IN_REVIEW",
+      "REJECTED",
+      reason,
+    );
     return HttpResponse.json({
       success: true,
       data: { id: params.id, status: "rejected", reason: body.reason },
@@ -9053,13 +9070,21 @@ export const signHandlers = [
         certificateId?: string;
         reportHash?: string;
       };
+      const signedAt = new Date().toISOString();
+      // [v3.0.6.32-1 D] 签发必须留痕 (此前只返回成功, 审计缺失节点)
+      auditStatusChange(
+        "signatures",
+        { id: params.reportId, certificateId: body.certificateId },
+        "SIGNING",
+        "SIGNED",
+      );
       return HttpResponse.json({
         success: true,
         data: {
           reportId: params.reportId,
           certificateId: body.certificateId,
           signatureHash: `SIG-${params.reportId}-${Date.now().toString(16).toUpperCase()}`,
-          signedAt: new Date().toISOString(),
+          signedAt,
           signedBy: "张明远",
         },
       });

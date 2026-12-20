@@ -2395,6 +2395,11 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   background: var(--color-info-800, #155e75) !important;
 }
 
+/* --- [v3.0.6.32-1] Round E: 深色下棕红文字改浅琥珀 --- */
+[data-theme="dark"] [style*="color: rgb(124, 45, 18)"] {
+  color: var(--color-warning-300, #fcd34d) !important;
+}
+
 /* --- [v3.0.6.31-1] Round C 六轮: antd 次级文字与 sr-only --- */
 /* antd Typography secondary 默认 rgba(0,0,0,.45) 在浅底仅 ~3.2:1 */
 .ant-typography-secondary,

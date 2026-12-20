@@ -4,7 +4,15 @@
 // 静态路由在簇内先于参数路由注册。数据确定性 (无 Math.random), 与后端 seed 口径一致。
 import { http, HttpResponse } from "msw";
 // [W6] 统一到 canonical store (handlers.ts 的工作列表/开始检查读同一个 'exams' 集合)
-import { get as storeGet, update as storeUpdate } from "./store";
+import {
+  get as storeGet,
+  update as storeUpdate,
+  list as storeList,
+  create as storeCreate,
+} from "./store";
+
+// store.list 的集合名类型 (与 fhirHandlers 相同的本地派生)
+type MockCollection = Parameters<typeof storeList>[0];
 
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -1229,7 +1237,13 @@ const examHandlers = [
       unknown
     >;
     const id = `EX${String(examStore.length + 1).padStart(3, "0")}`;
-    const patient = patientStore.find((p) => p.id === body.patientId);
+    // [v3.0.6.32-1] 新登记患者写在 canonical 'patients' 集合; 本地 patientStore 只是种子副本,
+    // 只查它会得到「未知患者」。先查 canonical, 再回退种子。
+    const sharedPatient = storeList<{ id: string; name?: string }>(
+      "patients" as MockCollection,
+    ).find((p) => p.id === body.patientId);
+    const patient =
+      sharedPatient ?? patientStore.find((p) => p.id === body.patientId);
     const record = {
       id,
       patientId: String(body.patientId ?? ""),
@@ -1246,6 +1260,13 @@ const examHandlers = [
       completedAt: null,
     };
     examStore.unshift(record);
+    // [v3.0.6.32-1] 同步写入 canonical 'exams' 集合: 工作列表的签到/开始/完成读的是它,
+    // 只写本地 examStore 会让新开检查在工作列表里"不存在"。
+    try {
+      storeCreate("exams" as MockCollection, record);
+    } catch {
+      /* 已存在或集合不可写时保持原行为 */
+    }
     return HttpResponse.json(record);
   }),
 

@@ -1119,18 +1119,12 @@ export default function ReportRevisionsPage() {
                     return (
                       <React.Fragment key={rev.id}>
                         <div
-                          role="button"
-                          tabIndex={0}
+                          // [v3.0.6.32-1] 卡片内有「对比版本」按钮, 不能再作为 role=button (nested-interactive);
+                          // 点击选版仅作鼠标快捷方式, 键盘用户可用下方两个版本下拉完成同样操作。
+                          role="presentation"
                           onClick={() => {
                             if (isRight) setLeftVersion(rev.versionNumber);
                             else setRightVersion(rev.versionNumber);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              if (isRight) setLeftVersion(rev.versionNumber);
-                              else setRightVersion(rev.versionNumber);
-                            }
                           }}
                           style={{
                             minWidth: 200,
@@ -1296,6 +1290,7 @@ export default function ReportRevisionsPage() {
                     {t("reportRev.compare")}
                   </span>
                   <AppSelectField
+                    aria-label={t("reportRev.left")}
                     value={String(leftVersion)}
                     onChange={(v) => setLeftVersion(Number(v))}
                     style={selectStyle}
@@ -1306,6 +1301,7 @@ export default function ReportRevisionsPage() {
                   />
                   <ArrowLeftRight size={14} color="var(--text-secondary)" />
                   <AppSelectField
+                    aria-label={t("reportRev.right")}
                     value={String(rightVersion)}
                     onChange={(v) => setRightVersion(Number(v))}
                     style={selectStyle}
@@ -1320,6 +1316,7 @@ export default function ReportRevisionsPage() {
                     {t("reportRev.field")}
                   </span>
                   <AppSelectField
+                    aria-label={t("reportRev.field")}
                     value={diffField}
                     onChange={(v) => setDiffField(String(v ?? "") as any)}
                     style={selectStyle}

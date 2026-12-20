@@ -161,6 +161,8 @@ export default function CriticalValue5StepPage() {
     step3: data.filter((d) => d.currentStep === 2).length,
     step4: data.filter((d) => d.currentStep === 3).length,
     step5: data.filter((d) => d.currentStep === 4).length,
+    // [v3.0.6.32-1] 已完成 = 已走到闭环终点 (currentStep 5), 作废不计; 此前误用 step5 (待闭环)
+    done: data.filter((d) => d.currentStep >= 5 && !d.cancelled).length,
   };
 
   const handleAction = (item: CriticalValue5Step, type: string) => {
@@ -251,15 +253,28 @@ export default function CriticalValue5StepPage() {
     {
       title: t("cv5.colStep"),
       key: "step",
-      render: (_: unknown, record: CriticalValue5Step) => (
-        <Tag
-          color={
-            STEP_CONFIG[record.currentStep]?.color || "var(--color-gray-600)"
-          }
-        >
-          {t(STEP_CONFIG[record.currentStep]?.titleKey ?? "cv5.unknown")}
-        </Tag>
-      ),
+      render: (_: unknown, record: CriticalValue5Step) => {
+        // [v3.0.6.32-1] currentStep=5 已超出 5 个节点 (STEP_CONFIG 无此项), 此前显示「未知」
+        const label = record.cancelled
+          ? t("criticalCompliance.cancelled")
+          : record.currentStep >= STEP_CONFIG.length
+            ? t("cv5.stepClosed")
+            : t(STEP_CONFIG[record.currentStep]?.titleKey ?? "cv5.unknown");
+        return (
+          <Tag
+            color={
+              record.cancelled
+                ? "default"
+                : record.currentStep >= STEP_CONFIG.length
+                  ? "green"
+                  : STEP_CONFIG[record.currentStep]?.color ||
+                    "var(--color-gray-600)"
+            }
+          >
+            {label}
+          </Tag>
+        );
+      },
     },
     {
       title: t("cv5.colActions"),
@@ -471,7 +486,7 @@ export default function CriticalValue5StepPage() {
         />
         <StatCard
           title={t("cv5.statDone")}
-          value={stats.step5}
+          value={stats.done}
           color="success"
           icon={<CheckCircle size={14} />}
         />

@@ -119,6 +119,15 @@ const CORE_ROUTES = [
   { name: "KPI 墙", path: "/ops/kpi-wall" },
   { name: "患者宣教", path: "/education/patient-education" },
   { name: "患者服务中心", path: "/patient/service-center" },
+  // [v3.0.6.32-1] Round E 新增 8 页 (流程相关)
+  { name: "分诊工作台", path: "/triage" },
+  { name: "缺陷管理", path: "/defect-management" },
+  { name: "流程设计器", path: "/workflow-designer" },
+  { name: "路由规则", path: "/routing-rules" },
+  { name: "SLA 策略", path: "/sla-policy" },
+  { name: "报告审核", path: "/report-review" },
+  { name: "报告修订", path: "/report-revisions" },
+  { name: "报告书写 V3", path: "/reports/v3-write" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

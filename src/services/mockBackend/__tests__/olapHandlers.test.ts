@@ -182,5 +182,51 @@ describe("olapHandlers - 13 measures full coverage", () => {
       const r0 = result.rows[0]!;
       expect(Number.isFinite(r0["quality_score_avg"])).toBe(true);
     });
+
+    // [v3.0.6.32-1 D] TAT: 仅统计已签发且未取消的报告
+    it("avg_report_time 排除未签发与已取消报告", () => {
+      const result = aggregateFromCollections(
+        {
+          measures: ["avg_report_time"],
+          dimensions: ["date"],
+          granularity: "monthly",
+        },
+        {
+          exams: [],
+          reports: [
+            // 60 分钟
+            {
+              id: "r1",
+              examStartedAt: "2026-08-01T08:00:00.000Z",
+              signedAt: "2026-08-01T09:00:00.000Z",
+            },
+            // 120 分钟
+            {
+              id: "r2",
+              examStartedAt: "2026-08-01T08:00:00.000Z",
+              signedAt: "2026-08-01T10:00:00.000Z",
+            },
+            // 未签发 → 不计算
+            { id: "r3", examStartedAt: "2026-08-01T08:00:00.000Z" },
+            // 已取消 → 不计算
+            {
+              id: "r4",
+              examStartedAt: "2026-08-01T08:00:00.000Z",
+              signedAt: "2026-08-01T09:00:00.000Z",
+              status: "CANCELLED",
+            },
+            // 异常时间戳 → 不计算
+            {
+              id: "r5",
+              examStartedAt: "bad",
+              signedAt: "2026-08-01T09:00:00.000Z",
+            },
+          ],
+          criticals: [],
+          quality: [],
+        },
+      );
+      expect(result.rows[0]!["avg_report_time"]).toBe(90);
+    });
   });
 });

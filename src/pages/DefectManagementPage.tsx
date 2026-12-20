@@ -404,6 +404,7 @@ const DefectManagementPage: React.FC = () => {
           <div className="flex items-center gap-2 text-sm">
             <Filter size={14} className="text-gray-400" />
             <Select
+              aria-label={t("a11yE.filterStatus")}
               size="small"
               style={{ width: 130 }}
               value={status}
@@ -419,6 +420,7 @@ const DefectManagementPage: React.FC = () => {
               ]}
             />
             <Select
+              aria-label={t("a11yE.filterSeverity")}
               size="small"
               style={{ width: 130 }}
               value={severity}

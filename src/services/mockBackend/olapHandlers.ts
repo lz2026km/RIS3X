@@ -4,6 +4,7 @@
 //   - 兜底: store 内存集合 (exams / reports / criticalEvents / qualityScores)
 import { http, HttpResponse, delay } from "msw";
 import { list } from "./store";
+import { computeReportTat, summarizeTat } from "../tat/tatCalculator";
 
 // [v3.0.6.21-2] 3MB 演示 KPI 历史不再静态打入首屏, 首次 OLAP 查询时才加载
 type KpiHistory = typeof import("../../data/kpiHistory").KPI_HISTORY;
@@ -102,6 +103,16 @@ export const METRICS = [
     format: "number",
     unit: "份",
     description: "报告总数",
+  },
+  // [v3.0.6.32-1 D] TAT 指标: 检查到报告签发的平均周转时间 (与后端 avg_report_time 同名)
+  {
+    id: "avg_report_time",
+    name: "平均报告时长",
+    dimension: "report",
+    aggregation: "avg",
+    format: "duration",
+    unit: "min",
+    description: "检查开始到报告签发的平均周转时间",
   },
   {
     id: "report_overtime",
@@ -234,6 +245,8 @@ const MEASURE_TO_KPI: Record<string, MeasureCfg> = {
   exam_count: { kpiIds: ["kpi-001"], agg: "sum" },
   exam_revenue: { kpiIds: ["kpi-060"], agg: "sum" },
   report_count: { kpiIds: ["kpi-002"], agg: "sum" },
+  // [v3.0.6.32-1 D] kpi-010 平均签发时长 = TAT
+  avg_report_time: { kpiIds: ["kpi-010"], agg: "avg" },
   report_overtime: { kpiIds: ["kpi-013"], agg: "sum" },
   quality_score_avg: { kpiIds: ["kpi-021"], agg: "avg" },
   critical_count: { kpiIds: ["kpi-031"], agg: "sum" },
@@ -426,6 +439,24 @@ export function aggregateFromCollections(
     list<any>("criticalEvents")) as any[];
   const quality = (sources?.quality ?? list<any>("qualityScores")) as any[];
 
+  // [v3.0.6.32-1 D] TAT: 检查开始 → 报告签发。
+  // 未签发 / 已取消 / 异常时间戳由计算器统一排除, 避免把草稿当已签发计入均值。
+  const tatSummary = summarizeTat(
+    reports.map((r: any) =>
+      computeReportTat({
+        examStartedAt: r?.examStartedAt ?? r?.startedAt ?? r?.examAt,
+        examCompletedAt:
+          r?.examCompletedAt ?? r?.completedAt ?? r?.completedTime,
+        reportCreatedAt: r?.reportAt ?? r?.createdAt ?? r?.createdTime,
+        reportSignedAt: r?.signedAt ?? r?.signedTime,
+        reportPublishedAt: r?.publishedAt ?? r?.publishedTime,
+        cancelledAt: r?.cancelledAt,
+        examState: r?.status,
+        reportState: r?.state,
+      }),
+    ),
+  );
+
   const today = new Date();
   const period =
     granularity === "daily"
@@ -478,6 +509,8 @@ export function aggregateFromCollections(
     // [W1-107] 补齐后加指标, 避免 fallback 回落 0 导致 baseline 断言失败
     device_daily_exams: Math.max(1, Math.round(baselineExamCount / 30)),
     report_timely_rate: 96.5,
+    // [v3.0.6.32-1 D] 有报告池时用真实 TAT 均值; 空池才用确定性基线
+    avg_report_time: reports.length > 0 ? tatSummary.avgMinutes : 28.5,
   };
 
   const row: Record<string, unknown> = { date: period };
