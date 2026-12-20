@@ -209,6 +209,7 @@ export const TeachingExamModal: React.FC<TeachingExamModalProps> = ({
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,

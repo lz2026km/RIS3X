@@ -312,11 +312,19 @@ export const DentalPhotoPage: React.FC = () => {
                   style={{ cursor: "pointer" }}
                   cover={
                     <div
+                      role="presentation"
                       style={{
                         height: 140,
                         overflow: "hidden",
                         borderRadius: "4px 4px 0 0",
                         background: "#1a1a2e",
+                      }}
+                      onErrorCapture={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        if (target.tagName === "IMG") {
+                          target.src =
+                            "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMWExYjJlIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5NGEzYjgiIHRleHQtYW5jaG9yPSJtaWRkbGUiPlBob3RvPzwvdGV4dD48L3N2Zz4=";
+                        }
                       }}
                     >
                       <img
@@ -326,10 +334,6 @@ export const DentalPhotoPage: React.FC = () => {
                           width: "100%",
                           height: "100%",
                           objectFit: "cover",
-                        }}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMWExYjJlIi8+PHR0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0ibW9ub3NwYWNlIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTRhM2I4IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5QaG90bz88L3RleHQ+PC9zdmc+";
                         }}
                       />
                     </div>

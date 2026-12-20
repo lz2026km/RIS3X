@@ -1695,11 +1695,19 @@ export default function SidebarPanel(props: Props) {
                   return (
                     <div
                       key={historyExam.id}
+                      role="button"
+                      tabIndex={0}
                       style={{
                         ...s.historyListItem,
                         ...(isSelected ? s.historyListItemChecked : {}),
                       }}
                       onClick={() => toggleHistoryExam(historyExam.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleHistoryExam(historyExam.id);
+                        }
+                      }}
                     >
                       <div
                         style={{
@@ -2112,6 +2120,8 @@ export default function SidebarPanel(props: Props) {
                 {externalSearchResults.map((extExam: any) => (
                   <div
                     key={extExam.id}
+                    role="button"
+                    tabIndex={0}
                     style={{
                       ...s.historyListItem,
                       ...(selectedExternalExam?.id === extExam.id
@@ -2119,6 +2129,12 @@ export default function SidebarPanel(props: Props) {
                         : {}),
                     }}
                     onClick={() => setSelectedExternalExam(extExam)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedExternalExam(extExam);
+                      }
+                    }}
                   >
                     <div style={s.historyListItemContent}>
                       <div style={s.historyListItemHeader}>

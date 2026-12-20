@@ -513,8 +513,16 @@ export default function AppointmentCalendar(props: Props) {
                   {dayApts.slice(0, 3).map((apt) => (
                     <div
                       key={apt.id}
+                      role="button"
+                      tabIndex={0}
                       title={`${apt.patientName} ${apt.examTime}`}
                       onClick={() => openDetail(apt)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openDetail(apt);
+                        }
+                      }}
                       style={{
                         padding: "1px 3px",
                         borderRadius: 3,
@@ -607,7 +615,15 @@ export default function AppointmentCalendar(props: Props) {
                     {slotApts.map((apt) => (
                       <div
                         key={apt.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => openDetail(apt)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openDetail(apt);
+                          }
+                        }}
                         style={{
                           padding: "2px 8px",
                           borderRadius: 4,

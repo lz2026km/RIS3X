@@ -125,6 +125,7 @@ export function InlineEditCell({
   if (!editing) {
     return (
       <span
+        role="presentation"
         data-testid={testId}
         title={disabled ? undefined : t("w14Ux.inline.doubleClick")}
         onDoubleClick={() => {

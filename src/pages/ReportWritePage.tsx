@@ -45,19 +45,34 @@ import {
   PHRASES_MOCK,
 } from "@data/reportWritingMock";
 import { type SimilarCaseResult } from "@services/api";
+import type {
+  ImageAnchor,
+  PriorReport,
+  ReportWritingContext,
+  PreSubmitScore,
+  RichEditorDocument,
+} from "@/types/R3/R3.WRITING";
+import type { TemplateDto } from "@services/api/templatesApi";
 import {
   aiDraftApi,
   type AiReportDraft,
   type ReportDraftStyle,
 } from "@services/api/aiDraftApi";
 import { examApi } from "@services/api/examApi";
-import { reportApi, type ReportFieldSpecDto } from "@services/api/reportApi";
+import {
+  reportApi,
+  type ReportFieldSpecDto,
+  type ReportDto,
+} from "@services/api/reportApi";
 import {
   reportQualityApi,
   type QualityEvaluation,
 } from "@services/api/reportQualityApi";
 import { templatesApi } from "@services/api/templatesApi";
-import { detectConflicts } from "@services/keywordConflictDetector";
+import {
+  detectConflicts,
+  type Conflict,
+} from "@services/keywordConflictDetector";
 // [v3.0.6.11-103 Wave 7] 按钮规范: 保存/提交/打印/导出 标准动作按钮
 import { ActionButton } from "@components/common/ActionButton";
 import { computeDiff, type DiffChunk } from "@services/reportDiffEngine";
@@ -165,6 +180,90 @@ import { EmptyState } from "@components/common/EmptyState";
 
 const { Sider, Content } = Layout;
 
+/** 报告版本行 (DraftsTab) */
+interface DraftRevisionRow {
+  id: string;
+  reportId?: string;
+  versionLabel?: string;
+  updatedAt?: string;
+  wordCount?: number;
+  autoSaved?: boolean;
+  reason?: string;
+  fromState?: string;
+  toState?: string;
+}
+
+/** 关键词高亮行 (KWTab) */
+interface KeywordRow {
+  term: string;
+  termEn?: string;
+  category?: string;
+  color?: string;
+  bg?: string;
+  weight?: number;
+}
+
+/** 模板列表行 (TemplateTab) */
+interface WritingTemplateRow {
+  id: string;
+  name: string;
+  modality?: string;
+  category?: string;
+  bodyPart?: string;
+  body?: string;
+  content?: string;
+  templateType?: string;
+  createdById?: string;
+}
+
+/** 短语列表行 (PhrasePanel) */
+interface PhraseRow {
+  id?: string;
+  name?: string;
+  content?: string;
+  text?: string;
+  category?: string;
+  subCategory?: string;
+  shortcuts?: string;
+  modality?: string[];
+  usageCount?: number;
+}
+
+/** sessionStorage 中影像浏览器导出的测量行 (原始 JSON) */
+interface MeasureRaw {
+  type?: string;
+  typeLabel?: string;
+  label?: string;
+  value?: string | number;
+  unit?: string;
+  location?: string;
+}
+
+/** 报告列表行: ReportDto + 后端列表可能附加的展示字段 */
+interface ReportListRow extends ReportDto {
+  conclusion?: string;
+  examDate?: string;
+  studyDate?: string;
+  reportDoctorName?: string;
+  doctorName?: string;
+}
+
+/** 既往报告/报告列表行的公共只读视图 */
+interface PriorLike {
+  id?: string;
+  reportId?: string;
+  patientId?: string;
+  modality?: string;
+  bodyPart?: string;
+  findings?: string;
+  impression?: string;
+  conclusion?: string;
+  diagnosis?: string;
+  studyDate?: string;
+  createdTime?: string;
+  examDate?: string;
+}
+
 /* ---------- 右侧各 Tab 内容（懒加载） ---------- */
 function AITab({
   reportId,
@@ -187,7 +286,7 @@ function AITab({
         const text = [
           result?.findings,
           result?.impression,
-          result?.recommendations,
+          result?.recommendation,
         ]
           .filter(Boolean)
           .join("\n\n");
@@ -233,7 +332,7 @@ function HistoryTab({
   summary,
   onFillHistory,
 }: {
-  priorReports: any[];
+  priorReports: PriorReport[];
   currentText: string;
   onCompare: (oldText: string, label: string) => void;
   dataSource?: "api" | "mock";
@@ -343,7 +442,7 @@ function HistoryTab({
           </Tag>
         )}
       </div>
-      {priorReports.map((p: any) => (
+      {priorReports.map((p) => (
         <div key={p.id} className="p-2 border border-slate-200 rounded text-xs">
           <div className="flex items-center justify-between">
             <Tag color="cyan">{p.reportId}</Tag>
@@ -691,7 +790,7 @@ function ScoreTab({
   source,
   loading,
 }: {
-  preScore: any;
+  preScore: PreSubmitScore;
   source: "api" | "mock";
   loading?: boolean;
 }) {
@@ -728,7 +827,7 @@ function ScoreTab({
         {t("reportWrite.scoreDims")}
       </h5>
       <div className="space-y-1">
-        {(preScore.dimensions ?? []).map((d: any) => (
+        {(preScore.dimensions ?? []).map((d) => (
           <div
             key={d.key ?? d.name}
             className="flex items-center justify-between text-xs"
@@ -745,7 +844,7 @@ function ScoreTab({
         {t("reportWrite.checklist")}
       </h5>
       <div className="space-y-1">
-        {preScore.checklist.map((c: any) => (
+        {preScore.checklist.map((c) => (
           <div key={c.id} className="flex items-center gap-1 text-xs">
             {c.passed ? (
               <CheckCircle2 className="w-3 h-3 text-green-500" />
@@ -781,7 +880,7 @@ function DraftsTab({
   drafts,
   onOpenRevisions,
 }: {
-  drafts: any[];
+  drafts: DraftRevisionRow[];
   onOpenRevisions?: () => void;
 }) {
   if (drafts.length === 0) {
@@ -806,7 +905,7 @@ function DraftsTab({
           {t("reportWrite.realData")}
         </Tag>
       </div>
-      {drafts.map((d: any) => (
+      {drafts.map((d) => (
         <div key={d.id} className="p-2 border border-slate-200 rounded text-xs">
           <div className="flex items-center justify-between">
             <Tag color="blue">{d.versionLabel}</Tag>
@@ -843,7 +942,7 @@ function KWTab({
   keywords,
   source = "mock",
 }: {
-  keywords: any[];
+  keywords: KeywordRow[];
   source?: "api" | "mock";
 }) {
   return (
@@ -867,7 +966,7 @@ function KWTab({
           </Tag>
         )}
       </div>
-      {keywords.map((k: any) => (
+      {keywords.map((k) => (
         <div
           key={k.term}
           className="flex items-center gap-2 text-xs p-1.5 rounded"
@@ -1046,7 +1145,7 @@ function TemplateSmartPanel({
   onApply,
   onToggleFav,
 }: {
-  templates: any[];
+  templates: WritingTemplateRow[];
   loading: boolean;
   favIds: string[];
   recentIds: string[];
@@ -1064,7 +1163,7 @@ function TemplateSmartPanel({
   }, [modality, bodyPart]);
 
   const recMatchLevel = useCallback(
-    (tl: any): number => {
+    (tl: WritingTemplateRow): number => {
       if (!recCtx.has) return -1;
       const tMod = String(tl?.modality ?? tl?.category ?? "")
         .trim()
@@ -1091,10 +1190,10 @@ function TemplateSmartPanel({
   );
 
   const recommended = useMemo(() => {
-    const matched = templates.filter((tl: any) => recMatchLevel(tl) >= 0);
+    const matched = templates.filter((tl) => recMatchLevel(tl) >= 0);
     return matched
       .sort(
-        (a: any, b: any) =>
+        (a, b) =>
           recMatchLevel(a) - recMatchLevel(b) ||
           String(a?.name ?? "").localeCompare(String(b?.name ?? ""), "zh-CN"),
       )
@@ -1105,16 +1204,15 @@ function TemplateSmartPanel({
   const recentSet = useMemo(() => new Set(recentIds), [recentIds]);
 
   const favorites = useMemo(
-    () => templates.filter((tl: any) => favSet.has(tl.id)),
+    () => templates.filter((tl) => favSet.has(tl.id)),
     [templates, favSet],
   );
   const recents = useMemo(
-    () =>
-      templates.filter((tl: any) => recentSet.has(tl.id) && !favSet.has(tl.id)),
+    () => templates.filter((tl) => recentSet.has(tl.id) && !favSet.has(tl.id)),
     [templates, recentSet, favSet],
   );
 
-  const renderRow = (tl: any, match?: number) => (
+  const renderRow = (tl: WritingTemplateRow, match?: number) => (
     <div
       key={`t-${tl.id}`}
       role="button"
@@ -1222,7 +1320,7 @@ function TemplateSmartPanel({
           </div>
         ) : (
           <div className="space-y-1">
-            {recommended.map((tl: any) => renderRow(tl, recMatchLevel(tl)))}
+            {recommended.map((tl) => renderRow(tl, recMatchLevel(tl)))}
           </div>
         )}
       </div>
@@ -1238,7 +1336,7 @@ function TemplateSmartPanel({
           </div>
         ) : (
           <div className="space-y-1">
-            {favorites.map((tl: any) => renderRow(tl))}
+            {favorites.map((tl) => renderRow(tl))}
           </div>
         )}
       </div>
@@ -1252,9 +1350,7 @@ function TemplateSmartPanel({
             {t("w12.write.recentEmpty")}
           </div>
         ) : (
-          <div className="space-y-1">
-            {recents.map((tl: any) => renderRow(tl))}
-          </div>
+          <div className="space-y-1">{recents.map((tl) => renderRow(tl))}</div>
         )}
       </div>
     </div>
@@ -1502,8 +1598,7 @@ export default function ReportWritePage() {
   const [searchParams] = useSearchParams();
   // [v3.0.6.11-70] P0 真实化: reportId 从路由参数 / 报告列表选择获取, 不再写死 'rpt-038'
   const [reportId, setReportId] = useState<string | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [context, setContext] = useState<any>(() => ({
+  const [context, setContext] = useState<ReportWritingContext>(() => ({
     ...REPORT_WRITING_CONTEXT_MOCK,
     reportId: "",
     patientId: "",
@@ -1523,7 +1618,7 @@ export default function ReportWritePage() {
       plainText: "",
       wordCount: 0,
       writingDurationSec: 0,
-    },
+    } as RichEditorDocument,
     anchors: [],
     priorReports: [],
   }));
@@ -1581,7 +1676,7 @@ export default function ReportWritePage() {
   const preScoreSourceRef = useRef<"api" | "mock">("mock");
 
   // [v3.0.6.11-96 Wave5A P2] 关键词高亮双源: 真实 /reports/quality/rules 关键字命中报告文本 → api; 否则 mock 回退 (KWTab 标注演示数据)
-  const [kwHighlights, setKwHighlights] = useState<any[]>(
+  const [kwHighlights, setKwHighlights] = useState<KeywordRow[]>(
     KEYWORD_HIGHLIGHTS_MOCK,
   );
   const [kwSource, setKwSource] = useState<"api" | "mock">("mock");
@@ -1676,7 +1771,7 @@ export default function ReportWritePage() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         setMeasureRows(
-          parsed.map((r: any) => ({
+          parsed.map((r: MeasureRaw) => ({
             type: String(r.type ?? "line"),
             typeLabel: String(r.typeLabel ?? r.type ?? t("reportWrite.length")),
             label: String(r.label ?? ""),
@@ -1700,7 +1795,7 @@ export default function ReportWritePage() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         setMeasureRows(
-          parsed.map((r: any) => ({
+          parsed.map((r: MeasureRaw) => ({
             type: String(r.type ?? "line"),
             typeLabel: String(r.typeLabel ?? r.type ?? t("reportWrite.length")),
             label: String(r.label ?? ""),
@@ -1819,7 +1914,7 @@ export default function ReportWritePage() {
 
   const runQualityEvaluate = useCallback(
     async (opts?: { force?: boolean }) => {
-      const rid = reportId ?? (context as any).reportId;
+      const rid = reportId ?? context.reportId;
       if (!rid) return;
       if (
         !opts?.force &&
@@ -1859,8 +1954,8 @@ export default function ReportWritePage() {
         setPreScoreLoading(false);
       }
     },
-    // context 为整对象(含 as any 访问)，补入会在每次渲染重建回调并重置下方 1.2s 防抖评分。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // context 为整对象，补入会在每次渲染重建回调并重置下方 1.2s 防抖评分。
+
     [reportId, context.reportId, context.document.plainText, context.fields],
   );
 
@@ -1905,14 +2000,14 @@ export default function ReportWritePage() {
     return PRE_SUBMIT_SCORE_MOCK;
   }, [qualityEval]);
   // [v3.0.6.11-70] P0 真实化: 草稿列表来自 reportApi.list
-  const [drafts, setDrafts] = useState<any[]>([]);
+  const [drafts, setDrafts] = useState<DraftRevisionRow[]>([]);
   const [showSubmit, setShowSubmit] = useState(false);
   const [siderVisible, setSiderVisible] = useState(true);
   const [activeToolsTab, setActiveToolsTab] = useState("ai");
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [autoSaveTip, setAutoSaveTip] = useState(t("w9a.reportWrite.savedTip"));
-  const [conflicts, setConflicts] = useState<any[]>([]);
+  const [conflicts, setConflicts] = useState<Conflict[]>([]);
   // [v3.0.6.19-4b] 后端必填字段校验错误 (字段列表), 提交/签发前展示
   const [fieldErrors, setFieldErrors] = useState<
     Array<{ field: string; label: string; message: string }>
@@ -2111,7 +2206,7 @@ export default function ReportWritePage() {
         const mergedText = [cur.plainText, aiText].filter(Boolean).join("\n");
         aiAutoInsertRef.current = [];
         setAiPendingFindings([]);
-        setContext((c: any) => ({
+        setContext((c) => ({
           ...c,
           document: {
             ...c.document,
@@ -2152,7 +2247,7 @@ export default function ReportWritePage() {
       .join("\n");
     aiAutoInsertRef.current = [];
     setAiPendingFindings([]);
-    setContext((c: any) => ({
+    setContext((c) => ({
       ...c,
       document: {
         ...c.document,
@@ -2253,9 +2348,9 @@ export default function ReportWritePage() {
   }, []);
 
   // [W2-2] 报告模板选择器 (自由文本模板)
-  const [templateList, setTemplateList] = useState<any[]>([]);
+  const [templateList, setTemplateList] = useState<WritingTemplateRow[]>([]);
   const [templateLoading, setTemplateLoading] = useState(true);
-  const templateListRef = useRef<any[]>([]);
+  const templateListRef = useRef<WritingTemplateRow[]>([]);
   // [v3.0.6.11-95 Wave3B P1] 模板库面板: 分类浏览 + 最近使用置顶 + 收藏星标 (localStorage)
   // [v3.0.6.11-98 Wave2B (报告 P1)] 收藏服务端化: POST /templates/:id/favorite + GET /templates/favorites; 失败回退 localStorage
   const [templateLibOpen, setTemplateLibOpen] = useState(false);
@@ -2348,12 +2443,12 @@ export default function ReportWritePage() {
   );
   // [W2-2] 短语库
   const [phraseOpen, setPhraseOpen] = useState(false);
-  const [phrases, setPhrases] = useState<any[]>([]);
+  const [phrases, setPhrases] = useState<PhraseRow[]>([]);
   const [phraseLoading, setPhraseLoading] = useState(true);
   // [v3.0.6.11-96 Wave 2B (E)] 短语库数据源: templatesApi.listSnippets 真实 → 失败回退 PHRASES_MOCK (演示回退)
   const [phraseSource, setPhraseSource] = useState<"api" | "fallback">("api");
   // [W2-2] 上下例导航 (reportApi.list 上下文)
-  const [reportList, setReportList] = useState<any[]>([]);
+  const [reportList, setReportList] = useState<ReportDto[]>([]);
   const [listIndex, setListIndex] = useState(0);
   // [W2-2] 报告锁 / 并发冲突提示
   const [lockConflict, setLockConflict] = useState(false);
@@ -2369,10 +2464,10 @@ export default function ReportWritePage() {
     message?: string;
   } | null>(null);
   const [entryQuery, setEntryQuery] = useState("");
-  const [entryResults, setEntryResults] = useState<any[]>([]);
+  const [entryResults, setEntryResults] = useState<ReportDto[]>([]);
   const [entrySearching, setEntrySearching] = useState(false);
   // [v3.0.6.11-95 Wave2B P1] 历史报告真实化: getById 回填后按 patientId 拉全量本地过滤
-  const [priorReports, setPriorReports] = useState<any[]>([]);
+  const [priorReports, setPriorReports] = useState<PriorReport[]>([]);
   const [priorSource, setPriorSource] = useState<"api" | "mock">("mock");
   // [v3.0.6.11-100 Wave 6B (D-5)] 同患者既往报告摘要 (历史报告→本次报告字段复用): 上次报告日期/常见诊断/一键填充
   const [priorSummary, setPriorSummary] = useState<
@@ -2403,10 +2498,10 @@ export default function ReportWritePage() {
           // [W4] api.getList 已归一化为 { items, total }
           const arr = listRes.success ? (listRes.data?.items ?? []) : [];
           const byExam = arr.find(
-            (r) => String((r as any)?.examId ?? "") === presetExamId,
+            (r) => String(r?.examId ?? "") === presetExamId,
           );
           if (byExam) {
-            target = (byExam as any).reportId || (byExam as any).id;
+            target = byExam.reportId || byExam.id;
           } else {
             const examRes = await examApi.getById(presetExamId);
             if (examRes.success && examRes.data) {
@@ -2491,7 +2586,7 @@ export default function ReportWritePage() {
           ...persistedFields,
         };
         lastSavedFieldsRef.current = JSON.stringify(mergedFields);
-        setContext((c: any) => ({
+        setContext((c) => ({
           ...c,
           reportId: d.reportId || d.id,
           patientId: d.patientId || "",
@@ -2502,7 +2597,7 @@ export default function ReportWritePage() {
           patientName: d.patientName || "",
           clinicalDiagnosis: d.clinicalDiagnosis || "",
           status: d.status || "",
-          rejectReason: (d as any).rejectReason ?? "",
+          rejectReason: d.rejectReason ?? "",
           fields: mergedFields,
           gender: "",
           age: "",
@@ -2551,7 +2646,7 @@ export default function ReportWritePage() {
             const pt2 = [d2.findings, d2.impression, d2.recommendations]
               .filter(Boolean)
               .join("\n\n");
-            setContext((c: any) => ({
+            setContext((c) => ({
               ...c,
               // [v3.0.6.21-4A] 已加载的独立字段优先, 旧内嵌字段仅补缺
               fields: { ...(embedded2.fields ?? {}), ...(c.fields ?? {}) },
@@ -2571,7 +2666,7 @@ export default function ReportWritePage() {
         if (d.examId) {
           const examRes = await examApi.getById(d.examId);
           if (examRes.success && examRes.data) {
-            setContext((c: any) => ({
+            setContext((c) => ({
               ...c,
               patientName: c.patientName || examRes.data!.patientName || "",
               gender: examRes.data!.gender,
@@ -2592,27 +2687,32 @@ export default function ReportWritePage() {
           try {
             const listRes = await reportApi.list({ take: "200" });
             // [W4] api.getList 已归一化为 { items, total }
-            const arr = listRes.success ? (listRes.data?.items ?? []) : [];
+            const arr: ReportListRow[] = listRes.success
+              ? (listRes.data?.items ?? [])
+              : [];
             const curId = String(d.reportId || d.id);
-            const samePatient = (arr as any[]).filter(
-              (x: any) =>
+            const samePatient = arr.filter(
+              (x) =>
                 String(x?.patientId ?? "") === String(d.patientId) &&
                 String(x?.reportId || x?.id) !== curId,
             );
             if (samePatient.length > 0) {
               setPriorReports(
-                samePatient.map((x: any) => ({
-                  id: x.id,
-                  patientId: x.patientId,
-                  reportId: x.reportId || x.id,
-                  modality: x.modality,
-                  bodyPart: x.bodyPart,
-                  studyDate: x.createdTime ?? x.examDate ?? "",
-                  status: x.status ?? x.state ?? "",
-                  findings: x.findings ?? x.diagnosis ?? "",
-                  impression: x.impression ?? "",
-                  authorName: x.reportDoctorName ?? x.doctorName ?? "",
-                })),
+                samePatient.map(
+                  (x) =>
+                    ({
+                      id: x.id,
+                      patientId: x.patientId,
+                      reportId: x.reportId || x.id,
+                      modality: x.modality,
+                      bodyPart: x.bodyPart,
+                      studyDate: x.createdTime ?? x.examDate ?? "",
+                      status: x.status ?? x.state ?? "",
+                      findings: x.findings ?? x.diagnosis ?? "",
+                      impression: x.impression ?? "",
+                      authorName: x.reportDoctorName ?? x.doctorName ?? "",
+                    }) as PriorReport,
+                ),
               );
               setPriorSource("api");
             } else {
@@ -2722,7 +2822,7 @@ export default function ReportWritePage() {
         if (cancelled) return;
         const arr = Array.isArray(res.data)
           ? res.data
-          : ((res.data as any)?.items ?? []);
+          : ((res.data as { items?: TemplateDto[] } | null)?.items ?? []);
         setTemplateList(arr.length > 0 ? arr : REPORT_TEMPLATES_MOCK);
       })
       .catch(() => {
@@ -2751,7 +2851,7 @@ export default function ReportWritePage() {
         const arr = Array.isArray(res.data) ? res.data : [];
         if (arr.length > 0)
           setRealCategories(
-            arr.map((c: any) => String(c?.name ?? "")).filter(Boolean),
+            arr.map((c) => String(c?.name ?? "")).filter(Boolean),
           );
       })
       .catch(() => {
@@ -2773,10 +2873,10 @@ export default function ReportWritePage() {
         if (cancelled) return;
         const arr = Array.isArray(res.data)
           ? res.data
-          : ((res.data as any)?.items ?? []);
+          : ((res.data as { items?: unknown[] } | null)?.items ?? []);
         if (arr.length > 0) {
           setPhrases(
-            arr.map((s: any) => ({
+            arr.map((s: PhraseRow) => ({
               id: s?.id,
               name: s?.name ?? "",
               content: s?.content ?? s?.text ?? "",
@@ -2952,7 +3052,7 @@ export default function ReportWritePage() {
       lastSavedRef.current = `${plainText}|${loadedHtml}`;
       setConflictServer(null);
       setLockConflict(false);
-      setContext((c: any) => ({
+      setContext((c) => ({
         ...c,
         reportId: d.reportId || d.id,
         status: d.status || c.status,
@@ -2990,7 +3090,7 @@ export default function ReportWritePage() {
   }, []);
 
   const openReport = useCallback(
-    (r: any) => {
+    (r: ReportDto) => {
       const id = r?.reportId || r?.id;
       if (!id) return;
       navigate(`/write-report?reportId=${encodeURIComponent(String(id))}`);
@@ -3001,7 +3101,7 @@ export default function ReportWritePage() {
   // [v3.0.6.11-98 Wave 1A P0] 影像锚定 → 报告正文接线: 锚点缩略图(dataURL)以 图X 图注插入,
   //   无真实缩略图时插入虚线占位符 (保留影像引用语义, 不显示破图)
   const handleInsertAnchor = useCallback(
-    (anchor: any) => {
+    (anchor: ImageAnchor) => {
       const thumb =
         typeof anchor?.thumbnail === "string" &&
         anchor.thumbnail.startsWith("data:image/")
@@ -3201,7 +3301,7 @@ export default function ReportWritePage() {
       const res = await reportApi.sign(reportId);
       if (res.success) {
         message.success(t("reportWrite.signed"));
-        setContext((c: any) => ({ ...c, status: "SIGNED" }));
+        setContext((c) => ({ ...c, status: "SIGNED" }));
         setLockConflict(false);
       } else {
         message.error(
@@ -3222,7 +3322,7 @@ export default function ReportWritePage() {
       const res = await reportApi.publish(reportId);
       if (res.success) {
         message.success(t("reportWrite.published"));
-        setContext((c: any) => ({ ...c, status: "PUBLISHED" }));
+        setContext((c) => ({ ...c, status: "PUBLISHED" }));
         setLockConflict(false);
       } else {
         message.error(
@@ -3249,7 +3349,7 @@ export default function ReportWritePage() {
       );
       if (res.success) {
         message.success(t("reportWrite.returnedToWriting2"));
-        setContext((c: any) => ({
+        setContext((c) => ({
           ...c,
           status: res.data?.status ?? res.data?.state ?? "WRITING",
           rejectReason: res.data?.rejectReason ?? "",
@@ -3420,7 +3520,10 @@ export default function ReportWritePage() {
         } else {
           const res = await templatesApi.getById(id);
           if (res.success && res.data)
-            content = (res.data as any).content ?? res.data.body ?? "";
+            content =
+              (res.data as TemplateDto & { content?: string }).content ??
+              res.data.body ??
+              "";
         }
         if (content) {
           // [v3.0.6.11-98 Wave1B P0-2] 模板变量自动填充: 全文替换前先解析占位符
@@ -3463,7 +3566,7 @@ export default function ReportWritePage() {
   // [v3.0.6.11-95 Wave3B P1] 模板库: 点击插入光标处 (复用 externalInsert 通道)
   // [v3.0.6.11-98 Wave1B P0-2] 模板变量自动填充: 插入前先解析 {{patientName}} 等占位符
   const insertTemplateAtCursor = useCallback(
-    (tpl: any) => {
+    (tpl: WritingTemplateRow) => {
       const content = tpl?.content || tpl?.body || "";
       if (!content) {
         message.info(t("reportWrite.structuredTemplateHint"));
@@ -3535,7 +3638,7 @@ export default function ReportWritePage() {
 
   // [W2-2] 上下例导航
   const switchToReport = useCallback(
-    (r: any) => {
+    (r: ReportDto) => {
       const id = r?.reportId || r?.id;
       if (!id || id === reportId) return;
       navigate(`/write-report?reportId=${encodeURIComponent(id)}`);
@@ -3544,18 +3647,20 @@ export default function ReportWritePage() {
   );
 
   const goPrev = useCallback(() => {
-    if (listIndex > 0) switchToReport(reportList[listIndex - 1]);
+    if (listIndex > 0) switchToReport(reportList[listIndex - 1]!);
   }, [listIndex, reportList, switchToReport]);
 
   const goNext = useCallback(() => {
     if (listIndex < reportList.length - 1)
-      switchToReport(reportList[listIndex + 1]);
+      switchToReport(reportList[listIndex + 1]!);
   }, [listIndex, reportList, switchToReport]);
 
   // [v3.0.6.11-98 Wave1B P0-3] 上一例复制: 同患者最近一份非当前报告 (同模态优先) 的所见/印象预览后插入
   const [prevCopyOpen, setPrevCopyOpen] = useState(false);
   const [prevCopyLoading, setPrevCopyLoading] = useState(false);
-  const [prevReport, setPrevReport] = useState<any | null>(null);
+  const [prevReport, setPrevReport] = useState<PriorLike | null | undefined>(
+    null,
+  );
   const [prevSameModality, setPrevSameModality] = useState(false);
   const [prevPick, setPrevPick] = useState<{
     findings: boolean;
@@ -3572,10 +3677,10 @@ export default function ReportWritePage() {
     try {
       const res = await reportApi.list({ take: "50", patientId: pid });
       // [W4] api.getList 已归一化为 { items, total }
-      const arr = res.success ? (res.data?.items ?? []) : [];
+      const arr: ReportListRow[] = res.success ? (res.data?.items ?? []) : [];
       const curId = String(reportId ?? context.reportId ?? "");
       const curModality = String(context.modality ?? "");
-      const others = (arr as any[]).filter((x) => {
+      const others = arr.filter((x) => {
         const id = String(x?.reportId || x?.id || "");
         return (
           id !== curId &&
@@ -3586,7 +3691,7 @@ export default function ReportWritePage() {
         message.info(t("reportWrite.noPriorToCopy"));
         return;
       }
-      const sortByDate = (list: any[]) =>
+      const sortByDate = (list: ReportListRow[]) =>
         [...list].sort((a, b) =>
           String(
             b?.createdTime ?? b?.examDate ?? b?.studyDate ?? "",
@@ -3620,13 +3725,13 @@ export default function ReportWritePage() {
     }
     setPriorCompareLoading(true);
     try {
-      let arr: any[] =
+      let arr: PriorLike[] =
         priorSource === "api" ? priorReports : (context.priorReports ?? []);
       if (arr.length === 0) {
         const res = await reportApi.list({ take: "50", patientId: pid });
         // [W4] api.getList 已归一化为 { items, total }
         const list = res.success ? (res.data?.items ?? []) : [];
-        arr = (list as any[]).filter(
+        arr = list.filter(
           (x) =>
             String(x?.reportId || x?.id) !==
             String(reportId ?? context.reportId ?? ""),
@@ -3636,7 +3741,7 @@ export default function ReportWritePage() {
         message.info(t("w12.write.priorCompareEmpty"));
         return;
       }
-      const sortByDate = (list: any[]) =>
+      const sortByDate = (list: PriorLike[]) =>
         [...list].sort((a, b) =>
           String(
             b?.createdTime ?? b?.examDate ?? b?.studyDate ?? "",
@@ -3644,7 +3749,7 @@ export default function ReportWritePage() {
             String(a?.createdTime ?? a?.examDate ?? a?.studyDate ?? ""),
           ),
         );
-      const latest = sortByDate(arr)[0];
+      const latest = sortByDate(arr)[0]!;
       const oldText = latest?.findings ?? latest?.impression ?? "";
       if (!oldText) {
         message.info(t("w12.write.priorCompareEmpty"));
@@ -3800,7 +3905,7 @@ export default function ReportWritePage() {
   // [W2-2] 短语库插入 (复用语音听写 externalInsert 通道,插入光标处)
   // [v3.0.6.11-98 Wave1B P0-2] 模板变量自动填充: 插入前先按报告上下文解析 {{patientName}} 等占位符
   const insertPhrase = useCallback(
-    (p: any) => {
+    (p: PhraseRow) => {
       const text = p?.content || p?.text || "";
       if (!text) return;
       const { resolved, unresolved } = describeTemplateVariables(text, context);
@@ -4288,7 +4393,7 @@ export default function ReportWritePage() {
     }
   };
 
-  const PASSED_COUNT = preScore.checklist.filter((c: any) => c.passed).length;
+  const PASSED_COUNT = preScore.checklist.filter((c) => c.passed).length;
 
   if (!reportId) {
     return (
@@ -4368,7 +4473,7 @@ export default function ReportWritePage() {
                       size="small"
                       style={{ width: "100%" }}
                     >
-                      {entryResults.map((r: any) => {
+                      {entryResults.map((r: ReportDto) => {
                         const rid = String(r?.reportId || r?.id || "");
                         return (
                           <Button
@@ -4790,7 +4895,7 @@ export default function ReportWritePage() {
             status={statusRaw}
             reportId={reportId}
             onTransited={(to) => {
-              setContext((c: any) => ({ ...c, status: to }));
+              setContext((c) => ({ ...c, status: to }));
               setLockConflict(false);
             }}
           />
@@ -4912,7 +5017,7 @@ export default function ReportWritePage() {
                       {(() => {
                         const mods = context.multiModality?.modalities ?? [];
                         if (mods.length > 0) {
-                          return mods.map((m: any) => (
+                          return mods.map((m) => (
                             <div
                               key={m.modality}
                               role="button"
@@ -5171,7 +5276,7 @@ export default function ReportWritePage() {
               initialValues={context.fields}
               readOnly={isLocked}
               onChange={(values) =>
-                setContext((c: any) => ({ ...c, fields: values }))
+                setContext((c) => ({ ...c, fields: values }))
               }
               /* [v3.0.6.11-98 Wave2B (报告 P1)] 测量表生成 → insertHtml 通道插入编辑器 */
               onGenerateReportSection={(html) => {
@@ -5288,7 +5393,7 @@ export default function ReportWritePage() {
                           label: v,
                         }))}
                         onChange={(v) =>
-                          setContext((c: any) => ({
+                          setContext((c) => ({
                             ...c,
                             fields: { ...(c.fields ?? {}), [spec.field]: v },
                           }))
@@ -5301,7 +5406,7 @@ export default function ReportWritePage() {
                         value={typeof current === "number" ? current : null}
                         placeholder={spec.description}
                         onChange={(v) =>
-                          setContext((c: any) => ({
+                          setContext((c) => ({
                             ...c,
                             fields: { ...(c.fields ?? {}), [spec.field]: v },
                           }))
@@ -5313,7 +5418,7 @@ export default function ReportWritePage() {
                         value={current == null ? "" : String(current)}
                         placeholder={spec.description}
                         onChange={(e) =>
-                          setContext((c: any) => ({
+                          setContext((c) => ({
                             ...c,
                             fields: {
                               ...(c.fields ?? {}),
@@ -5348,9 +5453,7 @@ export default function ReportWritePage() {
               initialHtml={context.document.html}
               initialPlainText={context.document.plainText}
               readOnly={isLocked}
-              onChange={(doc) =>
-                setContext((c: any) => ({ ...c, document: doc }))
-              }
+              onChange={(doc) => setContext((c) => ({ ...c, document: doc }))}
               externalInsert={isLocked ? null : voiceInsert}
               onExternalInsertConsumed={() => setVoiceInsert(null)}
               externalSet={editorSet}
@@ -5479,7 +5582,7 @@ export default function ReportWritePage() {
                   {t("reportWrite.detected")} {conflicts.length}{" "}
                   {t("reportWrite.keywordConflicts")}
                 </div>
-                {conflicts.map((c: any, i: number) => (
+                {conflicts.map((c, i: number) => (
                   <div key={i} className="text-xs mt-1">
                     • {c.message}
                   </div>
@@ -5508,7 +5611,7 @@ export default function ReportWritePage() {
               {PASSED_COUNT}/{preScore.checklist.length})
             </div>
             <div className="space-y-1">
-              {preScore.checklist.map((c: any) => (
+              {preScore.checklist.map((c) => (
                 <div key={c.id} className="flex items-center gap-2 text-xs">
                   {c.passed ? (
                     <CheckCircle2 className="w-3 h-3 text-green-500" />
@@ -6349,14 +6452,14 @@ function PhraseLibraryModal({
   onToggleFav,
 }: {
   open: boolean;
-  phrases: any[];
+  phrases: PhraseRow[];
   loading: boolean;
   /** [v3.0.6.11-96 Wave 2B (E)] 数据源: api=templatesApi.listSnippets 真实 / fallback=演示回退 */
   dataSource?: "api" | "fallback";
   /** [v3.0.6.11-103 Wave 12] 收藏短语 id 列表 (localStorage) */
   favIds?: string[];
   onClose: () => void;
-  onPick: (phrase: any) => void;
+  onPick: (phrase: PhraseRow) => void;
   /** [v3.0.6.11-103 Wave 12] 收藏切换 (回写 localStorage) */
   onToggleFav?: (id: string) => void;
 }) {
@@ -6448,7 +6551,7 @@ function PhraseLibraryModal({
           />
         ) : (
           <div className="max-h-[420px] overflow-y-auto space-y-2">
-            {filtered.map((p: any, i: number) => {
+            {filtered.map((p, i: number) => {
               const pid = String(p?.id ?? p?.name ?? `p-${i}`);
               const isFav = favSet.has(pid);
               return (
@@ -6565,8 +6668,8 @@ function TemplateLibraryModal({
   onApplyBackend,
 }: {
   open: boolean;
-  templates: any[];
-  phrases: any[];
+  templates: WritingTemplateRow[];
+  phrases: PhraseRow[];
   loading: boolean;
   favIds: string[];
   recentIds: string[];
@@ -6582,10 +6685,10 @@ function TemplateLibraryModal({
   /** [v3.0.6.11-98 Wave2B (报告 P1)] 收藏数据源: api=服务端同步 / fallback=localStorage */
   favSource?: "api" | "fallback";
   onClose: () => void;
-  onInsert: (t: any) => void;
+  onInsert: (t: WritingTemplateRow) => void;
   onReplace: (id: string) => void;
   onToggleFav: (id: string) => void;
-  onPickPhrase: (p: any) => void;
+  onPickPhrase: (p: PhraseRow) => void;
   /** [v3.0.6.11-103 Wave 2A] 后端应用模板: POST /reports/:id/templates-apply (append/overwrite) */
   onApplyBackend?: (templateId: string, mode: "append" | "overwrite") => void;
 }) {
@@ -6606,7 +6709,7 @@ function TemplateLibraryModal({
     realCategories.forEach((c) => {
       if (c) set.add(c);
     });
-    templates.forEach((t: any) => {
+    templates.forEach((t) => {
       if (t?.category) set.add(String(t.category));
     });
     return Array.from(set);
@@ -6625,7 +6728,7 @@ function TemplateLibraryModal({
   }, [examModality, examBodyPart]);
 
   const recMatchLevel = useCallback(
-    (t: any): number => {
+    (t: WritingTemplateRow): number => {
       if (!recCtx.has) return -1;
       const tMod = String(t?.modality ?? t?.category ?? "")
         .trim()
@@ -6652,10 +6755,10 @@ function TemplateLibraryModal({
   );
 
   const recommended = useMemo(() => {
-    const matched = templates.filter((t: any) => recMatchLevel(t) >= 0);
+    const matched = templates.filter((t) => recMatchLevel(t) >= 0);
     return matched
       .sort(
-        (a: any, b: any) =>
+        (a, b) =>
           recMatchLevel(a) - recMatchLevel(b) ||
           String(a?.name ?? "").localeCompare(String(b?.name ?? ""), "zh-CN"),
       )
@@ -6664,7 +6767,7 @@ function TemplateLibraryModal({
 
   // [v3.0.6.11-98 Wave2A P1] 我的模板: 个人模板 Tag/分区 (createdById === 当前用户)
   const isMine = useCallback(
-    (t: any) =>
+    (t: WritingTemplateRow) =>
       !!currentUserId && String(t?.createdById ?? "") === currentUserId,
     [currentUserId],
   );
@@ -6674,15 +6777,13 @@ function TemplateLibraryModal({
     let list = templates;
     // [v3.0.6.11-100 Wave2C P2] 模板类型过滤 (FULL/SECTION/PHRASE, 旧数据无字段按 SECTION 处理)
     if (typeTab !== "all")
-      list = list.filter(
-        (t: any) => (t?.templateType ?? "SECTION") === typeTab,
-      );
+      list = list.filter((t) => (t?.templateType ?? "SECTION") === typeTab);
     if (catTab !== "全部")
-      list = list.filter((t: any) => String(t?.category ?? "") === catTab);
-    if (scopeTab === "mine") list = list.filter((t: any) => isMine(t));
+      list = list.filter((t) => String(t?.category ?? "") === catTab);
+    if (scopeTab === "mine") list = list.filter((t) => isMine(t));
     if (kw)
       list = list.filter(
-        (t: any) =>
+        (t) =>
           String(t?.name ?? "")
             .toLowerCase()
             .includes(kw) ||
@@ -6691,7 +6792,7 @@ function TemplateLibraryModal({
             .includes(kw),
       );
     // 排序: 收藏 > 最近使用 > 其余 (常用模板置顶)
-    const rank = (t: any) => {
+    const rank = (t: WritingTemplateRow) => {
       if (favIdsSet.has(t.id)) return 0;
       if (recentIdsSet.has(t.id)) return 1;
       return 2;
@@ -6714,8 +6815,7 @@ function TemplateLibraryModal({
 
   // [v3.0.6.11-100 Wave2C P2] 全文模板 (FULL) 独立计数: 分类 Tab 中区别于段落模板展示
   const fullTemplates = useMemo(
-    () =>
-      templates.filter((t: any) => (t?.templateType ?? "SECTION") === "FULL"),
+    () => templates.filter((t) => (t?.templateType ?? "SECTION") === "FULL"),
     [templates],
   );
 
@@ -6734,7 +6834,7 @@ function TemplateLibraryModal({
   }, [phrases, q]);
 
   const phraseGroups = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, PhraseRow[]> = {};
     filteredPhrases.forEach((p) => {
       const key = p?.category || t("reportWrite.general");
       (groups[key] = groups[key] ?? []).push(p);
@@ -6897,7 +6997,7 @@ function TemplateLibraryModal({
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    {recommended.map((tpl: any) => (
+                    {recommended.map((tpl) => (
                       <div
                         key={`rec-${tpl.id}`}
                         role="button"
@@ -6967,7 +7067,7 @@ function TemplateLibraryModal({
                     style={{ padding: "16px 8px" }}
                   />
                 ) : (
-                  filteredTemplates.map((tpl: any) => {
+                  filteredTemplates.map((tpl) => {
                     const isFav = favIdsSet.has(tpl.id);
                     const isRecent = recentIdsSet.has(tpl.id);
                     return (
@@ -7142,7 +7242,7 @@ function TemplateLibraryModal({
                         {cat} ({items.length})
                       </div>
                       <div className="space-y-1">
-                        {items.map((p: any, i: number) => (
+                        {items.map((p, i: number) => (
                           <div
                             key={p?.id ?? i}
                             role="button"

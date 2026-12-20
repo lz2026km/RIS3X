@@ -50,10 +50,10 @@ export const TransferToFollowUpModal = ({
 
   return (
     <div
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("coreWorkflowC.critFollowUp.confirmTitle")}
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       style={{
         position: "fixed",
         inset: 0,
@@ -66,7 +66,9 @@ export const TransferToFollowUpModal = ({
     >
       <div
         ref={containerRef}
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("coreWorkflowC.critFollowUp.confirmTitle")}
         style={{
           width: 480,
           background: "var(--bg-card)",

@@ -3660,7 +3660,15 @@ const HomePage: FC = () => {
                   col.items.slice(0, 6).map((item) => (
                     <div
                       key={item.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => navigate(col.href)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          navigate(col.href);
+                        }
+                      }}
                       style={{
                         display: "flex",
                         justifyContent: "space-between",

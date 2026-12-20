@@ -1602,6 +1602,8 @@ export default function ImagingComparePage() {
               {sessions.map((s) => (
                 <div
                   key={s.id}
+                  role="button"
+                  tabIndex={0}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -1614,6 +1616,12 @@ export default function ImagingComparePage() {
                     padding: "6px 8px",
                   }}
                   onClick={() => void loadSession(s.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void loadSession(s.id);
+                    }
+                  }}
                 >
                   <GitCompare size={13} color={CYAN} />
                   <div style={{ flex: 1, minWidth: 0 }}>

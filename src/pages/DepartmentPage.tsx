@@ -33,9 +33,17 @@ import { statsApi } from "../services/api/statsApi";
 // [G005 Wave3A P2] 科室公告 + 值班管理 (dept-announcement module)
 import {
   deptApi,
-  type OnCallShiftType,
+  type AnnouncementCategory,
+  type DeptAnnouncement,
   type OnCallCalendar,
+  type OnCallCalendarDay,
+  type OnCallSchedule,
+  type OnCallShiftType,
 } from "../services/api/deptApi";
+import type { UserDto } from "../services/api/userApi";
+import type { DeviceDto } from "../services/api/deviceApi";
+import type { CriticalExtRuleDto } from "../services/api/criticalExtApi";
+import type { QualityDto } from "../services/api/statsApi";
 import { t } from "../i18n/appI18n";
 import { seededUnit } from "../utils/deterministicSeed";
 import { uniqueId } from "../utils/uniqueId";
@@ -61,9 +69,40 @@ interface OrgNode {
   id: string;
   name: string;
   type: string;
-  headName: string;
+  headName?: string;
   staffCount?: number;
   children?: OrgNode[];
+}
+
+/** 部门页使用的用户视图: 后端 User 之外的展示字段 */
+interface DeptUser extends UserDto {
+  name: string;
+  title?: string;
+  phone?: string;
+  email?: string;
+  subspecialty?: string;
+  joinedAt?: string;
+  certifications?: string[];
+}
+
+/** 质控统计: QualityDto + 后端可能附加的及时率/总评分字段 */
+type DeptQuality = Omit<QualityDto, "defectRate" | "totalReports"> & {
+  timelyRate?: number | string;
+  totalScored?: number;
+  defectRate?: number | string;
+  totalReports?: number;
+};
+
+interface StaffCredential {
+  id: string;
+  staffId: string;
+  type: string;
+  name: string;
+  issuingAuthority: string;
+  issueDate: string;
+  expiryDate: string;
+  status: string;
+  credits?: number;
 }
 
 const C = {
@@ -317,7 +356,7 @@ const ORG_TREE: OrgNode = {
 };
 
 // ===== Credentials data =====
-const STAFF_CREDENTIALS = [
+const STAFF_CREDENTIALS: StaffCredential[] = [
   {
     id: "CR001",
     staffId: "S001",
@@ -566,11 +605,19 @@ export default function DepartmentPage() {
   });
   const [exportDone, setExportDone] = useState(false);
   // [G005 Wave3A P2] 公告管理
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [activeAnnouncements, setActiveAnnouncements] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<DeptAnnouncement[]>([]);
+  const [activeAnnouncements, setActiveAnnouncements] = useState<
+    DeptAnnouncement[]
+  >([]);
   const [showAnnounceModal, setShowAnnounceModal] = useState(false);
-  const [announceEditId, setAnnounceEditId] = useState(null);
-  const [announceForm, setAnnounceForm] = useState({
+  const [announceEditId, setAnnounceEditId] = useState<string | null>(null);
+  const [announceForm, setAnnounceForm] = useState<{
+    title: string;
+    content: string;
+    category: AnnouncementCategory;
+    pinned: boolean;
+    expiresAt: string;
+  }>({
     title: "",
     content: "",
     category: "notice",
@@ -587,7 +634,7 @@ export default function DepartmentPage() {
     days: [],
   });
   const [showOnCallModal, setShowOnCallModal] = useState(false);
-  const [onCallEditId, setOnCallEditId] = useState(null);
+  const [onCallEditId, setOnCallEditId] = useState<string | null>(null);
   const [onCallForm, setOnCallForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     doctorId: "",
@@ -608,24 +655,24 @@ export default function DepartmentPage() {
         deviceApi.list({ take: 50 }),
         statsApi.getQuality(),
       ]);
-      const users: any[] =
+      const users: DeptUser[] =
         usersR.status === "fulfilled" && usersR.value.success
-          ? (usersR.value.data as any[]) || []
+          ? ((usersR.value.data as DeptUser[] | undefined) ?? [])
           : [];
       const rulesRaw =
         rulesR.status === "fulfilled" && rulesR.value.success
           ? rulesR.value.data
           : null;
-      const rules: any[] = Array.isArray(rulesRaw)
+      const rules: CriticalExtRuleDto[] = Array.isArray(rulesRaw)
         ? rulesRaw
-        : ((rulesRaw as any)?.items ?? []);
-      const devices: any[] =
+        : (rulesRaw?.items ?? []);
+      const devices: DeviceDto[] =
         devicesR.status === "fulfilled" && devicesR.value.success
-          ? (devicesR.value.data as any[]) || []
+          ? (devicesR.value.data ?? [])
           : [];
-      const quality =
+      const quality: DeptQuality | null =
         qualityR.status === "fulfilled" && qualityR.value.success
-          ? (qualityR.value.data as any)
+          ? qualityR.value.data
           : null;
 
       const anyReal =
@@ -638,7 +685,7 @@ export default function DepartmentPage() {
       setDataSource("api");
 
       if (users.length > 0) {
-        const staff: StaffMember[] = users.map((u: any) => ({
+        const staff: StaffMember[] = users.map((u) => ({
           id: u.id,
           name: u.name,
           role: "physician",
@@ -651,8 +698,8 @@ export default function DepartmentPage() {
         }));
         setDeptStaff(staff);
         setStaffForReview(staff.slice(0, 6));
-        const sections: Record<string, any[]> = {};
-        users.forEach((u: any) => {
+        const sections: Record<string, DeptUser[]> = {};
+        users.forEach((u) => {
           const key =
             u.subspecialty ||
             u.department ||
@@ -661,13 +708,13 @@ export default function DepartmentPage() {
           (sections[key] = sections[key] || []).push(u);
         });
         const sectionNodes = Object.entries(sections).map(
-          ([name, list]: [string, any[]], i: number) => ({
+          ([name, list], i: number) => ({
             id: `SEC-${i + 1}`,
             name,
             type: "section",
             headName: list[0]?.name,
             staffCount: list.length,
-            children: list.map((u: any) => ({
+            children: list.map((u) => ({
               id: u.id,
               name: `${u.name} · ${u.title || u.role || ""}`,
               type: "group",
@@ -676,7 +723,7 @@ export default function DepartmentPage() {
             })),
           }),
         );
-        const deviceChildren = devices.map((d: any) => ({
+        const deviceChildren = devices.map((d) => ({
           id: d.id || d.code,
           name: d.name || d.code,
           type: "group",
@@ -718,8 +765,8 @@ export default function DepartmentPage() {
             ? [...newTree.children[0].children]
             : [],
         );
-        const creds: any[] = [];
-        users.forEach((u: any, idx: number) => {
+        const creds: StaffCredential[] = [];
+        users.forEach((u, idx: number) => {
           const certs: string[] = Array.isArray(u.certifications)
             ? u.certifications
             : [];
@@ -741,7 +788,7 @@ export default function DepartmentPage() {
 
       if (rules.length > 0) {
         setCriticalValues(
-          rules.map((r: any, i: number) => ({
+          rules.map((r, i: number) => ({
             id: r.id || `CV-API-${i + 1}`,
             type: r.name || r.condition || `规则${i + 1}`,
             modality: "",
@@ -840,23 +887,24 @@ export default function DepartmentPage() {
   }, [loadDeptData]);
 
   // [G005 Wave3A P2] 公告 + 值班 API 加载 (dept-announcement module)
-  const asArray = (v: any): any[] =>
-    Array.isArray(v)
-      ? v
-      : Array.isArray(v?.data)
-        ? v.data
-        : Array.isArray(v?.items)
-          ? v.items
-          : [];
+  const asArray = <T,>(v: unknown): T[] => {
+    if (Array.isArray(v)) return v as T[];
+    if (v && typeof v === "object") {
+      const obj = v as { data?: unknown; items?: unknown };
+      if (Array.isArray(obj.data)) return obj.data as T[];
+      if (Array.isArray(obj.items)) return obj.items as T[];
+    }
+    return [];
+  };
   const loadDeptMeta = useCallback(async () => {
     const [annR, activeR] = await Promise.allSettled([
       deptApi.listAnnouncements(),
       deptApi.listActiveAnnouncements(),
     ]);
     if (annR.status === "fulfilled" && annR.value.success)
-      setAnnouncements(asArray(annR.value.data));
+      setAnnouncements(asArray<DeptAnnouncement>(annR.value.data));
     if (activeR.status === "fulfilled" && activeR.value.success)
-      setActiveAnnouncements(asArray(activeR.value.data));
+      setActiveAnnouncements(asArray<DeptAnnouncement>(activeR.value.data));
   }, []);
 
   const loadOnCallCalendar = useCallback(async (month: string) => {
@@ -866,15 +914,15 @@ export default function DepartmentPage() {
     ]);
     if (calR.status === "fulfilled" && calR.value.success)
       setOnCallCalendar(calR.value.data);
-    const list =
+    const list: OnCallSchedule[] =
       listR.status === "fulfilled" && listR.value.success
-        ? asArray(listR.value.data)
+        ? asArray<OnCallSchedule>(listR.value.data)
         : [];
-    setOnCallCalendar((prev: any) => ({
+    setOnCallCalendar((prev) => ({
       ...prev,
-      days: ((prev && prev.days) || []).map((d: any) => ({
+      days: prev.days.map((d: OnCallCalendarDay) => ({
         ...d,
-        schedules: list.filter((s: any) => s.date === d.date),
+        schedules: list.filter((s) => s.date === d.date),
       })),
     }));
   }, []);
@@ -896,7 +944,7 @@ export default function DepartmentPage() {
       setAnnounceError(t("deptPage.announceContentTooShort"));
       return;
     }
-    const payload: any = {
+    const payload: Partial<DeptAnnouncement> = {
       title: announceForm.title.trim(),
       content: announceForm.content.trim(),
       category: announceForm.category,
@@ -935,13 +983,13 @@ export default function DepartmentPage() {
     }
   };
 
-  const handleAnnounceTogglePin = async (item: any) => {
+  const handleAnnounceTogglePin = async (item: DeptAnnouncement) => {
     try {
       const res = await deptApi.updateAnnouncement(item.id, {
         pinned: !item.pinned,
       });
       if (res.success) {
-        setAnnouncements((prev: any[]) =>
+        setAnnouncements((prev) =>
           prev.map((a) =>
             a.id === item.id ? { ...a, pinned: res.data.pinned } : a,
           ),
@@ -960,7 +1008,7 @@ export default function DepartmentPage() {
     try {
       const res = await deptApi.deleteAnnouncement(id);
       if (res.success) {
-        setAnnouncements((prev: any[]) => prev.filter((a) => a.id !== id));
+        setAnnouncements((prev) => prev.filter((a) => a.id !== id));
         message.success(t("deptPage.announceDeleted"));
         void loadDeptMeta();
       }
@@ -969,7 +1017,7 @@ export default function DepartmentPage() {
     }
   };
 
-  const openAnnounceEdit = (item: any) => {
+  const openAnnounceEdit = (item: DeptAnnouncement) => {
     setAnnounceEditId(item.id);
     setAnnounceForm({
       title: item.title,
@@ -1002,7 +1050,7 @@ export default function DepartmentPage() {
     try {
       const res = onCallEditId
         ? await deptApi.updateSchedule(onCallEditId, payload)
-        : await deptApi.createSchedule(payload as any);
+        : await deptApi.createSchedule(payload);
       if (!res.success) {
         setOnCallError(res.error?.message || t("deptPage.saveFailed"));
         return;
@@ -1031,7 +1079,7 @@ export default function DepartmentPage() {
     }
   };
 
-  const openOnCallEdit = (item: any) => {
+  const openOnCallEdit = (item: OnCallSchedule) => {
     setOnCallEditId(item.id);
     setOnCallForm({
       date: item.date,
@@ -2883,7 +2931,7 @@ export default function DepartmentPage() {
                       </td>
                       {["DAY", "NIGHT", "WEEKEND"].map((shift) => {
                         const list = d.schedules.filter(
-                          (s: any) => s.shift === shift,
+                          (s) => s.shift === shift,
                         );
                         return (
                           <td
@@ -2914,7 +2962,7 @@ export default function DepartmentPage() {
                                   alignItems: "center",
                                 }}
                               >
-                                {list.map((s: any) => (
+                                {list.map((s) => (
                                   <span
                                     key={s.id}
                                     style={{
@@ -3763,7 +3811,7 @@ export default function DepartmentPage() {
                     onChange={(v) =>
                       setAnnounceForm({
                         ...announceForm,
-                        category: String(v ?? ""),
+                        category: String(v ?? "") as AnnouncementCategory,
                       })
                     }
                     options={[

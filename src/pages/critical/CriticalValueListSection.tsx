@@ -358,10 +358,10 @@ const CriticalItemsDirectory = () => {
 
       {showModal && (
         <div
-          onClick={() => setShowModal(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("cvSection.modalAria")}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          }}
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -373,7 +373,9 @@ const CriticalItemsDirectory = () => {
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("cvSection.modalAria")}
             style={{
               width: 700,
               maxHeight: "80vh",

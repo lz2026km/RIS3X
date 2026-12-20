@@ -147,6 +147,7 @@ function QualityBadge({ score }: { score?: number }) {
         : t("rptTable.quality.improve");
   return (
     <span
+      role="presentation"
       style={{ position: "relative", display: "inline-block" }}
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}

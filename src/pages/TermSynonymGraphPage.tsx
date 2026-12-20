@@ -263,9 +263,17 @@ export default function TermSynonymGraphPage() {
         {TERM_CATEGORIES.map((c) => (
           <div
             key={c.key}
+            role="button"
+            tabIndex={0}
             onClick={() =>
               setFilterCategory(filterCategory === c.key ? "all" : c.key)
             }
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setFilterCategory(filterCategory === c.key ? "all" : c.key);
+              }
+            }}
             style={{
               background: "var(--bg-card)",
               padding: 10,
@@ -345,7 +353,15 @@ export default function TermSynonymGraphPage() {
               return (
                 <div
                   key={x.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedTermId(x.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedTermId(x.id);
+                    }
+                  }}
                   style={{
                     padding: 10,
                     borderBottom: "1px solid var(--border-light)",

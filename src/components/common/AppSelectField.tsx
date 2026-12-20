@@ -94,7 +94,17 @@ export function AppSelectField<T = unknown>({
         message={`字典「${dictCategory}」加载失败`}
         description={`${dict.error} — 请检查字典服务, 或稍后重试。`}
         action={
-          <a onClick={dict.reload} role="button">
+          <a
+            onClick={dict.reload}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                dict.reload();
+              }
+            }}
+          >
             重试
           </a>
         }

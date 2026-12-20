@@ -645,8 +645,17 @@ export const AIDraftPanel: React.FC<Props> = ({
                   </Tooltip>
                   <Tooltip title={t("aiDraft.sentence.reject")}>
                     <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t("aiDraft.sentence.reject")}
                       className="text-red-500 cursor-pointer text-xs font-bold leading-none"
                       onClick={() => handleRejectSentence(key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleRejectSentence(key);
+                        }
+                      }}
                     ></span>
                   </Tooltip>
                 </div>
@@ -1003,12 +1012,24 @@ export const AIDraftPanel: React.FC<Props> = ({
                         className="border border-slate-100 rounded p-1.5"
                       >
                         <div
+                          role="button"
+                          tabIndex={0}
                           className="flex items-center gap-2 cursor-pointer"
                           onClick={() =>
                             setExpandedSource(
                               expandedSource === s.reportId ? null : s.reportId,
                             )
                           }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setExpandedSource(
+                                expandedSource === s.reportId
+                                  ? null
+                                  : s.reportId,
+                              );
+                            }
+                          }}
                         >
                           {expandedSource === s.reportId ? (
                             <ChevronDown className="w-3 h-3 text-slate-400" />

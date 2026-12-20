@@ -1230,6 +1230,7 @@ const NeuroSpecialtyPage = () => {
 
       {detailStudy && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1242,9 +1243,12 @@ const NeuroSpecialtyPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setDetailStudy(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetailStudy(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,

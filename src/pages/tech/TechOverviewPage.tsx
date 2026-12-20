@@ -2052,11 +2052,20 @@ export default function TechOverviewPage() {
             {t("techOverview.headerDesc")}
           </span>
           <span
+            role="button"
+            tabIndex={0}
             title={t("techOverview.refreshData")}
             style={{ cursor: "pointer", display: "inline-flex" }}
             onClick={() => {
               void loadDistribution(days);
               void loadDashboard();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void loadDistribution(days);
+                void loadDashboard();
+              }
             }}
           >
             <RefreshCw size={16} />

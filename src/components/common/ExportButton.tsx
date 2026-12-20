@@ -414,6 +414,7 @@ export function ExportButton({
       )}
       {open && (
         <div
+          role="presentation"
           style={{ position: "fixed", inset: 0, zIndex: 99 }}
           onClick={() => setOpen(false)}
         />

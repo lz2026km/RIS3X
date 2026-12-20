@@ -4,7 +4,11 @@ import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { templatesApi } from "../services/api/templatesApi";
 import { deviceApi } from "../services/api/deviceApi";
-import { printApi } from "../services/api/printApi";
+import {
+  printApi,
+  type PrinterDto,
+  type PrintTaskDto,
+} from "../services/api/printApi";
 import {
   Printer,
   Settings,
@@ -78,6 +82,114 @@ import { usePagination } from "../hooks/usePagination";
 import { t } from "../i18n/appI18n";
 // [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { PageContainer } from "../components/common";
+
+/** 设备行: DeviceDto + 后端可能返回的 brand 字段 */
+type DeviceDtoWithBrand = {
+  id: string;
+  code?: string;
+  name?: string;
+  modality?: string;
+  model?: string;
+  brand?: string;
+  room?: string;
+  roomId?: string;
+  status?: string;
+};
+
+/** 打印机行 (接口 PrinterDto / 演示数据) */
+interface PrinterRow {
+  id: string;
+  name: string;
+  type?: string;
+  status: string;
+  location?: string;
+  filmSpec?: string;
+  defaultCopies?: number;
+  dpi?: number;
+  aet?: string;
+  host?: string;
+  port?: number;
+}
+
+/** 打印机编辑表单 */
+interface PrinterFormRow {
+  name: string;
+  location: string;
+  type: string;
+  filmSpec: string;
+  defaultCopies: number;
+  dpi: number;
+  aet: string;
+  host: string;
+  port: number;
+  [key: string]: string | number | undefined;
+}
+
+/** DICOM 预设编辑表单 */
+interface PresetFormRow {
+  id?: string;
+  name: string;
+  filmSize?: string;
+  orientation: string;
+  mediumType: string;
+  filmDestination: string;
+  trimming: string;
+  [key: string]: string | undefined;
+}
+
+/** 报告打印模板行 */
+interface TemplateRow {
+  id?: string;
+  name?: string;
+  type?: string;
+  copies?: number;
+  includeImages?: boolean;
+  includeLogo?: boolean;
+}
+
+/** 预览/下载使用的打印项 */
+interface PreviewRow {
+  id?: string;
+  patientId?: string;
+  patientName?: string;
+  modality?: string;
+  studyDesc?: string;
+  studyType?: string;
+  filmSpec?: string;
+  copies?: number;
+  status?: string;
+  progress: number;
+}
+
+/** 任务详情: PrintTaskDto + DICOM 任务附加字段 */
+interface DicomTaskDetail extends PrintTaskDto {
+  mediumType?: string;
+  studyDesc?: string;
+}
+
+/** 打印项 (队列/历史/预览) 的公共只读视图 */
+interface PrintItemLike {
+  id: string;
+  patientName: string;
+  patientId?: string;
+  modality?: string;
+  studyDesc?: string;
+  studyType?: string;
+  filmSpec?: string;
+  copies?: number;
+  printer?: string;
+}
+
+/** 配额申请行 */
+interface QuotaRequestRow {
+  id: string;
+  dept: string;
+  requestedAmount: number;
+  reason: string;
+  status: string;
+  requestDate: string;
+  approvedDate: string | null;
+}
 
 // [v3.0.6.25-1] 在 t 被 map 参数遮蔽的作用域内仍可求值的翻译入口
 const translate = (key: string): string => t(key);
@@ -1492,7 +1604,8 @@ const ProgressBar: React.FC<ProgressBarProps> = ({ progress, color }) => (
       height: 6,
       background: C.bg,
       borderRadius: 3,
-      overflow: "hidden",
+      // [v3.0.6.31-1] 纯裁切进度条: 用 clip 而非 hidden (不需要滚动容器语义)
+      overflow: "clip",
     }}
   >
     <div
@@ -1557,13 +1670,15 @@ export default function PrintManagementPage() {
   // 状态定义
   const [activeSection, setActiveSection] = useState<string>("printConfig");
   const [searchKeyword, setSearchKeyword] = useState<string>("");
-  const [selectedPrinter, setSelectedPrinter] = useState<any>(null);
+  const [selectedPrinter, setSelectedPrinter] = useState<PrinterRow | null>(
+    null,
+  );
   const [showPrinterModal, setShowPrinterModal] = useState<boolean>(false);
   const [showPreviewModal, setShowPreviewModal] = useState<boolean>(false);
-  const [previewItem, setPreviewItem] = useState<any>(null);
+  const [previewItem, setPreviewItem] = useState<PreviewRow | null>(null);
 
   // [G005 Wave2A P0] 打印机受控表单 + 保存/删除中状态
-  const [printerForm, setPrinterForm] = useState<any>({
+  const [printerForm, setPrinterForm] = useState<PrinterFormRow>({
     name: "",
     location: "",
     type: "network",
@@ -1579,7 +1694,7 @@ export default function PrintManagementPage() {
 
   // [G005 Wave2A P1] DICOM 预设受控编辑 (localStorage 持久化)
   const [presetEditOpen, setPresetEditOpen] = useState<boolean>(false);
-  const [presetForm, setPresetForm] = useState<any>({
+  const [presetForm, setPresetForm] = useState<PresetFormRow>({
     name: "",
     filmSize: "14x17",
     orientation: "PORTRAIT",
@@ -1591,10 +1706,11 @@ export default function PrintManagementPage() {
   // [G005 Wave2A P1] 模板预览弹窗 (胶片布局模拟)
   const [templatePreviewOpen, setTemplatePreviewOpen] =
     useState<boolean>(false);
-  const [templatePreviewItem, setTemplatePreviewItem] = useState<any>(null);
+  const [templatePreviewItem, setTemplatePreviewItem] =
+    useState<TemplateRow | null>(null);
 
   // 打印配置相关状态 ([W2-B] 真实化: deviceApi/printApi, 失败回退静态演示数据)
-  const [printers, setPrinters] = useState(PRINTERS);
+  const [printers, setPrinters] = useState<PrinterRow[]>(PRINTERS);
   const [filmSpecs] = useState(FILM_SPECS);
   // [G005 Wave2A P1] 预设可编辑 + localStorage 持久化
   const [dicomPresets, setDicomPresets] = useState<typeof DICOM_PRESETS>(() => {
@@ -1636,7 +1752,7 @@ export default function PrintManagementPage() {
       filmsToday: number;
     }>
   >([]);
-  const [taskDetail, setTaskDetail] = useState<any>(null);
+  const [taskDetail, setTaskDetail] = useState<DicomTaskDetail | null>(null);
   const [taskDetailLoading, setTaskDetailLoading] = useState(false);
 
   // 配置默认值
@@ -1648,7 +1764,9 @@ export default function PrintManagementPage() {
   const [selectedQueueItems, setSelectedQueueItems] = useState<string[]>([]);
 
   // 模板预览/编辑状态
-  const [_previewTemplate, _setPreviewTemplate] = useState<any>(null);
+  const [_previewTemplate, _setPreviewTemplate] = useState<TemplateRow | null>(
+    null,
+  );
 
   // 刷新/暂停队列状态
   const [queuePaused, setQueuePaused] = useState<boolean>(false);
@@ -1674,7 +1792,9 @@ export default function PrintManagementPage() {
   // 模板编辑弹窗状态
   const [showTemplateEditModal, setShowTemplateEditModal] =
     useState<boolean>(false);
-  const [editingTemplate, setEditingTemplate] = useState<any>(null);
+  const [editingTemplate, setEditingTemplate] = useState<TemplateRow | null>(
+    null,
+  );
   const [isNewTemplate, setIsNewTemplate] = useState<boolean>(false);
 
   // 显示Toast的辅助函数
@@ -1704,7 +1824,8 @@ export default function PrintManagementPage() {
     reason: "",
   });
   const [quotaSaving, setQuotaSaving] = useState<boolean>(false);
-  const [quotaRequests, setQuotaRequests] = useState<any[]>(QUOTA_REQUESTS);
+  const [quotaRequests, setQuotaRequests] =
+    useState<QuotaRequestRow[]>(QUOTA_REQUESTS);
 
   const handleSaveCustomTemplate = async () => {
     setSavingCustomTemplate(true);
@@ -1781,7 +1902,7 @@ export default function PrintManagementPage() {
           printersRes.data.length > 0
         ) {
           setPrintersApi(
-            printersRes.data.map((p: any) => ({
+            printersRes.data.map((p) => ({
               id: p.id,
               name: p.name,
               status: p.status === "online" ? "online" : "offline",
@@ -1797,11 +1918,13 @@ export default function PrintManagementPage() {
           devicesRes.data.length > 0
         ) {
           setPrinters(
-            devicesRes.data.map((d: any) => ({
+            devicesRes.data.map((d) => ({
               id: d.id,
               name:
                 d.name ||
-                (d.brand && d.model ? `${d.brand} ${d.model}` : "") ||
+                ((d as DeviceDtoWithBrand).brand && d.model
+                  ? `${(d as DeviceDtoWithBrand).brand} ${d.model}`
+                  : "") ||
                 d.code ||
                 d.id ||
                 t("printMgmt.printer"),
@@ -1922,7 +2045,7 @@ export default function PrintManagementPage() {
       if (cancelled) return;
       if (qs.success && Array.isArray(qs.data)) setServerQueues(qs.data.length);
       const all: typeof DICOM_PRINT_TASKS = [];
-      const push = (t: any) => {
+      const push = (t: PrintTaskDto) => {
         all.push({
           id: t.id,
           patientId: t.patientId ?? "",
@@ -1945,12 +2068,9 @@ export default function PrintManagementPage() {
           mediumType: translate("secondaryG.print.mediumBlueFilm"),
         });
       };
-      if (j.success && Array.isArray(j.data))
-        j.data.forEach((t: any) => push(t));
-      if (q.success && Array.isArray(q.data))
-        q.data.forEach((t: any) => push(t));
-      if (h.success && Array.isArray(h.data))
-        h.data.forEach((t: any) => push(t));
+      if (j.success && Array.isArray(j.data)) j.data.forEach((t) => push(t));
+      if (q.success && Array.isArray(q.data)) q.data.forEach((t) => push(t));
+      if (h.success && Array.isArray(h.data)) h.data.forEach((t) => push(t));
       if (all.length > 0) {
         const seen = new Set<string>();
         setDicomTasks(
@@ -1988,7 +2108,7 @@ export default function PrintManagementPage() {
   };
 
   // [G005 Wave1B] 任务详情: printApi.getJob (GET /print/jobs/:id), 失败回退行数据
-  const handleViewTaskDetail = async (task: any) => {
+  const handleViewTaskDetail = async (task: DicomTaskDetail) => {
     setTaskDetailLoading(true);
     setTaskDetail(task);
     try {
@@ -2005,7 +2125,7 @@ export default function PrintManagementPage() {
     const res = await printApi.listPrinters();
     if (res.success && Array.isArray(res.data) && res.data.length > 0) {
       setPrintersApi(
-        res.data.map((p: any) => ({
+        res.data.map((p) => ({
           id: p.id,
           name: p.name,
           status: p.status === "online" ? "online" : "offline",
@@ -2017,7 +2137,7 @@ export default function PrintManagementPage() {
   };
 
   // [G005 Wave2A P0] 打开打印机弹窗 (受控表单初始化)
-  const handleOpenPrinterModal = (printer: any | null) => {
+  const handleOpenPrinterModal = (printer: PrinterRow | null) => {
     setSelectedPrinter(printer);
     setPrinterForm(
       printer
@@ -2072,9 +2192,9 @@ export default function PrintManagementPage() {
         ? await printApi.updatePrinter(selectedPrinter.id, payload)
         : await printApi.createPrinter(payload);
       if (res.success && res.data) {
-        const saved: any = res.data;
+        const saved: PrinterDto = res.data;
         setPrinters((prev) => {
-          const idx = prev.findIndex((p: any) => p.id === saved.id);
+          const idx = prev.findIndex((p) => p.id === saved.id);
           if (idx >= 0) {
             const next = [...prev];
             next[idx] = { ...next[idx], ...saved };
@@ -2104,7 +2224,7 @@ export default function PrintManagementPage() {
   };
 
   // [G005 Wave2A P0] 删除打印机 → deletePrinter 真实调用
-  const handleDeletePrinter = async (printer: any) => {
+  const handleDeletePrinter = async (printer: PrinterRow) => {
     if (
       !window.confirm(
         t("w9b.printMgmt.confirmDeletePrinter", { name: printer.name }),
@@ -2115,8 +2235,8 @@ export default function PrintManagementPage() {
     try {
       const res = await printApi.deletePrinter(printer.id);
       if (res.success) {
-        setPrinters((prev) => prev.filter((p: any) => p.id !== printer.id));
-        setPrintersApi((prev) => prev.filter((p: any) => p.id !== printer.id));
+        setPrinters((prev) => prev.filter((p) => p.id !== printer.id));
+        setPrintersApi((prev) => prev.filter((p) => p.id !== printer.id));
         displayToast(
           t("w9b.printMgmt.printerDeleted", { name: printer.name }),
           "success",
@@ -2247,13 +2367,13 @@ export default function PrintManagementPage() {
   // ============================================================
 
   // [G005 Wave2A P1] 预览模板 → 打开胶片布局预览弹窗 (CSS 模拟胶片 + 列说明)
-  const handlePreviewTemplate = (template: any): void => {
+  const handlePreviewTemplate = (template: TemplateRow): void => {
     setTemplatePreviewItem(template);
     setTemplatePreviewOpen(true);
   };
 
   // 编辑模板
-  const handleEditTemplate = (template: any): void => {
+  const handleEditTemplate = (template: TemplateRow): void => {
     setEditingTemplate(template);
     setIsNewTemplate(false);
     setShowTemplateEditModal(true);
@@ -2301,7 +2421,9 @@ export default function PrintManagementPage() {
     const taskId = item?.id ?? "REPORT-1";
     const modality = item?.modality ?? "CT";
     const studyDesc =
-      item?.studyDesc ?? item?.studyType ?? t("printMgmt.imageReport");
+      item?.studyDesc ??
+      (item as PreviewRow | undefined)?.studyType ??
+      t("printMgmt.imageReport");
     const filmSpec = item?.filmSpec ?? "14x17";
     const copies = item?.copies ?? 1;
     const now = new Date();
@@ -2358,7 +2480,7 @@ export default function PrintManagementPage() {
       ]);
       if (queueRes.success && Array.isArray(queueRes.data)) {
         setPrintQueue(
-          queueRes.data.map((t: any) => ({
+          queueRes.data.map((t) => ({
             id: t.id,
             patientId: t.patientId ?? "",
             patientName: t.patientName,
@@ -2384,7 +2506,7 @@ export default function PrintManagementPage() {
       }
       if (historyRes.success && Array.isArray(historyRes.data)) {
         setPrintHistory(
-          historyRes.data.map((t: any) => ({
+          historyRes.data.map((t) => ({
             id: t.id,
             patientId: t.patientId ?? "",
             patientName: t.patientName,
@@ -2415,7 +2537,7 @@ export default function PrintManagementPage() {
   };
 
   // [G005 Wave2A P1] 立即打印胶片任务 → printApi.createJob 真实创建
-  const handlePrintFilmNow = async (item: any): Promise<void> => {
+  const handlePrintFilmNow = async (item: PrintItemLike): Promise<void> => {
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmPrintNow"),
@@ -2482,7 +2604,7 @@ export default function PrintManagementPage() {
 
   // [G005 Wave2A P1] DICOM打印队列立即打印 → printApi.createJob 真实创建
   const handleDicomPrintNow = (taskId: string): void => {
-    const task = dicomTasks.find((t: any) => t.id === taskId);
+    const task = dicomTasks.find((t) => t.id === taskId);
     setConfirmModal({
       show: true,
       title: t("printMgmt.confirmPrintNow"),
@@ -2541,8 +2663,8 @@ export default function PrintManagementPage() {
               t("w9b.printMgmt.jobCancelled", { id: taskId }),
               "success",
             );
-            setDicomTasks((prev) => prev.filter((t: any) => t.id !== taskId));
-            setPrintQueue((prev) => prev.filter((t: any) => t.id !== taskId));
+            setDicomTasks((prev) => prev.filter((t) => t.id !== taskId));
+            setPrintQueue((prev) => prev.filter((t) => t.id !== taskId));
           } else {
             displayToast(
               res.error?.message ?? t("printMgmt.cancelTaskFailed"),
@@ -2575,7 +2697,7 @@ export default function PrintManagementPage() {
               "success",
             );
             setDicomTasks((prev) =>
-              prev.map((t: any) =>
+              prev.map((t) =>
                 t.id === taskId
                   ? {
                       ...t,
@@ -2588,7 +2710,7 @@ export default function PrintManagementPage() {
               ),
             );
             setPrintQueue((prev) =>
-              prev.map((t: any) =>
+              prev.map((t) =>
                 t.id === taskId
                   ? { ...t, status: "queued", progress: 0, errorMsg: undefined }
                   : t,
@@ -2689,10 +2811,10 @@ export default function PrintManagementPage() {
       previewSources.length > 0
         ? previewSources.map(
             (it) =>
-              (it as any).studyDesc ??
-              (it as any).studyType ??
+              it.studyDesc ??
+              (it as PreviewRow).studyType ??
               t("secondaryD.print.modalityExam", {
-                modality: (it as any).modality ?? t("printMgmt.images"),
+                modality: it.modality ?? t("printMgmt.images"),
               }),
           )
         : [
@@ -3407,7 +3529,7 @@ export default function PrintManagementPage() {
               <button
                 onClick={() =>
                   setSelectedQueueItems(
-                    printHistory.map((_: any, i: number) => `batch-${i}`),
+                    printHistory.map((_, i: number) => `batch-${i}`),
                   )
                 }
                 style={{
@@ -6764,8 +6886,8 @@ export default function PrintManagementPage() {
       { label: t("printMgmt.hostAddress"), key: "host", type: "input" },
       { label: t("printMgmt.port"), key: "port", type: "input" },
     ];
-    const setField = (key: string, value: any) =>
-      setPrinterForm((f: any) => ({ ...f, [key]: value }));
+    const setField = (key: string, value: string | number) =>
+      setPrinterForm((f) => ({ ...f, [key]: value }));
     return (
       <div
         style={{
@@ -6858,14 +6980,14 @@ export default function PrintManagementPage() {
                       fontSize: 12,
                       boxSizing: "border-box",
                     }}
-                    options={(field.options ?? []).map((opt: any) => ({
-                      value: opt,
+                    options={(field.options ?? []).map((opt) => ({
+                      value: opt as string,
                       label:
                         field.key === "type"
                           ? opt === "network"
                             ? t("printMgmt.networkPrinter")
                             : t("printMgmt.localPrinter")
-                          : opt,
+                          : (opt as string),
                     }))}
                   />
                 )}
@@ -6919,8 +7041,8 @@ export default function PrintManagementPage() {
   // [G005 Wave2A P1] DICOM 预设编辑弹窗 (受控 → localStorage)
   const renderPresetEditModal = () => {
     if (!presetEditOpen) return null;
-    const setF = (key: string, value: any) =>
-      setPresetForm((f: any) => ({ ...f, [key]: value }));
+    const setF = (key: string, value: string) =>
+      setPresetForm((f) => ({ ...f, [key]: value }));
     const rows: Array<{
       label: string;
       key: string;

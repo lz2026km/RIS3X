@@ -339,7 +339,15 @@ export const FHIRDiagnosticReportComponent: React.FC<Props> = ({
             {documents.map((d) => (
               <div
                 key={d.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedId(d.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(d.id);
+                  }
+                }}
                 className={`p-2 border-2 rounded cursor-pointer transition ${selectedId === d.id ? "border-orange-500 bg-orange-50" : "border-slate-200 hover:border-slate-300"}`}
               >
                 <div className="flex items-center justify-between mb-1">

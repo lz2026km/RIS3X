@@ -54,7 +54,16 @@ import {
   PATIENT_MASTER,
   DEVICE_MASTER,
   EXAM_ITEM_MASTER,
+  type DeviceMaster,
 } from "../data/master";
+import type {
+  CriticalSlaDto,
+  DeviceOeeDto,
+  DeviceOeeEnvelopeDto,
+  PhysicianRvuDto,
+  PhysicianRvuEnvelopeDto,
+  TrendPointDto,
+} from "../services/api/biApi";
 import {
   DOCTOR_PERFORMANCE_PRE,
   EXAM_REPORT_PRE,
@@ -244,7 +253,9 @@ function getDoctorTrendData() {
     .sort((a, b) => b.reportCount - a.reportCount)
     .slice(0, 4);
   return DAILY_KPI_PRE.slice(-7).map((d, idx) => {
-    const obj: any = { day: dayNameFromISO(d.date) };
+    const obj: Record<string, string | number> = {
+      day: dayNameFromISO(d.date),
+    };
     top4.forEach((doc) => {
       const factor = 1 + (idx - 3) * 0.1;
       obj[doc.doctorName] = Math.round((doc.reportCount / 30) * factor);
@@ -832,8 +843,8 @@ const deptRevenueTarget = [
 ];
 
 // [G005 Wave2B P2] 导出数据 = 当前统计各维度聚合 (替代 data={[]} 空导出)
-function buildStatisticsExportRows(): any[] {
-  const rows: any[] = [];
+function buildStatisticsExportRows(): Record<string, string | number>[] {
+  const rows: Record<string, string | number>[] = [];
   const dim = appT("secondaryC.stats.colDimension");
   sevenDayData.forEach((d) =>
     rows.push({
@@ -5504,20 +5515,69 @@ const DEEP_RADAR_INDICATORS = [
   { key: "utilization", label: appT("statsPage.deviceUtilization") },
 ];
 
+interface RadarRow {
+  dept: string;
+  检查量: number;
+  阳性率: number;
+  及时率: number;
+  质控分: number;
+  危急处理: number;
+  设备利用: number;
+  [key: string]: string | number;
+}
+
+interface DeviceRankRow {
+  name: string;
+  modality: string;
+  utilization: number;
+  exams: number;
+}
+
+interface DoctorStackRow {
+  name: string;
+  初核: number;
+  终核: number;
+  双签: number;
+}
+
+interface CriticalDistRow {
+  bucket: string;
+  count: number;
+  color?: string;
+}
+
+interface OverdueRow {
+  id: string;
+  severity: string;
+  state: string;
+  responseMinutes: number;
+  createdAt: string;
+}
+
+interface TopDeviceRow {
+  name?: string;
+  deviceName?: string;
+  modality?: string;
+  utilization?: number;
+  usageRate?: number;
+  examCount?: number;
+  count?: number;
+}
+
 const DeepAnalysisTab: React.FC = () => {
   const [source, setSource] = useState<"api" | "demo">("demo");
   const [sourceDetail, setSourceDetail] = useState("");
-  const [radarData, setRadarData] = useState<any[]>([]);
-  const [deviceUtilRank, setDeviceUtilRank] = useState<any[]>([]);
-  const [deviceVolumeRank, setDeviceVolumeRank] = useState<any[]>([]);
-  const [doctorStack, setDoctorStack] = useState<any[]>([]);
-  const [criticalDist, setCriticalDist] = useState<any[]>([]);
+  const [radarData, setRadarData] = useState<RadarRow[]>([]);
+  const [deviceUtilRank, setDeviceUtilRank] = useState<DeviceRankRow[]>([]);
+  const [deviceVolumeRank, setDeviceVolumeRank] = useState<DeviceRankRow[]>([]);
+  const [doctorStack, setDoctorStack] = useState<DoctorStackRow[]>([]);
+  const [criticalDist, setCriticalDist] = useState<CriticalDistRow[]>([]);
   const [criticalMeta, setCriticalMeta] = useState<{
     complianceRate: number;
     avgResponseMinutes: number;
     total: number;
   }>({ complianceRate: 0, avgResponseMinutes: 0, total: 0 });
-  const [overdueList, setOverdueList] = useState<any[]>([]);
+  const [overdueList, setOverdueList] = useState<OverdueRow[]>([]);
 
   // 回退: 派生自本地主数据 (确定性 demo)
   const buildDemo = useCallback(() => {
@@ -5534,18 +5594,20 @@ const DeepAnalysisTab: React.FC = () => {
       };
     });
     setRadarData(radar);
-    const devices = DEVICE_MASTER.slice(0, 8).map((d: any, i: number) => ({
-      name: d.name ?? appT("w9a.statsPage.deviceFallback", { index: i }),
-      modality: d.modality ?? "CT",
-      utilization: 62 + ((i * 9) % 34),
-      exams: 380 + i * 240 + ((i * 7) % 90),
-    }));
+    const devices = DEVICE_MASTER.slice(0, 8).map(
+      (d: DeviceMaster & { name?: string }, i: number) => ({
+        name: d.name ?? appT("w9a.statsPage.deviceFallback", { index: i }),
+        modality: d.modality ?? "CT",
+        utilization: 62 + ((i * 9) % 34),
+        exams: 380 + i * 240 + ((i * 7) % 90),
+      }),
+    );
     setDeviceUtilRank(
       [...devices].sort((a, b) => b.utilization - a.utilization),
     );
     setDeviceVolumeRank([...devices].sort((a, b) => b.exams - a.exams));
     setDoctorStack(
-      doctorWorkloadData.map((d: any) => ({
+      doctorWorkloadData.map((d) => ({
         name: d.name,
         初核: Math.round((d.written ?? 0) * 0.62),
         终核: Math.round((d.written ?? 0) * 0.27),
@@ -5611,18 +5673,19 @@ const DeepAnalysisTab: React.FC = () => {
           return;
         }
         // D2. 设备双榜
-        const oeeData: any = oeeRes.data?.data ?? oeeRes.data;
-        const devices: any[] = Array.isArray(oeeData?.devices)
-          ? oeeData.devices
+        const oeeData = (oeeRes.data?.data ??
+          oeeRes.data) as DeviceOeeEnvelopeDto | null;
+        const devices: DeviceOeeDto[] = Array.isArray(oeeData?.devices)
+          ? oeeData!.devices
           : [];
-        const volumeRows: any[] =
+        const volumeRows: TopDeviceRow[] =
           topDevicesRes.success && Array.isArray(topDevicesRes.data)
             ? topDevicesRes.data
             : [];
         if (devices.length > 0) {
           setDeviceUtilRank(
             [...devices]
-              .map((d: any) => ({
+              .map((d) => ({
                 name: d.deviceName ?? d.deviceId,
                 modality: d.modality,
                 utilization: Math.round(d.avgOee ?? 0),
@@ -5638,7 +5701,7 @@ const DeepAnalysisTab: React.FC = () => {
         if (volumeRows.length > 0) {
           setDeviceVolumeRank(
             volumeRows
-              .map((r: any, i: number) => ({
+              .map((r, i: number) => ({
                 name:
                   r.name ??
                   r.deviceName ??
@@ -5652,7 +5715,7 @@ const DeepAnalysisTab: React.FC = () => {
         } else if (devices.length > 0) {
           setDeviceVolumeRank(
             [...devices]
-              .map((d: any, i: number) => ({
+              .map((d, i: number) => ({
                 name: d.deviceName ?? d.deviceId,
                 modality: d.modality,
                 utilization: Math.round(d.avgOee ?? 0),
@@ -5665,7 +5728,7 @@ const DeepAnalysisTab: React.FC = () => {
         if (devices.length > 0) {
           setRadarData(
             DEEP_DEPTS.map((dept, idx) => {
-              const d = devices[idx % devices.length] as any;
+              const d = devices[idx % devices.length] as DeviceOeeDto;
               return {
                 dept,
                 检查量: Math.min(
@@ -5682,14 +5745,14 @@ const DeepAnalysisTab: React.FC = () => {
           );
         } else if (
           trendRes.success &&
-          Array.isArray((trendRes.data as any)?.data ?? trendRes.data)
+          Array.isArray(trendRes.data?.data ?? trendRes.data)
         ) {
-          const trend: any[] = Array.isArray(trendRes.data)
-            ? trendRes.data
-            : trendRes.data?.data;
+          const trend = (
+            Array.isArray(trendRes.data) ? trendRes.data : trendRes.data?.data
+          ) as TrendPointDto[];
           setRadarData(
             DEEP_DEPTS.map((dept, idx) => {
-              const t = trend[idx % trend.length] as any;
+              const t = trend[idx % trend.length] as TrendPointDto;
               return {
                 dept,
                 检查量: Math.min(99, Math.round((t.examCount ?? 50) / 3)),
@@ -5703,13 +5766,14 @@ const DeepAnalysisTab: React.FC = () => {
           );
         }
         // D3. 医生工作量构成
-        const rvuData: any = rvuRes.data?.data ?? rvuRes.data;
-        const physicians: any[] = Array.isArray(rvuData?.physicians)
-          ? rvuData.physicians
+        const rvuData = (rvuRes.data?.data ??
+          rvuRes.data) as PhysicianRvuEnvelopeDto | null;
+        const physicians: PhysicianRvuDto[] = Array.isArray(rvuData?.physicians)
+          ? rvuData!.physicians
           : [];
         if (physicians.length > 0) {
           setDoctorStack(
-            physicians.slice(0, 7).map((p: any) => ({
+            physicians.slice(0, 7).map((p) => ({
               name: p.doctorName ?? appT("statsPage.doctor"),
               初核: Math.round((p.reportCount ?? 0) * 0.62),
               终核: Math.round((p.reportCount ?? 0) * 0.27),
@@ -5718,7 +5782,7 @@ const DeepAnalysisTab: React.FC = () => {
           );
         } else {
           setDoctorStack(
-            doctorWorkloadData.map((d: any) => ({
+            doctorWorkloadData.map((d) => ({
               name: d.name,
               初核: Math.round((d.written ?? 0) * 0.62),
               终核: Math.round((d.written ?? 0) * 0.27),
@@ -5727,7 +5791,8 @@ const DeepAnalysisTab: React.FC = () => {
           );
         }
         // D4. 危急值响应分布
-        const slaData: any = slaRes.data?.data ?? slaRes.data;
+        const slaData = (slaRes.data?.data ??
+          slaRes.data) as CriticalSlaDto | null;
         if (slaData && typeof slaData === "object") {
           const dist = Array.isArray(slaData.distribution)
             ? slaData.distribution
@@ -5740,7 +5805,7 @@ const DeepAnalysisTab: React.FC = () => {
           ];
           setCriticalDist(
             dist.length > 0
-              ? dist.map((b: any, i: number) => ({
+              ? dist.map((b, i: number) => ({
                   bucket: String(
                     b.bucket ??
                       appT("w9a.statsPage.bucketFallback", { index: i + 1 }),
@@ -5781,7 +5846,7 @@ const DeepAnalysisTab: React.FC = () => {
           setOverdueList(
             Array.isArray(slaData.overdue)
               ? slaData.overdue
-                  .map((o: any, i: number) => ({
+                  .map((o, i: number) => ({
                     id: o.id ?? `CV-OV-${i}`,
                     severity: o.severity ?? appT("statsPage.critical"),
                     state: o.state ?? appT("statsPage.pendingConfirm"),
@@ -5804,7 +5869,7 @@ const DeepAnalysisTab: React.FC = () => {
   const radarSeries = DEEP_RADAR_INDICATORS.map((k) => k.label);
   const radarTotal = radarData.length;
 
-  const radarColumns: TableColumnsType<any> = [
+  const radarColumns: TableColumnsType<RadarRow> = [
     {
       title: appT("statsPage.department"),
       dataIndex: "dept",
@@ -5835,7 +5900,7 @@ const DeepAnalysisTab: React.FC = () => {
       title: appT("statsPage.compositeScore"),
       key: "compositeScore",
       align: "center",
-      render: (_v: unknown, row: any) => {
+      render: (_v: unknown, row: RadarRow) => {
         const avg = Math.round(
           radarSeries.reduce((s, k) => s + (Number(row[k]) || 0), 0) /
             Math.max(1, radarSeries.length),
@@ -5868,7 +5933,7 @@ const DeepAnalysisTab: React.FC = () => {
     },
   ];
 
-  const doctorStackColumns: TableColumnsType<any> = [
+  const doctorStackColumns: TableColumnsType<DoctorStackRow> = [
     {
       title: appT("statsPage.doctor"),
       dataIndex: "name",
@@ -5912,7 +5977,7 @@ const DeepAnalysisTab: React.FC = () => {
       title: appT("statsPage.total"),
       key: "total",
       align: "right",
-      render: (_v: unknown, d: any) => (
+      render: (_v: unknown, d: DoctorStackRow) => (
         <span style={{ fontWeight: 800, color: "var(--text-primary)" }}>
           {d.初核 + d.终核 + d.双签}
         </span>
@@ -5922,7 +5987,7 @@ const DeepAnalysisTab: React.FC = () => {
       title: appT("statsPage.compositionShare"),
       key: "share",
       width: 160,
-      render: (_v: unknown, d: any) => {
+      render: (_v: unknown, d: DoctorStackRow) => {
         const total = d.初核 + d.终核 + d.双签;
         const pct = (k: number) =>
           `${Math.round((k / Math.max(1, total)) * 100)}%`;
@@ -6046,11 +6111,14 @@ const DeepAnalysisTab: React.FC = () => {
               }}
             >
               {DEEP_DEPTS.map((dept, idx) => {
-                const row = radarData[idx] ?? {};
-                const best = radarSeries.reduce(
+                const row = radarData[idx] ?? ({} as RadarRow);
+                const best = radarSeries.reduce<{
+                  k: string | undefined;
+                  value: string | number;
+                }>(
                   (acc, k) =>
                     Number(row[k]) > Number(acc.value)
-                      ? { k, value: row[k] }
+                      ? { k, value: row[k] ?? 0 }
                       : acc,
                   { k: radarSeries[0], value: 0 },
                 );
@@ -6133,10 +6201,7 @@ const DeepAnalysisTab: React.FC = () => {
                     stroke="var(--border-color)"
                   />
                   <Tooltip
-                    formatter={(v: any) => [
-                      `${v}%`,
-                      appT("statsPage.usageRate"),
-                    ]}
+                    formatter={(v) => [`${v}%`, appT("statsPage.usageRate")]}
                   />
                   <Bar
                     dataKey="utilization"
@@ -6201,7 +6266,7 @@ const DeepAnalysisTab: React.FC = () => {
                     stroke="var(--border-color)"
                   />
                   <Tooltip
-                    formatter={(v: any) => [v, appT("statsPage.examVolume")]}
+                    formatter={(v) => [v, appT("statsPage.examVolume")]}
                   />
                   <Bar
                     dataKey="exams"
@@ -6343,11 +6408,9 @@ const DeepAnalysisTab: React.FC = () => {
                 strokeDasharray="3 3"
                 stroke="var(--border-color)"
               />
-              <Tooltip
-                formatter={(v: any) => [v, appT("statsPage.caseCount")]}
-              />
+              <Tooltip formatter={(v) => [v, appT("statsPage.caseCount")]} />
               <Bar dataKey="count" radius={[4, 4, 0, 0]} barSize={36}>
-                {criticalDist.map((d: any, i: number) => (
+                {criticalDist.map((d, i: number) => (
                   <Cell key={i} fill={d.color} />
                 ))}
               </Bar>
@@ -6459,7 +6522,7 @@ const DeepAnalysisTab: React.FC = () => {
               {overdueList.length})
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {overdueList.map((o: any) => (
+              {overdueList.map((o) => (
                 <div
                   key={o.id}
                   style={{
@@ -6529,7 +6592,7 @@ const DeepAnalysisTab: React.FC = () => {
         {radarTotal === 0 ? (
           <ChartEmpty description={appT("statsPage.noDeptData")} height={120} />
         ) : (
-          <DataTable<any>
+          <DataTable<RadarRow>
             columns={radarColumns}
             dataSource={radarData}
             rowKey="dept"
@@ -6573,7 +6636,7 @@ const DeepAnalysisTab: React.FC = () => {
                 strokeDasharray="3 3"
                 stroke="var(--border-color)"
               />
-              <Tooltip formatter={(v: any) => [`${v}%`, "OEE"]} />
+              <Tooltip formatter={(v) => [`${v}%`, "OEE"]} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               {[
                 "第1天",
@@ -6607,7 +6670,7 @@ const DeepAnalysisTab: React.FC = () => {
         {doctorStack.length === 0 ? (
           <ChartEmpty description={appT("statsPage.noData")} height={100} />
         ) : (
-          <DataTable<any>
+          <DataTable<DoctorStackRow>
             columns={doctorStackColumns}
             dataSource={doctorStack}
             rowKey="name"

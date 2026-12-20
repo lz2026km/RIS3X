@@ -299,6 +299,7 @@ const VrPage: React.FC = () => {
         </button>
       </div>
       <div
+        role="presentation"
         style={{
           background: CARD_BG,
           borderRadius: 6,

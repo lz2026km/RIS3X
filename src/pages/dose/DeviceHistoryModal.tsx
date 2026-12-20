@@ -48,7 +48,12 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
       setLoadError(null);
       try {
         const res = await rdsrApi.getDeviceHistory(device);
-        if (!cancelled && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        if (
+          !cancelled &&
+          res.success &&
+          Array.isArray(res.data) &&
+          res.data.length > 0
+        ) {
           setHistory(
             res.data.map((p) => ({
               date: p.date,
@@ -59,10 +64,10 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
           );
           setDataSource("api");
         } else if (!cancelled && !res.success) {
-          setLoadError(t('w9.states.error'));
+          setLoadError(t("w9.states.error"));
         }
       } catch {
-        setLoadError(t('w9.states.error'));
+        setLoadError(t("w9.states.error"));
       }
     })();
     return () => {
@@ -80,6 +85,7 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -92,13 +98,16 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
         justifyContent: "center",
         zIndex: 1000,
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="presentation"
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
-          padding: 'var(--space-6, 24px)',
+          padding: "var(--space-6, 24px)",
           width: 600,
           maxHeight: "80vh",
           overflow: "auto",
@@ -110,24 +119,51 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginBottom: 'var(--space-5, 20px)',
+            marginBottom: "var(--space-5, 20px)",
           }}
         >
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: "var(--color-primary-800)" }}>
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                color: "var(--color-primary-800)",
+              }}
+            >
               {device} 历史趋势
               {dataSource === "demo" && (
-                <span style={{ marginLeft: 'var(--space-2, 8px)', fontSize: 11, padding: "2px 8px", borderRadius: 10, background: "var(--color-warning-bg, #fffbeb)", color: "var(--color-warning-600)", border: "1px solid var(--color-warning-300, #fcd34d)", fontWeight: 600, verticalAlign: "middle" }}>{t("w8Dose.deviceHistoryDemo")}</span>
+                <span
+                  style={{
+                    marginLeft: "var(--space-2, 8px)",
+                    fontSize: 11,
+                    padding: "2px 8px",
+                    borderRadius: 10,
+                    background: "var(--color-warning-bg, #fffbeb)",
+                    color: "var(--color-warning-600)",
+                    border: "1px solid var(--color-warning-300, #fcd34d)",
+                    fontWeight: 600,
+                    verticalAlign: "middle",
+                  }}
+                >
+                  {t("w8Dose.deviceHistoryDemo")}
+                </span>
               )}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)', marginTop: 'var(--space-1, 4px)' }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted, #94a3b8)",
+                marginTop: "var(--space-1, 4px)",
+              }}
+            >
               近7日剂量趋势分析
             </div>
           </div>
-          <button aria-label="关闭"
+          <button
+            aria-label="关闭"
             onClick={onClose}
             style={{
-              padding: 'var(--space-2, 8px)',
+              padding: "var(--space-2, 8px)",
               background: "var(--bg-primary)",
               border: "none",
               borderRadius: 6,
@@ -138,9 +174,19 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
           </button>
         </div>
 
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
 
-        <ChartContainer height={200} state={history.length > 0 ? "ready" : "empty"} emptyDescription="暂无数据">
+        <ChartContainer
+          height={200}
+          state={history.length > 0 ? "ready" : "empty"}
+          emptyDescription="暂无数据"
+        >
           <LineChart data={history}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
             <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#94a3b8" }} />
@@ -165,10 +211,10 @@ export default function DeviceHistoryModal({ device, onClose }: Props) {
 
         <div
           style={{
-            marginTop: 'var(--space-4, 16px)',
+            marginTop: "var(--space-4, 16px)",
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
-            gap: 'var(--space-3, 12px)',
+            gap: "var(--space-3, 12px)",
           }}
         >
           <ModalStat label="7日平均DLP" value={String(avgDlp)} />
@@ -185,11 +231,21 @@ const ModalStat = ({ label, value }: { label: string; value: string }) => (
     style={{
       background: "var(--bg-primary)",
       borderRadius: 8,
-      padding: 'var(--space-3, 12px)',
+      padding: "var(--space-3, 12px)",
       textAlign: "center",
     }}
   >
-    <div style={{ fontSize: 12, color: 'var(--text-muted, #64748b)' }}>{label}</div>
-    <div style={{ fontSize: 20, fontWeight: 800, color: "var(--color-primary-800)" }}>{value}</div>
+    <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
+      {label}
+    </div>
+    <div
+      style={{
+        fontSize: 20,
+        fontWeight: 800,
+        color: "var(--color-primary-800)",
+      }}
+    >
+      {value}
+    </div>
   </div>
 );

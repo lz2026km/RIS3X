@@ -1379,6 +1379,7 @@ const SegmentationPage: React.FC = () => {
                   return (
                     <div
                       key={s.id}
+                      role="presentation"
                       onClick={() => setSelectedId(s.id)}
                       style={{
                         padding: "6px 4px",
@@ -2012,7 +2013,16 @@ const SegmentationPage: React.FC = () => {
                 {RELABEL_COLORS.map((c) => (
                   <span
                     key={c}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${t("segmentationV2.fldColor")} ${c}`}
                     onClick={() => setRelabelForm((f) => ({ ...f, color: c }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setRelabelForm((f) => ({ ...f, color: c }));
+                      }
+                    }}
                     style={{
                       width: 22,
                       height: 22,

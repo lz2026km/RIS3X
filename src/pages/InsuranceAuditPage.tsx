@@ -108,6 +108,7 @@ const voucherTypeText = (v: string): string =>
 const DRUG_CATEGORY_I18N: Record<string, string> = {
   CT对比剂: "secondaryE.insurance.drugCatCt",
   MRI对比剂: "secondaryE.insurance.drugCatMri",
+  抗凝药物: "secondaryK.insurance.drugCatAnticoagulant",
 };
 const drugCategoryText = (v: string): string =>
   DRUG_CATEGORY_I18N[v] ? t(DRUG_CATEGORY_I18N[v]) : v;
@@ -133,6 +134,10 @@ const DEPT_NAME_I18N: Record<string, string> = {
   肿瘤科: "secondaryJ.insurance.deptOncology",
   血管外科: "secondaryJ.insurance.deptVascularSurgery",
   其他科室: "secondaryJ.insurance.deptOther",
+  泌尿外科: "secondaryK.insurance.deptUrology",
+  乳腺外科: "secondaryK.insurance.deptBreastSurgery",
+  肾内科: "secondaryK.insurance.deptNephrology",
+  神经外科: "secondaryK.insurance.deptNeurosurgery",
 };
 const deptNameText = (v: string): string =>
   DEPT_NAME_I18N[v] ? t(DEPT_NAME_I18N[v]) : v;
@@ -2129,7 +2134,7 @@ const PendingAuditCard: React.FC<{
       <FileText size={14} />
       <span>{audit.examItem}</span>
       <span style={{ marginLeft: "auto", color: "var(--text-secondary)" }}>
-        {audit.submitDept}
+        {deptNameText(audit.submitDept)}
       </span>
     </div>
 
@@ -2144,7 +2149,9 @@ const PendingAuditCard: React.FC<{
         {audit.drugName}
       </div>
       <div style={styles.cardDrugSpec}>{audit.drugSpec}</div>
-      <span style={styles.cardCategory}>{audit.drugCategory}</span>
+      <span style={styles.cardCategory}>
+        {drugCategoryText(audit.drugCategory)}
+      </span>
     </div>
 
     <div style={styles.cardRestriction}>

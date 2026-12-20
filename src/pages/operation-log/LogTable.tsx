@@ -114,6 +114,7 @@ function TimelineView({
                   )}
 
                   <div
+                    role="presentation"
                     style={{
                       flex: 1,
                       background: WHITE,
@@ -401,6 +402,7 @@ function TableView({
       {logs.map((log) => (
         <div
           key={log.id}
+          role="presentation"
           style={{
             display: "grid",
             gridTemplateColumns: "160px 80px 90px 90px 100px 1fr 90px 100px",

@@ -721,7 +721,15 @@ export const MultiChannelSender: React.FC<Props> = ({
             return (
               <Tooltip key={c.channel} title={c.description}>
                 <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => c.enabled && toggleChannel(c.channel)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      if (c.enabled) toggleChannel(c.channel);
+                    }
+                  }}
                   className={`p-2 border-2 rounded cursor-pointer transition ${selected ? "border-blue-500" : "border-slate-200 hover:border-slate-300"} ${!c.enabled ? "opacity-40" : ""}`}
                   style={{ background: selected ? c.bg : "white" }}
                 >

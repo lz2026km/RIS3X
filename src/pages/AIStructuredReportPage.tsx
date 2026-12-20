@@ -2114,10 +2114,17 @@ ${printKeyValueHtml(recommendationRows)}
       {/* JSON Preview Modal */}
       {showPreview && (
         <div
+          role="presentation"
           style={styles.previewOverlay}
-          onClick={() => setShowPreview(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPreview(false);
+          }}
         >
-          <div style={styles.previewModal} onClick={(e) => e.stopPropagation()}>
+          <div
+            role="presentation"
+            style={styles.previewModal}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={styles.previewHeader}>
               <span style={{ fontWeight: 600, fontSize: "16px" }}>
                 {t("aiStructured.jsonPreviewTitle")}

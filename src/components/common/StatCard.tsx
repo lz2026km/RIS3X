@@ -12,10 +12,16 @@
  *
  * 兼容旧 props: sub / trend.isUp / variant / size / iconBg / onClick
  */
-import type { ReactNode, CSSProperties, MouseEvent } from "react";
+import type {
+  ReactNode,
+  CSSProperties,
+  MouseEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 
 export type StatCardVariant = "default" | "compact" | "elevated" | "ghost";
-export type StatCardColor = "primary" | "success" | "warning" | "error" | "info";
+export type StatCardColor =
+  "primary" | "success" | "warning" | "error" | "info";
 
 export interface StatCardTrend {
   value: number | string;
@@ -76,7 +82,10 @@ export interface StatCardProps {
   ariaLabel?: string;
 }
 
-const SIZE_MAP: Record<NonNullable<StatCardProps["size"]>, { padding: string; valueFont: number; iconBox: number }> = {
+const SIZE_MAP: Record<
+  NonNullable<StatCardProps["size"]>,
+  { padding: string; valueFont: number; iconBox: number }
+> = {
   sm: { padding: "12px 16px", valueFont: 20, iconBox: 36 },
   md: { padding: "14px 18px", valueFont: 26, iconBox: 40 },
   lg: { padding: "20px", valueFont: 30, iconBox: 52 },
@@ -84,11 +93,26 @@ const SIZE_MAP: Record<NonNullable<StatCardProps["size"]>, { padding: string; va
 
 /** 语义色 → CSS 变量 (与 design-system.css 对齐) */
 const COLOR_PRESET: Record<StatCardColor, { fg: string; bg: string }> = {
-  primary: { fg: "var(--color-primary-700, var(--color-primary-700))", bg: "var(--color-primary-50, #eff6ff)" },
-  success: { fg: "var(--color-success-600, var(--color-success-600))", bg: "var(--color-success-50, #f0fdf4)" },
-  warning: { fg: "var(--color-warning-600, var(--color-warning-600))", bg: "var(--color-warning-50, #fffbeb)" },
-  error: { fg: "var(--color-error-600, var(--color-error-600))", bg: "var(--color-error-50, #fef2f2)" },
-  info: { fg: "var(--color-info-600, var(--color-info-600))", bg: "var(--color-info-50, #ecfeff)" },
+  primary: {
+    fg: "var(--color-primary-700, var(--color-primary-700))",
+    bg: "var(--color-primary-50, #eff6ff)",
+  },
+  success: {
+    fg: "var(--color-success-600, var(--color-success-600))",
+    bg: "var(--color-success-50, #f0fdf4)",
+  },
+  warning: {
+    fg: "var(--color-warning-600, var(--color-warning-600))",
+    bg: "var(--color-warning-50, #fffbeb)",
+  },
+  error: {
+    fg: "var(--color-error-600, var(--color-error-600))",
+    bg: "var(--color-error-50, #fef2f2)",
+  },
+  info: {
+    fg: "var(--color-info-600, var(--color-info-600))",
+    bg: "var(--color-info-50, #ecfeff)",
+  },
 };
 
 /** 渐变底色 (预设对应的实际 hex, 用于生成淡化渐变) */
@@ -103,13 +127,27 @@ const PRESET_HEX: Record<StatCardColor, string> = {
 /** #rrggbb → 8 位 hex + alpha */
 function withAlpha(hex: string, alpha: number): string {
   if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
-    return `${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+    return `${hex}${Math.round(alpha * 255)
+      .toString(16)
+      .padStart(2, "0")}`;
   }
   return hex;
 }
 
 /** [K-0] 迷你趋势折线 (统一 KPI 卡视觉) */
-function Sparkline({ data, color, width = 120, height, testId }: { data: number[]; color: string; width?: number; height: number; testId?: string }) {
+function Sparkline({
+  data,
+  color,
+  width = 120,
+  height,
+  testId,
+}: {
+  data: number[];
+  color: string;
+  width?: number;
+  height: number;
+  testId?: string;
+}) {
   if (!data || data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
@@ -121,10 +159,28 @@ function Sparkline({ data, color, width = 120, height, testId }: { data: number[
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
-  const last = pts.split(" ").at(-1)?.split(",") ?? [String(width), String(height / 2)];
+  const last = pts.split(" ").at(-1)?.split(",") ?? [
+    String(width),
+    String(height / 2),
+  ];
   return (
-    <svg data-testid={testId} width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", overflow: "visible" }} aria-hidden>
-      <polyline fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} points={pts} />
+    <svg
+      data-testid={testId}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ display: "block", overflow: "visible" }}
+      aria-hidden
+    >
+      <polyline
+        fill="none"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.85}
+        points={pts}
+      />
       <circle cx={last[0]} cy={last[1]} r={2.4} fill={color} />
     </svg>
   );
@@ -160,14 +216,18 @@ export function StatCard({
   ariaLabel,
 }: StatCardProps) {
   const sizeCfg = SIZE_MAP[size];
-  const preset = (COLOR_PRESET as Record<string, { fg: string; bg: string } | undefined>)[color];
+  const preset = (
+    COLOR_PRESET as Record<string, { fg: string; bg: string } | undefined>
+  )[color];
   const fgColor = preset ? preset.fg : color;
   const fallbackBg = preset ? preset.bg : `${color}1A`;
 
   const resolvedTitle = title ?? label;
   const resolvedSub = sub ?? subValue;
   const trendCfg: StatCardTrend | undefined =
-    typeof trend === "string" ? { value: trendValue ?? 0, direction: trend } : trend;
+    typeof trend === "string"
+      ? { value: trendValue ?? 0, direction: trend }
+      : trend;
 
   const formattedValue = formatter
     ? formatter(value)
@@ -177,13 +237,15 @@ export function StatCard({
 
   const isFlat = trendCfg?.direction === "flat";
   const isUp = trendCfg
-    ? trendCfg.direction === "up" || (trendCfg.direction === undefined && trendCfg.isUp !== false)
+    ? trendCfg.direction === "up" ||
+      (trendCfg.direction === undefined && trendCfg.isUp !== false)
     : false;
-  const trendColor = !trendCfg || isFlat
-    ? "var(--text-muted, #94a3b8)"
-    : (trendCfg.goodWhenDown ? !isUp : isUp)
-      ? "var(--color-success-600, #059669)"
-      : "var(--color-error-600, var(--color-error-600))";
+  const trendColor =
+    !trendCfg || isFlat
+      ? "var(--text-muted, #94a3b8)"
+      : (trendCfg.goodWhenDown ? !isUp : isUp)
+        ? "var(--color-success-600, #059669)"
+        : "var(--color-error-600, var(--color-error-600))";
 
   const baseStyle: CSSProperties = {
     background: "var(--bg-card)",
@@ -222,25 +284,32 @@ export function StatCard({
     background = `linear-gradient(135deg, ${from} 0%, ${to} 100%), var(--bg-card, #ffffff)`;
   }
 
+  const interactiveProps = onClick
+    ? {
+        role: "button" as const,
+        tabIndex: 0,
+        onClick,
+        onKeyDown: (e: ReactKeyboardEvent<HTMLDivElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick(e as unknown as MouseEvent<HTMLDivElement>);
+          }
+        },
+      }
+    : {};
+
   return (
     <div
       data-testid={testId}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
+      {...interactiveProps}
       aria-label={ariaLabel}
-      onClick={onClick}
-      onKeyDown={
-        onClick
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick(e as unknown as MouseEvent<HTMLDivElement>);
-              }
-            }
-          : undefined
-      }
       className={className}
-      style={{ ...baseStyle, ...variantStyle, background: background ?? baseStyle.background, ...style }}
+      style={{
+        ...baseStyle,
+        ...variantStyle,
+        background: background ?? baseStyle.background,
+        ...style,
+      }}
     >
       <div
         style={{
@@ -255,7 +324,7 @@ export function StatCard({
             style={{
               fontSize: 12,
               color: "var(--text-secondary, #475569)",
-              marginBottom: 'var(--space-1, 4px)',
+              marginBottom: "var(--space-1, 4px)",
               fontWeight: 500,
             }}
           >
@@ -285,23 +354,30 @@ export function StatCard({
                 overflow: "hidden",
                 textOverflow: "ellipsis",
               }}
-              >
-                {prefix !== undefined && (
-                  <span
-                    style={{
-                      fontSize: Math.round(sizeCfg.valueFont * 0.6),
-                      fontWeight: 600,
-                      marginRight: 2,
-                      color: fgColor,
-                      opacity: 0.75,
-                    }}
-                  >
-                    {prefix}
-                  </span>
-                )}
-                {formattedValue}
-                {suffix !== undefined && (
-                <span style={{ fontSize: 12, fontWeight: 600, marginLeft: 2, color: "var(--text-secondary)" }}>
+            >
+              {prefix !== undefined && (
+                <span
+                  style={{
+                    fontSize: Math.round(sizeCfg.valueFont * 0.6),
+                    fontWeight: 600,
+                    marginRight: 2,
+                    color: fgColor,
+                    opacity: 0.75,
+                  }}
+                >
+                  {prefix}
+                </span>
+              )}
+              {formattedValue}
+              {suffix !== undefined && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    marginLeft: 2,
+                    color: "var(--text-secondary)",
+                  }}
+                >
                   {suffix}
                 </span>
               )}
@@ -312,7 +388,7 @@ export function StatCard({
               style={{
                 fontSize: 12,
                 color: "var(--color-gray-400, #94a3b8)",
-                marginTop: 'var(--space-1, 4px)',
+                marginTop: "var(--space-1, 4px)",
               }}
             >
               {resolvedSub}
@@ -324,19 +400,27 @@ export function StatCard({
                 display: "flex",
                 alignItems: "center",
                 gap: 2,
-                marginTop: 'var(--space-1, 4px)',
+                marginTop: "var(--space-1, 4px)",
                 fontSize: 12,
                 fontWeight: 600,
                 color: trendColor,
               }}
             >
               <span>{isFlat ? "→" : isUp ? "↑" : "↓"}</span>
-              <span>{Math.abs(Number(trendCfg.value))}{typeof trendCfg.value === "number" ? "%" : ""}</span>
+              <span>
+                {Math.abs(Number(trendCfg.value))}
+                {typeof trendCfg.value === "number" ? "%" : ""}
+              </span>
             </div>
           )}
           {sparkline && sparkline.length >= 2 && (
-            <div style={{ marginTop: 'var(--space-2, 8px)' }}>
-              <Sparkline data={sparkline} color={fgColor} height={size === "lg" ? 48 : size === "sm" ? 34 : 40} testId={testId ? `${testId}-spark` : undefined} />
+            <div style={{ marginTop: "var(--space-2, 8px)" }}>
+              <Sparkline
+                data={sparkline}
+                color={fgColor}
+                height={size === "lg" ? 48 : size === "sm" ? 34 : 40}
+                testId={testId ? `${testId}-spark` : undefined}
+              />
             </div>
           )}
         </div>

@@ -267,7 +267,19 @@ const ReportExportCenterPanelV2: React.FC<ReportExportCenterPanelV2Props> = ({
       render: (v: string, row) => (
         <Space size={4}>
           {FORMAT_ICON[row.format]}
-          <a onClick={() => void openDetail(row.id)}>{v}</a>
+          <a
+            role="button"
+            tabIndex={0}
+            onClick={() => void openDetail(row.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void openDetail(row.id);
+              }
+            }}
+          >
+            {v}
+          </a>
         </Space>
       ),
     },
@@ -391,7 +403,19 @@ const ReportExportCenterPanelV2: React.FC<ReportExportCenterPanelV2Props> = ({
       render: (v: string, row) => (
         <Space size={4}>
           {FORMAT_ICON[row.format]}
-          <a onClick={() => void openDetail(row.id)}>{v}</a>
+          <a
+            role="button"
+            tabIndex={0}
+            onClick={() => void openDetail(row.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void openDetail(row.id);
+              }
+            }}
+          >
+            {v}
+          </a>
         </Space>
       ),
     },

@@ -1119,6 +1119,7 @@ export default function QueueCallPage() {
               {filteredQueue.slice(0, 20).map((item) => (
                 <div
                   key={item.id}
+                  role="presentation"
                   style={styles.queueItem}
                   onMouseEnter={(e) =>
                     (e.currentTarget.style.background = "var(--bg-hover)")

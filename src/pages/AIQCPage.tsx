@@ -2403,6 +2403,7 @@ export default function AIQCPage() {
       {/* 详情弹窗 */}
       {showDetail && selectedRecord && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2415,9 +2416,12 @@ export default function AIQCPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowDetail(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDetail(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: DARK_CARD,
               borderRadius: 16,

@@ -1494,6 +1494,7 @@ export default function MeasurementPanel(props: Props) {
             v2Records.map((m) => (
               <div
                 key={m.id}
+                role="presentation"
                 style={{
                   ...s.measureItem,
                   padding: "6px 8px",

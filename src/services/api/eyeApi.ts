@@ -68,6 +68,253 @@ export interface IolCalculationResult {
   axis: number;
 }
 
+/** 新建眼科病历 (MSW POST /eye/emr/records) 的返回实体 */
+export interface EyeEmrRecord {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  chiefComplaint?: string;
+  diagnosis?: string;
+  plan?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** IOL 公式计算结果 (后端 /eye/iol/calculate/:formula) */
+export interface EyeIolCalculationResult {
+  formula: string;
+  power: number;
+  method: string;
+  source: string;
+  calculatedAt: string;
+  inputs?: Record<string, unknown>;
+}
+
+/** Toric 晶体规划结果 (后端 POST /eye/iol/toric/plan) */
+export interface EyeToricPlan {
+  iolModel: string;
+  iolCylinderPower: string;
+  preOpCornealAstigmatism: string;
+  surgicallyInducedAstigmatism: string;
+  residualAstigmatism: string;
+  suggestedAxis: number;
+  alignmentMarks: { preOp: string; iol: string };
+  method: string;
+  note: string;
+  calculatedAt?: string;
+}
+
+/** Toric 候选晶体 (后端 GET /eye/iol/toric/candidate) */
+export interface EyeToricCandidate {
+  model: string;
+  cylinderPower: string;
+  residualAstigmatism: string;
+  recommended: boolean;
+  stock?: number;
+}
+
+/** 术后屈光预测 (后端 POST /eye/iol/predict/postop) */
+export interface EyePostopPrediction {
+  targetPower: number;
+  predictedSE: string;
+  predictedUCVA: string;
+  confidence: number;
+  method: string;
+  inputs?: Record<string, unknown>;
+  calculatedAt: string;
+}
+
+/** WebRTC ICE/TURN 服务器描述 */
+export interface EyeTeleIceServer {
+  urls: string;
+  username?: string;
+  credential?: string;
+}
+
+/** 远程会诊会话 (GET /eye/tele/sessions, POST /eye/tele/session 等) */
+export interface EyeTeleSession {
+  sessionId: string;
+  patientId?: string;
+  studyId?: string;
+  mode?: string;
+  participants?: string[];
+  status?: string;
+  signalingUrl?: string;
+  iceServers?: EyeTeleIceServer[];
+  startedAt?: string;
+  endedAt?: string;
+}
+
+/** TURN 服务器与网络配置 (GET /eye/tele/turn) */
+export interface EyeTeleTurnInfo {
+  turnServers: Array<{
+    url: string;
+    username?: string;
+    credential?: string;
+    ttl?: number;
+  }>;
+  "5G_edge"?: { enabled: boolean; edgeNodeId: string; slice: string };
+  latency?: { p50: number; p95: number; p99: number; unit: string };
+  bandwidth?: { up: number; down: number; unit: string };
+}
+
+/** 远程阅片影像流 (GET /eye/tele/streams, POST /eye/tele/stream) */
+export interface EyeTeleStream {
+  streamId: string;
+  studyId?: string;
+  targetHospital?: string;
+  protocol?: string;
+  endpoint: string;
+  aesKey?: string;
+  estimatedLoadTime?: number;
+  chunkSize?: number;
+  status?: string;
+  startedAt?: string;
+  endedAt?: string;
+  bytesTransferred?: number;
+}
+
+/** 远程会诊意见 (GET /eye/tele/consults, POST /eye/tele/consult 等) */
+export interface EyeTeleConsult {
+  consultId: string;
+  sessionId?: string;
+  patientId?: string;
+  studyId?: string;
+  specialistId?: string;
+  specialistName?: string;
+  question?: string;
+  status?: string;
+  sla?: { responseTime: string; priority: string };
+  requestedAt?: string;
+  answeredAt?: string;
+  answer?: string;
+  reviewedBy?: string;
+}
+
+/** 结束远程会诊会话的返回 (DELETE /eye/tele/session/:id) */
+export interface EyeTeleSessionEnd {
+  sessionId: string;
+  status: string;
+  endedAt: string;
+}
+
+/** 远程会诊统计 (GET /eye/tele/stats) */
+export interface EyeTeleStats {
+  totalSessions: number;
+  activeSessions: number;
+  totalConsults: number;
+  answeredConsults: number;
+  byMode?: Record<string, number>;
+}
+
+/** 像素实例元数据 (GET /eye/pixel/instance/:id) */
+export interface EyePixelInstance {
+  instanceId: string;
+  rows: number;
+  columns: number;
+  bitsAllocated: number;
+  bitsStored: number;
+  highBit: number;
+  pixelRepresentation: number;
+  samplesPerPixel: number;
+  photometricInterpretation: string;
+  transferSyntaxUID: string;
+  windowCenter: number;
+  windowWidth: number;
+  rescaleIntercept: number;
+  rescaleSlope: number;
+  pixelDataRef: string;
+  size: number;
+  sopInstanceUID: string;
+}
+
+/** 像素直方图 (GET /eye/pixel/histogram/:id) */
+export interface EyePixelHistogram {
+  instanceId: string;
+  bins: Array<{ intensity: number; count: number }>;
+  mean: number;
+  stdDev: number;
+  min: number;
+  max: number;
+  mode: number;
+  median: number;
+}
+
+/** 伪彩映射定义 (GET /eye/pixel/colormap/:modality 与 /eye/pixel/colormaps) */
+export interface EyePixelColormap {
+  id?: string;
+  name: string;
+  type: string;
+  channels?: number;
+  colormap?: string;
+  range: number[];
+  description?: string;
+  lut?: number[][];
+}
+
+/** 锐度评估 (POST /eye/pixel/sharpness) */
+export interface EyePixelSharpness {
+  instanceId: string;
+  sharpness: {
+    laplacian: number;
+    tenengrad: number;
+    variance: number;
+    overall: number;
+  };
+  grade: string;
+  passed: boolean;
+  measuredAt: string;
+}
+
+/** 多平面重建结果 (POST /eye/pixel/mpr) */
+export interface EyePixelMpr {
+  mprId: string;
+  studyId: string;
+  axis: "axial" | "sagittal" | "coronal";
+  sliceCount: number;
+  resolution: string;
+  format: string;
+  renderedAt: string;
+}
+
+/** 伪影检测结果 (POST /eye/pixel/detect-artifact) */
+export interface EyePixelArtifact {
+  instanceId: string;
+  artifacts: Array<{
+    type: string;
+    severity: number;
+    location: { x: number; y: number; w: number; h: number };
+  }>;
+  qualityScore: number;
+  passed: boolean;
+  recommendations: string[];
+  detectedAt: string;
+}
+
+/** PACS 测量记录 (POST /eye/pacs/measurements) */
+export interface EyePacsMeasurement {
+  id: string;
+  studyId?: string;
+  patientName?: string;
+  measurementType?: string;
+  value?: number;
+  unit?: string;
+  description?: string;
+  coordinates?: unknown[];
+  text?: string;
+  createdAt: string;
+  createdBy: string;
+}
+
+/** 测量导出 SR 的结果 (POST /eye/pacs/measurements/export-sr) */
+export interface EyePacsMeasurementSr {
+  url: string;
+  sopInstanceUID: string;
+  studyUid?: string;
+  objectUrl?: string;
+  createdAt?: string;
+}
+
 export interface SubspecialtyExam {
   id: string;
   subspecialty:
@@ -185,7 +432,7 @@ export const eyeApi = {
       : api.get(`${EYE_API}/emr/records${buildQuery(params)}`),
   // [G005 W1-Controls P0] 新建眼科病历: 后端无创建端点 → MSW POST /eye/emr/records 确定性兜底
   createEmr: (data: Record<string, string | number | boolean | undefined>) =>
-    api.post<any>(`${EYE_API}/emr/records`, data),
+    api.post<EyeEmrRecord>(`${EYE_API}/emr/records`, data),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
   getEmrById: (id: string) =>
     api.get(`${EYE_API}/emr/${encodeURIComponent(id)}`),
@@ -402,71 +649,84 @@ export const eyeApi = {
     formula: string,
     data: Record<string, string | number | boolean | undefined>,
   ) =>
-    api.post<any>(
+    api.post<EyeIolCalculationResult>(
       `${EYE_API}/iol/calculate/${encodeURIComponent(formula)}`,
       data,
     ),
   planToricIol: (data: unknown) =>
-    api.post<any>(`${EYE_API}/iol/toric/plan`, data),
+    api.post<EyeToricPlan>(`${EYE_API}/iol/toric/plan`, data),
   getToricCandidates: (params: { cornealAst: number; sia: number }) =>
-    api.get<any>(
+    api.get<EyeToricCandidate[]>(
       `${EYE_API}/iol/toric/candidate?cornealAst=${params.cornealAst}&sia=${params.sia}`,
     ),
   predictPostopIol: (data: unknown) =>
-    api.post<any>(`${EYE_API}/iol/predict/postop`, data),
+    api.post<EyePostopPrediction>(`${EYE_API}/iol/predict/postop`, data),
 
   // ===== [G005 Wave1B] 远程眼科 tele (TeleConsultPage, MSW eyeTeleModule 对齐) =====
   // [G005 Wave10A] /eye/tele/* 后端真实 (eye-tele 桥接 tele 模块): session CRUD + turn/stream/consult/stats
-  getTeleTurn: () => api.get<any>(`${EYE_API}/tele/turn`),
+  getTeleTurn: () => api.get<EyeTeleTurnInfo>(`${EYE_API}/tele/turn`),
   createTeleSession: (data: unknown) =>
-    api.post<any>(`${EYE_API}/tele/session`, data),
+    api.post<EyeTeleSession>(`${EYE_API}/tele/session`, data),
   createTeleStream: (data: unknown) =>
-    api.post<any>(`${EYE_API}/tele/stream`, data),
+    api.post<EyeTeleStream>(`${EYE_API}/tele/stream`, data),
   createTeleConsult: (data: unknown) =>
-    api.post<any>(`${EYE_API}/tele/consult`, data),
+    api.post<EyeTeleConsult>(`${EYE_API}/tele/consult`, data),
   listTeleSessions: (
     params?: Record<string, string | number | boolean | undefined>,
-  ) => api.get<any>(`${EYE_API}/tele/sessions${buildQuery(params)}`),
+  ) =>
+    api.get<EyeTeleSession[]>(`${EYE_API}/tele/sessions${buildQuery(params)}`),
   // [v3.0.6.11-103 Wave 3A] 会话详情/结束 (TeleConsultPage 远程阅片 tab)
   getTeleSession: (sessionId: string) =>
-    api.get<any>(`${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`),
+    api.get<EyeTeleSession>(
+      `${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`,
+    ),
   endTeleSession: (sessionId: string) =>
-    api.delete<any>(`${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`),
+    api.delete<EyeTeleSessionEnd>(
+      `${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`,
+    ),
   // [v3.0.6.11-103 Wave 3A] 流状态列表 (TeleConsultPage 远程阅片 tab)
   listTeleStreams: (
     params?: Record<string, string | number | boolean | undefined>,
-  ) => api.get<any>(`${EYE_API}/tele/streams${buildQuery(params)}`),
+  ) => api.get<EyeTeleStream[]>(`${EYE_API}/tele/streams${buildQuery(params)}`),
   listTeleConsults: (
     params?: Record<string, string | number | boolean | undefined>,
-  ) => api.get<any>(`${EYE_API}/tele/consults${buildQuery(params)}`),
+  ) =>
+    api.get<EyeTeleConsult[]>(`${EYE_API}/tele/consults${buildQuery(params)}`),
   // [v3.0.6.11-103 Wave 3A] 会诊详情/答复 (TeleConsultPage 远程阅片 tab)
   getTeleConsult: (consultId: string) =>
-    api.get<any>(`${EYE_API}/tele/consult/${encodeURIComponent(consultId)}`),
+    api.get<EyeTeleConsult>(
+      `${EYE_API}/tele/consult/${encodeURIComponent(consultId)}`,
+    ),
   answerTeleConsult: (consultId: string, data: unknown) =>
-    api.post<any>(
+    api.post<EyeTeleConsult>(
       `${EYE_API}/tele/consult/${encodeURIComponent(consultId)}/answer`,
       data,
     ),
-  getTeleStats: () => api.get<any>(`${EYE_API}/tele/stats`),
+  getTeleStats: () => api.get<EyeTeleStats>(`${EYE_API}/tele/stats`),
 
   // ===== [G005 Wave1B] 像素级图像处理 pixel (RealDicomViewerPage, MSW eyePixelModule 对齐) =====
   getPixelInstance: (instanceId: string) =>
-    api.get<any>(`${EYE_API}/pixel/instance/${encodeURIComponent(instanceId)}`),
+    api.get<EyePixelInstance>(
+      `${EYE_API}/pixel/instance/${encodeURIComponent(instanceId)}`,
+    ),
   // [v3.0.6.11-103 Wave 3A] 可选 frame 查询参数 (后端 GET /eye/pixel/histogram/:instanceId?frame=)
   getPixelHistogram: (instanceId: string, frame?: number) =>
-    api.get<any>(
+    api.get<EyePixelHistogram>(
       `${EYE_API}/pixel/histogram/${encodeURIComponent(instanceId)}${frame ? `?frame=${frame}` : ""}`,
     ),
   getPixelColormap: (modality: string) =>
-    api.get<any>(`${EYE_API}/pixel/colormap/${encodeURIComponent(modality)}`),
+    api.get<EyePixelColormap>(
+      `${EYE_API}/pixel/colormap/${encodeURIComponent(modality)}`,
+    ),
   // [G005 Wave 4B] 全部 colormap 目录 (EyePixelPage, 后端 GET /eye/pixel/colormaps)
-  listPixelColormaps: () => api.get<any>(`${EYE_API}/pixel/colormaps`),
+  listPixelColormaps: () =>
+    api.get<EyePixelColormap[]>(`${EYE_API}/pixel/colormaps`),
   analyzePixelSharpness: (data: unknown) =>
-    api.post<any>(`${EYE_API}/pixel/sharpness`, data),
+    api.post<EyePixelSharpness>(`${EYE_API}/pixel/sharpness`, data),
   reconstructPixelMpr: (data: unknown) =>
-    api.post<any>(`${EYE_API}/pixel/mpr`, data),
+    api.post<EyePixelMpr>(`${EYE_API}/pixel/mpr`, data),
   detectPixelArtifact: (data: unknown) =>
-    api.post<any>(`${EYE_API}/pixel/detect-artifact`, data),
+    api.post<EyePixelArtifact>(`${EYE_API}/pixel/detect-artifact`, data),
 
   // ===== [G005 Wave1B] PACS 测量 (RealDicomViewerPage, MSW eyeHandlers 对齐) =====
   // [v3.0.6.11-104 Wave 1A] 路径对齐后端: /eye/pacs/measurement (单数) → /eye/pacs/measurements (复数)
@@ -475,11 +735,14 @@ export const eyeApi = {
   //   DELETE /eye/pacs/measurements/:id、POST /eye/pacs/measurements/export-sr (W3-BackendParity);
   //   旧注释"后端未实现, 仅 MSW 兜底"已过时, 已更正。
   savePacsMeasurement: (data: unknown) =>
-    api.post<any>(`${EYE_API}/pacs/measurements`, data),
+    api.post<EyePacsMeasurement>(`${EYE_API}/pacs/measurements`, data),
   deletePacsMeasurement: (id: string) =>
-    api.delete<any>(`${EYE_API}/pacs/measurements/${encodeURIComponent(id)}`),
+    api.delete<null>(`${EYE_API}/pacs/measurements/${encodeURIComponent(id)}`),
   exportPacsMeasurementSr: (data: unknown) =>
-    api.post<any>(`${EYE_API}/pacs/measurements/export-sr`, data),
+    api.post<EyePacsMeasurementSr>(
+      `${EYE_API}/pacs/measurements/export-sr`,
+      data,
+    ),
 
   // ===== Optometry 视光中心闭环 (后端 /eye/optometry/*, MSW 仅 dev 兜底) =====
   // [G005 Wave1A 17] OptometryClosedLoopPage / TeleConsultPage 裸 fetch → eyeApi 封装

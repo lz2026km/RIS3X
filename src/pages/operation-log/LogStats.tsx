@@ -516,6 +516,7 @@ function HipaaLogTable({
       {logs.map((log, index) => (
         <div
           key={log.id}
+          role="presentation"
           style={{
             display: "grid",
             gridTemplateColumns: "140px 80px 100px 120px 100px 1fr 100px",

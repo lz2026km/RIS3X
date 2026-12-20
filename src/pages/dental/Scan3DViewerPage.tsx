@@ -342,7 +342,15 @@ export const Scan3DViewerPage: React.FC = () => {
             {scans.map((s) => (
               <div
                 key={s.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleSelect(s.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleSelect(s.id);
+                  }
+                }}
                 style={{
                   padding: "8px 10px",
                   marginBottom: 6,

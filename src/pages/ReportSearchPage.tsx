@@ -967,7 +967,15 @@ export default function ReportSearchPage() {
             {suggestions.map((s, i) => (
               <div
                 key={i}
+                role="button"
+                tabIndex={0}
                 onClick={() => setQuery(s.label)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setQuery(s.label);
+                  }
+                }}
                 style={{
                   padding: "8px 12px",
                   cursor: "pointer",

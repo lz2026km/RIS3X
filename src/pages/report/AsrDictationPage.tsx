@@ -658,7 +658,15 @@ export default function AsrDictationPage() {
                   return (
                     <div
                       key={key}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setActiveSection(key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveSection(key);
+                        }
+                      }}
                       style={{
                         padding: "8px 10px",
                         borderRadius: 6,

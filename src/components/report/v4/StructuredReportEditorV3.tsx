@@ -580,6 +580,9 @@ function ZoneEditor({
       <div style={{ position: "relative" }}>
         <div
           ref={editorRef}
+          role="textbox"
+          aria-multiline="true"
+          aria-label={t("w17.sr.title")}
           contentEditable={editable}
           suppressContentEditableWarning
           onInput={sync}

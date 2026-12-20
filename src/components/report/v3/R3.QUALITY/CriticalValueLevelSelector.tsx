@@ -418,7 +418,15 @@ export const CriticalValueLevelSelector: React.FC<
           {orderedLevels.map((l, idx) => (
             <div
               key={l.level}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelect?.(l.level)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect?.(l.level);
+                }
+              }}
               style={{
                 padding: "10px 12px",
                 borderBottom:

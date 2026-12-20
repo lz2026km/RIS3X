@@ -5827,7 +5827,10 @@ export default function FindingLibraryPage() {
 
     return (
       <div
-        onClick={() => setShowDetailModal(false)}
+        role="presentation"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setShowDetailModal(false);
+        }}
         style={{
           position: "fixed",
           inset: 0,
@@ -5840,6 +5843,7 @@ export default function FindingLibraryPage() {
         }}
       >
         <div
+          role="presentation"
           onClick={(e) => e.stopPropagation()}
           style={{
             background: COLORS.white,

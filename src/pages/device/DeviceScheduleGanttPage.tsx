@@ -775,6 +775,9 @@ export default function DeviceScheduleGanttPage() {
                                 </div>
                                 {b.type === "MAINTENANCE" && (
                                   <span
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={t("delete", "删除")}
                                     style={{
                                       position: "absolute",
                                       top: 2,
@@ -784,6 +787,13 @@ export default function DeviceScheduleGanttPage() {
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       void handleDeleteBlock(b.id);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        void handleDeleteBlock(b.id);
+                                      }
                                     }}
                                     title={t("delete", "删除")}
                                   >

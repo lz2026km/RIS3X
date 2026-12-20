@@ -115,13 +115,19 @@ export function AppDrawer({
     };
   }, [open, closeOnEsc, onClose]);
 
+  // 面板内点击不冒泡到外层(保持原有行为); 用原生监听, 避免给非交互容器挂 onClick。
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!open || !el) return;
+    const stopClick = (e: Event) => e.stopPropagation();
+    el.addEventListener("click", stopClick);
+    return () => el.removeEventListener("click", stopClick);
+  }, [open, containerRef]);
+
   if (!open) return null;
 
   const handleMaskClick = () => {
     if (closeOnMaskClick) onClose();
-  };
-  const handleContentClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
   };
 
   const overlayStyle: CSSProperties = {
@@ -192,7 +198,6 @@ export function AppDrawer({
         aria-labelledby={title ? "app-drawer-title" : undefined}
         tabIndex={-1}
         style={panelStyle}
-        onClick={handleContentClick}
         data-testid={testId ?? "app-drawer"}
       >
         {title !== undefined && title !== null && (

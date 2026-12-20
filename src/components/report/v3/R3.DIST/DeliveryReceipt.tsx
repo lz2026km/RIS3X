@@ -348,7 +348,15 @@ export const DeliveryReceiptComponent: React.FC<Props> = ({
               filtered.map((r) => (
                 <div
                   key={r.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedId(r.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedId(r.id);
+                    }
+                  }}
                   className={`p-2 border-2 rounded cursor-pointer transition ${selectedId === r.id ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-slate-300"}`}
                 >
                   <div className="flex items-center justify-between mb-1">

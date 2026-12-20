@@ -557,7 +557,15 @@ export const ImageAnchorComponent: React.FC<Props> = ({
               filtered.map((a) => (
                 <div
                   key={a.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedId(a.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedId(a.id);
+                    }
+                  }}
                   className={`relative p-1.5 border-2 rounded cursor-pointer transition ${selectedId === a.id ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-slate-300"}`}
                 >
                   <div className="flex items-center gap-2">

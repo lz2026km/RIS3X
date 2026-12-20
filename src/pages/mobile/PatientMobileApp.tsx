@@ -1526,6 +1526,7 @@ export default function PatientMobileApp() {
       {/* 影像查看弹层 */}
       {imageViewer && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1538,9 +1539,12 @@ export default function PatientMobileApp() {
             justifyContent: "center",
             zIndex: 9999,
           }}
-          onClick={() => setImageViewer(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setImageViewer(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               maxWidth: 420,
               width: "92%",

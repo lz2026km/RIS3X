@@ -40,6 +40,120 @@ import { DataTable, StatCard, StatCardGrid } from "../../../components/common";
 import { t } from "../../../i18n/appI18n";
 import { PageContainer } from "../../../components/common";
 
+interface EyeRefraction {
+  sphere?: number;
+  cylinder?: number;
+  axis?: number;
+}
+
+/** 验光记录 (/eye/optometry/refraction) */
+interface RefractionRecord {
+  id: string;
+  refractionId?: string;
+  prescribedAt?: string;
+  patientName?: string;
+  rightEye?: EyeRefraction;
+  leftEye?: EyeRefraction;
+  prescriptionType?: string;
+}
+
+/** OK 镜档案 (/eye/optometry/ok-lens) */
+interface OkLensRecord {
+  id: string;
+  okLensId?: string;
+  prescribedAt?: string;
+  patientName?: string;
+  design?: { baseCurve?: number; targetReduction?: number; brand?: string };
+}
+
+/** 视力记录序列 (/eye/optometry/vision-record/:patientId) */
+interface VisionHistoryItem {
+  date: string;
+  rightEye?: EyeRefraction;
+  leftEye?: EyeRefraction;
+}
+interface VisionSequence {
+  history?: VisionHistoryItem[];
+}
+
+/** 屈光发育曲线 */
+interface RefractionCurve {
+  history?: Array<{
+    date: string;
+    age: number;
+    rightEye?: EyeRefraction;
+    leftEye?: EyeRefraction;
+    axialLength?: number;
+    intervention?: string;
+  }>;
+  progression: { rate: number; unit?: string; trend?: string };
+  axialGrowth: { rate: number; unit?: string; trend?: string };
+  interventionEffect: string;
+}
+
+/** 近视筛查结果 */
+interface ScreeningResult {
+  myopiaRisk: string;
+  ageRisk: string;
+  parentRisk: string;
+  recommendations: string[];
+}
+
+/** OK 镜试戴评估 */
+interface OkTrialResult {
+  fit: string;
+  recommendation: string;
+}
+
+/** OK 镜订单 */
+interface OrthoKOrder {
+  brand: string;
+  parameters: { baseCurve: number; [key: string]: unknown };
+  cost: { total: number };
+  estimatedDelivery: string;
+  followupSchedule: string[];
+}
+
+/** 离焦镜订单 */
+interface DefocusOrder {
+  brand: string;
+  efficacy: string;
+  cost: { total: number };
+  estimatedDelivery: string;
+}
+
+/** 视光订单详情 */
+interface OptometryOrderDetail {
+  type?: string;
+  brand?: string;
+  patientId?: string;
+  patientName?: string;
+  estimatedDelivery?: string;
+  cost?: { total?: number };
+  lensType?: string;
+  parameters?: { baseCurve?: number };
+  followupSchedule?: string[];
+  orderedAt?: string;
+}
+
+/** 视光中心统计 */
+interface OptometryStats {
+  totalPatients: number;
+  okLensPatients: number;
+  defocusLensPatients: number;
+  progressionRate: number;
+}
+
+/** 从接口返回中取出列表 (兼容裸数组与 { data: [...] }) */
+function asRows<T>(v: unknown): T[] {
+  if (Array.isArray(v)) return v as T[];
+  if (v && typeof v === "object") {
+    const nested = (v as { data?: unknown }).data;
+    if (Array.isArray(nested)) return nested as T[];
+  }
+  return [];
+}
+
 export const OptometryClosedLoopPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("screening");
   // 筛查
@@ -47,29 +161,30 @@ export const OptometryClosedLoopPage: React.FC = () => {
   const [age, setAge] = useState(10);
   const [parentReSphere, setParentReSphere] = useState(-4.0);
   const [parentLeSphere, setParentLeSphere] = useState(-3.5);
-  const [screening, setScreening] = useState<any>(null);
+  const [screening, setScreening] = useState<ScreeningResult | null>(null);
 
   // 屈光发育曲线
-  const [refractionCurve, setRefractionCurve] = useState<any>(null);
+  const [refractionCurve, setRefractionCurve] =
+    useState<RefractionCurve | null>(null);
   // [G005 2B] 受控分页: 屈光发育历史 (数据可增长)
   const { pageData: curveHistory, pagination: curveHistoryPagination } =
     usePagination(refractionCurve?.history ?? [], 10);
 
   // OK 镜试?
-  const [okTrial, setOkTrial] = useState<any>(null);
+  const [okTrial, setOkTrial] = useState<OkTrialResult | null>(null);
   const [trialLensId, setTrialLensId] = useState("TRIAL-A1");
   const [fluoresceinPattern, setFluoresceinPattern] = useState<
     "bulls-eye" | "central-pool" | "edge-lift"
   >("bulls-eye");
 
   // 订单
-  const [orthoOrder, setOrthoOrder] = useState<any>(null);
-  const [defocusOrder, setDefocusOrder] = useState<any>(null);
+  const [orthoOrder, setOrthoOrder] = useState<OrthoKOrder | null>(null);
+  const [defocusOrder, setDefocusOrder] = useState<DefocusOrder | null>(null);
   const [lensType, setLensType] = useState<"DIMS" | "MiSight">("DIMS");
   const [frameSelection, setFrameSelection] = useState("Ray-Ban Junior");
 
   // 统计
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<OptometryStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -78,7 +193,7 @@ export const OptometryClosedLoopPage: React.FC = () => {
     (async () => {
       try {
         const res = await eyeApi.getOptometryStats();
-        if (res.success) setStats(res.data);
+        if (res.success) setStats(res.data as OptometryStats);
         else setLoadError(t("w9.states.error"));
       } catch (e) {
         console.warn("[F03] Error:", (e as Error)?.message);
@@ -101,11 +216,11 @@ export const OptometryClosedLoopPage: React.FC = () => {
         },
       });
       if (res.success) {
-        setScreening(res.data);
+        setScreening(res.data as ScreeningResult);
         message.success(t("eye.optometry.screeningDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
@@ -114,11 +229,11 @@ export const OptometryClosedLoopPage: React.FC = () => {
     try {
       const res = await eyeApi.getRefractionCurve(patientId);
       if (res.success) {
-        setRefractionCurve(res.data);
+        setRefractionCurve(res.data as RefractionCurve);
         message.success(t("eye.optometry.curveLoaded"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
@@ -131,11 +246,11 @@ export const OptometryClosedLoopPage: React.FC = () => {
         fluoresceinPattern,
       });
       if (res.success) {
-        setOkTrial(res.data);
+        setOkTrial(res.data as OkTrialResult);
         message.success(t("eye.optometry.trialDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
@@ -154,11 +269,11 @@ export const OptometryClosedLoopPage: React.FC = () => {
         prescriptionId: "PRES001",
       });
       if (res.success) {
-        setOrthoOrder(res.data);
+        setOrthoOrder(res.data as OrthoKOrder);
         message.success(t("eye.optometry.orthoOrderCreated"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
@@ -171,20 +286,24 @@ export const OptometryClosedLoopPage: React.FC = () => {
         lensType,
       });
       if (res.success) {
-        setDefocusOrder(res.data);
+        setDefocusOrder(res.data as DefocusOrder);
         message.success(t("eye.optometry.defocusOrderCreated"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
   // [v3.0.6.11-103 Wave 3A] 验光档案 (refraction / ok-lens / vision-record / orders)
-  const [refractionRecords, setRefractionRecords] = useState<any[]>([]);
-  const [okLensRecords, setOkLensRecords] = useState<any[]>([]);
-  const [visionSeq, setVisionSeq] = useState<any>(null);
+  const [refractionRecords, setRefractionRecords] = useState<
+    RefractionRecord[]
+  >([]);
+  const [okLensRecords, setOkLensRecords] = useState<OkLensRecord[]>([]);
+  const [visionSeq, setVisionSeq] = useState<VisionSequence | null>(null);
   const [orderId, setOrderId] = useState("OKO-SEED-001");
-  const [orderDetail, setOrderDetail] = useState<any>(null);
+  const [orderDetail, setOrderDetail] = useState<OptometryOrderDetail | null>(
+    null,
+  );
   // 创建验光记录表单
   const [refReSphere, setRefReSphere] = useState(-2.0);
   const [refReCylinder, setRefReCylinder] = useState(-0.5);
@@ -201,22 +320,14 @@ export const OptometryClosedLoopPage: React.FC = () => {
         eyeApi.getOptometryVisionRecord(patientId),
       ]);
       if (refRes.success) {
-        const list = Array.isArray((refRes.data as any)?.data)
-          ? (refRes.data as any).data
-          : Array.isArray(refRes.data)
-            ? refRes.data
-            : [];
+        const list = asRows<RefractionRecord>(refRes.data);
         setRefractionRecords(list);
       }
       if (okRes.success) {
-        const list = Array.isArray((okRes.data as any)?.data)
-          ? (okRes.data as any).data
-          : Array.isArray(okRes.data)
-            ? okRes.data
-            : [];
+        const list = asRows<OkLensRecord>(okRes.data);
         setOkLensRecords(list);
       }
-      if (vRes.success) setVisionSeq(vRes.data);
+      if (vRes.success) setVisionSeq(vRes.data as VisionSequence | null);
     } catch (e) {
       console.warn("[F03] loadOptometryRecords Error:", (e as Error)?.message);
     }
@@ -243,8 +354,8 @@ export const OptometryClosedLoopPage: React.FC = () => {
         message.success(t("eye.optometry.refractionSaved"));
         void loadOptometryRecords();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error)?.message);
     }
   };
 
@@ -253,10 +364,10 @@ export const OptometryClosedLoopPage: React.FC = () => {
     try {
       const res = await eyeApi.getOptometryOrder(orderId.trim());
       if (res.success) {
-        setOrderDetail(res.data);
+        setOrderDetail(res.data as OptometryOrderDetail);
         message.success(t("eye.optometry.orderDetailLoaded"));
       }
-    } catch (e: any) {
+    } catch (e) {
       setOrderDetail(null);
       message.error((e as Error)?.message ?? t("eye.optometry.orderNotFound"));
     }
@@ -543,9 +654,7 @@ export const OptometryClosedLoopPage: React.FC = () => {
                       <Col span={24}>
                         <Divider style={{ margin: "4px 0" }} />
                         <DataTable
-                          dataSource={
-                            curveHistory as Array<Record<string, unknown>>
-                          }
+                          dataSource={curveHistory}
                           rowKey="date"
                           pagination={curveHistoryPagination}
                           columns={[
@@ -559,17 +668,17 @@ export const OptometryClosedLoopPage: React.FC = () => {
                             },
                             {
                               title: "RE (DS)",
-                              render: (_, r: any) =>
+                              render: (_, r) =>
                                 r.rightEye?.sphere?.toFixed(2) ?? "-",
                             },
                             {
                               title: "LE (DS)",
-                              render: (_, r: any) =>
+                              render: (_, r) =>
                                 r.leftEye?.sphere?.toFixed(2) ?? "-",
                             },
                             {
                               title: "AL (mm)",
-                              render: (_, r: any) =>
+                              render: (_, r) =>
                                 r.axialLength?.toFixed(2) ?? "-",
                             },
                             {
@@ -613,7 +722,11 @@ export const OptometryClosedLoopPage: React.FC = () => {
                       <Form.Item label={t("eye.optometry.fluoresceinPattern")}>
                         <Select
                           value={fluoresceinPattern}
-                          onChange={setFluoresceinPattern as any}
+                          onChange={(v) =>
+                            setFluoresceinPattern(
+                              v as "bulls-eye" | "central-pool" | "edge-lift",
+                            )
+                          }
                           options={[
                             {
                               value: "bulls-eye",
@@ -952,7 +1065,7 @@ export const OptometryClosedLoopPage: React.FC = () => {
                     style={{ marginBottom: "var(--space-4, 16px)" }}
                   >
                     <DataTable
-                      rowKey={(r: any) => r.refractionId ?? r.id}
+                      rowKey={(r) => r.refractionId ?? r.id}
                       dataSource={refPage}
                       pagination={refPagination}
                       columns={[
@@ -967,12 +1080,12 @@ export const OptometryClosedLoopPage: React.FC = () => {
                         },
                         {
                           title: "OD",
-                          render: (_, r: any) =>
+                          render: (_, r) =>
                             `${r.rightEye?.sphere} S / ${r.rightEye?.cylinder} C ×${r.rightEye?.axis}`,
                         },
                         {
                           title: "OS",
-                          render: (_, r: any) =>
+                          render: (_, r) =>
                             `${r.leftEye?.sphere} S / ${r.leftEye?.cylinder} C ×${r.leftEye?.axis}`,
                         },
                         {
@@ -992,7 +1105,7 @@ export const OptometryClosedLoopPage: React.FC = () => {
                     style={{ marginBottom: "var(--space-4, 16px)" }}
                   >
                     <DataTable
-                      rowKey={(r: any) => r.okLensId ?? r.id}
+                      rowKey={(r) => r.okLensId ?? r.id}
                       dataSource={okLensPage}
                       pagination={okLensPagination}
                       columns={[
@@ -1007,15 +1120,15 @@ export const OptometryClosedLoopPage: React.FC = () => {
                         },
                         {
                           title: t("eye.optometry.colBc"),
-                          render: (_, r: any) => r.design?.baseCurve,
+                          render: (_, r) => r.design?.baseCurve,
                         },
                         {
                           title: t("eye.optometry.colTargetReduction"),
-                          render: (_, r: any) => r.design?.targetReduction,
+                          render: (_, r) => r.design?.targetReduction,
                         },
                         {
                           title: t("eye.optometry.colBrand"),
-                          render: (_, r: any) => r.design?.brand,
+                          render: (_, r) => r.design?.brand,
                         },
                       ]}
                       scroll={{ x: "max-content" }}
@@ -1046,20 +1159,20 @@ export const OptometryClosedLoopPage: React.FC = () => {
                           },
                           {
                             title: "OD (DS)",
-                            render: (_, r: any) => r.rightEye?.sphere,
+                            render: (_, r) => r.rightEye?.sphere,
                           },
                           {
                             title: t("eye.optometry.colOdAstigmatism"),
-                            render: (_, r: any) =>
+                            render: (_, r) =>
                               `${r.rightEye?.cylinder} C ×${r.rightEye?.axis}`,
                           },
                           {
                             title: "OS (DS)",
-                            render: (_, r: any) => r.leftEye?.sphere,
+                            render: (_, r) => r.leftEye?.sphere,
                           },
                           {
                             title: t("eye.optometry.colOsAstigmatism"),
-                            render: (_, r: any) =>
+                            render: (_, r) =>
                               `${r.leftEye?.cylinder} C ×${r.leftEye?.axis}`,
                           },
                         ]}

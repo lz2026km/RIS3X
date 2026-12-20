@@ -371,7 +371,15 @@ export const MllpMonitor: React.FC = () => {
               events.map((e, i) => (
                 <div
                   key={i}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleEventClick(e)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                      ev.preventDefault();
+                      handleEventClick(e);
+                    }
+                  }}
                   className={`p-1.5 border rounded cursor-pointer text-xs ${selectedEvent === e ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-slate-300"}`}
                 >
                   <div className="flex items-center justify-between">

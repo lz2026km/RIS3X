@@ -1088,6 +1088,7 @@ export default function TechWorkbenchPage() {
           }}
         >
           <Select
+            aria-label={t("w7exec.selectExamHint")}
             size="small"
             style={{ width: 260 }}
             placeholder={t("w7exec.selectExamHint")}
@@ -1174,6 +1175,7 @@ export default function TechWorkbenchPage() {
                     }}
                   >
                     <Select
+                      aria-label={t("w7exec.protocolSelect")}
                       size="small"
                       style={{ width: 260 }}
                       placeholder={t("w7exec.protocolSelect")}
@@ -2240,6 +2242,7 @@ export default function TechWorkbenchPage() {
           }}
         >
           <Select
+            aria-label="模态"
             size="small"
             style={{ width: 90 }}
             value={emgForm.modality}
@@ -2282,6 +2285,7 @@ export default function TechWorkbenchPage() {
             }
           />
           <Select
+            aria-label="优先级"
             size="small"
             style={{ width: 90 }}
             value={emgForm.priority}
@@ -3131,6 +3135,7 @@ export default function TechWorkbenchPage() {
                   {t("techWorkbench.retakeReason")}
                 </div>
                 <Select
+                  aria-label={t("techWorkbench.retakeReason")}
                   style={{ width: "100%" }}
                   placeholder={t("techWorkbench.retakeReason")}
                   value={completeModal.retakeReason || undefined}
@@ -3207,6 +3212,7 @@ export default function TechWorkbenchPage() {
                 {t("techWorkbench.retakeReason")}
               </div>
               <Select
+                aria-label={t("techWorkbench.retakeReason")}
                 style={{ width: "100%" }}
                 placeholder={t("techWorkbench.retakeReason")}
                 value={retakeModal.reason || undefined}
@@ -3259,6 +3265,7 @@ export default function TechWorkbenchPage() {
                 {t("techWorkbench.handoverTo")}
               </div>
               <Select
+                aria-label={t("techWorkbench.handoverTo")}
                 style={{ width: "100%" }}
                 placeholder={t("techWorkbench.techSelect")}
                 value={handoverModal.toId || undefined}

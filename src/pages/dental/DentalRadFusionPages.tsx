@@ -562,7 +562,15 @@ export const CBCTUnifiedReportPage: React.FC = () => {
               {reports.map((r) => (
                 <div
                   key={r.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelected(r)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelected(r);
+                    }
+                  }}
                   style={{
                     padding: "8px 10px",
                     marginBottom: 6,
@@ -819,7 +827,15 @@ export const DentalRadFusionPage: React.FC = () => {
                       {fusionStudies.map((s) => (
                         <div
                           key={s.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setSelected(s)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelected(s);
+                            }
+                          }}
                           style={{
                             padding: "8px 10px",
                             marginBottom: 6,

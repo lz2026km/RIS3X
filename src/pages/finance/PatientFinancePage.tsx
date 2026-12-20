@@ -930,8 +930,18 @@ export default function PatientFinancePage() {
 
       {/* [W1-B] 开票 Modal */}
       {showInvoiceModal && (
-        <div style={modalOverlay} onClick={() => setShowInvoiceModal(false)}>
-          <div style={modalCard} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowInvoiceModal(false);
+          }}
+        >
+          <div
+            role="presentation"
+            style={modalCard}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div
               style={{
                 fontSize: 16,

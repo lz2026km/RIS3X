@@ -885,11 +885,21 @@ export default function AIReportDraftPage() {
               {AI_DRAFT_TEMPLATES.map((tpl) => (
                 <div
                   key={tpl.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() =>
                     setSelectedTemplateId(
                       tpl.id === selectedTemplateId ? null : tpl.id,
                     )
                   }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedTemplateId(
+                        tpl.id === selectedTemplateId ? null : tpl.id,
+                      );
+                    }
+                  }}
                   style={{
                     padding: "var(--space-2, 8px)",
                     marginBottom: "var(--space-1, 4px)",

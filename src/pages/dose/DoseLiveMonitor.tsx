@@ -840,8 +840,16 @@ export default function DoseLiveMonitor() {
               {patientResults.map((p) => (
                 <div
                   key={p.patientId}
+                  role="button"
+                  tabIndex={0}
                   data-testid={`patient-row-${p.patientId}`}
                   onClick={() => void handleSelectPatient(p)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void handleSelectPatient(p);
+                    }
+                  }}
                   style={{
                     padding: "8px 10px",
                     fontSize: 12,

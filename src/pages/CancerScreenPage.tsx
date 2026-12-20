@@ -2805,6 +2805,7 @@ const CancerScreenPage = () => {
       {/* [W1-B] 登记筛查 Modal: screeningApi.create */}
       {showRegisterModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -2817,9 +2818,12 @@ const CancerScreenPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowRegisterModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRegisterModal(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,

@@ -238,7 +238,7 @@ export const CardView = React.memo(function CardView({
 }: CardViewProps) {
   const [visibleCount, setVisibleCount] = useState(20);
   const toggleSelect = useCallback(
-    (id: string, e: React.MouseEvent) => {
+    (id: string, e: { stopPropagation: () => void }) => {
       e.stopPropagation();
       const newSet = new Set(selectedIds);
       if (newSet.has(id)) newSet.delete(id);
@@ -270,6 +270,7 @@ export const CardView = React.memo(function CardView({
         return (
           <div
             key={exam.id}
+            role="presentation"
             onClick={() => onRowClick(exam)}
             style={{
               background: "var(--bg-card)",
@@ -321,7 +322,17 @@ export const CardView = React.memo(function CardView({
                 }}
               >
                 <div
+                  role="checkbox"
+                  aria-checked={isSelected}
+                  aria-label="选择"
+                  tabIndex={0}
                   onClick={(e) => toggleSelect(exam.id, e)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleSelect(exam.id, e);
+                    }
+                  }}
                   style={{
                     cursor: "pointer",
                     color: isSelected ? "var(--color-primary-800)" : "#cbd5e1",

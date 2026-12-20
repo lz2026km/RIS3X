@@ -406,6 +406,8 @@ export const TeleConferencePage: React.FC = () => {
                   filteredStudies.map((s) => (
                     <div
                       key={s.uid}
+                      role="button"
+                      tabIndex={0}
                       onClick={() =>
                         setSelectedStudies((prev) =>
                           prev.includes(s.uid)
@@ -413,6 +415,16 @@ export const TeleConferencePage: React.FC = () => {
                             : [...prev, s.uid],
                         )
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedStudies((prev) =>
+                            prev.includes(s.uid)
+                              ? prev.filter((u) => u !== s.uid)
+                              : [...prev, s.uid],
+                          );
+                        }
+                      }}
                       style={{
                         padding: "8px 12px",
                         marginBottom: "var(--space-1, 4px)",

@@ -1856,8 +1856,18 @@ export const ReportSharingSection: React.FC = () => {
         </div>
       </div>
       {showShareModal && (
-        <div style={styles.modal} onClick={() => setShowShareModal(false)}>
-          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+        <div
+          role="presentation"
+          style={styles.modal}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowShareModal(false);
+          }}
+        >
+          <div
+            role="presentation"
+            style={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={styles.modalHeader}>
               <span>{t("regionalReport.shareReport")}</span>
               <X

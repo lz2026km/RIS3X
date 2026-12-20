@@ -869,6 +869,7 @@ const QualityManagementPage = () => {
                   <td style={s.td}>
                     <input
                       type="number"
+                      aria-label={`${t("mammoQc.colCoverage")} ${img.view}`}
                       min={0}
                       max={100}
                       style={{
@@ -887,6 +888,7 @@ const QualityManagementPage = () => {
                   <td style={s.td}>
                     <input
                       type="checkbox"
+                      aria-label={`${t("mammoQc.colNippleTangential")} ${img.view}`}
                       checked={img.nippleTangential ?? false}
                       onChange={(e) =>
                         patchImage(i, { nippleTangential: e.target.checked })
@@ -896,6 +898,7 @@ const QualityManagementPage = () => {
                   <td style={s.td}>
                     <input
                       type="number"
+                      aria-label={`${t("mammoQc.colCompression")} ${img.view}`}
                       min={0}
                       style={{
                         width: 90,
@@ -913,6 +916,7 @@ const QualityManagementPage = () => {
                   <td style={s.td}>
                     <input
                       type="number"
+                      aria-label={`AGD (mGy) ${img.view}`}
                       min={0}
                       step={0.1}
                       style={{

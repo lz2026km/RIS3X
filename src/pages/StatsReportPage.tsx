@@ -14,8 +14,8 @@ import {
   type UtilizationDto,
   type AccuracyDto,
 } from "../services/api/analyticsApi";
-import { biApi } from "../services/api/biApi";
-import { DEVICE_MASTER } from "../data/master";
+import { biApi, type DeviceOeeDto } from "../services/api/biApi";
+import { DEVICE_MASTER, type DeviceMaster } from "../data/master";
 import { t } from "../i18n/appI18n";
 import {
   // 统计报表相关图标
@@ -75,6 +75,82 @@ const MODALITY_COLORS: Record<string, string> = {
   CR: "var(--color-primary-500)",
   RF: "var(--color-warning-500)",
 };
+
+// ===== 行数据类型 =====
+interface DeviceStatRow {
+  deviceId: string;
+  deviceName: string;
+  modality: string;
+  totalExams: number;
+  completedReports: number;
+  pendingReports: number;
+  criticalCases: number;
+  avgReportTime: number;
+  utilizationRate: number;
+}
+
+interface DoctorStatRow {
+  doctorId: string;
+  doctorName: string;
+  department: string;
+  title: string;
+  totalReports: number;
+  completedReports: number;
+  pendingReports: number;
+  criticalCases: number;
+  avgReportTime: number;
+  accuracy: number;
+}
+
+interface DateStatRow {
+  date: string;
+  dayOfWeek?: string;
+  totalExams: number;
+  completedReports: number;
+  pendingReports: number;
+  criticalCases: number;
+  revenue: number;
+}
+
+type StatsTableRow = DeviceStatRow | DoctorStatRow | DateStatRow;
+
+/** /stats/trend 行 (后端字段可能变化) */
+interface TrendRow {
+  date?: string;
+  examCount?: number;
+  reportCount?: number;
+  criticalCount?: number;
+}
+
+/** 医生工作量行 (兼容 reportCount/totalReports 两种后端形状) */
+interface WorkloadRow {
+  doctorId?: string;
+  doctorName?: string;
+  department?: string;
+  title?: string;
+  reportCount?: number;
+  totalReports?: number;
+  examCount?: number;
+  avgTime?: number;
+  score?: number;
+  avgQCScore?: number;
+  criticalCount?: number;
+  totalCritical?: number;
+}
+
+/** /stats/top-devices 行 */
+interface TopDeviceRow {
+  deviceId: string;
+  count?: number;
+}
+
+/** /stats/top-modalities 行 */
+interface TopModalityRow {
+  modality?: string;
+  name?: string;
+  count?: number;
+  examCount?: number;
+}
 
 // ============ 模拟数据 ============
 // 按设备统计 ([W3-B] 演示数据回退: 实时数据来自 statsApi/biApi)
@@ -767,9 +843,9 @@ export default function StatsReportPage() {
   // [W3-B] 实时统计 (statsApi / biApi)
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
-  const [liveDeviceRows, setLiveDeviceRows] = useState<any[]>([]);
-  const [liveDoctorRows, setLiveDoctorRows] = useState<any[]>([]);
-  const [liveDateRows, setLiveDateRows] = useState<any[]>([]);
+  const [liveDeviceRows, setLiveDeviceRows] = useState<DeviceStatRow[]>([]);
+  const [liveDoctorRows, setLiveDoctorRows] = useState<DoctorStatRow[]>([]);
+  const [liveDateRows, setLiveDateRows] = useState<DateStatRow[]>([]);
   const [dataSource, setDataSource] = useState<"live" | "fallback">("fallback");
   // [W1-B] 周报: statsApi.getWeekly (GET /stats/weekly)
   const [weekly, setWeekly] = useState<{
@@ -787,7 +863,7 @@ export default function StatsReportPage() {
   const [exportingCsv, setExportingCsv] = useState(false);
   const [csvNote, setCsvNote] = useState("");
   // [Wave1B P2] 模态分布: statsApi.getTopModalities (GET /stats/top-modalities)
-  const [topModalities, setTopModalities] = useState<any[]>([]);
+  const [topModalities, setTopModalities] = useState<TopModalityRow[]>([]);
   const [topModalitiesLive, setTopModalitiesLive] = useState(false);
 
   const loadStats = useCallback(async (days: number) => {
@@ -846,25 +922,20 @@ export default function StatsReportPage() {
           : [];
       const workload = ok(w) && Array.isArray(w.value.data) ? w.value.data : [];
       const oeeEnv = ok(oee) ? oee.value.data : null;
-      const oeeDevices = Array.isArray(oeeEnv?.data?.devices)
-        ? oeeEnv.data.devices
+      const oeeDevices: DeviceOeeDto[] = Array.isArray(oeeEnv?.data?.devices)
+        ? oeeEnv!.data.devices
         : [];
-      const topDevices =
+      const topDevices: TopDeviceRow[] =
         ok(top) && Array.isArray(top.value.data) ? top.value.data : [];
 
       // 设备维度: stats.topDevices(检查量) × DEVICE_MASTER(名称/利用率) + biApi.device-oee(补充设备)
-      const masterById = new Map<string, Record<string, any>>(
-        DEVICE_MASTER.map(
-          (m: any) => [m.id as string, m] as [string, Record<string, any>],
-        ),
+      const masterById = new Map<string, DeviceMaster>(
+        DEVICE_MASTER.map((m) => [m.id, m] as [string, DeviceMaster]),
       );
-      const oeeByKey = new Map<string, Record<string, any>>(
-        oeeDevices.map(
-          (o: any) =>
-            [o.deviceId as string, o] as [string, Record<string, any>],
-        ),
+      const oeeByKey = new Map<string, DeviceOeeDto>(
+        oeeDevices.map((o) => [o.deviceId, o] as [string, DeviceOeeDto]),
       );
-      const devices = topDevices.map((t2: any) => {
+      const devices = topDevices.map((t2) => {
         const master = masterById.get(t2.deviceId);
         const oee = oeeByKey.get(t2.deviceId);
         const totalExams = Number(t2.count) || 0;
@@ -890,10 +961,8 @@ export default function StatsReportPage() {
         };
       });
       const oeeOnly = oeeDevices
-        .filter(
-          (o: any) => !devices.some((r: any) => r.deviceId === o.deviceId),
-        )
-        .map((o: any) => ({
+        .filter((o) => !devices.some((r) => r.deviceId === o.deviceId))
+        .map((o) => ({
           deviceId: o.deviceId,
           deviceName: o.deviceName,
           modality: o.modality,
@@ -907,7 +976,7 @@ export default function StatsReportPage() {
       setLiveDeviceRows([...devices, ...oeeOnly]);
 
       // 医生维度: stats.workload (后端 reportCount/examCount/avgTime/score | MSW totalReports/avgQCScore)
-      const doctors = workload.map((w: any) => {
+      const doctors = workload.map((w: WorkloadRow) => {
         const reportCount = Number(w.reportCount ?? w.totalReports ?? 0);
         const examCount = Number(w.examCount ?? reportCount);
         const score = Math.min(100, Number(w.score ?? w.avgQCScore ?? 0));
@@ -927,7 +996,7 @@ export default function StatsReportPage() {
       setLiveDoctorRows(doctors);
 
       // 日期维度: stats.trend (近 N 天, 收入按 400元/例 估算)
-      const dates = trend.map((t2: any) => {
+      const dates = trend.map((t2: TrendRow) => {
         const examCount = Number(t2.examCount ?? 0);
         const reportCount = Number(t2.reportCount ?? 0);
         const dd = new Date(String(t2.date) + "T00:00:00");
@@ -1017,7 +1086,7 @@ export default function StatsReportPage() {
   const pageSize = 10;
 
   // 获取当前表格数据
-  const getTableData = () => {
+  const getTableData = (): StatsTableRow[] => {
     switch (activeTab) {
       case "device":
         return deviceStatsData;
@@ -1037,23 +1106,28 @@ export default function StatsReportPage() {
     if (searchText) {
       data = data.filter((item) => {
         if (activeTab === "device") {
+          const d = item as DeviceStatRow;
           return (
-            item.deviceName.toLowerCase().includes(searchText.toLowerCase()) ||
-            item.deviceId.toLowerCase().includes(searchText.toLowerCase())
+            d.deviceName.toLowerCase().includes(searchText.toLowerCase()) ||
+            d.deviceId.toLowerCase().includes(searchText.toLowerCase())
           );
         } else if (activeTab === "doctor") {
+          const d = item as DoctorStatRow;
           return (
-            item.doctorName.toLowerCase().includes(searchText.toLowerCase()) ||
-            item.doctorId.toLowerCase().includes(searchText.toLowerCase())
+            d.doctorName.toLowerCase().includes(searchText.toLowerCase()) ||
+            d.doctorId.toLowerCase().includes(searchText.toLowerCase())
           );
         } else {
-          return item.date.includes(searchText);
+          const d = item as DateStatRow;
+          return d.date.includes(searchText);
         }
       });
     }
 
     if (activeTab === "device" && modalityFilter !== "all") {
-      data = data.filter((item) => item.modality === modalityFilter);
+      data = data.filter(
+        (item) => (item as DeviceStatRow).modality === modalityFilter,
+      );
     }
 
     return data;
@@ -1076,9 +1150,9 @@ export default function StatsReportPage() {
   const toggleAllSelection = () => {
     const data = getPaginatedData();
     const ids = data.map((item) => {
-      if (activeTab === "device") return item.deviceId;
-      if (activeTab === "doctor") return item.doctorId;
-      return item.date;
+      if (activeTab === "device") return (item as DeviceStatRow).deviceId;
+      if (activeTab === "doctor") return (item as DoctorStatRow).doctorId;
+      return (item as DateStatRow).date;
     });
 
     if (selectedRows.length === ids.length) {
@@ -1132,7 +1206,7 @@ export default function StatsReportPage() {
     }
   };
 
-  const buildExportInput = (data: Record<string, unknown>[]) => {
+  const buildExportInput = (data: StatsTableRow[]) => {
     const headers = getHeaders();
     return {
       fileName: `${activeTab}_report_${new Date().toISOString().split("T")[0]}`,
@@ -1153,13 +1227,13 @@ export default function StatsReportPage() {
         : t("statsReport.tabDate");
 
   // [v3.0.6.19-2] CSV 导出
-  const exportToCSV = (data: Record<string, unknown>[]) => {
+  const exportToCSV = (data: StatsTableRow[]) => {
     const result = exportTableToCsv(buildExportInput(data));
     if (!result.ok) message.warning(t("printExport.export.empty"));
   };
 
   // [v3.0.6.19-2] Excel 导出: exceljs 真实 .xlsx (工作表名/列宽/表头)
-  const exportToExcel = async (data: Record<string, unknown>[]) => {
+  const exportToExcel = async (data: StatsTableRow[]) => {
     const result = await exportTableToXlsx(buildExportInput(data));
     if (result.ok) {
       message.success(t("printExport.export.success", { count: result.rows }));
@@ -1170,7 +1244,7 @@ export default function StatsReportPage() {
     }
   };
 
-  const exportToPrint = (data: Record<string, unknown>[]) => {
+  const exportToPrint = (data: StatsTableRow[]) => {
     const input = buildExportInput(data);
     const body = [
       `<div class="print-title">${t("printExport.stats.title")}</div>`,
@@ -1228,43 +1302,49 @@ export default function StatsReportPage() {
   };
 
   // 获取行数据值
-  const getRowValues = (item: any) => {
+  const getRowValues = (item: StatsTableRow) => {
     switch (activeTab) {
-      case "device":
+      case "device": {
+        const d = item as DeviceStatRow;
         return [
-          item.deviceId,
-          item.deviceName,
-          item.modality,
-          item.totalExams,
-          item.completedReports,
-          item.pendingReports,
-          item.criticalCases,
-          item.avgReportTime,
-          item.utilizationRate,
+          d.deviceId,
+          d.deviceName,
+          d.modality,
+          d.totalExams,
+          d.completedReports,
+          d.pendingReports,
+          d.criticalCases,
+          d.avgReportTime,
+          d.utilizationRate,
         ];
-      case "doctor":
+      }
+      case "doctor": {
+        const d = item as DoctorStatRow;
         return [
-          item.doctorId,
-          item.doctorName,
-          item.department,
-          item.title,
-          item.totalReports,
-          item.completedReports,
-          item.pendingReports,
-          item.criticalCases,
-          item.avgReportTime,
-          item.accuracy,
+          d.doctorId,
+          d.doctorName,
+          d.department,
+          d.title,
+          d.totalReports,
+          d.completedReports,
+          d.pendingReports,
+          d.criticalCases,
+          d.avgReportTime,
+          d.accuracy,
         ];
-      case "date":
+      }
+      case "date": {
+        const d = item as DateStatRow;
         return [
-          item.date,
-          item.dayOfWeek,
-          item.totalExams,
-          item.completedReports,
-          item.pendingReports,
-          item.criticalCases,
-          item.revenue,
+          d.date,
+          d.dayOfWeek,
+          d.totalExams,
+          d.completedReports,
+          d.pendingReports,
+          d.criticalCases,
+          d.revenue,
         ];
+      }
       default:
         return [];
     }
@@ -1286,36 +1366,36 @@ export default function StatsReportPage() {
   const getSummaryStats = () => {
     if (isLive) {
       const trendTotal = liveDateRows.reduce(
-        (s: number, d: any) => s + (d.totalExams || 0),
+        (s: number, d) => s + (d.totalExams || 0),
         0,
       );
       const trendReports = liveDateRows.reduce(
-        (s: number, d: any) => s + (d.completedReports || 0),
+        (s: number, d) => s + (d.completedReports || 0),
         0,
       );
       const trendCritical = liveDateRows.reduce(
-        (s: number, d: any) => s + (d.criticalCases || 0),
+        (s: number, d) => s + (d.criticalCases || 0),
         0,
       );
       const trendRevenue = liveDateRows.reduce(
-        (s: number, d: any) => s + (d.revenue || 0),
+        (s: number, d) => s + (d.revenue || 0),
         0,
       );
       const devUtil =
         liveDeviceRows.reduce(
-          (s: number, d: any) => s + (d.utilizationRate || 0),
+          (s: number, d) => s + (d.utilizationRate || 0),
           0,
         ) / Math.max(1, liveDeviceRows.length);
       const docReports = liveDoctorRows.reduce(
-        (s: number, d: any) => s + (d.totalReports || 0),
+        (s: number, d) => s + (d.totalReports || 0),
         0,
       );
       const docPending = liveDoctorRows.reduce(
-        (s: number, d: any) => s + (d.pendingReports || 0),
+        (s: number, d) => s + (d.pendingReports || 0),
         0,
       );
       const docAccuracy =
-        liveDoctorRows.reduce((s: number, d: any) => s + (d.accuracy || 0), 0) /
+        liveDoctorRows.reduce((s: number, d) => s + (d.accuracy || 0), 0) /
         Math.max(1, liveDoctorRows.length);
 
       if (activeTab === "device") {
@@ -1423,17 +1503,12 @@ export default function StatsReportPage() {
     const data = getTableData();
 
     if (activeTab === "device") {
-      const totalExams = data.reduce((sum, d: any) => sum + d.totalExams, 0);
-      const totalReports = data.reduce(
-        (sum, d: any) => sum + d.completedReports,
-        0,
-      );
+      const rows = data as DeviceStatRow[];
+      const totalExams = rows.reduce((sum, d) => sum + d.totalExams, 0);
+      const totalReports = rows.reduce((sum, d) => sum + d.completedReports, 0);
       const avgUtilization =
-        data.reduce((sum, d: any) => sum + d.utilizationRate, 0) / data.length;
-      const criticalCases = data.reduce(
-        (sum, d: any) => sum + d.criticalCases,
-        0,
-      );
+        rows.reduce((sum, d) => sum + d.utilizationRate, 0) / rows.length;
+      const criticalCases = rows.reduce((sum, d) => sum + d.criticalCases, 0);
 
       return [
         {
@@ -1468,16 +1543,14 @@ export default function StatsReportPage() {
         },
       ];
     } else if (activeTab === "doctor") {
-      const totalReports = data.reduce(
-        (sum, d: any) => sum + d.totalReports,
-        0,
-      );
-      const completedReports = data.reduce(
-        (sum, d: any) => sum + d.completedReports,
+      const rows = data as DoctorStatRow[];
+      const totalReports = rows.reduce((sum, d) => sum + d.totalReports, 0);
+      const completedReports = rows.reduce(
+        (sum, d) => sum + d.completedReports,
         0,
       );
       const avgAccuracy =
-        data.reduce((sum, d: any) => sum + d.accuracy, 0) / data.length;
+        rows.reduce((sum, d) => sum + d.accuracy, 0) / rows.length;
 
       return [
         {
@@ -1506,25 +1579,17 @@ export default function StatsReportPage() {
         },
         {
           label: t("statsReport.pendingReports"),
-          value: data.reduce(
-            (sum: number, d: any) => sum + d.pendingReports,
-            0,
-          ),
+          value: rows.reduce((sum: number, d) => sum + d.pendingReports, 0),
           icon: <Clock size={18} />,
           color: COLORS.danger,
         },
       ];
     } else {
-      const totalExams = data.reduce((sum, d: any) => sum + d.totalExams, 0);
-      const totalReports = data.reduce(
-        (sum, d: any) => sum + d.completedReports,
-        0,
-      );
-      const totalRevenue = data.reduce((sum, d: any) => sum + d.revenue, 0);
-      const totalCritical = data.reduce(
-        (sum, d: any) => sum + d.criticalCases,
-        0,
-      );
+      const rows = data as DateStatRow[];
+      const totalExams = rows.reduce((sum, d) => sum + d.totalExams, 0);
+      const totalReports = rows.reduce((sum, d) => sum + d.completedReports, 0);
+      const totalRevenue = rows.reduce((sum, d) => sum + d.revenue, 0);
+      const totalCritical = rows.reduce((sum, d) => sum + d.criticalCases, 0);
 
       return [
         {
@@ -1576,7 +1641,7 @@ export default function StatsReportPage() {
     }
 
     if (activeTab === "device") {
-      return data.map((item: any, index) => (
+      return (data as DeviceStatRow[]).map((item, index) => (
         <tr
           key={item.deviceId}
           style={
@@ -1683,7 +1748,7 @@ export default function StatsReportPage() {
         </tr>
       ));
     } else if (activeTab === "doctor") {
-      return data.map((item: any, index) => (
+      return (data as DoctorStatRow[]).map((item, index) => (
         <tr
           key={item.doctorId}
           style={
@@ -1818,7 +1883,7 @@ export default function StatsReportPage() {
         </tr>
       ));
     } else {
-      return data.map((item: any, index) => (
+      return (data as DateStatRow[]).map((item, index) => (
         <tr
           key={item.date}
           style={
@@ -2195,11 +2260,11 @@ export default function StatsReportPage() {
               padding: "14px 16px",
             }}
           >
-            {topModalities.map((m: any, i: number) => {
+            {topModalities.map((m, i: number) => {
               const count = Number(m.count ?? m.examCount ?? 0);
               const name = String(m.modality ?? m.name ?? `模态${i + 1}`);
               const max = Math.max(
-                ...topModalities.map((x: any) =>
+                ...topModalities.map((x) =>
                   Number(x.count ?? x.examCount ?? 0),
                 ),
                 1,

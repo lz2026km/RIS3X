@@ -975,6 +975,7 @@ export default function TechMobileWorkstation() {
                   </div>
                 </div>
                 <div
+                  role="presentation"
                   style={{
                     display: "flex",
                     flexDirection: "column",

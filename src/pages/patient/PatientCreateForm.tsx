@@ -109,6 +109,7 @@ function RegistrationWizard({
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,

@@ -8,7 +8,12 @@ import React, { useEffect, useState, type ReactNode } from "react";
 import { Result, Button, Typography, Space, Alert } from "antd";
 import { RotateCw, Bug } from "lucide-react";
 import { THEME_TOKENS } from "../common/ThemeTokens";
-import { loadAll, getBootError, reloadModule, listModules } from "@/config/clinicalConfig/bootstrap";
+import {
+  loadAll,
+  getBootError,
+  reloadModule,
+  listModules,
+} from "@/config/clinicalConfig/bootstrap";
 
 const { Paragraph, Text } = Typography;
 
@@ -17,7 +22,9 @@ type BootState = "pending" | "ready" | "error";
 /** [P0] 配置加载宽限期(ms): 防止配置模块异常/极慢导致整站卡在 loading 永不渲染 */
 const BOOT_GRACE_MS = 3000;
 
-export const ConfigBootstrapper: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const ConfigBootstrapper: React.FC<{ children: ReactNode }> = ({
+  children,
+}) => {
   const [state, setState] = useState<BootState>("pending");
   const [err, setErr] = useState<Error | null>(null);
 
@@ -39,7 +46,9 @@ export const ConfigBootstrapper: React.FC<{ children: ReactNode }> = ({ children
     // 宽限计时器: 超时则放行 children, 避免配置加载阻塞整站
     const timer = setTimeout(() => {
       if (!done) {
-        console.warn("[ConfigBootstrapper] 配置加载超时, 已放行应用 (config-dependent consumers will handle)");
+        console.warn(
+          "[ConfigBootstrapper] 配置加载超时, 已放行应用 (config-dependent consumers will handle)",
+        );
         setState("ready");
       }
     }, BOOT_GRACE_MS);
@@ -54,7 +63,13 @@ export const ConfigBootstrapper: React.FC<{ children: ReactNode }> = ({ children
   if (state === "ready") return <>{children}</>;
   if (state === "pending") {
     return (
-      <div style={{ display: "grid", placeItems: "center", background: "#f0f2f5" }}>
+      <div
+        style={{
+          display: "grid",
+          placeItems: "center",
+          background: "var(--bg-primary, #f0f2f5)",
+        }}
+      >
         <Space orientation="vertical" align="center" size={12}>
           <Text type="secondary">正在加载临床配置…</Text>
         </Space>
@@ -64,26 +79,46 @@ export const ConfigBootstrapper: React.FC<{ children: ReactNode }> = ({ children
   return <ConfigurationErrorPage error={err!} onRetry={doLoad} />;
 };
 
-const ConfigurationErrorPage: React.FC<{ error: Error; onRetry: () => void }> = ({ error, onRetry }) => {
+const ConfigurationErrorPage: React.FC<{
+  error: Error;
+  onRetry: () => void;
+}> = ({ error, onRetry }) => {
   return (
-    <div style={{ display: "grid", placeItems: "center", background: "#fff2f0", padding: 'var(--space-6, 24px)' }}>
+    <div
+      style={{
+        display: "grid",
+        placeItems: "center",
+        background: "var(--color-error-bg, #fff2f0)",
+        padding: "var(--space-6, 24px)",
+      }}
+    >
       <Result
         status="error"
         icon={<Bug size={48} />}
         title="临床配置加载失败"
         subTitle="应用启动失败：clinicalConfig 模块加载或校验未通过"
         extra={[
-          <Button key="retry" type="primary" icon={<RotateCw />} onClick={onRetry}>
+          <Button
+            key="retry"
+            type="primary"
+            icon={<RotateCw />}
+            onClick={onRetry}
+          >
             重试
           </Button>,
         ]}
-        style={{ maxWidth: 720, background: THEME_TOKENS.bgCard, padding: 'var(--space-6, 24px)', borderRadius: 8 }}
+        style={{
+          maxWidth: 720,
+          background: THEME_TOKENS.bgCard,
+          padding: "var(--space-6, 24px)",
+          borderRadius: 8,
+        }}
       >
         <Alert
           type="error"
           showIcon
           title={error.message}
-          style={{ textAlign: "left", marginBottom: 'var(--space-3, 12px)' }}
+          style={{ textAlign: "left", marginBottom: "var(--space-3, 12px)" }}
         />
         <Paragraph style={{ textAlign: "left" }}>
           <Text strong>Modules registered ({listModules().length}):</Text>
@@ -95,10 +130,12 @@ const ConfigurationErrorPage: React.FC<{ error: Error; onRetry: () => void }> = 
             </li>
           ))}
         </ul>
-        <Paragraph style={{ textAlign: "left", marginTop: 'var(--space-3, 12px)' }}>
+        <Paragraph
+          style={{ textAlign: "left", marginTop: "var(--space-3, 12px)" }}
+        >
           <Text type="secondary">
-            修复方法：检查 <Text code>src/config/clinicalConfig/defaults/</Text> 下对应 JSON，
-            或修正 zod schema 后重试。
+            修复方法：检查 <Text code>src/config/clinicalConfig/defaults/</Text>{" "}
+            下对应 JSON， 或修正 zod schema 后重试。
           </Text>
         </Paragraph>
       </Result>
@@ -107,7 +144,9 @@ const ConfigurationErrorPage: React.FC<{ error: Error; onRetry: () => void }> = 
 };
 
 /** Admin UI 保存配置后调用，重新加载某个模块 */
-export async function reloadConfigModule(id: keyof typeof listModules extends () => infer _R ? string : string): Promise<void> {
+export async function reloadConfigModule(
+  id: keyof typeof listModules extends () => infer _R ? string : string,
+): Promise<void> {
   void id;
   // 阶段 1 仅支持 gradingScales
   await reloadModule("gradingScales");

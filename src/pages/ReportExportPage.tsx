@@ -602,7 +602,15 @@ export default function ReportExportPage() {
                   return (
                     <div
                       key={tpl.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedTemplateId(tpl.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedTemplateId(tpl.id);
+                        }
+                      }}
                       style={{
                         padding: "var(--space-3, 12px)",
                         borderBottom: "1px solid var(--border-light)",

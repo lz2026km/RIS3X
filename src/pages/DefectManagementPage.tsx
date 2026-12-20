@@ -483,6 +483,7 @@ const DefectManagementPage: React.FC = () => {
           data-testid="defect-detail-drawer"
         >
           <div
+            role="presentation"
             className="flex-1 bg-black/40"
             onClick={() => setSelected(null)}
           />

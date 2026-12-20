@@ -1119,9 +1119,18 @@ export default function ReportRevisionsPage() {
                     return (
                       <React.Fragment key={rev.id}>
                         <div
+                          role="button"
+                          tabIndex={0}
                           onClick={() => {
                             if (isRight) setLeftVersion(rev.versionNumber);
                             else setRightVersion(rev.versionNumber);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              if (isRight) setLeftVersion(rev.versionNumber);
+                              else setRightVersion(rev.versionNumber);
+                            }
                           }}
                           style={{
                             minWidth: 200,

@@ -19,8 +19,13 @@ import {
 import {
   deviceMgmtApi,
   type EquipmentLifecycle,
+  type MaintenancePlan,
 } from "../services/api/deviceMgmtApi";
-import { oeeApi, type OeeDeviceMetric } from "../services/api/oeeApi";
+import {
+  oeeApi,
+  type OeeDeviceMetric,
+  type OeePoint,
+} from "../services/api/oeeApi";
 import { listItems } from "../services/api/client";
 import { Card, message, Select, Input, Modal, Button, DatePicker } from "antd";
 import type { TableColumnsType } from "antd";
@@ -41,6 +46,79 @@ import { t } from "../i18n/appI18n";
 // [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
 import { uniqueId } from "../utils/uniqueId";
 import { PageContainer } from "../components/common";
+
+/** 设备生命周期展示行 (API EquipmentLifecycle 与本地演示数据的公共视图) */
+interface LifecycleRow {
+  id: string;
+  name: string;
+  model?: string;
+  serial?: string;
+  vendor?: string;
+  purchaseDate?: string;
+  dept?: string;
+  status: string;
+  retirementStatus?: string;
+  retireReason?: string;
+  useCount: number;
+  lastUse?: string;
+  nextMaint: string;
+  lifeMonth: number;
+  deptRate: number;
+  totalCost: number;
+  maintCost: number;
+  spareCost: number;
+}
+
+/** OEE 行: 接口指标 + 派生回退 (可能缺 model) */
+type OeeRow = Omit<OeeDeviceMetric, "model"> & { model?: string };
+
+/** 维保计划展示行 */
+interface PlanRow {
+  id: string;
+  deviceId?: string;
+  name?: string;
+  model?: string;
+  type: string;
+  date: string;
+  days: number;
+  vendor: string;
+  cost: number;
+  status: string;
+  content: string;
+}
+
+/** 维保记录展示行 */
+interface RecordRow {
+  id: string;
+  device: string;
+  name?: string;
+  type: string;
+  cost: number;
+  vendor: string;
+  result: string;
+  date: string;
+}
+
+/** 费用分析行 */
+interface CostRow {
+  name: string;
+  purchase: number;
+  maint: number;
+  depreciation: number;
+}
+
+/** 维保计划数据源 (真实 MaintenancePlan / 本地新增 / mock) 的公共字段 */
+type MaintPlanLike = {
+  id: string;
+  deviceId?: string;
+  deviceName?: string;
+  type?: string;
+  maintenanceDate?: string;
+  assignee?: string;
+  estimatedCost?: number | null;
+  status?: string;
+  content?: string;
+};
 
 // ===== 演示数据：放射科设备全生命周期数据 =====
 const mockDevices = [
@@ -758,29 +836,27 @@ export default function EquipmentLifecyclePage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("全部");
   const [activeTab, setActiveTab] = useState("设备列表");
-  const [selectedDevice, setSelectedDevice] = useState<
-    (typeof mockDevices)[0] | null
-  >(null);
+  const [selectedDevice, setSelectedDevice] = useState<LifecycleRow | null>(
+    null,
+  );
   const [showAdd, setShowAdd] = useState(false);
   const [showScrap, setShowScrap] = useState(false);
-  const [deviceToScrap, setDeviceToScrap] = useState<
-    (typeof mockDevices)[0] | null
-  >(null);
+  const [deviceToScrap, setDeviceToScrap] = useState<LifecycleRow | null>(null);
   const [showMaintPlanModal, setShowMaintPlanModal] = useState(false);
-  const [selectedMaintRecord, setSelectedMaintRecord] = useState<
-    (typeof maintenanceRecords)[0] | null
-  >(null);
+  const [selectedMaintRecord, setSelectedMaintRecord] =
+    useState<RecordRow | null>(null);
   const [apiLifecycleData, setApiLifecycleData] = useState<
     EquipmentLifecycle[]
   >([]);
   // [v3.0.6.11-104 Wave 2A] GET /device-mgmt/equipment-lifecycle/:id — 单设备生命周期详情
-  const [lifecycleDetail, setLifecycleDetail] = useState<any | null>(null);
+  const [lifecycleDetail, setLifecycleDetail] =
+    useState<EquipmentLifecycle | null>(null);
   const [lifecycleDetailLoading, setLifecycleDetailLoading] = useState(false);
 
   // [G005 Wave2A P1] 本地设备/计划列表 (API 创建失败时的回退展示源)
   const [localDevices, setLocalDevices] =
     useState<typeof mockDevices>(mockDevices);
-  const [localPlans, setLocalPlans] = useState<any[]>([]);
+  const [localPlans, setLocalPlans] = useState<MaintPlanLike[]>([]);
   // [G005 Wave2A P1] 保存设备表单 (受控)
   const emptyDeviceForm = {
     name: "",
@@ -793,7 +869,7 @@ export default function EquipmentLifecyclePage() {
   // [G005 Wave2A P1] 报废原因 (受控)
   const [scrapReason, setScrapReason] = useState("");
   // [v3.0.6.16-4b] 台账字段编辑: PUT /device-mgmt/equipment-lifecycle/:id
-  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [editTarget, setEditTarget] = useState<LifecycleRow | null>(null);
   const [editForm, setEditForm] = useState({
     status: "ACTIVE",
     maintenanceDate: "",
@@ -813,15 +889,15 @@ export default function EquipmentLifecyclePage() {
   const [maintPlanForm, setMaintPlanForm] = useState(emptyMaintPlanForm);
 
   // [G005 Wave4A P1] 维保计划/记录真实化: deviceMgmtApi 优先, 失败回退 mock (演示徽标)
-  const [maintPlans, setMaintPlans] = useState<any[]>([]);
+  const [maintPlans, setMaintPlans] = useState<MaintenancePlan[]>([]);
   const [maintPlansReal, setMaintPlansReal] = useState(false);
   // [v3.0.6.16-9] 维保计划按设备筛选: 后端 GET /device-mgmt/maintenance-plans 支持 deviceId, 此前从不发送
   const [maintDeviceFilter, setMaintDeviceFilter] = useState<string>("");
-  const [maintRecords, setMaintRecords] = useState<any[]>([]);
+  const [maintRecords, setMaintRecords] = useState<MaintenancePlan[]>([]);
   const [maintRecordsReal, setMaintRecordsReal] = useState(false);
   const [maintEditForm, setMaintEditForm] = useState<{
     id: string;
-    deviceName: string;
+    deviceName?: string;
     type: string;
     maintenanceDate: string;
     assignee: string;
@@ -923,7 +999,7 @@ export default function EquipmentLifecyclePage() {
   }, []);
 
   // [v3.0.6.16-4b] 台账字段更新 (不动既有报废审批流程)
-  const openEditLifecycle = (d: any) => {
+  const openEditLifecycle = (d: LifecycleRow) => {
     setEditTarget(d);
     setEditForm({
       status:
@@ -1055,7 +1131,10 @@ export default function EquipmentLifecyclePage() {
   };
 
   // [v3.0.6.16-9] 报废审批: 批准 -> state=RETIRED; 驳回 -> REJECTED
-  const handleApproveScrap = async (device: any, approved: boolean) => {
+  const handleApproveScrap = async (
+    device: LifecycleRow,
+    approved: boolean,
+  ) => {
     try {
       const res = await deviceMgmtApi.approveRetirement(device.id, {
         approved,
@@ -1175,13 +1254,13 @@ export default function EquipmentLifecyclePage() {
   };
 
   // 维保计划展示行 (真实计划 / 本地新增 / mock 计划)
-  const planSource: any[] =
+  const planSource: MaintPlanLike[] =
     maintPlansReal && maintPlans.length > 0
       ? maintPlans
       : localPlans.length > 0
         ? localPlans
         : mockMaintPlans;
-  const planRows: any[] = planSource.map((m: any) => ({
+  const planRows: PlanRow[] = planSource.map((m) => ({
     id: m.id,
     deviceId: m.deviceId,
     name: m.deviceName ?? m.deviceId,
@@ -1196,9 +1275,9 @@ export default function EquipmentLifecyclePage() {
   }));
 
   // 维保记录展示行 (已完成计划 / mock 记录)
-  const recordRows: any[] =
+  const recordRows: RecordRow[] =
     maintRecordsReal && maintRecords.length > 0
-      ? maintRecords.map((r: any) => ({
+      ? maintRecords.map((r) => ({
           id: r.id,
           device: r.deviceId,
           name: r.deviceName ?? r.deviceId,
@@ -1212,8 +1291,8 @@ export default function EquipmentLifecyclePage() {
 
   // [G005 Wave2A P1] 真实数据优先: apiLifecycleData → 回退 mockDevices (演示徽标)
   const isApiData = apiLifecycleData.length > 0;
-  const lifecycleRows: any[] = isApiData
-    ? apiLifecycleData.map((d: any) => ({
+  const lifecycleRows: LifecycleRow[] = isApiData
+    ? apiLifecycleData.map((d) => ({
         id: d.id,
         name: d.name,
         model: d.model,
@@ -1269,8 +1348,10 @@ export default function EquipmentLifecyclePage() {
   //   E3. 维保到期预警面板 (7天/30天/已过期)
   //   E4. 设备使用率趋势 (oeeApi → 失败回退派生)
   // ============================================================
-  const [oeeList, setOeeList] = useState<any[]>([]);
-  const [oeeTrendMap, setOeeTrendMap] = useState<Record<string, any[]>>({});
+  const [oeeList, setOeeList] = useState<OeeRow[]>([]);
+  const [oeeTrendMap, setOeeTrendMap] = useState<Record<string, OeePoint[]>>(
+    {},
+  );
   const [oeeReal, setOeeReal] = useState(false);
   const [oeeLoading, setOeeLoading] = useState(false);
 
@@ -1284,7 +1365,7 @@ export default function EquipmentLifecyclePage() {
         const devices = rows;
         setOeeList(devices);
         setOeeReal(true);
-        const map: Record<string, any[]> = {};
+        const map: Record<string, OeePoint[]> = {};
         await Promise.all(
           devices.slice(0, 6).map(async (d) => {
             try {
@@ -1302,7 +1383,7 @@ export default function EquipmentLifecyclePage() {
       setOeeReal(false);
       // 回退: 从 lifecycleRows 派生
       setOeeList(
-        lifecycleRows.slice(0, 6).map((d: any, i: number) => ({
+        lifecycleRows.slice(0, 6).map((d, i: number) => ({
           id: d.id,
           name: d.name,
           modality: d.model?.startsWith("MR")
@@ -1321,7 +1402,7 @@ export default function EquipmentLifecyclePage() {
     } catch {
       setOeeReal(false);
       setOeeList(
-        lifecycleRows.slice(0, 6).map((d: any, i: number) => ({
+        lifecycleRows.slice(0, 6).map((d, i: number) => ({
           id: d.id,
           name: d.name,
           modality: "CT",
@@ -1340,7 +1421,7 @@ export default function EquipmentLifecyclePage() {
 
   // E1. 状态时间线数据: 每个设备 4 个阶段节点 (购置/在用/维护/报废)
   const lifecycleTimeline = useMemo(() => {
-    return lifecycleRows.map((d: any) => {
+    return lifecycleRows.map((d) => {
       const purchaseDate = d.purchaseDate || "2021-01-01";
       const isRetired = d.status === "已报废";
       const isMaint = d.status === "维保中";
@@ -1393,24 +1474,31 @@ export default function EquipmentLifecyclePage() {
       string,
       { name: string; purchase: number; maint: number; depreciation: number }
     > = {};
-    rows.forEach((d: any) => {
-      const mod = String(d.modality ?? d.model ?? "其他")
-        .slice(0, 2)
-        .toUpperCase();
-      const slot = byModality[mod] ?? {
-        name: mod,
-        purchase: 0,
-        maint: 0,
-        depreciation: 0,
-      };
-      const totalCost = Number(d.totalCost ?? 0);
-      const maintCost = Number(d.maintCost ?? 0);
-      const annualDep = Math.round(totalCost * 0.08);
-      slot.purchase += totalCost;
-      slot.maint += maintCost;
-      slot.depreciation += annualDep;
-      byModality[mod] = slot;
-    });
+    rows.forEach(
+      (d: {
+        modality?: string;
+        model?: string;
+        totalCost?: number;
+        maintCost?: number;
+      }) => {
+        const mod = String(d.modality ?? d.model ?? "其他")
+          .slice(0, 2)
+          .toUpperCase();
+        const slot = byModality[mod] ?? {
+          name: mod,
+          purchase: 0,
+          maint: 0,
+          depreciation: 0,
+        };
+        const totalCost = Number(d.totalCost ?? 0);
+        const maintCost = Number(d.maintCost ?? 0);
+        const annualDep = Math.round(totalCost * 0.08);
+        slot.purchase += totalCost;
+        slot.maint += maintCost;
+        slot.depreciation += annualDep;
+        byModality[mod] = slot;
+      },
+    );
     const list = Object.values(byModality).sort(
       (a, b) => b.purchase - a.purchase,
     );
@@ -1430,11 +1518,11 @@ export default function EquipmentLifecyclePage() {
     const now = Date.now();
     const day = 86400000;
     const groups = {
-      overdue: [] as any[],
-      soon7: [] as any[],
-      soon30: [] as any[],
+      overdue: [] as (LifecycleRow & { daysLeft: number })[],
+      soon7: [] as (LifecycleRow & { daysLeft: number })[],
+      soon30: [] as (LifecycleRow & { daysLeft: number })[],
     };
-    lifecycleRows.forEach((d: any) => {
+    lifecycleRows.forEach((d) => {
       if (d.status === "已报废") return;
       const nm = d.nextMaint && d.nextMaint !== "-" ? d.nextMaint : "";
       if (!nm) return;
@@ -1453,12 +1541,11 @@ export default function EquipmentLifecyclePage() {
   // OEE 趋势图数据 (选择设备)
   const [oeeSelectedDevice, setOeeSelectedDevice] = useState<string>("");
   const oeeChartData = useMemo(() => {
-    const dev =
-      oeeList.find((d: any) => d.id === oeeSelectedDevice) ?? oeeList[0];
+    const dev = oeeList.find((d) => d.id === oeeSelectedDevice) ?? oeeList[0];
     if (!dev) return [];
     const trend = oeeTrendMap[dev.id];
     if (Array.isArray(trend) && trend.length > 0) {
-      return trend.map((p: any) => ({
+      return trend.map((p) => ({
         day: String(p.date ?? "").slice(5, 10) || "—",
         OEE: Number(p.oee ?? 0),
         可用性: Number(p.availability ?? 0),
@@ -1481,14 +1568,14 @@ export default function EquipmentLifecyclePage() {
 
   // 使用率排行 (OEE 榜)
   const oeeRank = useMemo(
-    () => [...oeeList].sort((a: any, b: any) => b.oee - a.oee),
+    () => [...oeeList].sort((a, b) => b.oee - a.oee),
     [oeeList],
   );
 
   // E5. 设备年龄分布 (按购置年份分组)
   const ageDistribution = useMemo(() => {
     const map: Record<string, number> = {};
-    lifecycleRows.forEach((d: any) => {
+    lifecycleRows.forEach((d) => {
       const year = String(d.purchaseDate ?? "").slice(0, 4) || "未知";
       map[year] = (map[year] || 0) + 1;
     });
@@ -1504,7 +1591,7 @@ export default function EquipmentLifecyclePage() {
   // E6. 维保费用月度趋势 (从 recordRows 派生)
   const maintCostTrend = useMemo(() => {
     const map: Record<string, number> = {};
-    recordRows.forEach((r: any) => {
+    recordRows.forEach((r) => {
       const month = String(r.date ?? "").slice(0, 7);
       if (month) map[month] = (map[month] || 0) + Number(r.cost ?? 0);
     });
@@ -1521,7 +1608,7 @@ export default function EquipmentLifecyclePage() {
   // E7. 状态构成
   const statusBreakdown = useMemo(() => {
     const map: Record<string, number> = {};
-    lifecycleRows.forEach((d: any) => {
+    lifecycleRows.forEach((d) => {
       map[d.status] = (map[d.status] || 0) + 1;
     });
     return Object.entries(map).map(([status, count]) => ({
@@ -1538,7 +1625,7 @@ export default function EquipmentLifecyclePage() {
     }));
   }, [lifecycleRows]);
 
-  const deviceColumns: TableColumnsType<any> = [
+  const deviceColumns: TableColumnsType<LifecycleRow> = [
     {
       title: t("equipLifecycle.thDeviceId"),
       dataIndex: "id",
@@ -1567,7 +1654,7 @@ export default function EquipmentLifecyclePage() {
       title: t("equipLifecycle.thStatus"),
       dataIndex: "status",
       key: "status",
-      render: (v: string, d: any) =>
+      render: (v: string, d: LifecycleRow) =>
         d?.retirementStatus === "PENDING" ? (
           <span style={{ ...s.badge, ...s.badgeOrange }}>
             {t("equipLifecycle.statusRetirePending")}
@@ -1586,7 +1673,7 @@ export default function EquipmentLifecyclePage() {
       title: t("equipLifecycle.thNextMaint"),
       dataIndex: "nextMaint",
       key: "nextMaint",
-      render: (v: string, d: any) =>
+      render: (v: string, d: LifecycleRow) =>
         v === "-" ? (
           "-"
         ) : (
@@ -1635,7 +1722,7 @@ export default function EquipmentLifecyclePage() {
     {
       title: t("equipLifecycle.thActions"),
       key: "actions",
-      render: (_v: unknown, d: any) => (
+      render: (_v: unknown, d: LifecycleRow) => (
         <div style={{ display: "flex", gap: 6 }}>
           <button
             style={{
@@ -1708,7 +1795,7 @@ export default function EquipmentLifecyclePage() {
     },
   ];
 
-  const planColumns: TableColumnsType<any> = [
+  const planColumns: TableColumnsType<PlanRow> = [
     {
       title: t("equipLifecycle.thPlanName"),
       dataIndex: "name",
@@ -1778,7 +1865,7 @@ export default function EquipmentLifecyclePage() {
     {
       title: t("equipLifecycle.thActions"),
       key: "actions",
-      render: (_v: unknown, m: any) => (
+      render: (_v: unknown, m: PlanRow) => (
         <div style={{ display: "flex", gap: 6 }}>
           <button
             style={{
@@ -1831,7 +1918,7 @@ export default function EquipmentLifecyclePage() {
     },
   ];
 
-  const recordColumns: TableColumnsType<any> = [
+  const recordColumns: TableColumnsType<RecordRow> = [
     { title: t("equipLifecycle.thRecordDate"), dataIndex: "date", key: "date" },
     {
       title: t("equipLifecycle.thRecordDeviceId"),
@@ -1852,7 +1939,7 @@ export default function EquipmentLifecyclePage() {
     {
       title: t("equipLifecycle.thRecordDeviceName"),
       key: "deviceName",
-      render: (_v: unknown, r: any) =>
+      render: (_v: unknown, r: RecordRow) =>
         r.name || mockDevices.find((d) => d.id === r.device)?.name || r.device,
     },
     {
@@ -1896,7 +1983,7 @@ export default function EquipmentLifecyclePage() {
     {
       title: t("equipLifecycle.thActions"),
       key: "actions",
-      render: (_v: unknown, r: any) => (
+      render: (_v: unknown, r: RecordRow) => (
         <button
           style={{ ...s.btn, ...s.btnGhost, fontSize: 12, padding: "6px 12px" }}
           onClick={() => {
@@ -1913,7 +2000,7 @@ export default function EquipmentLifecyclePage() {
     },
   ];
 
-  const costColumns: TableColumnsType<any> = [
+  const costColumns: TableColumnsType<CostRow> = [
     {
       title: t("equipLifecycle.thModality"),
       dataIndex: "name",
@@ -1945,7 +2032,7 @@ export default function EquipmentLifecyclePage() {
     {
       title: t("equipLifecycle.thMaintRatio"),
       key: "ratio",
-      render: (_v: unknown, m: any) => {
+      render: (_v: unknown, m: CostRow) => {
         const ratio =
           m.purchase > 0 ? Math.round((m.maint / m.purchase) * 100) : 0;
         return (
@@ -1964,7 +2051,7 @@ export default function EquipmentLifecyclePage() {
       title: t("equipLifecycle.thShare"),
       key: "share",
       width: 180,
-      render: (_v: unknown, m: any) => {
+      render: (_v: unknown, m: CostRow) => {
         const pct =
           costAnalysis.totals.purchase > 0
             ? Math.round((m.purchase / costAnalysis.totals.purchase) * 100)
@@ -2261,7 +2348,7 @@ export default function EquipmentLifecyclePage() {
           </div>
 
           {/* 表格 */}
-          <DataTable<any>
+          <DataTable<LifecycleRow>
             columns={deviceColumns}
             dataSource={filtered}
             rowKey="id"
@@ -2326,7 +2413,7 @@ export default function EquipmentLifecyclePage() {
                     n: mockDevices.filter((d) => d.status !== "已报废").length,
                   })}
             </div>
-            <DataTable<any>
+            <DataTable<PlanRow>
               columns={planColumns}
               dataSource={planRows}
               rowKey="id"
@@ -2351,7 +2438,7 @@ export default function EquipmentLifecyclePage() {
               </span>
             )}
           </div>
-          <DataTable<any>
+          <DataTable<RecordRow>
             columns={recordColumns}
             dataSource={recordRows}
             rowKey="id"
@@ -2501,7 +2588,7 @@ export default function EquipmentLifecyclePage() {
                 }}
                 value={oeeSelectedDevice}
                 onChange={(v) => setOeeSelectedDevice(String(v ?? ""))}
-                options={oeeList.map((d: any) => ({
+                options={oeeList.map((d) => ({
                   value: d.id,
                   label: `${d.name} (${d.id})`,
                 }))}
@@ -2566,7 +2653,7 @@ export default function EquipmentLifecyclePage() {
                     marginTop: "var(--space-3, 12px)",
                   }}
                 >
-                  {oeeRank.slice(0, 6).map((d: any, i: number) => (
+                  {oeeRank.slice(0, 6).map((d, i: number) => (
                     <div
                       key={d.id}
                       style={{
@@ -2680,7 +2767,7 @@ export default function EquipmentLifecyclePage() {
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {lifecycleTimeline.slice(0, 8).map((d: any) => {
+              {lifecycleTimeline.slice(0, 8).map((d) => {
                 const phases = [
                   {
                     label: t("equipLifecycle.phasePurchase"),
@@ -2994,7 +3081,7 @@ export default function EquipmentLifecyclePage() {
                         gap: 6,
                       }}
                     >
-                      {g.items.slice(0, 4).map((d: any) => (
+                      {g.items.slice(0, 4).map((d) => (
                         <div
                           key={d.id}
                           style={{
@@ -3132,7 +3219,7 @@ export default function EquipmentLifecyclePage() {
               ))}
             </div>
             <div style={{ overflowX: "auto" }}>
-              <DataTable<any>
+              <DataTable<CostRow>
                 columns={costColumns}
                 dataSource={costAnalysis.list}
                 rowKey="name"
@@ -3237,9 +3324,8 @@ export default function EquipmentLifecyclePage() {
                       n:
                         lifecycleRows.length > 0
                           ? Math.round(
-                              (lifecycleRows.filter(
-                                (d: any) => d.status === "在用",
-                              ).length /
+                              (lifecycleRows.filter((d) => d.status === "在用")
+                                .length /
                                 lifecycleRows.length) *
                                 100,
                             )
@@ -3254,7 +3340,7 @@ export default function EquipmentLifecyclePage() {
                         lifecycleRows.length > 0
                           ? Math.round(
                               (lifecycleRows.filter(
-                                (d: any) => d.status === "维保中",
+                                (d) => d.status === "维保中",
                               ).length /
                                 lifecycleRows.length) *
                                 100,
@@ -3367,7 +3453,7 @@ export default function EquipmentLifecyclePage() {
                         lifecycleRows.length > 0
                           ? (
                               lifecycleRows.reduce(
-                                (s: number, d: any) => s + (d.lifeMonth || 36),
+                                (s: number, d) => s + (d.lifeMonth || 36),
                                 0,
                               ) /
                               lifecycleRows.length /
@@ -3415,7 +3501,7 @@ export default function EquipmentLifecyclePage() {
                       stroke="var(--border-color)"
                     />
                     <Tooltip
-                      formatter={(v: any) => [
+                      formatter={(v) => [
                         `¥${Number(v).toLocaleString()}`,
                         t("equipLifecycle.maintCost"),
                       ]}

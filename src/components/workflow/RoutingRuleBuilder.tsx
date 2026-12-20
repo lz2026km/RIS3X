@@ -217,6 +217,7 @@ export const RoutingRuleBuilder: React.FC<RoutingRuleBuilderProps> = ({
             return (
               <div
                 key={rule.id}
+                role="presentation"
                 onClick={() => setSelectedId(rule.id)}
                 style={{
                   background:

@@ -456,6 +456,7 @@ export default function ObservationBoard({ patientId }: ObservationBoardProps) {
         </div>
         <Space wrap>
           <AppSelectField
+            aria-label={t("contrastObservation.filterAll")}
             value={statusFilter}
             onChange={(value) =>
               setStatusFilter((value as StatusFilter) ?? "all")

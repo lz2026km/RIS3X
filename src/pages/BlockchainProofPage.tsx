@@ -410,9 +410,18 @@ export default function BlockchainProofPage() {
               return (
                 <div
                   key={r.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     setSelectedRecordId(r.id);
                     setVerifyResult("idle");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedRecordId(r.id);
+                      setVerifyResult("idle");
+                    }
                   }}
                   style={{
                     padding: 10,

@@ -623,6 +623,8 @@ const ContrastInventoryPage: React.FC = () => {
               ghost
               icon={<PackagePlus size={12} />}
               onClick={() => setReceiveOpen(true)}
+              // [v3.0.6.31-1] 深色渐变卡头内固定白字, 避免浅色主题下深色文字叠深底
+              style={{ color: "#fff", borderColor: "rgba(255,255,255,0.5)" }}
             >
               {t("contrastInv.receive")}
             </Button>

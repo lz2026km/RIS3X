@@ -270,7 +270,19 @@ export const ComplianceDocsPage: React.FC = () => {
       render: (v: string, r: ComplianceDocDto) => (
         <Space size={6}>
           <FileText size={14} color="var(--color-primary-600)" />
-          <a onClick={() => void handleView(r)}>{v}</a>
+          <a
+            role="button"
+            tabIndex={0}
+            onClick={() => void handleView(r)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void handleView(r);
+              }
+            }}
+          >
+            {v}
+          </a>
           <Tag color="blue" style={{ fontSize: 11 }}>
             {r.type}
           </Tag>

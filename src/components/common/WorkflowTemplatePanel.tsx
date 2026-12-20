@@ -76,6 +76,7 @@ export default function WorkflowTemplatePanel({
       </div>
 
       <AppSelectField
+        aria-label={t("w3d.workflow.title")}
         value={String(selected)}
         onChange={(v) => setSelected(Number(v))}
         options={list.map((w, i) => ({

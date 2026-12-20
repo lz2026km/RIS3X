@@ -21,9 +21,7 @@ export function SortCompareModal({ items, onClose }: SortCompareModalProps) {
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="排序前后对比"
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -39,9 +37,14 @@ export function SortCompareModal({ items, onClose }: SortCompareModalProps) {
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="排序前后对比"
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
@@ -50,7 +53,6 @@ export function SortCompareModal({ items, onClose }: SortCompareModalProps) {
           maxHeight: "80vh",
           overflow: "auto",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div
           style={{

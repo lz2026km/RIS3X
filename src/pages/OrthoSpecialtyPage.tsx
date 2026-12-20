@@ -277,7 +277,10 @@ const OrthoSpecialtyPage = () => {
 
       {showCreateModal && (
         <div
-          onClick={() => setShowCreateModal(false)}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
           style={{
             position: "fixed",
             top: 0,
@@ -292,6 +295,7 @@ const OrthoSpecialtyPage = () => {
           }}
         >
           <div
+            role="presentation"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--bg-card)",

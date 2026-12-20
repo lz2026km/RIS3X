@@ -2269,11 +2269,20 @@ export default function TechOpsPage() {
             {t("techOps.subtitle")}
           </span>
           <span
+            role="button"
+            tabIndex={0}
             title={t("techOps.refreshData")}
             style={{ cursor: "pointer", display: "inline-flex" }}
             onClick={() => {
               void loadUtil();
               void loadRecords();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                void loadUtil();
+                void loadRecords();
+              }
             }}
           >
             <RefreshCw size={16} />

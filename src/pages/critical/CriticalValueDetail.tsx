@@ -155,7 +155,15 @@ export const DetailPanel = ({
           return (
             <div
               key={tab.label}
+              role="button"
+              tabIndex={0}
               onClick={() => setActiveTab(idx)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActiveTab(idx);
+                }
+              }}
               style={{
                 flex: 1,
                 padding: "10px 8px",

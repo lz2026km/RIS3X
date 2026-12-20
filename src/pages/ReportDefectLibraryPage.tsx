@@ -580,9 +580,17 @@ export default function ReportDefectLibraryPage() {
           return (
             <div
               key={key}
+              role="button"
+              tabIndex={0}
               onClick={() =>
                 setFilterCategory(key === filterCategory ? "all" : key)
               }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setFilterCategory(key === filterCategory ? "all" : key);
+                }
+              }}
               style={{
                 background: "var(--bg-card)",
                 padding: "var(--space-3, 12px)",

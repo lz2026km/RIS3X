@@ -831,6 +831,7 @@ export default function MobilePushPage() {
         return (
           <div
             key={n.id}
+            role="presentation"
             onClick={() => handleMarkRead(n.id)}
             style={{
               ...cardStyle,

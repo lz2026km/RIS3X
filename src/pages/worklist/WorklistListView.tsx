@@ -342,6 +342,7 @@ function ImagePreviewCell({ exam }: { exam: RadiologyExam }) {
   const [hover, setHover] = useState(false);
   return (
     <div
+      role="presentation"
       style={{ position: "relative" }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

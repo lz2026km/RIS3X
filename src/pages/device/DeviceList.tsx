@@ -79,6 +79,7 @@ function DeviceCard({
 
   return (
     <div
+      role="presentation"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

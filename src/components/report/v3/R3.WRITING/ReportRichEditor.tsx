@@ -1053,6 +1053,9 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
     const editor = (
       <div
         ref={editorRef}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={t("w9b.reportRich.title")}
         contentEditable={!readOnly}
         suppressContentEditableWarning
         onInput={handleContentChange}

@@ -1595,7 +1595,15 @@ export default function VoiceWorkstationPage() {
           return (
             <div
               key={s.id}
+              role="button"
+              tabIndex={0}
               onClick={() => openSessionDetail(s)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openSessionDetail(s);
+                }
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",

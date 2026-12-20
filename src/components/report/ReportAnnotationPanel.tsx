@@ -490,6 +490,8 @@ export const ReportAnnotationPanel: React.FC<ReportAnnotationPanelProps> = ({
                   </Space>
                   {a.quote ? (
                     <div
+                      role="button"
+                      tabIndex={0}
                       style={{
                         marginTop: "var(--space-1, 4px)",
                         padding: "4px 8px",
@@ -503,6 +505,12 @@ export const ReportAnnotationPanel: React.FC<ReportAnnotationPanelProps> = ({
                         wordBreak: "break-word",
                       }}
                       onClick={() => locateQuote(a.quote ?? "")}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          locateQuote(a.quote ?? "");
+                        }
+                      }}
                       title={
                         editorSelector
                           ? t("reportAnnotation.locateTitle")

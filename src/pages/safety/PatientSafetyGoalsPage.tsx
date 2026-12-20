@@ -591,6 +591,7 @@ export default function PatientSafetyGoalsPage() {
 
       {showCreateModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -603,9 +604,12 @@ export default function PatientSafetyGoalsPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowCreateModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreateModal(false);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card, #161b22)",
               border: "1px solid var(--border-default, #30363d)",

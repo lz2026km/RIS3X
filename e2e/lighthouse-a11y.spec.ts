@@ -110,6 +110,15 @@ const CORE_ROUTES = [
   { name: "用户管理", path: "/user-management" },
   { name: "院长驾驶舱", path: "/director-dashboard" },
   { name: "科室驾驶舱", path: "/department-dashboard" },
+  // [v3.0.6.31-1] Round C 新增 8 页
+  { name: "对比剂注射工作站", path: "/contrast/injection-workstation" },
+  { name: "对比剂库存", path: "/contrast/inventory" },
+  { name: "心血管质控", path: "/cardiac/qc" },
+  { name: "质量管理", path: "/mammo/quality" },
+  { name: "技师工作台", path: "/tech/workbench" },
+  { name: "KPI 墙", path: "/ops/kpi-wall" },
+  { name: "患者宣教", path: "/education/patient-education" },
+  { name: "患者服务中心", path: "/patient/service-center" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

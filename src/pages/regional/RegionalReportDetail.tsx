@@ -1713,8 +1713,18 @@ export const ModalContent: React.FC<ModalContentProps> = ({
   const setForm = (v: any) =>
     onConsultationFormChange({ ...consultationForm, ...v });
   return (
-    <div style={styles.modal} onClick={onClose}>
-      <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+    <div
+      role="presentation"
+      style={styles.modal}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="presentation"
+        style={styles.modalContent}
+        onClick={(e) => e.stopPropagation()}
+      >
         {modalType === "apply" && (
           <>
             <div style={styles.modalHeader}>

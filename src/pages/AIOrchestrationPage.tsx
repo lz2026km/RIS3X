@@ -2884,7 +2884,15 @@ export default function AIOrchestrationPage() {
                         return (
                           <div
                             key={`${f.label}-${i}`}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => setActiveFinding(active ? null : i)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setActiveFinding(active ? null : i);
+                              }
+                            }}
                             style={{
                               display: "flex",
                               alignItems: "center",

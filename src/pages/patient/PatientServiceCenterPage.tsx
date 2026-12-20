@@ -879,6 +879,7 @@ export default function PatientServiceCenterPage() {
           >
             <Space wrap>
               <Select
+                aria-label={t("w12Patient.wechat.bindTitle")}
                 value={wxBindMethod}
                 style={{ width: 130 }}
                 onChange={(v) => setWxBindMethod(v)}
@@ -910,6 +911,7 @@ export default function PatientServiceCenterPage() {
           <Card size="small" title={t("w12Patient.wechat.pushTitle")}>
             <Space direction="vertical" style={{ width: "100%" }}>
               <Input.TextArea
+                aria-label={t("w12Patient.wechat.pushTitle")}
                 rows={2}
                 value={wxPushContent}
                 onChange={(e) => setWxPushContent(e.target.value)}
@@ -1149,6 +1151,7 @@ export default function PatientServiceCenterPage() {
         >
           <Space wrap>
             <Select
+              aria-label="患者"
               value={payPatientId}
               style={{ width: 130 }}
               onChange={setPayPatientId}
@@ -1157,6 +1160,7 @@ export default function PatientServiceCenterPage() {
               )}
             />
             <Select
+              aria-label="收费项目"
               value={payItemType}
               style={{ width: 150 }}
               onChange={(v) => setPayItemType(v)}
@@ -1173,6 +1177,7 @@ export default function PatientServiceCenterPage() {
               placeholder={t("w12Patient.payment.amount")}
             />
             <Select
+              aria-label="支付方式"
               value={payMethod}
               style={{ width: 150 }}
               onChange={(v) => setPayMethod(v)}
@@ -1494,6 +1499,7 @@ export default function PatientServiceCenterPage() {
             >
               <Space direction="vertical" style={{ width: "100%" }}>
                 <Select
+                  aria-label={t("w12Patient.nc.sendTitle")}
                   value={ncTemplateCode}
                   style={{ width: "100%" }}
                   onChange={setNcTemplateCode}
@@ -1510,6 +1516,7 @@ export default function PatientServiceCenterPage() {
                   addonBefore={t("w12Patient.nc.recipient")}
                 />
                 <Input.TextArea
+                  aria-label={t("w12Patient.nc.variables")}
                   rows={3}
                   value={ncVarsText}
                   onChange={(e) => setNcVarsText(e.target.value)}
@@ -1801,6 +1808,7 @@ export default function PatientServiceCenterPage() {
                   rules={[{ required: true, message: "请选择渠道" }]}
                 >
                   <Select
+                    aria-label={t("w12Patient.nc.channel")}
                     options={NC_CHANNELS.map((v) => ({
                       value: v,
                       label: t(`w12Patient.nc.channel.${v}`),
@@ -1816,6 +1824,7 @@ export default function PatientServiceCenterPage() {
               <Col span={8}>
                 <Form.Item name="status" label={t("w12Patient.status")}>
                   <Select
+                    aria-label={t("w12Patient.status")}
                     options={[
                       { value: "active", label: "启用" },
                       { value: "inactive", label: "停用" },
@@ -1944,6 +1953,7 @@ export default function PatientServiceCenterPage() {
                   rules={[{ required: true, message: "请输入检查模态" }]}
                 >
                   <Select
+                    aria-label={t("w12Patient.modality")}
                     options={["CT", "MR", "DR", "US", "MG"].map((v) => ({
                       value: v,
                       label: v,
@@ -2293,6 +2303,7 @@ export default function PatientServiceCenterPage() {
               />
             </Space>
             <Input.TextArea
+              aria-label={t("w12Patient.sat.comment")}
               rows={3}
               value={satComment}
               onChange={(e) => setSatComment(e.target.value)}
@@ -2571,6 +2582,7 @@ export default function PatientServiceCenterPage() {
               />
               <Space wrap>
                 <Select
+                  aria-label={t("w12Patient.sr.pregnant")}
                   value={srPregnant ? "yes" : "no"}
                   style={{ width: 160 }}
                   onChange={(v) => setSrPregnant(v === "yes")}
@@ -2586,6 +2598,7 @@ export default function PatientServiceCenterPage() {
                   ]}
                 />
                 <Select
+                  aria-label={t("w12Patient.sr.fasting")}
                   value={srFasting ? "yes" : "no"}
                   style={{ width: 220 }}
                   onChange={(v) => setSrFasting(v === "yes")}
@@ -2601,6 +2614,7 @@ export default function PatientServiceCenterPage() {
                   ]}
                 />
                 <Select
+                  aria-label="幽闭恐惧"
                   value={srClaustrophobia ? "yes" : "no"}
                   style={{ width: 180 }}
                   onChange={(v) => setSrClaustrophobia(v === "yes")}
@@ -2684,6 +2698,7 @@ export default function PatientServiceCenterPage() {
           <Card size="small" title={t("w12Patient.sr.queueNumber")}>
             <Space wrap style={{ marginBottom: "var(--space-3, 12px)" }}>
               <Select
+                aria-label="检查模态"
                 value={srModality}
                 style={{ width: 110 }}
                 onChange={setSrModality}
@@ -2693,6 +2708,7 @@ export default function PatientServiceCenterPage() {
                 }))}
               />
               <Select
+                aria-label="优先级"
                 value={srPriority}
                 style={{ width: 130 }}
                 onChange={setSrPriority}

@@ -34,10 +34,56 @@ import {
   Layers,
   Plus,
 } from "lucide-react";
+import type { ApiResponse } from "../../services/api/types";
 import { dentalApi } from "../../services/api/dentalApi";
+import {
+  type DentalBoneDensity,
+  type DentalImplantRow,
+  type DentalNerveDistance,
+  type DentalPatientRow,
+  type DentalPlanValidation,
+} from "../../services/api/dentalApi";
 import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
 import { StatCard, StatCardGrid, PageContainer } from "../../components/common";
+
+/** 种植规划行 */
+interface ImplantPlan {
+  id: string;
+  status: string;
+  guideDesigned?: boolean;
+  guideFile?: string;
+  toothNo?: number;
+  brandName?: string;
+  brand: string;
+  model: string;
+  patientName?: string;
+  assignedDentist?: string;
+  distanceToNerve?: number;
+  boneDensityAtApex?: number;
+  createdAt?: string;
+  patientId?: string;
+  entryPoint?: { x: number; y: number; z?: number };
+  angleMesioDistal?: number;
+}
+
+interface ImplantBrand {
+  id: string;
+  name: string;
+}
+
+interface ImplantModel {
+  id: string;
+  name: string;
+  diameters: number[];
+  lengths: number[];
+}
+
+interface PlanEdit {
+  entryX: number;
+  entryY: number;
+  angle: number;
+}
 
 const STATUS_META: Record<string, { color: string; labelKey: string }> = {
   planning: { color: "default", labelKey: "dentalImplant3d.statusPlanning" },
@@ -55,21 +101,22 @@ const STATUS_META: Record<string, { color: string; labelKey: string }> = {
 };
 
 export const DentalImplant3DPage: React.FC = () => {
-  const [plans, setPlans] = useState<any[]>([]);
+  const [plans, setPlans] = useState<ImplantPlan[]>([]);
   const [current, setCurrent] = useState<any>(null);
-  const [brands, setBrands] = useState<any[]>([]);
-  const [models, setModels] = useState<any[]>([]);
-  const [nerveData, setNerveData] = useState<any>(null);
-  const [boneData, setBoneData] = useState<any>(null);
-  const [validation, setValidation] = useState<any>(null);
+  const [brands, setBrands] = useState<ImplantBrand[]>([]);
+  const [models, setModels] = useState<ImplantModel[]>([]);
+  const [nerveData, setNerveData] = useState<DentalNerveDistance | null>(null);
+  const [boneData, setBoneData] = useState<DentalBoneDensity | null>(null);
+  const [validation, setValidation] =
+    useState<ApiResponse<DentalPlanValidation> | null>(null);
   const [busy, setBusy] = useState(false);
   const [guideExported, setGuideExported] = useState(false);
   const [mode, setMode] = useState<"list" | "plan">("list");
   // [G005 Wave1B] 种植体登记库: dentalApi.listImplants / updateImplant (GET/PUT /dental/implants)
-  const [implants, setImplants] = useState<any[]>([]);
+  const [implants, setImplants] = useState<DentalImplantRow[]>([]);
   const [implantModal, setImplantModal] = useState<{
     open: boolean;
-    data: any;
+    data: DentalImplantRow | null;
     saving: boolean;
   }>({ open: false, data: null, saving: false });
   // [G005 W3-B] 种植体登记: POST /dental/implants (createImplant)
@@ -86,13 +133,13 @@ export const DentalImplant3DPage: React.FC = () => {
   const [selBrand, setSelBrand] = useState("straumann");
   const [selModel, setSelModel] = useState("BLT-RC-4.1x10");
   // [G005 Wave1A P1] 规划编辑 (updateImplantModel / updateImplantPlacement)
-  const [planEdit, setPlanEdit] = useState<any>({
+  const [planEdit, setPlanEdit] = useState<PlanEdit>({
     entryX: 150,
     entryY: 120,
     angle: 0,
   });
   // [G005 2B] 写死患者真实化: dentalApi.listPatients + 新建规划患者/牙位受控
-  const [patients, setPatients] = useState<any[]>([]);
+  const [patients, setPatients] = useState<DentalPatientRow[]>([]);
   const [selPatient, setSelPatient] = useState("");
   const [fdiTooth, setFdiTooth] = useState(36);
   const canvas3dRef = useRef<HTMLCanvasElement>(null);
@@ -111,7 +158,7 @@ export const DentalImplant3DPage: React.FC = () => {
     dentalApi
       .listImplantPlans3d()
       .then((r) => {
-        if (Array.isArray(r)) setPlans(r);
+        if (Array.isArray(r)) setPlans(r as ImplantPlan[]);
         else setLoadError(t("w9.states.error"));
       })
       .catch((err) => {
@@ -121,7 +168,7 @@ export const DentalImplant3DPage: React.FC = () => {
     dentalApi
       .getImplantBrands()
       .then((r) => {
-        if (Array.isArray(r)) setBrands(r);
+        if (Array.isArray(r)) setBrands(r as ImplantBrand[]);
       })
       .catch((err) => {
         console.error("[F04]", err);
@@ -138,7 +185,7 @@ export const DentalImplant3DPage: React.FC = () => {
     // [G005 2B] 患者列表 (写死 P100001 真实化)
     dentalApi
       .listPatients()
-      .then((r: any) => {
+      .then((r) => {
         if (Array.isArray(r?.data)) {
           setPatients(r.data);
           if (r.data.length > 0)
@@ -170,8 +217,8 @@ export const DentalImplant3DPage: React.FC = () => {
         message.error(res.error?.message ?? t("dentalImplant3d.updateFailed"));
         setImplantModal((prev) => ({ ...prev, saving: false }));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalImplant3d.updateFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalImplant3d.updateFailed"));
       setImplantModal((prev) => ({ ...prev, saving: false }));
     }
   };
@@ -196,8 +243,10 @@ export const DentalImplant3DPage: React.FC = () => {
           res.error?.message ?? t("dentalImplant3d.registerFailed"),
         );
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalImplant3d.registerFailed"));
+    } catch (e) {
+      message.error(
+        (e as Error)?.message ?? t("dentalImplant3d.registerFailed"),
+      );
     } finally {
       setCreateImplantSaving(false);
     }
@@ -207,15 +256,16 @@ export const DentalImplant3DPage: React.FC = () => {
     dentalApi
       .getImplantModels(selBrand)
       .then((r) => {
-        if (Array.isArray(r)) setModels(r);
-        if (Array.isArray(r) && r.length > 0) setSelModel(r[0].id);
+        if (Array.isArray(r)) setModels(r as ImplantModel[]);
+        if (Array.isArray(r) && r.length > 0)
+          setSelModel((r[0] as ImplantModel).id);
       })
       .catch((err) => {
         console.error("[F04]", err);
       });
   }, [selBrand]);
 
-  const handleSelectPlan = async (plan: any) => {
+  const handleSelectPlan = async (plan: ImplantPlan) => {
     setCurrent(plan);
     setMode("plan");
     // [v3.0.6.8-105] 修复: ?set selBrand, 加载 models, 然后?plan ?model 覆盖
@@ -229,7 +279,7 @@ export const DentalImplant3DPage: React.FC = () => {
       // [G005 W3-B] 规划详情刷新: GET /dental/implant/plan-3d/:id (getImplantPlan3d)
       const detail = await dentalApi.getImplantPlan3d(plan.id);
       if (detail.success && detail.data) {
-        const merged = { ...plan, ...detail.data };
+        const merged = { ...plan, ...(detail.data as Partial<ImplantPlan>) };
         setCurrent(merged);
         setSelBrand(merged.brand);
         setPlanEdit({
@@ -240,10 +290,10 @@ export const DentalImplant3DPage: React.FC = () => {
       }
       const ms = await dentalApi.getImplantModels(plan.brand);
       if (Array.isArray(ms)) {
-        setModels(ms);
+        setModels(ms as ImplantModel[]);
         setSelModel(plan.model); // 直接使用 plan ?model, 不被 useEffect 覆盖
       }
-      const nd = (await dentalApi.getImplantNerveDistance(plan.id)) as any;
+      const nd = await dentalApi.getImplantNerveDistance(plan.id);
       if (nd && nd.distances) setNerveData(nd);
       const bd = await dentalApi.getImplantBoneDensityRoi(plan.id);
       if (bd) setBoneData(bd);
@@ -259,8 +309,8 @@ export const DentalImplant3DPage: React.FC = () => {
       const v = await dentalApi.validateImplantPlan(current.id);
       setValidation(v);
       message.success(t("dentalImplant3d.validateDone"));
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
     setBusy(false);
   };
@@ -272,8 +322,8 @@ export const DentalImplant3DPage: React.FC = () => {
       await dentalApi.approveImplantPlan(current.id);
       message.success(t("dentalImplant3d.planApproved"));
       setMode("list");
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
     setBusy(false);
   };
@@ -305,8 +355,8 @@ export const DentalImplant3DPage: React.FC = () => {
           b.error?.message ?? t("dentalImplant3d.positionSaveFailed"),
         );
       message.success(t("dentalImplant3d.planSaved"));
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalImplant3d.saveFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalImplant3d.saveFailed"));
     }
     setBusy(false);
   };
@@ -326,8 +376,8 @@ export const DentalImplant3DPage: React.FC = () => {
           count: res.data?.markedPoints?.length ?? 1,
         }),
       );
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalImplant3d.markFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalImplant3d.markFailed"));
     }
     setBusy(false);
   };
@@ -344,7 +394,7 @@ export const DentalImplant3DPage: React.FC = () => {
     }
     setBusy(true);
     try {
-      const r: any = await dentalApi.exportSurgicalGuide(current.id);
+      const r = await dentalApi.exportSurgicalGuide(current.id);
       const payload = r?.url
         ? {
             planId: current.id,
@@ -370,8 +420,10 @@ export const DentalImplant3DPage: React.FC = () => {
       URL.revokeObjectURL(url);
       setGuideExported(true);
       message.success(t("dentalImplant3d.guideExported"));
-    } catch (e: any) {
-      message.error(e?.message || t("dentalImplant3d.guideExportFailed"));
+    } catch (e) {
+      message.error(
+        (e as Error)?.message || t("dentalImplant3d.guideExportFailed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -394,8 +446,8 @@ export const DentalImplant3DPage: React.FC = () => {
       setMode("plan");
       setPlanEdit({ entryX: 150, entryY: 120, angle: 0 });
       message.success(t("dentalImplant3d.planCreated"));
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
     setBusy(false);
   };
@@ -509,18 +561,18 @@ export const DentalImplant3DPage: React.FC = () => {
           />
           <StatCard
             title={t("dentalImplant3d.statPendingApproval")}
-            value={plans.filter((p: any) => p.status === "planning").length}
+            value={plans.filter((p) => p.status === "planning").length}
             color="warning"
           />
           <StatCard
             title={t("dentalImplant3d.statApproved")}
-            value={plans.filter((p: any) => p.status === "approved").length}
+            value={plans.filter((p) => p.status === "approved").length}
             icon={<CheckCircle2 size={16} />}
             color="success"
           />
           <StatCard
             title={t("dentalImplant3d.statHasGuide")}
-            value={plans.filter((p: any) => p.guideDesigned).length}
+            value={plans.filter((p) => p.guideDesigned).length}
             icon={<Layers size={16} />}
           />
         </StatCardGrid>
@@ -533,7 +585,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     value={selPatient}
                     onChange={(v) => setSelPatient(v)}
                     placeholder={t("dentalImplant3d.selectPatient")}
-                    options={patients.map((p: any) => ({
+                    options={patients.map((p) => ({
                       value: p.id || p.patientId,
                       label: `${p.name} (${p.id || p.patientId})`,
                     }))}
@@ -544,7 +596,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   <Select
                     value={selBrand}
                     onChange={(v) => setSelBrand(v)}
-                    options={brands.map((b: any) => ({
+                    options={brands.map((b) => ({
                       value: b.id,
                       label: b.name,
                     }))}
@@ -554,7 +606,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   <Select
                     value={selModel}
                     onChange={(v) => setSelModel(v)}
-                    options={models.map((m: any) => ({
+                    options={models.map((m) => ({
                       value: m.id,
                       label: `${m.name} (${m.diameters[0]}/${m.lengths[0]})`,
                     }))}
@@ -605,7 +657,7 @@ export const DentalImplant3DPage: React.FC = () => {
               }
             >
               <div style={{ maxHeight: 300, overflowY: "auto" }}>
-                {implants.map((im: any) => (
+                {implants.map((im) => (
                   <div
                     key={im.id}
                     style={{
@@ -673,7 +725,7 @@ export const DentalImplant3DPage: React.FC = () => {
           </Col>
           <Col span={16}>
             <Card title={t("dentalImplant3d.planList")} size="small">
-              {plans.map((p: any) => (
+              {plans.map((p) => (
                 <Card
                   key={p.id}
                   size="small"
@@ -924,7 +976,7 @@ export const DentalImplant3DPage: React.FC = () => {
         <Segmented
           size="small"
           value={viewAxial}
-          onChange={(v) => setViewAxial(v as any)}
+          onChange={(v) => setViewAxial(v as "axial" | "sagittal" | "coronal")}
           options={[
             { value: "axial", label: t("dentalImplant3d.viewAxial") },
             { value: "sagittal", label: t("dentalImplant3d.viewSagittal") },
@@ -1025,7 +1077,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     onChange={(v) => {
                       setSelBrand(v);
                     }}
-                    options={brands.map((b: any) => ({
+                    options={brands.map((b) => ({
                       value: b.id,
                       label: b.name,
                     }))}
@@ -1037,7 +1089,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   <Select
                     value={selModel}
                     onChange={(v) => setSelModel(v)}
-                    options={models.map((m: any) => ({
+                    options={models.map((m) => ({
                       value: m.id,
                       label: m.name,
                     }))}
@@ -1182,32 +1234,30 @@ export const DentalImplant3DPage: React.FC = () => {
                     marginTop: "var(--space-2, 8px)",
                   }}
                 >
-                  {boneData?.measurements
-                    ?.slice(0, 3)
-                    .map((m: any, i: number) => (
+                  {boneData?.measurements?.slice(0, 3).map((m, i: number) => (
+                    <div
+                      key={i}
+                      style={{
+                        flex: 1,
+                        textAlign: "center",
+                        padding: "var(--space-1, 4px)",
+                        background: "var(--color-info-bg)",
+                        borderRadius: 4,
+                      }}
+                    >
                       <div
-                        key={i}
                         style={{
-                          flex: 1,
-                          textAlign: "center",
-                          padding: "var(--space-1, 4px)",
-                          background: "var(--color-info-bg)",
-                          borderRadius: 4,
+                          fontSize: 10,
+                          color: "var(--text-secondary)",
                         }}
                       >
-                        <div
-                          style={{
-                            fontSize: 10,
-                            color: "var(--text-secondary)",
-                          }}
-                        >
-                          {m.region}
-                        </div>
-                        <div style={{ fontWeight: 600, fontSize: 12 }}>
-                          {m.hu}HU
-                        </div>
+                        {m.region}
                       </div>
-                    ))}
+                      <div style={{ fontWeight: 600, fontSize: 12 }}>
+                        {m.hu}HU
+                      </div>
+                    </div>
+                  ))}
                 </div>
                 <Progress
                   percent={Math.min(
@@ -1261,7 +1311,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   }
                   showIcon
                 />
-                {validation.data?.decisions?.map((d: any, i: number) => (
+                {validation.data?.decisions?.map((d, i: number) => (
                   <Tag
                     key={i}
                     color={

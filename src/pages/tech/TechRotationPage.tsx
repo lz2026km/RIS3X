@@ -923,6 +923,8 @@ export default function TechRotationPage() {
                               title={`${cell.technicianName} · ${t("techRotation.loadHint", { load: cell.predictedLoad, before: cell.accumulatedBefore })}`}
                             >
                               <div
+                                role="button"
+                                tabIndex={0}
                                 onClick={() =>
                                   setExecModal({
                                     assignmentId: cell.id,
@@ -931,6 +933,17 @@ export default function TechRotationPage() {
                                     shift: cell.shift,
                                   })
                                 }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setExecModal({
+                                      assignmentId: cell.id,
+                                      techName: cell.technicianName,
+                                      date: cell.date,
+                                      shift: cell.shift,
+                                    });
+                                  }
+                                }}
                                 style={{
                                   display: "inline-block",
                                   padding: "4px 10px",

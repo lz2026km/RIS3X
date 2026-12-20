@@ -492,6 +492,7 @@ export default function CvDatabasePage() {
 
       {selectedCase && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -501,9 +502,12 @@ export default function CvDatabasePage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setSelectedCase(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedCase(null);
+          }}
         >
           <div
+            role="presentation"
             style={{
               background: "var(--bg-card)",
               borderRadius: 12,

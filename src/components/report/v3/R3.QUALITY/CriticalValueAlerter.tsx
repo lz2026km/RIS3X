@@ -874,7 +874,10 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                 )}
                 {e.status === "pending" || e.status === "notified" ? (
                   <Space size={2}>
-                    <span onClick={(ev) => ev.stopPropagation()}>
+                    <span
+                      role="presentation"
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
                       <SmsSender
                         size="small"
                         text={t("criticalValue.channel.sms")}
@@ -884,7 +887,10 @@ export const CriticalValueAlerter: React.FC<CriticalValueAlerterProps> = ({
                         criticalKind={e.level}
                       />
                     </span>
-                    <span onClick={(ev) => ev.stopPropagation()}>
+                    <span
+                      role="presentation"
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
                       <VoiceCallButton
                         size="small"
                         text={t("criticalValue.voice")}

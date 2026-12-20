@@ -214,7 +214,15 @@ export default function ReportKanbanView({
             {col.items.map((r) => (
               <div
                 key={r.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => onView(r)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onView(r);
+                  }
+                }}
                 style={{
                   background: "var(--bg-card)",
                   borderRadius: 8,

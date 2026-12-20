@@ -41,6 +41,7 @@ export default function ReportReviewModal({
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -54,9 +55,12 @@ export default function ReportReviewModal({
         justifyContent: "center",
         padding: "var(--space-5, 20px)",
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        role="presentation"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "var(--bg-card)",

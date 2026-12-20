@@ -727,9 +727,18 @@ export default function DicomViewerPro({
             {DICOM_SAMPLES.slice(0, 20).map((s) => (
               <div
                 key={s.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   setSelectedSampleId(s.id);
                   jumpTo(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedSampleId(s.id);
+                    jumpTo(0);
+                  }
                 }}
                 style={{
                   background:
@@ -789,6 +798,7 @@ export default function DicomViewerPro({
         <div
           ref={elementRef}
           id={elementId}
+          role="presentation"
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           style={{

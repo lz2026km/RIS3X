@@ -290,9 +290,17 @@ const KanbanCard = React.memo(function KanbanCard({
   return (
     <div
       draggable
+      role="button"
+      tabIndex={0}
       onDragStart={(e) => onDragStart(e, exam)}
       onDragEnd={onDragEnd}
       onClick={() => onRowClick(exam)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onRowClick(exam);
+        }
+      }}
       style={{
         background: "var(--bg-card)",
         borderRadius: 8,
@@ -600,6 +608,7 @@ export function KanbanView({
         return (
           <div
             key={status}
+            role="presentation"
             onDragOver={(e) => handleDragOver(e, status)}
             onDragLeave={handleDragLeave}
             onDrop={(e) => handleDrop(e, status)}

@@ -1426,7 +1426,15 @@ export default function ReportDeliveryPage() {
               return (
                 <div
                   key={c}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setFilterChannel(isActive ? "all" : c)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setFilterChannel(isActive ? "all" : c);
+                    }
+                  }}
                   style={{
                     background: "var(--bg-card)",
                     padding: 10,

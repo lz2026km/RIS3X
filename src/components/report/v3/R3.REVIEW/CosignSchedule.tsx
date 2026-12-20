@@ -675,7 +675,15 @@ export const CosignSchedule: React.FC = () => {
                       {calendarDays.map(({ date, entries }) => (
                         <div
                           key={date}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setSelectedDate(date)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedDate(date);
+                            }
+                          }}
                           style={{
                             padding: "var(--space-2, 8px)",
                             borderRadius: 6,

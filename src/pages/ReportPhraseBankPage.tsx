@@ -518,9 +518,17 @@ export default function ReportPhraseBankPage() {
           return (
             <div
               key={c.key}
+              role="button"
+              tabIndex={0}
               onClick={() =>
                 setFilterCategory(filterCategory === c.key ? "all" : c.key)
               }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setFilterCategory(filterCategory === c.key ? "all" : c.key);
+                }
+              }}
               style={{
                 background: "var(--bg-card)",
                 padding: 10,
@@ -617,7 +625,15 @@ export default function ReportPhraseBankPage() {
               return (
                 <div
                   key={p.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSelectedPhraseId(p.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedPhraseId(p.id);
+                    }
+                  }}
                   style={{
                     padding: 10,
                     borderBottom: "1px solid var(--border-light)",

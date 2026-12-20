@@ -84,6 +84,47 @@ const C = {
   infoLight: "var(--color-info-bg)",
 };
 
+// [v3.0.6.31-1] 模板模态/分类枚举展示映射: 数据键保持中文, 渲染时再 t() 求值
+const TEMPLATE_MODALITY_I18N: Record<string, string> = {
+  X线: "secondaryK.template.modalityXray",
+};
+const TEMPLATE_CATEGORY_I18N: Record<string, string> = {
+  颅脑: "secondaryK.template.categoryBrain",
+  胸部: "secondaryK.template.categoryChest",
+  腹部: "secondaryK.template.categoryAbdomen",
+  脊柱: "secondaryK.template.categorySpine",
+  关节: "secondaryK.template.categoryJoint",
+  骨盆: "secondaryK.template.categoryPelvis",
+  盆腔: "secondaryK.template.categoryPelvicCavity",
+  头颈: "secondaryK.template.categoryHeadNeck",
+  乳腺: "secondaryK.template.categoryBreast",
+};
+const TEMPLATE_SUBCATEGORY_I18N: Record<string, string> = {
+  平扫: "secondaryK.template.subScan",
+  颈椎: "secondaryK.template.subCervicalSpine",
+  膝关节: "secondaryK.template.subKnee",
+  正侧位: "secondaryK.template.subApLat",
+  腰椎: "secondaryK.template.subLumbarSpine",
+  CTA: "secondaryK.template.subCta",
+  增强: "secondaryK.template.subEnhanced",
+  正位: "secondaryK.template.subAp",
+  肝脏: "secondaryK.template.subLiver",
+  肩关节: "secondaryK.template.subShoulder",
+  副鼻窦: "secondaryK.template.subSinus",
+  前列腺: "secondaryK.template.subProstate",
+  立位片: "secondaryK.template.subUpright",
+};
+const templateEnumLabel = (
+  map: Record<string, string>,
+  value: string,
+): string => (map[value] ? t9(map[value]) : value);
+const tplModalityLabel = (v: string): string =>
+  templateEnumLabel(TEMPLATE_MODALITY_I18N, v);
+const tplCategoryLabel = (v: string): string =>
+  templateEnumLabel(TEMPLATE_CATEGORY_I18N, v);
+const tplSubCategoryLabel = (v: string): string =>
+  templateEnumLabel(TEMPLATE_SUBCATEGORY_I18N, v);
+
 interface TemplateRecord {
   id: string;
   code: string;
@@ -1639,7 +1680,7 @@ export default function TemplateManagementPage() {
                       {t.name}
                     </div>
                     <div style={{ fontSize: 12, color: C.textMid }}>
-                      {t.modality} · {t.author}
+                      {tplModalityLabel(t.modality)} · {t.author}
                     </div>
                   </div>
                   <span
@@ -2687,7 +2728,9 @@ export default function TemplateManagementPage() {
                   render: (_: unknown, tpl: TemplateRecord) => (
                     <div style={styles.modalityCell}>
                       {getModalityIcon(tpl.modality)}
-                      <span style={styles.modalityText}>{tpl.modality}</span>
+                      <span style={styles.modalityText}>
+                        {tplModalityLabel(tpl.modality)}
+                      </span>
                     </div>
                   ),
                 },
@@ -2696,10 +2739,12 @@ export default function TemplateManagementPage() {
                   key: "category",
                   render: (_: unknown, tpl: TemplateRecord) => (
                     <>
-                      <span style={styles.categoryText}>{tpl.category}</span>
+                      <span style={styles.categoryText}>
+                        {tplCategoryLabel(tpl.category)}
+                      </span>
                       <span style={styles.subCategoryText}>
                         {" "}
-                        / {tpl.subCategory}
+                        / {tplSubCategoryLabel(tpl.subCategory)}
                       </span>
                     </>
                   ),
@@ -3233,7 +3278,7 @@ export default function TemplateManagementPage() {
                 <span style={styles.previewMetaLabel}>
                   {t9("templateMgmt.metaModality")}
                 </span>
-                <span>{previewTemplate.modality}</span>
+                <span>{tplModalityLabel(previewTemplate.modality)}</span>
               </div>
               <div style={styles.previewMetaItem}>
                 <span style={styles.previewMetaLabel}>
@@ -3246,7 +3291,8 @@ export default function TemplateManagementPage() {
                   {t9("templateMgmt.metaCategory")}
                 </span>
                 <span>
-                  {previewTemplate.category} / {previewTemplate.subCategory}
+                  {tplCategoryLabel(previewTemplate.category)} /{" "}
+                  {tplSubCategoryLabel(previewTemplate.subCategory)}
                 </span>
               </div>
               <div style={styles.previewMetaItem}>

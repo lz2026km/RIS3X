@@ -487,6 +487,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
         >
           <div
             ref={cursorContainerRef}
+            role="presentation"
             onMouseMove={handleCursorMove}
             style={{
               position: "relative",

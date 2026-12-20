@@ -3063,9 +3063,23 @@ export default function DataReportCenterPage() {
                             }
                           >
                             <span
+                              role="button"
+                              tabIndex={0}
+                              aria-label={
+                                favorites.has(child.key as string)
+                                  ? t("dataReportCenter.unfavorite")
+                                  : t("dataReportCenter.favorite")
+                              }
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleFavorite(child.key as string);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  toggleFavorite(child.key as string);
+                                }
                               }}
                               style={{
                                 flexShrink: 0,
@@ -3131,7 +3145,20 @@ export default function DataReportCenterPage() {
                       }
                     >
                       <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={
+                          favorites.has(currentReport.id)
+                            ? t("dataReportCenter.unfavorite")
+                            : t("dataReportCenter.favorite")
+                        }
                         onClick={() => toggleFavorite(currentReport.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleFavorite(currentReport.id);
+                          }
+                        }}
                         style={{ cursor: "pointer", display: "flex" }}
                       >
                         {favorites.has(currentReport.id) ? (

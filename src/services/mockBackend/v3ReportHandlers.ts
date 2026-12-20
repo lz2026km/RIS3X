@@ -17,6 +17,22 @@ const API_BASE = (() => {
   }
 })();
 
+/** mock store 行: 至少含 id, 其余字段来自请求体/种子数据 */
+type StoreRow = { id: string; [key: string]: unknown };
+
+/** HL7 SIU^S12 排班消息生成请求体 */
+interface SiuMessageBody {
+  patientId: string;
+  patientName: string;
+  patientSex?: string;
+  doctorId: string;
+  doctorName: string;
+  department: string;
+  startDateTime: string;
+  endDateTime: string;
+  note?: string;
+}
+
 // ============================================================
 // 1. R3.WRITING(40 handlers)
 // ============================================================
@@ -96,9 +112,9 @@ export const writingHandlers = [
     await delay(80);
     const url = new URL(request.url);
     const reportId = url.searchParams.get("reportId");
-    let data: any[] = [];
+    let data: StoreRow[] = [];
     try {
-      const all = list<any>("writing_drafts");
+      const all = list<StoreRow>("writing_drafts");
       data = reportId ? all.filter((d) => d.reportId === reportId) : all;
     } catch {}
     if (data.length === 0)
@@ -133,7 +149,7 @@ export const writingHandlers = [
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       ...body,
-    };
+    } as StoreRow;
     try {
       create("writing_drafts", item);
     } catch {}
@@ -146,12 +162,16 @@ export const writingHandlers = [
       unknown
     >;
     const id = params.id as string;
-    let updated: any = { id, ...body, updatedAt: new Date().toISOString() };
+    let updated: StoreRow = {
+      id,
+      ...body,
+      updatedAt: new Date().toISOString(),
+    };
     try {
-      const existing = get<any>("writing_drafts", id);
+      const existing = get<StoreRow>("writing_drafts", id);
       if (existing)
         updated =
-          update<any>("writing_drafts", id, {
+          update<StoreRow>("writing_drafts", id, {
             ...body,
             updatedAt: updated.updatedAt,
           }) ?? updated;
@@ -212,10 +232,11 @@ export const distributionHandlers = [
   // 2.1 通道配置(5)  [v3.0.6.12-A4] #7-#9 channels 读写 store
   http.get(`${API_BASE}/dist/channels`, async () => {
     await delay(80);
-    let data: any[] = [];
+    let data: unknown[] = [];
     try {
-      data = list<any>("dist_channels");
-      if (data.length === 0) {
+      const rows = list<StoreRow>("dist_channels");
+      data = rows;
+      if (rows.length === 0) {
         const seed = [
           "wechat",
           "sms",
@@ -232,7 +253,7 @@ export const distributionHandlers = [
         );
         data = seed.map((c) => ({ id: c, channel: c, enabled: true }));
       } else {
-        data = data.map((d) => d.channel || d.id);
+        data = rows.map((d) => d.channel || d.id);
       }
     } catch {
       data = [
@@ -252,9 +273,9 @@ export const distributionHandlers = [
   http.get(`${API_BASE}/dist/channels/:channel`, async ({ params }) => {
     await delay(80);
     const ch = params.channel as string;
-    let item: any = null;
+    let item: StoreRow | null = null;
     try {
-      item = get<any>("dist_channels", ch) ?? null;
+      item = get<StoreRow>("dist_channels", ch) ?? null;
     } catch {}
     if (!item) item = { id: ch, channel: ch, enabled: true };
     return HttpResponse.json({ success: true, data: item });
@@ -268,9 +289,9 @@ export const distributionHandlers = [
         string,
         unknown
       >;
-      let updated: any = { id: ch, channel: ch, ...body };
+      let updated: StoreRow = { id: ch, channel: ch, ...body };
       try {
-        updated = update<any>("dist_channels", ch, body) ?? updated;
+        updated = update<StoreRow>("dist_channels", ch, body) ?? updated;
       } catch {}
       return HttpResponse.json({ success: true, data: updated });
     },
@@ -279,9 +300,9 @@ export const distributionHandlers = [
   // 2.2 推送任务(8)  [v3.0.6.12-A4] #10-#12 dist_tasks 读写 store
   http.get(`${API_BASE}/dist/tasks`, async () => {
     await delay(80);
-    let data: any[] = [];
+    let data: StoreRow[] = [];
     try {
-      data = list<any>("dist_tasks");
+      data = list<StoreRow>("dist_tasks");
       if (data.length === 0) {
         const seed = [
           {
@@ -314,9 +335,9 @@ export const distributionHandlers = [
   }),
   http.get(`${API_BASE}/dist/tasks/:id`, async ({ params }) => {
     await delay(50);
-    let item: any = { id: params.id, status: "pending" };
+    let item: StoreRow = { id: params.id as string, status: "pending" };
     try {
-      const got = get<any>("dist_tasks", params.id as string);
+      const got = get<StoreRow>("dist_tasks", params.id as string);
       if (got) item = got;
     } catch {}
     return HttpResponse.json({ success: true, data: item });
@@ -351,17 +372,20 @@ export const distributionHandlers = [
   // [v3.0.6.16-7] 手动处理队列 + 单任务真实回执
   http.post(`${API_BASE}/dist/process`, async ({ request }) => {
     await delay(300);
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
     const limit = Math.min(Math.max(Number(body?.limit) || 20, 1), 100);
-    let pending: any[] = [];
+    let pending: StoreRow[] = [];
     try {
-      pending = list<any>("dist_tasks")
+      pending = list<StoreRow>("dist_tasks")
         .filter((x) => x.status === "pending")
         .slice(0, limit);
     } catch {}
     const items = pending.map((x) => {
       try {
-        update<any>("dist_tasks", x.id, {
+        update<StoreRow>("dist_tasks", x.id, {
           status: "sent",
           sentAt: new Date().toISOString(),
         });
@@ -387,15 +411,16 @@ export const distributionHandlers = [
   }),
   http.get(`${API_BASE}/dist/tasks/:id/receipt`, async ({ params }) => {
     await delay(80);
-    let task: any = { id: params.id, status: "pending" };
+    let task: StoreRow = { id: params.id as string, status: "pending" };
     try {
-      const got = get<any>("dist_tasks", params.id as string);
+      const got = get<StoreRow>("dist_tasks", params.id as string);
       if (got) task = got;
     } catch {}
-    let receipt: any = null;
+    let receipt: StoreRow | null = null;
     try {
       receipt =
-        list<any>("dist_receipts").find((r) => r.taskId === params.id) ?? null;
+        list<StoreRow>("dist_receipts").find((r) => r.taskId === params.id) ??
+        null;
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -418,9 +443,9 @@ export const distributionHandlers = [
   // 2.4 送达回执(5)  [v3.0.6.12-A4] #13-#14 receipts 读写 store
   http.get(`${API_BASE}/dist/receipts`, async () => {
     await delay(80);
-    let data: any[] = [];
+    let data: StoreRow[] = [];
     try {
-      data = list<any>("dist_receipts");
+      data = list<StoreRow>("dist_receipts");
       if (data.length === 0) {
         const seed = [
           {
@@ -447,9 +472,9 @@ export const distributionHandlers = [
   }),
   http.get(`${API_BASE}/dist/receipts/:id`, async ({ params }) => {
     await delay(50);
-    let item: any = { id: params.id, verified: false };
+    let item: StoreRow = { id: params.id as string, verified: false };
     try {
-      const got = get<any>("dist_receipts", params.id as string);
+      const got = get<StoreRow>("dist_receipts", params.id as string);
       if (got) item = got;
     } catch {}
     return HttpResponse.json({ success: true, data: item });
@@ -510,7 +535,7 @@ export const integrationHandlers = [
   // 3.1b HL7 SIU^S12 (排班消息生成 + 解析)
   http.post(`${API_BASE}/hl7/siu`, async ({ request }) => {
     await delay(200);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as SiuMessageBody;
     const now = new Date();
     const controlId = `SIU-G005-${body.patientId}-${now.getTime()}`;
     const fmt = (dt: string) =>
@@ -537,7 +562,7 @@ export const integrationHandlers = [
   }),
   http.post(`${API_BASE}/hl7/siu/parse`, async ({ request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { raw?: string };
     const result: Record<string, string> = {};
     for (const line of String(body.raw ?? "").split("\r")) {
       const s = line.split("|");

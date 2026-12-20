@@ -13,8 +13,22 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Tabs, Slider, Tag, Spin, message, InputNumber, Button } from "antd";
 import { Box, Route, Scissors, RotateCcw, Crosshair } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { volumeV2Api, type V2PixelPayload, type Vec3Dto, type MprLinkedResultDto, type VrPresetDto, type VrResultDto, type CprResultDto, type CutResultDto } from "../../services/api/volumeV2Api";
-import { setupRealVolume, decodeInt16Base64, decodeRgbaBase64, applyWWL } from "../dicom/volumeReal";
+import {
+  volumeV2Api,
+  type V2PixelPayload,
+  type Vec3Dto,
+  type MprLinkedResultDto,
+  type VrPresetDto,
+  type VrResultDto,
+  type CprResultDto,
+  type CutResultDto,
+} from "../../services/api/volumeV2Api";
+import {
+  setupRealVolume,
+  decodeInt16Base64,
+  decodeRgbaBase64,
+  applyWWL,
+} from "../dicom/volumeReal";
 
 const BLUE = "var(--color-primary-500)";
 const GREEN = "var(--color-success-500)";
@@ -60,7 +74,12 @@ function renderInt16ToCanvas(
   return { scale, ox, oy, iw: payload.width, ih: payload.height };
 }
 
-function renderRgbaToCanvas(canvas: HTMLCanvasElement, dataBase64: string, width: number, height: number) {
+function renderRgbaToCanvas(
+  canvas: HTMLCanvasElement,
+  dataBase64: string,
+  width: number,
+  height: number,
+) {
   const ctx = canvas.getContext("2d");
   if (!ctx || !dataBase64) return;
   const rect = canvas.getBoundingClientRect();
@@ -85,7 +104,15 @@ function renderRgbaToCanvas(canvas: HTMLCanvasElement, dataBase64: string, width
   ctx.drawImage(tmp, ox, oy, width * scale, height * scale);
 }
 
-function drawCrosshair(ctx: CanvasRenderingContext2D, geo: DrawGeo, canvasW: number, canvasH: number, h: number, v: number, label: string) {
+function drawCrosshair(
+  ctx: CanvasRenderingContext2D,
+  geo: DrawGeo,
+  canvasW: number,
+  canvasH: number,
+  h: number,
+  v: number,
+  label: string,
+) {
   const x = geo.ox + v * geo.scale;
   const y = geo.oy + h * geo.scale;
   ctx.strokeStyle = "rgba(59,130,246,0.9)";
@@ -122,7 +149,7 @@ const VR_SIZES = [
 const btnStyle: React.CSSProperties = {
   background: "transparent",
   border: "1px solid #334155",
-  color: 'var(--text-muted, #94a3b8)',
+  color: "var(--text-muted, #94a3b8)",
   borderRadius: 4,
   padding: "4px 8px",
   fontSize: 11,
@@ -131,7 +158,12 @@ const btnStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 3,
 };
-const activeBtnStyle: React.CSSProperties = { ...btnStyle, background: BLUE, borderColor: BLUE, color: "#fff" };
+const activeBtnStyle: React.CSSProperties = {
+  ...btnStyle,
+  background: BLUE,
+  borderColor: BLUE,
+  color: "#fff",
+};
 
 const VolumeStudioPage: React.FC = () => {
   const { t } = useTranslation("v3dicom");
@@ -194,16 +226,23 @@ const VolumeStudioPage: React.FC = () => {
       setMode(setup.mode);
       setJobId(setup.jobId);
       if (setup.series) {
-        setSeriesInfo(`${setup.series.modality} #${setup.series.instanceCount} 层 ${setup.series.rows}x${setup.series.columns}`);
+        setSeriesInfo(
+          `${setup.series.modality} #${setup.series.instanceCount} 层 ${setup.series.rows}x${setup.series.columns}`,
+        );
       }
       if (setup.dims) {
-        setPosition({ x: Math.floor(setup.dims.x / 2), y: Math.floor(setup.dims.y / 2), z: Math.floor(setup.dims.z / 2) });
+        setPosition({
+          x: Math.floor(setup.dims.x / 2),
+          y: Math.floor(setup.dims.y / 2),
+          z: Math.floor(setup.dims.z / 2),
+        });
         setCprSliceZ(Math.floor(setup.dims.z / 2));
       }
     });
     return () => {
       cancelled = true;
-      if (mprTimerRef.current !== null) window.clearTimeout(mprTimerRef.current);
+      if (mprTimerRef.current !== null)
+        window.clearTimeout(mprTimerRef.current);
       if (vrTimerRef.current !== null) window.clearTimeout(vrTimerRef.current);
     };
   }, []);
@@ -221,14 +260,17 @@ const VolumeStudioPage: React.FC = () => {
       if (mode === "loading") return;
       const myId = ++mprTickRef.current;
       setMprLoading(true);
-      if (mprTimerRef.current !== null) window.clearTimeout(mprTimerRef.current);
+      if (mprTimerRef.current !== null)
+        window.clearTimeout(mprTimerRef.current);
       mprTimerRef.current = window.setTimeout(() => {
-        volumeV2Api.mprLinked({ ...volRequest(), position: pos }).then((res) => {
-          if (myId !== mprTickRef.current) return;
-          setMprLoading(false);
-          if (res.success && res.data) setMprResult(res.data);
-          else message.error(t("vsLoadError", "三平面切片加载失败"));
-        });
+        volumeV2Api
+          .mprLinked({ ...volRequest(), position: pos })
+          .then((res) => {
+            if (myId !== mprTickRef.current) return;
+            setMprLoading(false);
+            if (res.success && res.data) setMprResult(res.data);
+            else message.error(t("vsLoadError", "三平面切片加载失败"));
+          });
       }, 80);
     },
     [mode, volRequest, t],
@@ -248,53 +290,104 @@ const VolumeStudioPage: React.FC = () => {
     const coC = coronalCanvasRef.current;
     const saC = sagittalCanvasRef.current;
     if (axC && axial) {
-      const geo = renderInt16ToCanvas(axC, axial.pixelData, axial.windowWidth || ww, axial.windowLevel || wl);
+      const geo = renderInt16ToCanvas(
+        axC,
+        axial.pixelData,
+        axial.windowWidth || ww,
+        axial.windowLevel || wl,
+      );
       const ctx = axC.getContext("2d");
-      if (geo && ctx) drawCrosshair(ctx, geo, axC.width / devicePixelRatio, axC.height / devicePixelRatio, axial.crosshair.h, axial.crosshair.v, "A");
+      if (geo && ctx)
+        drawCrosshair(
+          ctx,
+          geo,
+          axC.width / devicePixelRatio,
+          axC.height / devicePixelRatio,
+          axial.crosshair.h,
+          axial.crosshair.v,
+          "A",
+        );
     }
     if (coC && coronal) {
-      const geo = renderInt16ToCanvas(coC, coronal.pixelData, coronal.windowWidth || ww, coronal.windowLevel || wl);
+      const geo = renderInt16ToCanvas(
+        coC,
+        coronal.pixelData,
+        coronal.windowWidth || ww,
+        coronal.windowLevel || wl,
+      );
       const ctx = coC.getContext("2d");
-      if (geo && ctx) drawCrosshair(ctx, geo, coC.width / devicePixelRatio, coC.height / devicePixelRatio, coronal.crosshair.h, coronal.crosshair.v, "C");
+      if (geo && ctx)
+        drawCrosshair(
+          ctx,
+          geo,
+          coC.width / devicePixelRatio,
+          coC.height / devicePixelRatio,
+          coronal.crosshair.h,
+          coronal.crosshair.v,
+          "C",
+        );
     }
     if (saC && sagittal) {
-      const geo = renderInt16ToCanvas(saC, sagittal.pixelData, sagittal.windowWidth || ww, sagittal.windowLevel || wl);
+      const geo = renderInt16ToCanvas(
+        saC,
+        sagittal.pixelData,
+        sagittal.windowWidth || ww,
+        sagittal.windowLevel || wl,
+      );
       const ctx = saC.getContext("2d");
-      if (geo && ctx) drawCrosshair(ctx, geo, saC.width / devicePixelRatio, saC.height / devicePixelRatio, sagittal.crosshair.h, sagittal.crosshair.v, "S");
+      if (geo && ctx)
+        drawCrosshair(
+          ctx,
+          geo,
+          saC.width / devicePixelRatio,
+          saC.height / devicePixelRatio,
+          sagittal.crosshair.h,
+          sagittal.crosshair.v,
+          "S",
+        );
     }
   }, [mprResult, ww, wl]);
 
   /** 点击画布 → 更新十字线位置 (联动) */
   const handleMprClick = useCallback(
-    (plane: "axial" | "coronal" | "sagittal") => (e: React.MouseEvent<HTMLCanvasElement>) => {
-      const canvas = e.currentTarget;
-      const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      const res = mprResult;
-      if (!res) return;
-      const p = res.planes.find((pl) => pl.plane === plane);
-      if (!p) return;
-      const payload = p.pixelData;
-      const scale = Math.min(rect.width / payload.width, rect.height / payload.height, 1);
-      const ox = (rect.width - payload.width * scale) / 2;
-      const oy = (rect.height - payload.height * scale) / 2;
-      const v = Math.round((px - ox) / scale);
-      const h = Math.round((py - oy) / scale);
-      if (v < 0 || v >= payload.width || h < 0 || h >= payload.height) return;
-      const next = { ...res.position };
-      if (plane === "axial") {
-        next.x = v;
-        next.y = h;
-      } else if (plane === "coronal") {
-        next.x = v;
-        next.z = Math.round((h / Math.max(1, payload.height - 1)) * (res.dims.z - 1));
-      } else {
-        next.y = v;
-        next.z = Math.round((h / Math.max(1, payload.height - 1)) * (res.dims.z - 1));
-      }
-      setPosition(next);
-    },
+    (plane: "axial" | "coronal" | "sagittal") =>
+      (e: React.MouseEvent<HTMLCanvasElement>) => {
+        const canvas = e.currentTarget;
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const res = mprResult;
+        if (!res) return;
+        const p = res.planes.find((pl) => pl.plane === plane);
+        if (!p) return;
+        const payload = p.pixelData;
+        const scale = Math.min(
+          rect.width / payload.width,
+          rect.height / payload.height,
+          1,
+        );
+        const ox = (rect.width - payload.width * scale) / 2;
+        const oy = (rect.height - payload.height * scale) / 2;
+        const v = Math.round((px - ox) / scale);
+        const h = Math.round((py - oy) / scale);
+        if (v < 0 || v >= payload.width || h < 0 || h >= payload.height) return;
+        const next = { ...res.position };
+        if (plane === "axial") {
+          next.x = v;
+          next.y = h;
+        } else if (plane === "coronal") {
+          next.x = v;
+          next.z = Math.round(
+            (h / Math.max(1, payload.height - 1)) * (res.dims.z - 1),
+          );
+        } else {
+          next.y = v;
+          next.z = Math.round(
+            (h / Math.max(1, payload.height - 1)) * (res.dims.z - 1),
+          );
+        }
+        setPosition(next);
+      },
     [mprResult],
   );
 
@@ -309,12 +402,14 @@ const VolumeStudioPage: React.FC = () => {
     setVrLoading(true);
     if (vrTimerRef.current !== null) window.clearTimeout(vrTimerRef.current);
     vrTimerRef.current = window.setTimeout(() => {
-      volumeV2Api.vr({ ...volRequest(), yaw, pitch, preset, size: vrSize }).then((res) => {
-        if (myId !== vrTickRef.current) return;
-        setVrLoading(false);
-        if (res.success && res.data) setVrResult(res.data);
-        else message.error(t("vsLoadError", "VR 渲染失败"));
-      });
+      volumeV2Api
+        .vr({ ...volRequest(), yaw, pitch, preset, size: vrSize })
+        .then((res) => {
+          if (myId !== vrTickRef.current) return;
+          setVrLoading(false);
+          if (res.success && res.data) setVrResult(res.data);
+          else message.error(t("vsLoadError", "VR 渲染失败"));
+        });
     }, 150);
   }, [mode, volRequest, yaw, pitch, preset, vrSize, t]);
 
@@ -326,7 +421,12 @@ const VolumeStudioPage: React.FC = () => {
     if (!vrResult) return;
     const canvas = vrCanvasRef.current;
     if (!canvas) return;
-    renderRgbaToCanvas(canvas, vrResult.pixelData.dataBase64, vrResult.width, vrResult.height);
+    renderRgbaToCanvas(
+      canvas,
+      vrResult.pixelData.dataBase64,
+      vrResult.width,
+      vrResult.height,
+    );
   }, [vrResult]);
 
   const handleVrDrag = useCallback((e: React.MouseEvent) => {
@@ -334,8 +434,12 @@ const VolumeStudioPage: React.FC = () => {
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
-    setYaw((prev) => Math.round(Math.max(-180, Math.min(180, prev + dx * 0.6))));
-    setPitch((prev) => Math.round(Math.max(-180, Math.min(180, prev + dy * 0.6))));
+    setYaw((prev) =>
+      Math.round(Math.max(-180, Math.min(180, prev + dx * 0.6))),
+    );
+    setPitch((prev) =>
+      Math.round(Math.max(-180, Math.min(180, prev + dy * 0.6))),
+    );
   }, []);
 
   // ────────────────────────────────────────────────────────────────────────────
@@ -343,12 +447,14 @@ const VolumeStudioPage: React.FC = () => {
   // ────────────────────────────────────────────────────────────────────────────
   const fetchCprAxial = useCallback(() => {
     if (mode === "loading") return;
-    volumeV2Api.mprLinked({ ...volRequest(), position: { x: 64, y: 64, z: cprSliceZ } }).then((res) => {
-      if (res.success && res.data) {
-        const axial = res.data.planes[0];
-        if (axial) setCprAxial(axial.pixelData);
-      }
-    });
+    volumeV2Api
+      .mprLinked({ ...volRequest(), position: { x: 64, y: 64, z: cprSliceZ } })
+      .then((res) => {
+        if (res.success && res.data) {
+          const axial = res.data.planes[0];
+          if (axial) setCprAxial(axial.pixelData);
+        }
+      });
   }, [mode, volRequest, cprSliceZ]);
 
   useEffect(() => {
@@ -364,7 +470,10 @@ const VolumeStudioPage: React.FC = () => {
     const geo = renderInt16ToCanvas(canvas, cprAxial, ww, wl);
     if (!geo) return;
     const rect = canvas.getBoundingClientRect();
-    const toPx = (p: Vec3Dto) => ({ x: geo.ox + p.x * geo.scale, y: geo.oy + p.y * geo.scale });
+    const toPx = (p: Vec3Dto) => ({
+      x: geo.ox + p.x * geo.scale,
+      y: geo.oy + p.y * geo.scale,
+    });
     // 当前编辑路径
     if (cprPoints.length > 0) {
       ctx.strokeStyle = GREEN;
@@ -403,7 +512,11 @@ const VolumeStudioPage: React.FC = () => {
       ctx.fillRect(4, 4, rect.width - 8 > 220 ? 220 : rect.width - 8, 18);
       ctx.fillStyle = "#facc15";
       ctx.font = "10px ui-monospace, monospace";
-      ctx.fillText(`z=${cprSliceZ} | ${cprPoints.length} 点 | 点击加/拖拽移`, 8, 17);
+      ctx.fillText(
+        `z=${cprSliceZ} | ${cprPoints.length} 点 | 点击加/拖拽移`,
+        8,
+        17,
+      );
     }
   }, [cprAxial, cprPoints, cprResult, cprSliceZ, ww, wl]);
 
@@ -412,7 +525,11 @@ const VolumeStudioPage: React.FC = () => {
       const canvas = e.currentTarget;
       const rect = canvas.getBoundingClientRect();
       if (!cprAxial) return;
-      const scale = Math.min(rect.width / cprAxial.width, rect.height / cprAxial.height, 1);
+      const scale = Math.min(
+        rect.width / cprAxial.width,
+        rect.height / cprAxial.height,
+        1,
+      );
       const ox = (rect.width - cprAxial.width * scale) / 2;
       const oy = (rect.height - cprAxial.height * scale) / 2;
       const x = Math.round((e.clientX - rect.left - ox) / scale);
@@ -428,7 +545,11 @@ const VolumeStudioPage: React.FC = () => {
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       const rect = e.currentTarget.getBoundingClientRect();
       if (!cprAxial) return;
-      const scale = Math.min(rect.width / cprAxial.width, rect.height / cprAxial.height, 1);
+      const scale = Math.min(
+        rect.width / cprAxial.width,
+        rect.height / cprAxial.height,
+        1,
+      );
       const ox = (rect.width - cprAxial.width * scale) / 2;
       const oy = (rect.height - cprAxial.height * scale) / 2;
       const mx = (e.clientX - rect.left - ox) / scale;
@@ -457,13 +578,19 @@ const VolumeStudioPage: React.FC = () => {
       const idx = dragPointRef.current;
       if (idx === null || !cprAxial) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const scale = Math.min(rect.width / cprAxial.width, rect.height / cprAxial.height, 1);
+      const scale = Math.min(
+        rect.width / cprAxial.width,
+        rect.height / cprAxial.height,
+        1,
+      );
       const ox = (rect.width - cprAxial.width * scale) / 2;
       const oy = (rect.height - cprAxial.height * scale) / 2;
       const x = Math.round((e.clientX - rect.left - ox) / scale);
       const y = Math.round((e.clientY - rect.top - oy) / scale);
       if (x < 0 || x >= cprAxial.width || y < 0 || y >= cprAxial.height) return;
-      setCprPoints((prev) => prev.map((p, i) => (i === idx ? { ...p, x, y } : p)));
+      setCprPoints((prev) =>
+        prev.map((p, i) => (i === idx ? { ...p, x, y } : p)),
+      );
       setCprResult(null);
     },
     [cprAxial],
@@ -493,7 +620,12 @@ const VolumeStudioPage: React.FC = () => {
     const canvas = cprStraightRef.current;
     if (!canvas) return;
     const s = cprResult.straightened;
-    const geo = renderInt16ToCanvas(canvas, s.pixelData, s.windowWidth || ww, s.windowLevel || wl);
+    const geo = renderInt16ToCanvas(
+      canvas,
+      s.pixelData,
+      s.windowWidth || ww,
+      s.windowLevel || wl,
+    );
     const ctx = canvas.getContext("2d");
     if (geo && ctx) {
       ctx.fillStyle = "rgba(15,23,42,0.8)";
@@ -533,41 +665,155 @@ const VolumeStudioPage: React.FC = () => {
     }
   }, [cutResult, ww, wl]);
 
-  const numInputStyle: React.CSSProperties = { width: 72, background: "#0f172a", borderColor: "#334155" };
+  const numInputStyle: React.CSSProperties = {
+    width: 72,
+    background: "#0f172a",
+    borderColor: "#334155",
+  };
 
   const tabItems = [
     {
       key: "mpr",
       label: t("vsMpr", "MPR 三平面联动"),
       children: (
-        <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-2, 8px)', height: "100%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsPosition", "定位点")}</span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>X</span>
-            <Slider min={0} max={Math.max(1, maxPos.x - 1)} value={position.x} onChange={(v) => setPosition((p) => ({ ...p, x: v }))} style={{ width: 130 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>Y</span>
-            <Slider min={0} max={Math.max(1, maxPos.y - 1)} value={position.y} onChange={(v) => setPosition((p) => ({ ...p, y: v }))} style={{ width: 130 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>Z</span>
-            <Slider min={0} max={Math.max(1, maxPos.z - 1)} value={position.z} onChange={(v) => setPosition((p) => ({ ...p, z: v }))} style={{ width: 130 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #94a3b8)' }}>{(mprResult?.position.x ?? 0)}, {(mprResult?.position.y ?? 0)}, {(mprResult?.position.z ?? 0)}</span>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2, 8px)",
+            height: "100%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsPosition", "定位点")}
+            </span>
+            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+              X
+            </span>
+            <Slider
+              min={0}
+              max={Math.max(1, maxPos.x - 1)}
+              value={position.x}
+              onChange={(v) => setPosition((p) => ({ ...p, x: v }))}
+              style={{ width: 130 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+              Y
+            </span>
+            <Slider
+              min={0}
+              max={Math.max(1, maxPos.y - 1)}
+              value={position.y}
+              onChange={(v) => setPosition((p) => ({ ...p, y: v }))}
+              style={{ width: 130 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+              Z
+            </span>
+            <Slider
+              min={0}
+              max={Math.max(1, maxPos.z - 1)}
+              value={position.z}
+              onChange={(v) => setPosition((p) => ({ ...p, z: v }))}
+              style={{ width: 130 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+              {mprResult?.position.x ?? 0}, {mprResult?.position.y ?? 0},{" "}
+              {mprResult?.position.z ?? 0}
+            </span>
             <div style={{ width: 1, height: 20, background: "#334155" }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>WW</span>
-            <Slider min={1} max={4000} value={ww} onChange={setWw} style={{ width: 110 }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>WL</span>
-            <Slider min={-1000} max={3000} value={wl} onChange={setWl} style={{ width: 110 }} />
-            <Tag color="blue" icon={<Crosshair size={10} />}>{t("vsCrosshairHint", "点击画布十字线联动")}</Tag>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              WW
+            </span>
+            <Slider
+              min={1}
+              max={4000}
+              value={ww}
+              onChange={setWw}
+              style={{ width: 110 }}
+            />
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              WL
+            </span>
+            <Slider
+              min={-1000}
+              max={3000}
+              value={wl}
+              onChange={setWl}
+              style={{ width: 110 }}
+            />
+            <Tag color="blue" icon={<Crosshair size={10} />}>
+              {t("vsCrosshairHint", "点击画布十字线联动")}
+            </Tag>
             {mprLoading && <Spin size="small" />}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 'var(--space-2, 8px)', flex: 1, minHeight: 0 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr 1fr",
+              gap: "var(--space-2, 8px)",
+              flex: 1,
+              minHeight: 0,
+            }}
+          >
             {(["axial", "coronal", "sagittal"] as const).map((plane) => (
-              <div key={plane} style={{ background: CARD_BG, borderRadius: 6, border: "1px solid #1e293b", overflow: "hidden", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div
+                key={plane}
+                style={{
+                  background: CARD_BG,
+                  borderRadius: 6,
+                  border: "1px solid #1e293b",
+                  overflow: "hidden",
+                  position: "relative",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 <canvas
-                  ref={plane === "axial" ? axialCanvasRef : plane === "coronal" ? coronalCanvasRef : sagittalCanvasRef}
-                  style={{ width: "100%", height: "100%", imageRendering: "pixelated", cursor: "crosshair" }}
+                  ref={
+                    plane === "axial"
+                      ? axialCanvasRef
+                      : plane === "coronal"
+                        ? coronalCanvasRef
+                        : sagittalCanvasRef
+                  }
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    imageRendering: "pixelated",
+                    cursor: "crosshair",
+                  }}
                   onClick={handleMprClick(plane)}
                 />
-                <span style={{ position: "absolute", top: 6, left: 8, fontSize: 10, color: 'var(--text-muted, #64748b)', background: "rgba(2,6,23,0.7)", padding: "2px 6px", borderRadius: 4 }}>
-                  {plane === "axial" ? "A 轴向" : plane === "coronal" ? "C 冠状" : "S 矢状"} #{mprResult?.planes.find((p) => p.plane === plane)?.sliceIndex ?? "-"}
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    left: 8,
+                    fontSize: 10,
+                    color: "var(--text-muted, #64748b)",
+                    background: "rgba(2,6,23,0.7)",
+                    padding: "2px 6px",
+                    borderRadius: 4,
+                  }}
+                >
+                  {plane === "axial"
+                    ? "A 轴向"
+                    : plane === "coronal"
+                      ? "C 冠状"
+                      : "S 矢状"}{" "}
+                  #
+                  {mprResult?.planes.find((p) => p.plane === plane)
+                    ?.sliceIndex ?? "-"}
                 </span>
               </div>
             ))}
@@ -579,39 +825,114 @@ const VolumeStudioPage: React.FC = () => {
       key: "vr",
       label: t("vsVr", "VR 体绘制"),
       children: (
-        <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-2, 8px)', height: "100%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsPreset", "传输函数")}</span>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2, 8px)",
+            height: "100%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsPreset", "传输函数")}
+            </span>
             {VR_PRESETS.map((p) => (
-              <button key={p.key} style={preset === p.key ? activeBtnStyle : btnStyle} onClick={() => setPreset(p.key)}>
+              <button
+                key={p.key}
+                style={preset === p.key ? activeBtnStyle : btnStyle}
+                onClick={() => setPreset(p.key)}
+              >
                 {t(p.labelKey)}
               </button>
             ))}
             <div style={{ width: 1, height: 20, background: "#334155" }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsYaw", "Yaw")}</span>
-            <Slider min={-180} max={180} value={yaw} onChange={setYaw} style={{ width: 130 }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsPitch", "Pitch")}</span>
-            <Slider min={-180} max={180} value={pitch} onChange={setPitch} style={{ width: 130 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #94a3b8)' }}>{t("vsQuality", "质量")}</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsYaw", "Yaw")}
+            </span>
+            <Slider
+              min={-180}
+              max={180}
+              value={yaw}
+              onChange={setYaw}
+              style={{ width: 130 }}
+            />
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsPitch", "Pitch")}
+            </span>
+            <Slider
+              min={-180}
+              max={180}
+              value={pitch}
+              onChange={setPitch}
+              style={{ width: 130 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsQuality", "质量")}
+            </span>
             {VR_SIZES.map((s) => (
-              <button key={s.value} style={vrSize === s.value ? activeBtnStyle : btnStyle} onClick={() => setVrSize(s.value)}>
+              <button
+                key={s.value}
+                style={vrSize === s.value ? activeBtnStyle : btnStyle}
+                onClick={() => setVrSize(s.value)}
+              >
                 {t(s.labelKey)}
               </button>
             ))}
-            <button style={btnStyle} onClick={() => { setYaw(0); setPitch(0); setPreset("softTissue"); }}>
+            <button
+              style={btnStyle}
+              onClick={() => {
+                setYaw(0);
+                setPitch(0);
+                setPreset("softTissue");
+              }}
+            >
               <RotateCcw size={12} /> {t("vsReset", "重置")}
             </button>
             {vrLoading && <Spin size="small" />}
             {vrResult && <Tag color="geekblue">steps:{vrResult.stepCount}</Tag>}
           </div>
           <div
-            style={{ background: CARD_BG, borderRadius: 6, border: "1px solid #1e293b", overflow: "hidden", flex: 1, minHeight: 0, cursor: "grab", display: "flex", alignItems: "center", justifyContent: "center" }}
-            onMouseDown={(e) => { draggingRef.current = true; dragStartRef.current = { x: e.clientX, y: e.clientY }; }}
+            role="presentation"
+            style={{
+              background: CARD_BG,
+              borderRadius: 6,
+              border: "1px solid #1e293b",
+              overflow: "hidden",
+              flex: 1,
+              minHeight: 0,
+              cursor: "grab",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            onMouseDown={(e) => {
+              draggingRef.current = true;
+              dragStartRef.current = { x: e.clientX, y: e.clientY };
+            }}
             onMouseMove={handleVrDrag}
-            onMouseUp={() => { draggingRef.current = false; }}
-            onMouseLeave={() => { draggingRef.current = false; }}
+            onMouseUp={() => {
+              draggingRef.current = false;
+            }}
+            onMouseLeave={() => {
+              draggingRef.current = false;
+            }}
           >
-            <canvas ref={vrCanvasRef} style={{ width: "100%", height: "100%", imageRendering: "pixelated" }} />
+            <canvas
+              ref={vrCanvasRef}
+              style={{
+                width: "100%",
+                height: "100%",
+                imageRendering: "pixelated",
+              }}
+            />
           </div>
         </div>
       ),
@@ -620,37 +941,139 @@ const VolumeStudioPage: React.FC = () => {
       key: "cpr",
       label: t("vsCpr", "CPR 曲面重建"),
       children: (
-        <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-2, 8px)', height: "100%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsSlice", "路径层位 Z")}</span>
-            <Slider min={0} max={Math.max(1, maxPos.z - 1)} value={cprSliceZ} onChange={(v) => { setCprSliceZ(v); setCprResult(null); }} style={{ width: 160 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #94a3b8)' }}>{cprSliceZ}</span>
-            <Button size="small" onClick={() => setCprPoints([])} icon={<RotateCcw size={12} />}>{t("vsClearPath", "清空路径")}</Button>
-            <Button size="small" type="primary" loading={cprLoading} onClick={rebuildCpr} icon={<Route size={12} />}>{t("vsRebuild", "重建拉直图")}</Button>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2, 8px)",
+            height: "100%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsSlice", "路径层位 Z")}
+            </span>
+            <Slider
+              min={0}
+              max={Math.max(1, maxPos.z - 1)}
+              value={cprSliceZ}
+              onChange={(v) => {
+                setCprSliceZ(v);
+                setCprResult(null);
+              }}
+              style={{ width: 160 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+              {cprSliceZ}
+            </span>
+            <Button
+              size="small"
+              onClick={() => setCprPoints([])}
+              icon={<RotateCcw size={12} />}
+            >
+              {t("vsClearPath", "清空路径")}
+            </Button>
+            <Button
+              size="small"
+              type="primary"
+              loading={cprLoading}
+              onClick={rebuildCpr}
+              icon={<Route size={12} />}
+            >
+              {t("vsRebuild", "重建拉直图")}
+            </Button>
             {cprResult && (
               <Tag color="green">
-                {t("vsPathLength", "路径长度")}: {cprResult.totalLengthMm}mm · {t("vsSamples", "采样")}: {cprResult.sampleCount}
+                {t("vsPathLength", "路径长度")}: {cprResult.totalLengthMm}mm ·{" "}
+                {t("vsSamples", "采样")}: {cprResult.sampleCount}
               </Tag>
             )}
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>{t("vsCprHint", "点击画布添加路径点, 拖动移动")}</span>
+            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+              {t("vsCprHint", "点击画布添加路径点, 拖动移动")}
+            </span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 'var(--space-2, 8px)', flex: 1, minHeight: 0 }}>
-            <div style={{ background: CARD_BG, borderRadius: 6, border: "1px solid #1e293b", overflow: "hidden", position: "relative" }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "var(--space-2, 8px)",
+              flex: 1,
+              minHeight: 0,
+            }}
+          >
+            <div
+              style={{
+                background: CARD_BG,
+                borderRadius: 6,
+                border: "1px solid #1e293b",
+                overflow: "hidden",
+                position: "relative",
+              }}
+            >
               <canvas
                 ref={cprCanvasRef}
-                style={{ width: "100%", height: "100%", imageRendering: "pixelated", cursor: "crosshair" }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  imageRendering: "pixelated",
+                  cursor: "crosshair",
+                }}
                 onMouseDown={handleCprDown}
                 onMouseMove={handleCprMove}
                 onMouseUp={handleCprUp}
                 onMouseLeave={handleCprUp}
               />
-              <span style={{ position: "absolute", top: 24, left: 8, fontSize: 10, color: 'var(--text-muted, #64748b)', background: "rgba(2,6,23,0.7)", padding: "2px 6px", borderRadius: 4 }}>
+              <span
+                style={{
+                  position: "absolute",
+                  top: 24,
+                  left: 8,
+                  fontSize: 10,
+                  color: "var(--text-muted, #64748b)",
+                  background: "rgba(2,6,23,0.7)",
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                }}
+              >
                 {t("vsCprAxial", "轴向定位图")}
               </span>
             </div>
-            <div style={{ background: CARD_BG, borderRadius: 6, border: "1px solid #1e293b", overflow: "hidden", position: "relative" }}>
-              <canvas ref={cprStraightRef} style={{ width: "100%", height: "100%", imageRendering: "pixelated" }} />
-              <span style={{ position: "absolute", top: 24, left: 8, fontSize: 10, color: 'var(--text-muted, #64748b)', background: "rgba(2,6,23,0.7)", padding: "2px 6px", borderRadius: 4 }}>
+            <div
+              style={{
+                background: CARD_BG,
+                borderRadius: 6,
+                border: "1px solid #1e293b",
+                overflow: "hidden",
+                position: "relative",
+              }}
+            >
+              <canvas
+                ref={cprStraightRef}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  imageRendering: "pixelated",
+                }}
+              />
+              <span
+                style={{
+                  position: "absolute",
+                  top: 24,
+                  left: 8,
+                  fontSize: 10,
+                  color: "var(--text-muted, #64748b)",
+                  background: "rgba(2,6,23,0.7)",
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                }}
+              >
                 {t("vsCprStraight", "拉直图")}
               </span>
             </div>
@@ -662,25 +1085,96 @@ const VolumeStudioPage: React.FC = () => {
       key: "cut",
       label: t("vsCut", "切割"),
       children: (
-        <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-2, 8px)', height: "100%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsNormal", "法向量")}</span>
-            <InputNumber size="small" value={cutNormal.x} onChange={(v) => setCutNormal((n) => ({ ...n, x: v ?? 0 }))} style={numInputStyle} />
-            <InputNumber size="small" value={cutNormal.y} onChange={(v) => setCutNormal((n) => ({ ...n, y: v ?? 0 }))} style={numInputStyle} />
-            <InputNumber size="small" value={cutNormal.z} onChange={(v) => setCutNormal((n) => ({ ...n, z: v ?? 0 }))} style={numInputStyle} />
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2, 8px)",
+            height: "100%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsNormal", "法向量")}
+            </span>
+            <InputNumber
+              size="small"
+              value={cutNormal.x}
+              onChange={(v) => setCutNormal((n) => ({ ...n, x: v ?? 0 }))}
+              style={numInputStyle}
+            />
+            <InputNumber
+              size="small"
+              value={cutNormal.y}
+              onChange={(v) => setCutNormal((n) => ({ ...n, y: v ?? 0 }))}
+              style={numInputStyle}
+            />
+            <InputNumber
+              size="small"
+              value={cutNormal.z}
+              onChange={(v) => setCutNormal((n) => ({ ...n, z: v ?? 0 }))}
+              style={numInputStyle}
+            />
             <div style={{ width: 1, height: 20, background: "#334155" }} />
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>{t("vsOffset", "偏移")}</span>
-            <Slider min={-128} max={128} value={cutOffset} onChange={setCutOffset} style={{ width: 160 }} />
-            <span style={{ fontSize: 11, color: 'var(--text-muted, #94a3b8)' }}>{cutOffset}</span>
-            <Button size="small" type="primary" loading={cutLoading} onClick={applyCut} icon={<Scissors size={12} />}>{t("vsApplyCut", "应用切割")}</Button>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+              {t("vsOffset", "偏移")}
+            </span>
+            <Slider
+              min={-128}
+              max={128}
+              value={cutOffset}
+              onChange={setCutOffset}
+              style={{ width: 160 }}
+            />
+            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+              {cutOffset}
+            </span>
+            <Button
+              size="small"
+              type="primary"
+              loading={cutLoading}
+              onClick={applyCut}
+              icon={<Scissors size={12} />}
+            >
+              {t("vsApplyCut", "应用切割")}
+            </Button>
             {cutResult && (
               <Tag color="purple">
-                {t("vsKeptRatio", "保留")}: {Math.round(cutResult.stats.keptRatio * 100)}% · {t("vsClippedRatio", "裁剪")}: {Math.round(cutResult.stats.clippedRatio * 100)}%
+                {t("vsKeptRatio", "保留")}:{" "}
+                {Math.round(cutResult.stats.keptRatio * 100)}% ·{" "}
+                {t("vsClippedRatio", "裁剪")}:{" "}
+                {Math.round(cutResult.stats.clippedRatio * 100)}%
               </Tag>
             )}
           </div>
-          <div style={{ background: CARD_BG, borderRadius: 6, border: "1px solid #1e293b", overflow: "hidden", flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <canvas ref={cutCanvasRef} style={{ width: "100%", height: "100%", imageRendering: "pixelated" }} />
+          <div
+            style={{
+              background: CARD_BG,
+              borderRadius: 6,
+              border: "1px solid #1e293b",
+              overflow: "hidden",
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <canvas
+              ref={cutCanvasRef}
+              style={{
+                width: "100%",
+                height: "100%",
+                imageRendering: "pixelated",
+              }}
+            />
           </div>
         </div>
       ),
@@ -688,14 +1182,35 @@ const VolumeStudioPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ background: "#020617", color: "#cbd5e1", padding: 'var(--space-3, 12px)', display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)', marginBottom: 10 }}>
+    <div
+      style={{
+        background: "#020617",
+        color: "#cbd5e1",
+        padding: "var(--space-3, 12px)",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-2, 8px)",
+          marginBottom: 10,
+        }}
+      >
         <Box size={18} color={BLUE} />
-        <span style={{ fontSize: 14, fontWeight: 700 }}>{t("volumeStudioTitle", "多平面重建工作室")}</span>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>
+          {t("volumeStudioTitle", "多平面重建工作室")}
+        </span>
         <Tag color="cyan">MPR V2</Tag>
         {mode === "real" && <Tag color="green">{t("vsReal", "真实DICOM")}</Tag>}
         {mode === "synthetic" && <Tag>{t("vsSynthetic", "合成数据")}</Tag>}
-        {seriesInfo && <span style={{ fontSize: 11, color: 'var(--text-muted, #64748b)' }}>{seriesInfo}</span>}
+        {seriesInfo && (
+          <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+            {seriesInfo}
+          </span>
+        )}
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
         <Tabs
@@ -707,7 +1222,17 @@ const VolumeStudioPage: React.FC = () => {
         />
       </div>
       {mode === "loading" && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(2,6,23,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(2,6,23,0.6)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 10,
+          }}
+        >
           <Spin size="large" tip={t("vsInit", "初始化体数据...")} />
         </div>
       )}

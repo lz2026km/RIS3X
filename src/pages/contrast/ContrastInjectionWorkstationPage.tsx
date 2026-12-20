@@ -910,6 +910,7 @@ export default function ContrastInjectionWorkstationPage() {
                         {t("contrastWs.route")}
                       </label>
                       <AppSelectField
+                        aria-label={t("contrastWs.route")}
                         value={route}
                         onChange={(v) =>
                           setRoute(String(v ?? "IV") as "IV" | "IA" | "PO")
@@ -1395,6 +1396,7 @@ export default function ContrastInjectionWorkstationPage() {
                     {t("contrastWs.result")}
                   </label>
                   <AppSelectField
+                    aria-label={t("contrastWs.result")}
                     value={allergyForm.result}
                     onChange={(v) =>
                       setAllergyForm({
