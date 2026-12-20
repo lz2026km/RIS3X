@@ -6,7 +6,22 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertOctagon, Settings, Edit2, Search, Phone, MessageSquare, Bell, Smartphone, Clock, Activity, BarChart3, Zap, CheckCircle2, CheckCircle } from 'lucide-react';
+import {
+  AlertOctagon,
+  Settings,
+  Edit2,
+  Search,
+  Phone,
+  MessageSquare,
+  Bell,
+  Smartphone,
+  Clock,
+  Activity,
+  BarChart3,
+  Zap,
+  CheckCircle2,
+  CheckCircle,
+} from "lucide-react";
 import { LoadingBanner } from "../components/feedback";
 import { DataTable } from "../components/common/DataTable";
 import type { ColumnsType } from "antd/es/table";
@@ -23,27 +38,55 @@ import { StatCard } from "../components/common";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { t } from "../i18n/appI18n";
 
-const { Title } = Typography
+const { Title } = Typography;
 
 // ============================================================
 // 类别配置
 // ============================================================
 const CATEGORY_CONFIG: Record<
-  CriticalValueRule['category'],
+  CriticalValueRule["category"],
   { label: string; color: string; bg: string }
 > = {
   neuro: { label: t("cvRule.cat.neuro"), color: "#7c3aed", bg: "#8b5cf622" },
-  cardio: { label: t("cvRule.cat.cardio"), color: "var(--color-error-500)", bg: "#ef444422" },
-  pulmo: { label: t("cvRule.cat.pulmo"), color: "var(--color-info-600)", bg: "#06b6d422" },
-  abdomen: { label: t("cvRule.cat.abdomen"), color: "var(--color-warning-500)", bg: "#f59e0b22" },
+  cardio: {
+    label: t("cvRule.cat.cardio"),
+    color: "var(--color-error-500)",
+    bg: "#ef444422",
+  },
+  pulmo: {
+    label: t("cvRule.cat.pulmo"),
+    color: "var(--color-info-600)",
+    bg: "#06b6d422",
+  },
+  abdomen: {
+    label: t("cvRule.cat.abdomen"),
+    color: "var(--color-warning-500)",
+    bg: "#f59e0b22",
+  },
   trauma: { label: t("cvRule.cat.trauma"), color: "#7f1d1d", bg: "#ef444422" },
-  vascular: { label: t("cvRule.cat.vascular"), color: "var(--color-primary-500)", bg: "#3b82f622" },
-  contrast: { label: t("cvRule.cat.contrast"), color: "#a855f7", bg: "#8b5cf622" },
+  vascular: {
+    label: t("cvRule.cat.vascular"),
+    color: "var(--color-primary-500)",
+    bg: "#3b82f622",
+  },
+  contrast: {
+    label: t("cvRule.cat.contrast"),
+    color: "#a855f7",
+    bg: "#8b5cf622",
+  },
 };
 
 const SEVERITY_CONFIG = {
-  high: { label: t("cvRule.sev.high"), color: "var(--color-warning-500)", bg: "#f59e0b22" },
-  critical: { label: t("cvRule.sev.critical"), color: "var(--color-error-500)", bg: "#ef444422" },
+  high: {
+    label: t("cvRule.sev.high"),
+    color: "var(--color-warning-500)",
+    bg: "#f59e0b22",
+  },
+  critical: {
+    label: t("cvRule.sev.critical"),
+    color: "var(--color-error-500)",
+    bg: "#ef444422",
+  },
 };
 
 const CHANNEL_ICONS: Record<string, any> = {
@@ -69,7 +112,7 @@ export default function CriticalValueRulePage() {
     useState<CriticalValueRule[]>(CRITICAL_VALUE_RULES);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [source, setSource] = useState<'api' | 'demo'>('demo');
+  const [source, setSource] = useState<"api" | "demo">("demo");
   const [search, setSearch] = useState("");
   const [filterCategory] = useState("all");
   const [filterSeverity, setFilterSeverity] = useState("all");
@@ -113,16 +156,22 @@ export default function CriticalValueRulePage() {
       try {
         const res = await criticalExtApi.listRules();
         if (cancelled) return;
-        const raw = Array.isArray(res.data) ? res.data : (res.data as { items?: unknown[] } | null)?.items;
+        const raw = Array.isArray(res.data)
+          ? res.data
+          : (res.data as { items?: unknown[] } | null)?.items;
         if (res.success && Array.isArray(raw) && raw.length > 0) {
-          const mapped: CriticalValueRule[] = (raw as Array<Record<string, any>>).map((r, i) => {
-            const demo = CRITICAL_VALUE_RULES.find((d) => d.name === r.name) ?? CRITICAL_VALUE_RULES[i % CRITICAL_VALUE_RULES.length]!;
+          const mapped: CriticalValueRule[] = (
+            raw as Array<Record<string, any>>
+          ).map((r, i) => {
+            const demo =
+              CRITICAL_VALUE_RULES.find((d) => d.name === r.name) ??
+              CRITICAL_VALUE_RULES[i % CRITICAL_VALUE_RULES.length]!;
             return {
               id: r.id ?? `cv-api-${i + 1}`,
               name: r.name ?? demo.name,
               code: demo.code,
               category: demo.category,
-              severity: r.severity === 'critical' ? 'critical' : 'high',
+              severity: r.severity === "critical" ? "critical" : "high",
               responseDeadline: demo.responseDeadline,
               notificationChannels: demo.notificationChannels,
               keywords: demo.keywords,
@@ -135,17 +184,22 @@ export default function CriticalValueRulePage() {
             };
           });
           setRuleList(mapped);
-          setSource('api');
+          setSource("api");
         } else {
           setLoadError(res.error?.message ?? t("cvRule.apiUnavailable"));
         }
       } catch (e) {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : t("cvRule.apiUnavailable"));
+        if (!cancelled)
+          setLoadError(
+            e instanceof Error ? e.message : t("cvRule.apiUnavailable"),
+          );
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openEditRule = (rule: CriticalValueRule) => {
@@ -217,26 +271,94 @@ export default function CriticalValueRulePage() {
 
   const ruleColumns: ColumnsType<CriticalValueRule> = [
     {
-      title: t("w3tables.col.category"), dataIndex: "category", key: "category", width: 120,
+      title: t("w3tables.col.category"),
+      dataIndex: "category",
+      key: "category",
+      width: 120,
       render: (_: unknown, r) => {
         const cConf = CATEGORY_CONFIG[r.category];
         const sConf = SEVERITY_CONFIG[r.severity];
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-1, 4px)', flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, padding: "1px 4px", borderRadius: 2, background: cConf.bg, color: cConf.color, fontWeight: 600 }}>{cConf.label}</span>
-            <span style={{ fontSize: 12, padding: "1px 4px", borderRadius: 2, background: sConf.bg, color: sConf.color, fontWeight: 700 }}>{sConf.label}</span>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-1, 4px)",
+              flexWrap: "wrap",
+            }}
+          >
+            <span
+              style={{
+                fontSize: 12,
+                padding: "1px 4px",
+                borderRadius: 2,
+                background: cConf.bg,
+                color: cConf.color,
+                fontWeight: 600,
+              }}
+            >
+              {cConf.label}
+            </span>
+            <span
+              style={{
+                fontSize: 12,
+                padding: "1px 4px",
+                borderRadius: 2,
+                background: sConf.bg,
+                color: sConf.color,
+                fontWeight: 700,
+              }}
+            >
+              {sConf.label}
+            </span>
           </div>
         );
       },
     },
-    { title: t("w3tables.col.name"), dataIndex: "name", key: "name", render: (v: string) => <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>{v}</span> },
-    { title: t("w3tables.col.code"), dataIndex: "code", key: "code", width: 100, render: (v: string) => <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{v}</span> },
     {
-      title: t("w3tables.col.time"), dataIndex: "responseDeadline", key: "responseDeadline", width: 130,
+      title: t("w3tables.col.name"),
+      dataIndex: "name",
+      key: "name",
+      render: (v: string) => (
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: "var(--text-primary)",
+          }}
+        >
+          {v}
+        </span>
+      ),
+    },
+    {
+      title: t("w3tables.col.code"),
+      dataIndex: "code",
+      key: "code",
+      width: 100,
+      render: (v: string) => (
+        <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+          {v}
+        </span>
+      ),
+    },
+    {
+      title: t("w3tables.col.time"),
+      dataIndex: "responseDeadline",
+      key: "responseDeadline",
+      width: 130,
       render: (_: unknown, r) => {
         const sConf = SEVERITY_CONFIG[r.severity];
         return (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: "var(--text-secondary)" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              alignItems: "center",
+              fontSize: 12,
+              color: "var(--text-secondary)",
+            }}
+          >
             <Clock size={9} color={sConf.color} />
             <span>{r.responseDeadline}m</span>
             <span>·</span>
@@ -244,7 +366,9 @@ export default function CriticalValueRulePage() {
               const Icon = CHANNEL_ICONS[c];
               return Icon ? <Icon key={c} size={9} /> : null;
             })}
-            {r.notificationChannels.length > 2 && <span>+{r.notificationChannels.length - 2}</span>}
+            {r.notificationChannels.length > 2 && (
+              <span>+{r.notificationChannels.length - 2}</span>
+            )}
           </div>
         );
       },
@@ -252,12 +376,18 @@ export default function CriticalValueRulePage() {
   ];
 
   return (
-    <div style={{ padding: 'var(--space-5, 20px)', maxWidth: 1600, margin: "0 auto" }}>
-      {loading && <LoadingBanner message={t('w9.states.loading')} />}
+    <div
+      style={{
+        padding: "var(--space-5, 20px)",
+        maxWidth: 1600,
+        margin: "0 auto",
+      }}
+    >
+      {loading && <LoadingBanner message={t("w9.states.loading")} />}
       {/* 顶部 */}
       <div
         style={{
-          marginBottom: 'var(--space-4, 16px)',
+          marginBottom: "var(--space-4, 16px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -270,7 +400,7 @@ export default function CriticalValueRulePage() {
               margin: 0,
               display: "flex",
               alignItems: "center",
-              gap: 'var(--space-2, 8px)',
+              gap: "var(--space-2, 8px)",
             }}
           >
             <Settings size={20} color="#7c2d12" /> {t("cvRule.title")}
@@ -292,20 +422,43 @@ export default function CriticalValueRulePage() {
                 padding: "2px 8px",
                 borderRadius: 10,
                 fontWeight: 600,
-                background: source === 'api' ? 'var(--color-success-bg)' : 'var(--color-warning-bg)',
-                color: source === 'api' ? 'var(--color-success-600)' : 'var(--color-warning-600)',
+                background:
+                  source === "api"
+                    ? "var(--color-success-bg)"
+                    : "var(--color-warning-bg)",
+                color:
+                  source === "api"
+                    ? "var(--color-success-600)"
+                    : "var(--color-warning-600)",
               }}
             >
-              {source === 'api' ? t("cvRule.sourceApi") : t("cvRule.sourceDemo")}
+              {source === "api"
+                ? t("cvRule.sourceApi")
+                : t("cvRule.sourceDemo")}
             </span>
           </Title>
-          <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "4px 0 0" }}>
+          <p
+            style={{
+              fontSize: 12,
+              color: "var(--text-secondary)",
+              margin: "4px 0 0",
+            }}
+          >
             {t("cvRule.subtitle", { count: ruleList.length })}
             {loading && t("cvRule.loadingSuffix")}
-            {loadError && <span style={{ color: "var(--color-error-600)", marginLeft: 'var(--space-2, 8px)' }}>{loadError}</span>}
+            {loadError && (
+              <span
+                style={{
+                  color: "var(--color-error-600)",
+                  marginLeft: "var(--space-2, 8px)",
+                }}
+              >
+                {loadError}
+              </span>
+            )}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 'var(--space-2, 8px)' }}>
+        <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
           <ActionButton
             action="refresh"
             size="compact"
@@ -329,8 +482,8 @@ export default function CriticalValueRulePage() {
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 'var(--space-2, 8px)',
-          marginBottom: 'var(--space-4, 16px)',
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-4, 16px)",
         }}
       >
         <KpiCard
@@ -368,7 +521,11 @@ export default function CriticalValueRulePage() {
       </div>
 
       <div
-        style={{ display: "grid", gridTemplateColumns: "440px 1fr", gap: 'var(--space-3, 12px)' }}
+        style={{
+          display: "grid",
+          gridTemplateColumns: "440px 1fr",
+          gap: "var(--space-3, 12px)",
+        }}
       >
         {/* 左：规则列表 */}
         <div
@@ -380,7 +537,10 @@ export default function CriticalValueRulePage() {
           }}
         >
           <div
-            style={{ padding: "8px 12px", borderBottom: "1px solid var(--border-color)" }}
+            style={{
+              padding: "8px 12px",
+              borderBottom: "1px solid var(--border-color)",
+            }}
           >
             <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
               <div style={{ position: "relative", flex: 1 }}>
@@ -403,10 +563,12 @@ export default function CriticalValueRulePage() {
                     padding: "5px 8px 5px 26px",
                     border: "1px solid var(--border-color)",
                     borderRadius: 4,
-                    fontSize: 12, }}
+                    fontSize: 12,
+                  }}
                 />
               </div>
               <Select
+                aria-label={t("a11yE.filterSeverity")}
                 value={filterSeverity}
                 onChange={(value) => setFilterSeverity(value)}
                 style={{ width: 120 }}
@@ -418,7 +580,7 @@ export default function CriticalValueRulePage() {
               />
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-              <strong style={{ color: "#7c2d12" }}>
+              <strong style={{ color: "#92400e" }}>
                 {filteredRules.length}
               </strong>{" "}
               / {ruleList.length} {t("cvRule.itemUnit")}
@@ -436,7 +598,10 @@ export default function CriticalValueRulePage() {
               style: {
                 cursor: "pointer",
                 background: r.id === selectedRuleId ? "#fef2f2" : undefined,
-                borderLeft: r.id === selectedRuleId ? `3px solid ${SEVERITY_CONFIG[r.severity].color}` : "3px solid transparent",
+                borderLeft:
+                  r.id === selectedRuleId
+                    ? `3px solid ${SEVERITY_CONFIG[r.severity].color}`
+                    : "3px solid transparent",
               },
             })}
             scroll={{ x: "max-content" }}
@@ -449,7 +614,7 @@ export default function CriticalValueRulePage() {
             style={{
               background: "var(--bg-card)",
               borderRadius: 8,
-              padding: 'var(--space-4, 16px)',
+              padding: "var(--space-4, 16px)",
               border: "1px solid var(--border-color)",
             }}
           >
@@ -458,8 +623,8 @@ export default function CriticalValueRulePage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 'var(--space-3, 12px)',
-                marginBottom: 'var(--space-4, 16px)',
+                gap: "var(--space-3, 12px)",
+                marginBottom: "var(--space-4, 16px)",
               }}
             >
               <div
@@ -478,12 +643,23 @@ export default function CriticalValueRulePage() {
               </div>
               <div style={{ flex: 1 }}>
                 <div
-                  style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)" }}
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 700,
+                    color: "var(--text-primary)",
+                  }}
                 >
                   {selectedRule.name}
                 </div>
-                <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-                  {t("cvRule.codeLabel")}{selectedRule.code}
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    marginTop: 2,
+                  }}
+                >
+                  {t("cvRule.codeLabel")}
+                  {selectedRule.code}
                 </div>
               </div>
               <span
@@ -496,7 +672,8 @@ export default function CriticalValueRulePage() {
                   fontWeight: 700,
                 }}
               >
-                {SEVERITY_CONFIG[selectedRule.severity].label}{t("cvRule.severityLevel")}
+                {SEVERITY_CONFIG[selectedRule.severity].label}
+                {t("cvRule.severityLevel")}
               </span>
             </div>
 
@@ -506,7 +683,7 @@ export default function CriticalValueRulePage() {
                 display: "grid",
                 gridTemplateColumns: "repeat(3, 1fr)",
                 gap: 10,
-                marginBottom: 'var(--space-3, 12px)',
+                marginBottom: "var(--space-3, 12px)",
               }}
             >
               <InfoCell
@@ -520,24 +697,34 @@ export default function CriticalValueRulePage() {
               />
               <InfoCell
                 label={t("cvRule.status")}
-                value={selectedRule.isActive ? t("cvRule.enabled") : t("cvRule.disabled")}
+                value={
+                  selectedRule.isActive
+                    ? t("cvRule.enabled")
+                    : t("cvRule.disabled")
+                }
                 color={selectedRule.isActive ? "#10b981" : "#94a3b8"}
               />
             </div>
 
             {/* 适用设备 */}
-            <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
+            <div style={{ marginBottom: "var(--space-3, 12px)" }}>
               <div
                 style={{
                   fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 600,
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                 }}
               >
                 {t("cvRule.applicableModalities")}
               </div>
-              <div style={{ display: "flex", gap: 'var(--space-1, 4px)', flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "var(--space-1, 4px)",
+                  flexWrap: "wrap",
+                }}
+              >
                 {selectedRule.modality.map((m) => (
                   <span
                     key={m}
@@ -557,18 +744,24 @@ export default function CriticalValueRulePage() {
             </div>
 
             {/* 关键字 */}
-            <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
+            <div style={{ marginBottom: "var(--space-3, 12px)" }}>
               <div
                 style={{
                   fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 600,
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                 }}
               >
                 {t("cvRule.triggerKeywords")}
               </div>
-              <div style={{ display: "flex", gap: 'var(--space-1, 4px)', flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "var(--space-1, 4px)",
+                  flexWrap: "wrap",
+                }}
+              >
                 {selectedRule.keywords.map((k) => (
                   <span
                     key={k}
@@ -591,7 +784,7 @@ export default function CriticalValueRulePage() {
             {/* 触发所见 */}
             <div
               style={{
-                marginBottom: 'var(--space-3, 12px)',
+                marginBottom: "var(--space-3, 12px)",
                 padding: 10,
                 background: "var(--bg-card)",
                 borderRadius: 6,
@@ -602,7 +795,7 @@ export default function CriticalValueRulePage() {
                   fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 600,
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                 }}
               >
                 {t("cvRule.triggerFindings")}
@@ -613,13 +806,13 @@ export default function CriticalValueRulePage() {
             </div>
 
             {/* 通报渠道 */}
-            <div style={{ marginBottom: 'var(--space-3, 12px)' }}>
+            <div style={{ marginBottom: "var(--space-3, 12px)" }}>
               <div
                 style={{
                   fontSize: 12,
                   color: "var(--text-secondary)",
                   fontWeight: 600,
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                 }}
               >
                 {t("cvRule.notifyChannels")}
@@ -637,7 +830,7 @@ export default function CriticalValueRulePage() {
                         border: "1px solid #bbf7d0",
                         display: "flex",
                         alignItems: "center",
-                        gap: 'var(--space-1, 4px)',
+                        gap: "var(--space-1, 4px)",
                         fontSize: 12,
                         color: "#047857",
                         fontWeight: 600,
@@ -653,7 +846,7 @@ export default function CriticalValueRulePage() {
             {/* 描述 */}
             <div
               style={{
-                marginBottom: 'var(--space-3, 12px)',
+                marginBottom: "var(--space-3, 12px)",
                 padding: 10,
                 background: "var(--color-warning-bg)",
                 border: "1px solid var(--color-warning-300, #fcd34d)",
@@ -665,12 +858,12 @@ export default function CriticalValueRulePage() {
                   fontSize: 12,
                   color: "#92400e",
                   fontWeight: 700,
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                 }}
               >
                 {t("cvRule.clinicalSignificance")}
               </div>
-              <div style={{ fontSize: 12, color: "#78350f" }}>
+              <div style={{ fontSize: 12, color: "#92400e" }}>
                 {selectedRule.description}
               </div>
             </div>
@@ -678,8 +871,8 @@ export default function CriticalValueRulePage() {
             {/* 参考 */}
             <div
               style={{
-                marginBottom: 'var(--space-3, 12px)',
-                padding: 'var(--space-2, 8px)',
+                marginBottom: "var(--space-3, 12px)",
+                padding: "var(--space-2, 8px)",
                 background: "var(--color-info-bg)",
                 borderRadius: 4,
                 fontSize: 12,
@@ -693,8 +886,8 @@ export default function CriticalValueRulePage() {
             <div
               style={{
                 display: "flex",
-                gap: 'var(--space-2, 8px)',
-                paddingTop: 'var(--space-3, 12px)',
+                gap: "var(--space-2, 8px)",
+                paddingTop: "var(--space-3, 12px)",
                 borderTop: "1px solid var(--border-color)",
               }}
             >
@@ -754,23 +947,23 @@ export default function CriticalValueRulePage() {
         size="md"
         footer={
           <>
-            <ActionButton
-              action="cancel"
-              onClick={() => setRuleEdit(null)}
-            >
+            <ActionButton action="cancel" onClick={() => setRuleEdit(null)}>
               {t("cvRule.cancel")}
             </ActionButton>
-            <ActionButton
-              action="save"
-              onClick={saveEditRule}
-            >
+            <ActionButton action="save" onClick={saveEditRule}>
               {t("cvRule.saveChanges")}
             </ActionButton>
           </>
         }
       >
         {ruleEdit && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 'var(--space-3, 12px)' }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-3, 12px)",
+            }}
+          >
             <div>
               <label
                 htmlFor="rule-name"
@@ -778,7 +971,7 @@ export default function CriticalValueRulePage() {
                   fontSize: 12,
                   fontWeight: 600,
                   color: "var(--text-primary)",
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                   display: "block",
                 }}
               >
@@ -795,7 +988,8 @@ export default function CriticalValueRulePage() {
                   padding: "8px 12px",
                   borderRadius: 6,
                   border: "1px solid var(--border-color)",
-                  fontSize: 12, boxSizing: "border-box",
+                  fontSize: 12,
+                  boxSizing: "border-box",
                 }}
               />
             </div>
@@ -813,7 +1007,7 @@ export default function CriticalValueRulePage() {
                     fontSize: 12,
                     fontWeight: 600,
                     color: "var(--text-primary)",
-                    marginBottom: 'var(--space-1, 4px)',
+                    marginBottom: "var(--space-1, 4px)",
                     display: "block",
                   }}
                 >
@@ -838,7 +1032,8 @@ export default function CriticalValueRulePage() {
                     padding: "8px 12px",
                     borderRadius: 6,
                     border: "1px solid var(--border-color)",
-                    fontSize: 12, boxSizing: "border-box",
+                    fontSize: 12,
+                    boxSizing: "border-box",
                   }}
                 />
               </div>
@@ -849,7 +1044,7 @@ export default function CriticalValueRulePage() {
                     fontSize: 12,
                     fontWeight: 600,
                     color: "var(--text-primary)",
-                    marginBottom: 'var(--space-1, 4px)',
+                    marginBottom: "var(--space-1, 4px)",
                     display: "block",
                   }}
                 >
@@ -879,7 +1074,7 @@ export default function CriticalValueRulePage() {
                   fontSize: 12,
                   fontWeight: 600,
                   color: "var(--text-primary)",
-                  marginBottom: 'var(--space-1, 4px)',
+                  marginBottom: "var(--space-1, 4px)",
                   display: "block",
                 }}
               >
@@ -897,7 +1092,8 @@ export default function CriticalValueRulePage() {
                   padding: "8px 12px",
                   borderRadius: 6,
                   border: "1px solid var(--border-color)",
-                  fontSize: 12, resize: "vertical",
+                  fontSize: 12,
+                  resize: "vertical",
                   fontFamily: "inherit",
                   boxSizing: "border-box",
                 }}
@@ -925,7 +1121,7 @@ export default function CriticalValueRulePage() {
                   {ruleEdit.keywords.join(", ")}
                 </code>
               </div>
-              <div style={{ marginTop: 'var(--space-1, 4px)' }}>
+              <div style={{ marginTop: "var(--space-1, 4px)" }}>
                 {t("cvRule.notifyChannelsLabel")}
                 {ruleEdit.notificationChannels
                   .map((c) => CHANNEL_LABELS[c])
@@ -953,16 +1149,30 @@ export default function CriticalValueRulePage() {
               style={{
                 background: "var(--bg-card)",
                 borderRadius: 8,
-                padding: 'var(--space-3, 12px)',
+                padding: "var(--space-3, 12px)",
                 border: "1px solid var(--border-color)",
-                marginBottom: 'var(--space-3, 12px)',
+                marginBottom: "var(--space-3, 12px)",
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)" }}>
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                }}
+              >
                 {ruleTriggers.name}
               </div>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-                {t("cvRule.codeInline")}{ruleTriggers.code}{t("cvRule.responseDeadlineInline")}{" "}
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  marginTop: 2,
+                }}
+              >
+                {t("cvRule.codeInline")}
+                {ruleTriggers.code}
+                {t("cvRule.responseDeadlineInline")}{" "}
                 {ruleTriggers.responseDeadline}m
               </div>
             </div>
@@ -982,14 +1192,29 @@ export default function CriticalValueRulePage() {
                 <div
                   style={{ display: "flex", justifyContent: "space-between" }}
                 >
-                  <span>{t("cvRule.triggerHash")}{i + 1}</span>
-                  <span style={{ fontFamily: "monospace", color: "var(--text-secondary)" }}>
+                  <span>
+                    {t("cvRule.triggerHash")}
+                    {i + 1}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: "monospace",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
                     2026-05-{(i + 1).toString().padStart(2, "0")} 0{i + 1}:
                     {(i * 7) % 60}
                   </span>
                 </div>
-                <div style={{ color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
-                  {t("cvRule.patientTest")}{String.fromCharCode(0x41 + i)}{t("cvRule.deviceInline")}
+                <div
+                  style={{
+                    color: "var(--text-secondary)",
+                    marginTop: "var(--space-1, 4px)",
+                  }}
+                >
+                  {t("cvRule.patientTest")}
+                  {String.fromCharCode(0x41 + i)}
+                  {t("cvRule.deviceInline")}
                   {ruleTriggers.modality[i % ruleTriggers.modality.length]} ·
                   {t("cvRule.notifyChannelsLabel")}
                   {ruleTriggers.notificationChannels
@@ -1021,10 +1246,22 @@ export default function CriticalValueRulePage() {
           </ActionButton>
         }
       >
-        <div style={{ fontSize: 12, color: "var(--text-primary)", padding: "4px 0" }}>
+        <div
+          style={{
+            fontSize: 12,
+            color: "var(--text-primary)",
+            padding: "4px 0",
+          }}
+        >
           {saveDialog.message}
         </div>
-        <div style={{ marginTop: 'var(--space-2, 8px)', fontSize: 12, color: "var(--text-secondary)" }}>
+        <div
+          style={{
+            marginTop: "var(--space-2, 8px)",
+            fontSize: 12,
+            color: "var(--text-secondary)",
+          }}
+        >
           {t("cvRule.savedNote")}
         </div>
       </AppModal>
@@ -1049,7 +1286,8 @@ export default function CriticalValueRulePage() {
             top: 24,
             left: "50%",
             transform: "translateX(-50%)",
-            background: toast.type === "success" ? "#059669" : "var(--color-error-600)",
+            background:
+              toast.type === "success" ? "#059669" : "var(--color-error-600)",
             color: "#fff",
             padding: "10px 20px",
             borderRadius: 8,
@@ -1081,14 +1319,41 @@ const KpiCard: React.FC<{
   alert?: boolean;
   good?: boolean;
 }> = ({ icon: Icon, label, value, color, alert, good }) => {
-  const c = ({
-    'var(--color-error-600)': 'error', 'var(--color-error-500)': 'error', '#ff4d4f': 'error', '#cf1322': 'error',
-    'var(--color-warning-500)': 'warning', '#faad14': 'warning', '#fa8c16': 'warning', '#ed8936': 'warning',
-    'var(--color-success-600)': 'success', 'var(--color-success-500)': 'success', '#52c41a': 'success', '#10b981': 'success',
-    'var(--color-primary-600)': 'primary', '#1890ff': 'primary', 'var(--color-primary-700)': 'primary',
-  } as Record<string, string>)[color] ?? color;
-  const rendered = good ? <span style={{ color: "#10b981" }}>{value}</span> : alert ? <span style={{ color: "var(--color-error-600)" }}>{value}</span> : value;
-  return <StatCard title={label} value={rendered} icon={<Icon size={18} />} color={c} />;
+  const c =
+    (
+      {
+        "var(--color-error-600)": "error",
+        "var(--color-error-500)": "error",
+        "#ff4d4f": "error",
+        "#cf1322": "error",
+        "var(--color-warning-500)": "warning",
+        "#faad14": "warning",
+        "#fa8c16": "warning",
+        "#ed8936": "warning",
+        "var(--color-success-600)": "success",
+        "var(--color-success-500)": "success",
+        "#52c41a": "success",
+        "#10b981": "success",
+        "var(--color-primary-600)": "primary",
+        "#1890ff": "primary",
+        "var(--color-primary-700)": "primary",
+      } as Record<string, string>
+    )[color] ?? color;
+  const rendered = good ? (
+    <span style={{ color: "#10b981" }}>{value}</span>
+  ) : alert ? (
+    <span style={{ color: "var(--color-error-600)" }}>{value}</span>
+  ) : (
+    value
+  );
+  return (
+    <StatCard
+      title={label}
+      value={rendered}
+      icon={<Icon size={18} />}
+      color={c}
+    />
+  );
 };
 
 // ============================================================

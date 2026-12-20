@@ -19,6 +19,62 @@ const API_BASE = (() => {
 const API = `${API_BASE}/criticals`;
 const EXT_API = `${API_BASE}/critical-ext`;
 
+// 危急值/规则记录: store 内为动态对象, 只声明本文件读写到的字段, 其余走宽松索引
+interface CriticalRecord {
+  id: string;
+  status?: string;
+  state?: string;
+  createdAt?: string;
+  triggeredAt?: string;
+  notifiedAt?: string;
+  notifiedBy?: string;
+  voiceCalledAt?: string;
+  voiceCalledBy?: string;
+  ackedAt?: string;
+  ackedBy?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  closedAt?: string;
+  closedBy?: string;
+  patientName?: string;
+  patientGender?: string;
+  gender?: string;
+  patientAge?: number;
+  age?: number;
+  examItem?: string;
+  examItemName?: string;
+  accessionNumber?: string;
+  modality?: string;
+  bodyPart?: string;
+  description?: string;
+  finding?: string;
+  findingDetails?: string;
+  criticalFinding?: string;
+  severity?: string;
+  phone?: string;
+  readBackText?: string;
+  readBackBy?: string;
+  readBackAt?: string;
+  receivedBy?: string;
+  receivingTime?: string;
+  receivingDoctorName?: string;
+  confirmedAt?: string;
+  confirmedBy?: string;
+  confirmedComment?: string;
+  processingMeasure?: string;
+  acknowledgedTime?: string;
+  acknowledgedBy?: string;
+  reportedTime?: string;
+  reportedByName?: string;
+  reportId?: string;
+  examId?: string;
+  criticalId?: string;
+  notifiedTo?: string;
+  referringDept?: string;
+  newRecipients?: Array<{ name?: string }>;
+  [key: string]: unknown;
+}
+
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
     seededUnit("a2:src/services/mockBackend/criticalExtHandlers.ts:1") *
@@ -26,8 +82,8 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-const countByStatus = (items: any[], statuses: string[]) =>
-  items.filter((i) => statuses.includes(i.status)).length;
+const countByStatus = (items: CriticalRecord[], statuses: string[]) =>
+  items.filter((i) => statuses.includes(i.status as string)).length;
 
 // [v3.0.6.17-4] 与后端 CRITICAL_TRANSITIONS 对齐的合法流转表 (PATCH /criticals/:id 门禁)
 const CRITICAL_TRANSITIONS: Record<string, string[]> = {
@@ -62,7 +118,7 @@ const NOTIFY_SLA_MIN = 5;
 const ACK_SLA_MIN = 10;
 
 /** 与后端 slaOf 对齐: 5 分钟通知 / 10 分钟接收 */
-function slaOf(record: any) {
+function slaOf(record: CriticalRecord) {
   const createdAt = record?.createdAt ? new Date(record.createdAt) : undefined;
   if (!createdAt || Number.isNaN(createdAt.getTime())) {
     return { elapsedMin: 0, notifyOverdue: false, ackOverdue: false };
@@ -92,7 +148,7 @@ function slaOf(record: any) {
   };
 }
 
-function withListFields(record: any) {
+function withListFields(record: CriticalRecord) {
   const createdAt =
     record.createdAt ?? record.triggeredAt ?? new Date().toISOString();
   const state = String(record.state ?? "FOUND").toUpperCase();
@@ -134,7 +190,7 @@ const CRITICAL_STATUS_TO_STATE: Record<string, string> = Object.fromEntries(
 );
 
 /** 归一化危急值记录的后端大写状态 */
-function criticalStateOf(record: any): string {
+function criticalStateOf(record: CriticalRecord): string {
   const raw = String(record?.state ?? "").toUpperCase();
   if (CRITICAL_TRANSITIONS[raw]) return raw;
   const byStatus =
@@ -282,9 +338,9 @@ export const criticalExtHandlers = [
     const opts = parseQuery(url);
     // [W2-A] 规则库 CRUD 列表: 默认全量返回, 避免新建规则被 applyQuery 20 条分页截断
     opts.pageSize = 200;
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalRules");
+      items = list<CriticalRecord>("criticalRules");
     } catch {}
     if (!items.length)
       items = [
@@ -304,7 +360,7 @@ export const criticalExtHandlers = [
   }),
   http.post(`${EXT_API}/rules`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -317,9 +373,12 @@ export const criticalExtHandlers = [
   }),
   http.put(`${EXT_API}/rules/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     try {
-      update("criticalRules", params.id as string, { id: params.id, ...body });
+      update("criticalRules", params.id as string, {
+        id: params.id as string,
+        ...body,
+      });
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -336,9 +395,9 @@ export const criticalExtHandlers = [
   // 统计: 后端 criticals.controller 与 criticalext.controller 均有 GET stats
   http.get(`${EXT_API}/stats`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const countByStatus = (st: string) =>
       items.filter((i) => i.status === st).length;
@@ -361,9 +420,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${API}/stats`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const countByStatus = (st: string) =>
       items.filter((i) => i.status === st).length;
@@ -386,9 +445,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${EXT_API}/stats/summary`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const today = new Date().toISOString().slice(0, 10);
     const now = new Date();
@@ -418,9 +477,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${EXT_API}/stats/timeline`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     if (!items.length) {
       const FALLBACK_TIMELINE = [
@@ -443,7 +502,7 @@ export const criticalExtHandlers = [
         String(i.reportedTime ?? i.triggeredAt ?? "").slice(5, 10) || "—";
       const cur = byDate.get(d) ?? { count: 0, resolved: 0, escalated: 0 };
       cur.count += 1;
-      if (["resolved", "closed_loop", "receipted"].includes(i.status))
+      if (["resolved", "closed_loop", "receipted"].includes(i.status as string))
         cur.resolved += 1;
       if (i.status === "escalated") cur.escalated += 1;
       byDate.set(d, cur);
@@ -460,9 +519,9 @@ export const criticalExtHandlers = [
     // [W2-A] 中心列表默认全量返回 + 按触发时间倒序 (对齐后端 orderBy createdAt desc),
     //        避免新检测事件被 applyQuery 分页截断或沉底
     opts.pageSize = 1000;
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     if (!items.length)
       items = [
@@ -487,9 +546,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${EXT_API}/center/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const found = items.find((i) => i.id === params.id);
     return HttpResponse.json({
@@ -505,7 +564,7 @@ export const criticalExtHandlers = [
   // [W2-A] auto-detect: 对齐后端 autoDetectCritical (创建 criticalValue 事件, PENDING)
   http.post(`${EXT_API}/auto-detect`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       examId: body.examId,
@@ -525,16 +584,16 @@ export const criticalExtHandlers = [
   // [W2-A] close-loop: 对齐后端 closeCriticalLoop (更新 criticalValue 为 CLOSED_LOOP 终态)
   http.post(`${EXT_API}/close-loop`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const now = new Date().toISOString();
-    let updated: any = {
+    let updated: CriticalRecord = {
       id: body.criticalId || uuidv4(),
       resolution: body.resolution,
       resolvedBy: body.resolvedBy,
       closedAt: now,
     };
     try {
-      const items = list<any>("criticalEvents");
+      const items = list<CriticalRecord>("criticalEvents");
       const existing = items.find((i) => i.id === body.criticalId);
       if (existing) {
         updated = {
@@ -557,9 +616,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${EXT_API}/receiver`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     if (!items.length)
       items = [
@@ -606,7 +665,10 @@ export const criticalExtHandlers = [
   }),
   http.put(`${EXT_API}/channels`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request.json().catch(() => null)) as
+      | Array<{ channel?: unknown; enabled?: unknown }>
+      | { channels?: Array<{ channel?: unknown; enabled?: unknown }> }
+      | null;
     const items = Array.isArray(body) ? body : body?.channels;
     if (!Array.isArray(items)) {
       return HttpResponse.json(
@@ -636,9 +698,15 @@ export const criticalExtHandlers = [
     const id = String(params.criticalId);
     const now = new Date().toISOString();
     const operator = mockCurrentUser();
-    let updated: any = { id, voiceCalledBy: operator, voiceCalledAt: now };
+    let updated: CriticalRecord = {
+      id,
+      voiceCalledBy: operator,
+      voiceCalledAt: now,
+    };
     try {
-      const existing = list<any>("criticalEvents").find((i) => i.id === id);
+      const existing = list<CriticalRecord>("criticalEvents").find(
+        (i) => i.id === id,
+      );
       if (!existing) {
         return HttpResponse.json(
           {
@@ -688,7 +756,7 @@ export const criticalExtHandlers = [
     `${API}/:criticalId/clinical-receipt`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Partial<CriticalRecord>;
       const id = String(params.criticalId);
       const readBackText = String(body.readBackText ?? "").trim();
       if (readBackText.length < 4) {
@@ -706,14 +774,16 @@ export const criticalExtHandlers = [
       }
       const now = new Date().toISOString();
       const operator = mockCurrentUser();
-      let updated: any = {
+      let updated: CriticalRecord = {
         id,
         readBackText,
         readBackBy: operator,
         readBackAt: now,
       };
       try {
-        const existing = list<any>("criticalEvents").find((i) => i.id === id);
+        const existing = list<CriticalRecord>("criticalEvents").find(
+          (i) => i.id === id,
+        );
         if (!existing) {
           return HttpResponse.json(
             {
@@ -749,7 +819,7 @@ export const criticalExtHandlers = [
           confirmedBy: operator,
           confirmedAt: now,
           confirmedSignature: body.signature,
-          confirmedComment: body.comment,
+          confirmedComment: body.comment as string | undefined,
           readBackText,
           readBackBy: operator,
           readBackAt: now,
@@ -767,9 +837,9 @@ export const criticalExtHandlers = [
   // ---- 5 步工作流记录 (对齐后端 /criticals/value5step/list, 从 criticalEvents 聚合) ----
   http.get(`${API}/value5step/list`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     if (!items.length) {
       return HttpResponse.json({
@@ -790,7 +860,7 @@ export const criticalExtHandlers = [
       cancelled: 5,
       escalated: 2,
     };
-    const data = items.slice(0, 50).map((cv: any) => {
+    const data = items.slice(0, 50).map((cv) => {
       const currentStep = STEP_ORDER[String(cv.status)] ?? 0;
       const cancelled =
         String(cv.state ?? "").toUpperCase() === "CANCELLED" ||
@@ -852,9 +922,9 @@ export const criticalExtHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     if (!items.length) {
       // [v3.0.6.11-107] 补后端 CriticalState 大写 state (前端 normalizeCritical 以后端 state 为准)
@@ -905,9 +975,9 @@ export const criticalExtHandlers = [
   }),
   http.get(`${API}/stats/missed`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const total = items.length;
     const missed = countByStatus(items, ["pending", "notified"]);
@@ -943,13 +1013,13 @@ export const criticalExtHandlers = [
   }),
   http.get(`${API}/stats/notification`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const total = items.length;
     const success = items.filter(
-      (i) => !["pending", "overdue"].includes(i.status),
+      (i) => !["pending", "overdue"].includes(i.status as string),
     ).length;
     const today = new Date().toISOString().slice(0, 10);
     const todayCount = items.filter((i) =>
@@ -975,9 +1045,9 @@ export const criticalExtHandlers = [
   http.get(`${API}/for-report/:reportId`, async ({ params }) => {
     await delay(delayMs());
     const reportId = params.reportId as string;
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const linked = items.filter((i) => String(i.reportId ?? "") === reportId);
     if (
@@ -1016,9 +1086,9 @@ export const criticalExtHandlers = [
 
   http.get(`${API}/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const found = items.find((i) => i.id === params.id);
     return HttpResponse.json({
@@ -1036,7 +1106,7 @@ export const criticalExtHandlers = [
   }),
   http.post(`${API}`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -1051,13 +1121,13 @@ export const criticalExtHandlers = [
   }),
   http.patch(`${API}/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    let items: any[] = [];
+    const body = (await request.json()) as Partial<CriticalRecord>;
+    let items: CriticalRecord[] = [];
     try {
-      items = list<any>("criticalEvents");
+      items = list<CriticalRecord>("criticalEvents");
     } catch {}
     const found = items.find((i) => i.id === params.id);
-    const existing = found ?? { id: params.id };
+    const existing: CriticalRecord = found ?? { id: params.id as string };
     const target = String(body.state ?? "").toUpperCase();
     const from = criticalStateOf(existing);
     const now = new Date().toISOString();
@@ -1095,7 +1165,7 @@ export const criticalExtHandlers = [
     void _ackedBy;
     void _resolvedBy;
     void _closedBy;
-    const patch: Record<string, any> = { ...rest };
+    const patch: Partial<CriticalRecord> = { ...rest };
     if (body.state) {
       patch.state = target;
       patch.status = CRITICAL_STATE_TO_STATUS[target] ?? existing.status;
@@ -1191,11 +1261,11 @@ export const criticalExtHandlers = [
   }),
   http.post(`${API}/notify`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const id = String(body.criticalId ?? body.id ?? "");
     const existing = (() => {
       try {
-        return list<any>("criticalEvents").find((i) => i.id === id);
+        return list<CriticalRecord>("criticalEvents").find((i) => i.id === id);
       } catch {
         return undefined;
       }
@@ -1253,11 +1323,13 @@ export const criticalExtHandlers = [
   }),
   http.post(`${API}/escalate`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<CriticalRecord>;
     const id = String(body.criticalId ?? body.id ?? "");
-    let existing: any;
+    let existing: CriticalRecord | undefined;
     try {
-      existing = list<any>("criticalEvents").find((i) => i.id === id);
+      existing = list<CriticalRecord>("criticalEvents").find(
+        (i) => i.id === id,
+      );
     } catch {
       existing = undefined;
     }
@@ -1298,7 +1370,7 @@ export const criticalExtHandlers = [
         escalatedAt: now,
         escalatedTo: Array.isArray(body.newRecipients)
           ? body.newRecipients
-              .map((r: any) => r?.name)
+              .map((r) => r?.name)
               .filter(Boolean)
               .join("/")
           : existing.escalatedTo,

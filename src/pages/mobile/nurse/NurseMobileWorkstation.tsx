@@ -477,8 +477,17 @@ export default function NurseMobileWorkstation() {
         ].map((t) => (
           <div
             key={t.key}
+            role="button"
+            aria-pressed={tab === t.key}
+            tabIndex={0}
             style={s.tab(tab === t.key)}
             onClick={() => setTab(t.key)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setTab(t.key);
+              }
+            }}
           >
             <t.icon
               size={14}
@@ -503,7 +512,16 @@ export default function NurseMobileWorkstation() {
             ].map((f) => (
               <div
                 key={f.key}
+                role="button"
+                aria-pressed={filter === f.key}
+                tabIndex={0}
                 onClick={() => setFilter(f.key as typeof filter)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setFilter(f.key as typeof filter);
+                  }
+                }}
                 style={{
                   padding: "4px 12px",
                   borderRadius: 14,
@@ -980,6 +998,8 @@ export default function NurseMobileWorkstation() {
         ].map((nav) => (
           <div
             key={nav.key}
+            role="button"
+            tabIndex={0}
             style={{
               flex: 1,
               textAlign: "center",
@@ -993,6 +1013,15 @@ export default function NurseMobileWorkstation() {
               ["queue", "meds", "critical"].includes(nav.key) &&
               setTab(nav.key as "queue" | "meds" | "critical")
             }
+            onKeyDown={(e) => {
+              if (
+                (e.key === "Enter" || e.key === " ") &&
+                ["queue", "meds", "critical"].includes(nav.key)
+              ) {
+                e.preventDefault();
+                setTab(nav.key as "queue" | "meds" | "critical");
+              }
+            }}
           >
             <nav.icon
               size={18}

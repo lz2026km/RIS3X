@@ -115,13 +115,19 @@ export function ShortcutHelpModal({
   };
 
   return createPortal(
-    <div style={overlay} onClick={onClose} data-testid="shortcut-help-overlay">
+    <div
+      role="presentation"
+      style={overlay}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      data-testid="shortcut-help-overlay"
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("w14Ux.shortcuts.title")}
         data-testid="shortcut-help-modal"
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: "min(720px, 100%)",
           maxHeight: "82vh",

@@ -11,6 +11,7 @@ import { NotificationsGateway } from "../notifications/notifications.gateway";
 import { randomUUID, createHmac } from "crypto";
 import { setTimeout } from "timers/promises";
 import {
+  BatchBundleSchema,
   CreatePatientSchema,
   CreateSubscriptionSchema,
   UpdatePatientSchema,
@@ -22,6 +23,7 @@ import { z } from "zod";
 type CreatePatientDto = z.infer<typeof CreatePatientSchema>;
 type UpdatePatientDto = z.infer<typeof UpdatePatientSchema>;
 type CreateSubscriptionDto = z.infer<typeof CreateSubscriptionSchema>;
+type BatchBundleDto = z.infer<typeof BatchBundleSchema>;
 
 @Injectable()
 export class FhirService implements OnModuleInit {
@@ -180,6 +182,83 @@ export class FhirService implements OnModuleInit {
       update: { content: resource as never, versionId: { increment: 1 } },
     });
     return { ...resource, meta: { versionId: String(saved.versionId) } };
+  }
+
+  /**
+   * [v3.0.6.30-1] FHIR batch Bundle 处理。
+   * batch 语义: 每条 entry 独立执行, 失败只影响该条 (非原子);
+   * transaction 仍不支持 (需要整体回滚), 明确返回 OperationOutcome。
+   */
+  async processBundle(bundle: BatchBundleDto) {
+    if (bundle.type !== "batch") {
+      throw new BadRequestException(
+        `Bundle.type=${bundle.type} 不支持: 仅实现 batch (transaction 需要整体回滚)`,
+      );
+    }
+    const entries: Array<{
+      resource?: Record<string, unknown>;
+      request: { method: string; url: string };
+    }> = bundle.entry ?? [];
+    const responseEntry = [];
+    for (const entry of entries) {
+      const method = entry.request.method.toUpperCase();
+      const url = entry.request.url.replace(/^\/+/, "");
+      try {
+        const resource = await this.dispatchBundleEntry(
+          method,
+          url,
+          entry.resource,
+        );
+        const createdId =
+          method === "POST" && resource && typeof resource === "object"
+            ? (resource as { id?: string }).id
+            : undefined;
+        responseEntry.push({
+          resource,
+          response: {
+            status: method === "POST" ? "201 Created" : "200 OK",
+            location: createdId ? `${url}/${createdId}` : url,
+          },
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        responseEntry.push({
+          resource: {
+            resourceType: "OperationOutcome",
+            issue: [
+              { severity: "error", code: "processing", diagnostics: message },
+            ],
+          },
+          response: { status: "422 Unprocessable Entity" },
+        });
+      }
+    }
+    return {
+      resourceType: "Bundle",
+      type: "batch-response",
+      entry: responseEntry,
+    };
+  }
+
+  private async dispatchBundleEntry(
+    method: string,
+    url: string,
+    resource?: Record<string, unknown>,
+  ): Promise<unknown> {
+    const [type, id] = url.split("/");
+    if (type === "Patient") {
+      if (method === "POST" && !id) {
+        return this.createPatient(CreatePatientSchema.parse(resource));
+      }
+      if (method === "PUT" && id) {
+        return this.updatePatient(id, UpdatePatientSchema.parse(resource));
+      }
+      if (method === "DELETE" && id) return this.deletePatient(id);
+    }
+    if (type === "DiagnosticReport" && method === "POST") {
+      return this.createDiagnosticReport(resource ?? {});
+    }
+    throw new BadRequestException(`不支持批处理条目: ${method} ${url}`);
   }
 
   // ── Observation ────────────────────────────────────────

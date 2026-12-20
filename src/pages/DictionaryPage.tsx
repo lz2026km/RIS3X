@@ -3134,6 +3134,7 @@ export default function DictionaryPage() {
 
       {modalMode && (
         <div
+          role="presentation"
           style={s.overlay}
           onClick={(e) => e.target === e.currentTarget && closeModal()}
         >
@@ -3326,9 +3327,18 @@ export default function DictionaryPage() {
                             editingDictionary.modality ?? []
                           ).includes(m);
                           return (
-                            <label
+                            <div
                               key={m}
+                              role="checkbox"
+                              aria-checked={isSelected}
+                              tabIndex={0}
                               onClick={() => handleModalityToggle(m)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleModalityToggle(m);
+                                }
+                              }}
                               style={{
                                 display: "flex",
                                 alignItems: "center",
@@ -3372,13 +3382,16 @@ export default function DictionaryPage() {
                                 )}
                               </div>
                               {m}
-                            </label>
+                            </div>
                           );
                         })}
                       </div>
                     </div>
                     <div style={{ ...s.formGroup, ...s.formGroupFull }}>
-                      <label
+                      <div
+                        role="checkbox"
+                        aria-checked={editingDictionary.isActive}
+                        tabIndex={0}
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -3390,6 +3403,15 @@ export default function DictionaryPage() {
                         onClick={() =>
                           handleField("isActive", !editingDictionary.isActive)
                         }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleField(
+                              "isActive",
+                              !editingDictionary.isActive,
+                            );
+                          }
+                        }}
                       >
                         <div
                           style={{
@@ -3412,7 +3434,7 @@ export default function DictionaryPage() {
                           )}
                         </div>
                         {t("dictionary.activeLabel")}
-                      </label>
+                      </div>
                     </div>
                     <div style={{ ...s.formGroup, ...s.formGroupFull }}>
                       <label style={s.label}>

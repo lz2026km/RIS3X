@@ -16,5 +16,11 @@ export default {
     "a11yE.qcExcellentRate": "优良率",
     "a11yE.qcMonthlyIssues": "本月问题分布",
     "a11yE.selectReport": "选择报告",
+    "a11yE.filterStatus": "状态筛选",
+    "a11yE.filterSeverity": "严重级别筛选",
+    "a11yE.refreshInterval": "刷新间隔",
+    "a11yE.timeRange": "时间范围",
+    "a11yE.selectRow": "选择该条",
+    "a11yE.selectAll": "全选",
   },
 };

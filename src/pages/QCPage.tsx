@@ -11660,6 +11660,7 @@ export default function QCPage() {
       {/* 评分弹窗 */}
       {showRatingModal && selectedReport && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -11672,7 +11673,9 @@ export default function QCPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowRatingModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRatingModal(false);
+          }}
         >
           <div
             style={{
@@ -11683,7 +11686,6 @@ export default function QCPage() {
               maxWidth: "90vw",
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -11868,6 +11870,7 @@ export default function QCPage() {
       {/* 详情Modal */}
       {detailModal.show && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -11880,7 +11883,10 @@ export default function QCPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setDetailModal((d) => ({ ...d, show: false }))}
+          onClick={(e) => {
+            if (e.target === e.currentTarget)
+              setDetailModal((d) => ({ ...d, show: false }));
+          }}
         >
           <div
             style={{
@@ -11891,7 +11897,6 @@ export default function QCPage() {
               maxWidth: "90vw",
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -11956,6 +11961,7 @@ export default function QCPage() {
       {/* 表单Modal */}
       {formModal.show && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -11968,7 +11974,10 @@ export default function QCPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setFormModal((f) => ({ ...f, show: false }))}
+          onClick={(e) => {
+            if (e.target === e.currentTarget)
+              setFormModal((f) => ({ ...f, show: false }));
+          }}
         >
           <div
             style={{
@@ -11979,7 +11988,6 @@ export default function QCPage() {
               maxWidth: "90vw",
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -12206,6 +12214,7 @@ export default function QCPage() {
       {/* 盲审评分详情 Modal (W3-C) */}
       {peerReviewDetail && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -12218,7 +12227,9 @@ export default function QCPage() {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setPeerReviewDetail(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPeerReviewDetail(null);
+          }}
         >
           <div
             style={{
@@ -12229,7 +12240,6 @@ export default function QCPage() {
               maxWidth: "90vw",
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

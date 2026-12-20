@@ -179,6 +179,8 @@ function PatientTimeline({ events }: PatientTimelineProps) {
             </div>
             <div style={{ flex: 1, marginLeft: "var(--space-2, 8px)" }}>
               <div
+                role="presentation"
+                tabIndex={evt.link ? 0 : undefined}
                 style={{
                   background: "var(--content-bg)",
                   borderRadius: 8,
@@ -188,6 +190,16 @@ function PatientTimeline({ events }: PatientTimelineProps) {
                   cursor: evt.link ? "pointer" : "default",
                 }}
                 onClick={evt.link ? () => navigate(evt.link!) : undefined}
+                onKeyDown={
+                  evt.link
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          navigate(evt.link!);
+                        }
+                      }
+                    : undefined
+                }
                 onMouseEnter={(e) => {
                   if (evt.link)
                     (e.currentTarget as HTMLDivElement).style.background =
@@ -2256,6 +2268,8 @@ export function PatientDetailPanel({
               return (
                 <div
                   key={ex.id ?? idx}
+                  role="button"
+                  tabIndex={0}
                   style={{
                     padding: "var(--space-3, 12px)",
                     background: "var(--content-bg)",
@@ -2268,6 +2282,14 @@ export function PatientDetailPanel({
                       `/dicom-viewer?studyUid=${encodeURIComponent(ex.id ?? "")}`,
                     )
                   }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      navigate(
+                        `/dicom-viewer?studyUid=${encodeURIComponent(ex.id ?? "")}`,
+                      );
+                    }
+                  }}
                   title={t("patientDetailPanel.openImageTitle", {
                     name: itemName,
                   })}
@@ -2345,6 +2367,7 @@ export function PatientDetailPanel({
 
       {showMergeModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,

@@ -586,6 +586,7 @@ export default function ReportDetailDrawer({
 
   return (
     <div
+      role="presentation"
       className="print-area"
       style={{
         position: "fixed",
@@ -600,11 +601,12 @@ export default function ReportDetailDrawer({
         justifyContent: "center",
         padding: "var(--space-5, 20px)",
       }}
-      onClick={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className="print-area-inner"
-        onClick={(e) => e.stopPropagation()}
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
@@ -2890,6 +2892,7 @@ export default function ReportDetailDrawer({
       {/* [v3.0.6.11-103 Wave 2A] 冷归档策略编辑 Modal: PUT /reports/archive-policy */}
       {policyEditOpen && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             inset: 0,
@@ -2900,7 +2903,9 @@ export default function ReportDetailDrawer({
             justifyContent: "center",
             padding: "var(--space-5, 20px)",
           }}
-          onClick={() => setPolicyEditOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPolicyEditOpen(false);
+          }}
         >
           <div
             style={{
@@ -2911,7 +2916,6 @@ export default function ReportDetailDrawer({
               padding: "var(--space-5, 20px)",
               boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{

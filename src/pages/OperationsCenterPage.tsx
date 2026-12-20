@@ -45,12 +45,20 @@ import {
   HeartPulse,
 } from "lucide-react";
 // [W2-A] 真实 API 接入: statsApi/occupancyApi/biApi/oeeApi/criticalExtApi/deviceMgmtApi
-import { statsApi } from "../services/api/statsApi";
-import { biApi } from "../services/api/biApi";
+import {
+  statsApi,
+  type DailyStatsDto,
+  type WorkloadDto,
+} from "../services/api/statsApi";
+import { biApi, type CriticalSlaDto } from "../services/api/biApi";
 import { occupancyApi } from "../services/api/occupancyApi";
-import { oeeApi } from "../services/api/oeeApi";
+import { oeeApi, type OeeStats } from "../services/api/oeeApi";
 import { criticalExtApi } from "../services/api/criticalExtApi";
-import { deviceMgmtApi } from "../services/api/deviceMgmtApi";
+import {
+  deviceMgmtApi,
+  type DeviceMgmtItem,
+  type DeviceFault,
+} from "../services/api/deviceMgmtApi";
 // [v3.0.6.11-99 Wave10B] 深化数据源: 急诊通道 / 检查耗时 / 危急值SLA
 import {
   emergencyChannelApi,
@@ -70,6 +78,97 @@ import {
 } from "../components/v3/stats/RealtimeOpsDashboard";
 import { DataTable } from "../components/common";
 import { PageContainer } from "../components/common";
+
+// 运营大屏 API 视图行: 在既有 DTO 基础上补充页面读取的派生字段
+type DailyRow = DailyStatsDto & {
+  waitingCount?: number;
+  pendingCount?: number;
+  timelyRate?: number;
+};
+type WorkloadRow = WorkloadDto & {
+  totalReports?: number;
+  totalCritical?: number;
+  avgQCScore?: number;
+  qcScore?: number;
+};
+type OeeRow = OeeStats & { availability?: number };
+type CriticalSlaRow = {
+  source?: "database" | "demo";
+  generatedAt?: string;
+  data?: CriticalSlaDto;
+  slaMinutes?: number;
+  complianceRate?: number;
+  overdue?: Array<{ responseMinutes?: number }>;
+};
+type DeviceBoardRow = DeviceMgmtItem & {
+  deviceName?: string;
+  status?: string;
+  utilizationRate?: number;
+  usageRate?: number;
+  lastHeartbeat?: string;
+  updatedAt?: string;
+};
+type DeviceFaultRow = DeviceFault & {
+  deviceName?: string;
+  name?: string;
+  faultType?: string;
+  reason?: string;
+  reportedAt?: string;
+  device?: { id?: string };
+};
+interface ManpowerRow {
+  id?: string;
+  doctorId?: string;
+  name?: string;
+  doctorName?: string;
+  role?: string;
+  completedCount?: number;
+  reportCount?: number;
+  examCount?: number;
+  avgDurationMin?: number;
+  avgTime?: number;
+  [key: string]: unknown;
+}
+
+// 运营大屏表格行 (与对应 useState 的字段一致)
+interface DeviceBoardDisplay {
+  id: string;
+  name: string;
+  modality: string;
+  status: string;
+  utilization: number;
+  faultCount: number;
+  lastHeartbeat: string;
+}
+interface ManpowerBoardDisplay {
+  id: string;
+  name: string;
+  role: string;
+  completedCount: number;
+  avgDurationMin: number;
+  online: boolean;
+}
+interface ChannelDetailRow {
+  type: string;
+  label: string;
+  enabled: boolean;
+  priority: number;
+  targetRole: string;
+}
+interface DoctorRankingRow {
+  rank: number;
+  name: string;
+  exams: number;
+  reports: number;
+  rate: number;
+}
+
+// 兼容 { items: [...] } 与裸数组两种列表载荷
+function itemsOf<T>(value: unknown): T[] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const items = (value as { items?: unknown }).items;
+  return Array.isArray(items) ? (items as T[]) : undefined;
+}
 
 // ==================== 模拟数据 ====================
 const KPI_DATA = [
@@ -1237,40 +1336,38 @@ export default function OperationsCenterPage() {
         deviceMgmtApi.listMaterials(),
         statsApi.getTrend(7),
       ]);
-      const settled = (r: PromiseSettledResult<any>): any =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
+      const settled = <T,>(
+        r: PromiseSettledResult<{ success?: boolean; data?: T }>,
+      ): T | null =>
+        r.status === "fulfilled" && r.value && r.value.success !== false
+          ? (r.value.data ?? null)
           : null;
 
       const daily = settled(results[0]);
-      const trend2 = Array.isArray(settled(results[1]))
-        ? settled(results[1])
-        : [];
+      const trend2Raw = settled(results[1]);
+      const trend2 = Array.isArray(trend2Raw) ? trend2Raw : [];
       const bi = settled(results[2])?.data ?? null; // BiEnvelope: { source, data }
       const timing = settled(results[3])?.data ?? null;
-      const occRooms = Array.isArray(settled(results[4]))
-        ? settled(results[4])
-        : [];
-      const occTrends = Array.isArray(settled(results[5]))
-        ? settled(results[5])
-        : [];
+      const occRoomsRaw = settled(results[4]);
+      const occRooms = Array.isArray(occRoomsRaw) ? occRoomsRaw : [];
+      const occTrendsRaw = settled(results[5]);
+      const occTrends = Array.isArray(occTrendsRaw) ? occTrendsRaw : [];
       const oee = settled(results[6]);
-      const workload = Array.isArray(settled(results[7]))
-        ? settled(results[7])
+      const workloadRaw = settled(results[7]);
+      const workload = Array.isArray(workloadRaw)
+        ? (workloadRaw as WorkloadRow[])
         : [];
-      const byModality = settled(results[8]);
+      const byModality = settled(results[8]) as Record<
+        string,
+        { total?: number }
+      > | null;
       const cvStats = settled(results[9]);
-      const faults = Array.isArray(settled(results[10]))
-        ? settled(results[10])
-        : [];
-      const materials = Array.isArray(settled(results[11]))
-        ? settled(results[11])
-        : [];
-      const trend7 = Array.isArray(settled(results[12]))
-        ? settled(results[12])
-        : [];
+      const faultsRaw = settled(results[10]);
+      const faults = Array.isArray(faultsRaw) ? faultsRaw : [];
+      const materialsRaw = settled(results[11]);
+      const materials = Array.isArray(materialsRaw) ? materialsRaw : [];
+      const trend7Raw = settled(results[12]);
+      const trend7 = Array.isArray(trend7Raw) ? trend7Raw : [];
 
       const anyReal = Boolean(
         daily ||
@@ -1294,7 +1391,7 @@ export default function OperationsCenterPage() {
           ? toNum(trend2[trend2.length - 2]?.examCount)
           : undefined;
       const occupiedRooms = occRooms.filter(
-        (r: any) => r.status === "occupied",
+        (r) => r.status === "occupied",
       ).length;
       const lastOcc = occTrends.length ? occTrends[occTrends.length - 1] : null;
       const waitingCount = lastOcc
@@ -1349,7 +1446,7 @@ export default function OperationsCenterPage() {
       // ---- 检查室状态 (occupancyApi) ----
       if (occRooms.length > 0) {
         setRooms(
-          occRooms.slice(0, 6).map((r: any) => {
+          occRooms.slice(0, 6).map((r) => {
             const st = ROOM_STATUS_MAP[String(r.status)] || {
               label: String(r.status),
               color: "var(--text-secondary)",
@@ -1367,7 +1464,7 @@ export default function OperationsCenterPage() {
       // ---- 等待队列 (occupancyApi/trends) ----
       if (occTrends.length > 0) {
         setQueueData(
-          occTrends.slice(-10).map((p: any) => ({
+          occTrends.slice(-10).map((p) => ({
             time: String(p.time ?? "").slice(0, 5),
             count: Math.max(0, toNum(p.total) - toNum(p.occupied)),
           })),
@@ -1376,7 +1473,7 @@ export default function OperationsCenterPage() {
 
       // ---- 7 日检查趋势 (statsApi/trend) ----
       if (trend7.length > 0) {
-        const pts = trend7.map((d: any, i: number) => ({
+        const pts = trend7.map((d, i: number) => ({
           hour: String(d.date ?? "").slice(5),
           today: toNum(d.examCount),
           yesterday: i > 0 ? toNum(trend7[i - 1]?.examCount) : 0,
@@ -1385,7 +1482,7 @@ export default function OperationsCenterPage() {
         setHourlyData(pts);
         setHourlyCaption(t("opsCenter.hourlyCaptionApi"));
         const peak = pts.reduce(
-          (m: any, p: any) => (p.today > m.today ? p : m),
+          (m, p) => (p.today > m.today ? p : m),
           pts[0] || { hour: "-", today: 0 },
         );
         setPeakText(
@@ -1398,7 +1495,7 @@ export default function OperationsCenterPage() {
       // ---- 医生工作量排行 (statsApi/workload) ----
       if (workload.length > 0) {
         setDoctorRanking(
-          workload.slice(0, 6).map((w: any, i: number) => ({
+          workload.slice(0, 6).map((w, i: number) => ({
             rank: i + 1,
             name: w.doctorName || String(w.doctorId || "-"),
             exams: toNum(w.totalReports ?? w.reportCount),
@@ -1411,7 +1508,7 @@ export default function OperationsCenterPage() {
       // ---- 检查项目分布 (statsApi/by-modality) ----
       const modalityEntries = Object.entries(byModality || {})
         .slice(0, 5)
-        .map(([name, v]: [string, any], i: number) => ({
+        .map(([name, v], i: number) => ({
           name,
           value: Math.round(toNum(v?.total ?? v)),
           color:
@@ -1437,11 +1534,11 @@ export default function OperationsCenterPage() {
       const occupancyRate = lastOcc ? toNum(lastOcc.rate) : 0;
       const timelyPct = Array.isArray(timing?.buckets)
         ? Math.round(
-            (timing.buckets as any[])
-              .filter((b: any) =>
+            timing.buckets
+              .filter((b) =>
                 ["<30min", "30min-1h", "1h-2h"].includes(String(b.bucket)),
               )
-              .reduce((s: number, b: any) => s + toNum(b.percent), 0) * 10,
+              .reduce((s: number, b) => s + toNum(b.percent), 0) * 10,
           ) / 10
         : 0;
       setEfficiencyData({
@@ -1453,8 +1550,8 @@ export default function OperationsCenterPage() {
 
       // ---- 耗材预警 (deviceMgmtApi/materials) ----
       const mats = materials
-        .filter((m: any) => toNum(m.minStock) > 0)
-        .map((m: any) => ({
+        .filter((m) => toNum(m.minStock) > 0)
+        .map((m) => ({
           name: m.name,
           stock: toNum(m.quantity),
           threshold: toNum(m.minStock),
@@ -1535,28 +1632,28 @@ export default function OperationsCenterPage() {
         criticalExtApi.getStats(),
         statsApi.getDaily(),
       ]);
-      const settled = (r: PromiseSettledResult<any>): any =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
+      const settled = <T,>(
+        r: PromiseSettledResult<{ success?: boolean; data?: T }>,
+      ): T | null =>
+        r.status === "fulfilled" && r.value && r.value.success !== false
+          ? (r.value.data ?? null)
           : null;
       const ecRecords = settled(results[0]);
       const ecConfig = settled(results[1]);
-      const cvSla = settled(results[2]);
+      const cvSla = settled(results[2]) as CriticalSlaRow | null;
       const wlStats = settled(results[3]);
-      const oee = settled(results[4]);
-      const faults = Array.isArray(settled(results[5]))
-        ? settled(results[5])
-        : [];
-      const devices = Array.isArray(settled(results[6]))
-        ? settled(results[6])
-        : [];
-      const workload = Array.isArray(settled(results[7]))
-        ? settled(results[7])
-        : [];
+      const oee = settled(results[4]) as OeeRow | null;
+      const faults = (
+        Array.isArray(settled(results[5])) ? settled(results[5]) : []
+      ) as DeviceFaultRow[];
+      const devices = (
+        Array.isArray(settled(results[6])) ? settled(results[6]) : []
+      ) as DeviceBoardRow[];
+      const workload = (
+        Array.isArray(settled(results[7])) ? settled(results[7]) : []
+      ) as WorkloadRow[];
       const cvStats = settled(results[8]);
-      const daily = settled(results[9]);
+      const daily = settled(results[9]) as DailyRow | null;
 
       const anyReal = Boolean(
         ecRecords ||
@@ -1578,29 +1675,24 @@ export default function OperationsCenterPage() {
       // ---- 急诊通道记录 ----
       const recList: EmergencyTriggerRecord[] = Array.isArray(ecRecords)
         ? ecRecords
-        : Array.isArray((ecRecords as any)?.items)
-          ? (ecRecords as any).items
-          : [];
+        : (itemsOf<EmergencyTriggerRecord>(ecRecords) ?? []);
       if (recList.length > 0) setEmergencyRecords(recList.slice(-8).reverse());
       if (ecConfig) {
         setEmergencyConfig({
-          autoTrigger: Boolean((ecConfig as any)?.autoTrigger?.enabled),
-          keywords: Array.isArray((ecConfig as any)?.autoTrigger?.keywords)
-            ? (ecConfig as any).autoTrigger.keywords
+          autoTrigger: Boolean(ecConfig.autoTrigger?.enabled),
+          keywords: Array.isArray(ecConfig.autoTrigger?.keywords)
+            ? ecConfig.autoTrigger.keywords
             : [],
-          channels: Array.isArray((ecConfig as any)?.channels)
-            ? (ecConfig as any).channels.filter((c: any) => c.enabled).length
+          channels: Array.isArray(ecConfig.channels)
+            ? ecConfig.channels.filter((c) => c.enabled).length
             : 0,
         });
         // [v3.0.6.11-99 Wave10B] 渠道明细 (优先级排序)
-        if (
-          Array.isArray((ecConfig as any)?.channels) &&
-          (ecConfig as any).channels.length > 0
-        ) {
+        if (Array.isArray(ecConfig.channels) && ecConfig.channels.length > 0) {
           setChannelDetail(
-            [...(ecConfig as any).channels]
-              .sort((a: any, b: any) => toNum(a.priority) - toNum(b.priority))
-              .map((c: any) => ({
+            [...ecConfig.channels]
+              .sort((a, b) => toNum(a.priority) - toNum(b.priority))
+              .map((c) => ({
                 type: String(c.type ?? ""),
                 label: String(c.label ?? c.type ?? ""),
                 enabled: Boolean(c.enabled),
@@ -1627,11 +1719,16 @@ export default function OperationsCenterPage() {
           completed: recList.filter((r) => r.status === "completed").length,
           avgMinutes: Math.round(
             recList.reduce(
-              (s, r) => s + toNum((r as any).responseMinutes ?? 0),
+              (s, r) =>
+                s +
+                toNum(
+                  (r as EmergencyTriggerRecord & { responseMinutes?: number })
+                    .responseMinutes ?? 0,
+                ),
               0,
             ) / Math.max(1, recList.length),
           ),
-          slaMin: toNum((cvSla as any)?.slaMinutes ?? 10),
+          slaMin: toNum(cvSla?.slaMinutes ?? 10),
           byType: Object.entries(byTypeMap).sort((a, b) => b[1] - a[1]),
           todayCount: today,
         });
@@ -1646,7 +1743,7 @@ export default function OperationsCenterPage() {
         detail: string;
         time: string;
       }> = [];
-      faults.slice(0, 3).forEach((f: any, i: number) => {
+      faults.slice(0, 3).forEach((f, i: number) => {
         nextAlerts.push({
           id: `dev-${i}`,
           type: "device",
@@ -1662,10 +1759,9 @@ export default function OperationsCenterPage() {
               .replace("T", " ") || t("opsCenter.alertJustNow"),
         });
       });
-      const overdue = Array.isArray((cvSla as any)?.overdue)
-        ? (cvSla as any).overdue.filter(
-            (o: any) =>
-              toNum(o.responseMinutes) > toNum((cvSla as any)?.slaMinutes),
+      const overdue = Array.isArray(cvSla?.overdue)
+        ? cvSla.overdue.filter(
+            (o) => toNum(o.responseMinutes) > toNum(cvSla?.slaMinutes),
           )
         : [];
       if (overdue.length > 0) {
@@ -1676,7 +1772,7 @@ export default function OperationsCenterPage() {
           title: t("opsCenter.alertCriticalTimeout"),
           detail: t("opsCenter.alertDetailCritical", {
             n: overdue.length,
-            m: toNum((cvSla as any)?.slaMinutes),
+            m: toNum(cvSla?.slaMinutes),
           }),
           time: t("opsCenter.alertTimeout"),
         });
@@ -1696,24 +1792,22 @@ export default function OperationsCenterPage() {
 
       // ---- 12 KPI 扩展 ----
       const availability = toNum(oee?.availability ?? 0);
+      const techStats = wlStats?.byTechnician;
       const techEfficiency =
-        Array.isArray((wlStats as any)?.byTechnician) &&
-        (wlStats as any).byTechnician.length > 0
+        Array.isArray(techStats) && techStats.length > 0
           ? Math.round(
-              (wlStats as any).byTechnician.reduce(
-                (s: number, t: any) => s + toNum(t.avgDurationMin),
+              techStats.reduce(
+                (s: number, t) => s + toNum(t.avgDurationMin),
                 0,
-              ) / (wlStats as any).byTechnician.length,
+              ) / techStats.length,
             )
           : 0;
       const timelyPct =
-        toNum((wlStats as any)?.completedToday ?? 0) > 0 || daily
+        toNum(wlStats?.completedToday ?? 0) > 0 || daily
           ? toNum(daily?.timelyRate ?? 0)
           : 0;
-      const cvClosure = toNum((cvSla as any)?.complianceRate ?? 0);
-      const pendingReports = toNum(
-        (daily as any)?.pendingCount ?? (biApi ? 0 : 0),
-      );
+      const cvClosure = toNum(cvSla?.complianceRate ?? 0);
+      const pendingReports = toNum(daily?.pendingCount ?? (biApi ? 0 : 0));
       // 用函数式更新读取上一次值，避免把 kpiExt 变成 loadOpsExt 的依赖（会自触发循环）
       setKpiExt((prev) => [
         {
@@ -1763,14 +1857,14 @@ export default function OperationsCenterPage() {
       // ---- 设备维度看板 ----
       if (devices.length > 0) {
         setDeviceBoard(
-          devices.slice(0, 8).map((d: any, i: number) => ({
+          devices.slice(0, 8).map((d, i: number) => ({
             id: d.id ?? `d-${i}`,
             name: d.name ?? d.deviceName ?? "设备",
             modality: d.modality ?? "—",
             status: d.status ?? d.state ?? "未知",
             utilization: toNum(d.utilizationRate ?? d.usageRate ?? 0),
             faultCount: faults.filter(
-              (f: any) => (f.deviceId ?? f.device?.id) === d.id,
+              (f) => (f.deviceId ?? f.device?.id) === d.id,
             ).length,
             lastHeartbeat:
               String(d.lastHeartbeat ?? d.updatedAt ?? "").slice(11, 19) || "—",
@@ -1779,15 +1873,13 @@ export default function OperationsCenterPage() {
       }
 
       // ---- 人力维度看板 ----
-      const techRows = Array.isArray((wlStats as any)?.byTechnician)
-        ? (wlStats as any).byTechnician
-        : [];
+      const techRows = wlStats?.byTechnician ?? [];
       if (techRows.length > 0 || workload.length > 0) {
-        const merged = new Map<string, any>();
-        techRows.forEach((t: any) =>
+        const merged = new Map<string, ManpowerRow>();
+        techRows.forEach((t) =>
           merged.set(String(t.id ?? t.name), { ...t, role: "技师" }),
         );
-        workload.forEach((w: any) => {
+        workload.forEach((w) => {
           const key = String(w.doctorId ?? w.doctorName ?? "");
           const existing = merged.get(key);
           merged.set(
@@ -1798,7 +1890,7 @@ export default function OperationsCenterPage() {
           );
         });
         setManpowerBoard(
-          [...merged.values()].slice(0, 8).map((m: any) => ({
+          [...merged.values()].slice(0, 8).map((m) => ({
             id: m.id ?? m.doctorId ?? "—",
             name: m.name ?? m.doctorName ?? "—",
             role: m.role ?? "医师",
@@ -2315,7 +2407,7 @@ export default function OperationsCenterPage() {
     </div>
   );
 
-  const deviceBoardColumns: TableColumnsType<any> = [
+  const deviceBoardColumns: TableColumnsType<DeviceBoardDisplay> = [
     {
       title: t("opsCenter.thDevice"),
       dataIndex: "name",
@@ -2412,7 +2504,7 @@ export default function OperationsCenterPage() {
     },
   ];
 
-  const manpowerColumns: TableColumnsType<any> = [
+  const manpowerColumns: TableColumnsType<ManpowerBoardDisplay> = [
     {
       title: t("opsCenter.thPerson"),
       dataIndex: "name",
@@ -2449,7 +2541,7 @@ export default function OperationsCenterPage() {
     {
       title: t("opsCenter.thAvgDuration"),
       key: "avgDuration",
-      render: (_v: unknown, m: any) => (
+      render: (_v: unknown, m: ManpowerBoardDisplay) => (
         <div
           style={{
             display: "flex",
@@ -2489,7 +2581,7 @@ export default function OperationsCenterPage() {
     {
       title: t("opsCenter.thStatus"),
       key: "online",
-      render: (_v: unknown, m: any) => (
+      render: (_v: unknown, m: ManpowerBoardDisplay) => (
         <span
           style={{
             display: "inline-flex",
@@ -2515,7 +2607,7 @@ export default function OperationsCenterPage() {
     },
   ];
 
-  const channelColumns: TableColumnsType<any> = [
+  const channelColumns: TableColumnsType<ChannelDetailRow> = [
     {
       title: t("opsCenter.thPriority"),
       dataIndex: "priority",
@@ -2589,12 +2681,12 @@ export default function OperationsCenterPage() {
     },
   ];
 
-  const doctorRankingColumns: TableColumnsType<any> = [
+  const doctorRankingColumns: TableColumnsType<DoctorRankingRow> = [
     {
       title: "#",
       key: "rank",
       width: 40,
-      render: (_v: unknown, _doc: any, idx: number) => (
+      render: (_v: unknown, _doc: DoctorRankingRow, idx: number) => (
         <span
           style={{
             ...s.rankBadge,
@@ -2670,7 +2762,7 @@ export default function OperationsCenterPage() {
           {t("opsCenter.equipmentNoData")}
         </div>
       ) : (
-        <DataTable<any>
+        <DataTable<DeviceBoardDisplay>
           columns={deviceBoardColumns}
           dataSource={deviceBoard}
           rowKey="id"
@@ -2830,7 +2922,7 @@ export default function OperationsCenterPage() {
           {t("opsCenter.manpowerNoData")}
         </div>
       ) : (
-        <DataTable<any>
+        <DataTable<ManpowerBoardDisplay>
           columns={manpowerColumns}
           dataSource={manpowerBoard}
           rowKey="id"
@@ -3367,7 +3459,7 @@ export default function OperationsCenterPage() {
             <Bell size={18} color="#60a5fa" />
             {t("opsCenter.ecChannelsTitle")}
           </div>
-          <DataTable<any>
+          <DataTable<ChannelDetailRow>
             columns={channelColumns}
             dataSource={channelDetail}
             rowKey="type"
@@ -3816,7 +3908,7 @@ export default function OperationsCenterPage() {
                 {t("opsCenter.workloadRanking")}
               </div>
 
-              <DataTable<any>
+              <DataTable<DoctorRankingRow>
                 columns={doctorRankingColumns}
                 dataSource={doctorRanking}
                 rowKey="rank"

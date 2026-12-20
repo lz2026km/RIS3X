@@ -155,6 +155,7 @@ export function CommandPalette({
 
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         inset: 0,
@@ -163,15 +164,17 @@ export function CommandPalette({
         alignItems: "flex-start",
         justifyContent: "center",
         paddingTop: "12vh",
-        zIndex: 'var(--z-overlay)' as unknown as number,
+        zIndex: "var(--z-overlay)" as unknown as number,
       }}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={isZh ? "命令面板" : "Command Palette"}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isZh ? "命令面板" : "Command Palette"}
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,
@@ -183,8 +186,6 @@ export function CommandPalette({
           boxShadow: "0 25px 50px rgba(0,0,0,0.25)",
           animation: "cmdPaletteIn 0.12s ease-out",
         }}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
       >
         {/* ---- Search Input ---- */}
         <div
@@ -205,6 +206,7 @@ export function CommandPalette({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
+            onKeyDown={handleKeyDown}
             placeholder={isZh ? "搜索命令..." : "Search commands..."}
             aria-label={isZh ? "搜索命令" : "Search commands"}
             style={{
@@ -240,7 +242,7 @@ export function CommandPalette({
               border: "none",
               cursor: "pointer",
               color: "#94a3b8",
-              padding: 'var(--space-1, 4px)',
+              padding: "var(--space-1, 4px)",
               display: "flex",
               borderRadius: 4,
               flexShrink: 0,
@@ -298,12 +300,19 @@ export function CommandPalette({
                     key={shortcut.action}
                     role="option"
                     aria-selected={isSelected}
+                    tabIndex={0}
                     onClick={() => executeCommand(shortcut.action)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        executeCommand(shortcut.action);
+                      }
+                    }}
                     onMouseEnter={() => setSelectedIndex(globalIdx)}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 'var(--space-3, 12px)',
+                      gap: "var(--space-3, 12px)",
                       padding: "8px 16px",
                       cursor: "pointer",
                       background: isSelected ? "#f1f5f9" : "transparent",
@@ -313,7 +322,9 @@ export function CommandPalette({
                     <IconComp
                       size={16}
                       style={{
-                        color: isSelected ? "var(--color-primary-500)" : "#64748b",
+                        color: isSelected
+                          ? "var(--color-primary-500)"
+                          : "#64748b",
                         flexShrink: 0,
                       }}
                     />
@@ -353,15 +364,14 @@ export function CommandPalette({
             padding: "8px 16px",
             borderTop: "1px solid #e2e8f0",
             display: "flex",
-            gap: 'var(--space-4, 16px)',
+            gap: "var(--space-4, 16px)",
             fontSize: 12,
             color: "#94a3b8",
           }}
         >
           <span>
-            <kbd style={kbdStyle}>{'\u2191'}</kbd>{' '}
-            <kbd style={kbdStyle}>{'\u2193'}</kbd>{' '}
-            {isZh ? "导航" : "Navigate"}
+            <kbd style={kbdStyle}>{"\u2191"}</kbd>{" "}
+            <kbd style={kbdStyle}>{"\u2193"}</kbd> {isZh ? "导航" : "Navigate"}
           </span>
           <span>
             <kbd style={kbdStyle}>Enter</kbd> {isZh ? "执行" : "Execute"}

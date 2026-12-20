@@ -1,3 +1,32 @@
+## v3.0.6.30-1 (2026-12-20) — 行业对标 · 无障碍 64 页 · any 2,476 · batch
+
+> **背景**: 按 A→E 执行：对标国内头部放射 RIS 能力基线并落地缺口、axe 守卫 56→64 页（浅/深双主题）、`no-explicit-any` 第三轮、jsx-a11y 第四轮、性能与 locales 复盘（并顺带清零剩余 exhaustive-deps）。
+> **验证**: 前端 tsc 0 / vitest 58 文件 898 用例 / 后端 tsc 0 / jest 379 套件 4128 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 64 页 × 浅深双主题 128/128 / E2E chromium 410/410 + 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.29-1` / 288cf32b）
+
+| 指标         | 数据                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------- |
+| ① 增加行数   | **+2,006 / -806**（44 个文件；语义 diff）                                               |
+| ② 增加功能   | **5 项**（A→E）                                                                         |
+| ③ 增加文件数 | **+2 新增 / -0 删除**（`docs/RIS-BENCHMARK.md`、`backend/src/fhir/fhir-batch.spec.ts`） |
+| ④ 总代码行数 | **1,088,939 行**（代码 1,036,080；演示数据 52,859）                                     |
+
+### 说明
+
+- **A 行业对标与缺口落地**: 新增 `docs/RIS-BENCHMARK.md`：以公开的通用 RIS 能力域（登记预约、检查执行、报告、审核签发、危急值、质控、剂量、影像平台、AI、区域互操作、患者服务、运营、教学科研）为基线，逐项对照本仓库代码实证（404 条路由 / 209 个分组），列出可验证差距。落地：**FHIR batch Bundle**（后端 `POST /fhir/r4`，逐条独立执行、单条失败返回 `OperationOutcome` 422 不影响其他条目，transaction 明确拒绝；MSW 演示端同步实现并更新 CapabilityStatement）；核验并更正两处过时 `MOCK-ONLY` 注释（眼科 PACS 测量写端点、WADO-RS study/series retrieve 后端均已实现）。
+- **B axe 扩页 56→64**: 新增 8 页（通知中心 / 区域影像 / 科研管理 / 乳腺专科 / AI 医疗器械 / 打印管理 / 多学科协作 / 绿色 IT），64 页 × 浅/深双主题 **128/128**、豁免为空。修复缺陷：`ChartEmpty` 引用从未定义的令牌（回退 #94a3b8）；报告页头标题主色底深色文字；`statusMeta` 状态色 AA 化 + `StatusBadge` 改 CSS 变量；`AppSelectField` 以 placeholder 派生可访问名，另补 14+ 个下拉 `aria-label`；多个 Recharts 饼图补可访问名；表格滚动容器可键盘聚焦；双主题字面色 AA 兜底层。
+- **C no-explicit-any 第三轮**: **3,082 → 2,476（-606，目标 ≥480）**。9 个文件：`handlers.ts` -140、`eyeApi.ts` -80、`OperationsCenterPage` -70、`fhirHandlers` -68、`store.ts` -68、`criticalExtHandlers` -56、`HomePage` -53、`shellBatch3Handlers` -44、`dentalApi` -27；复用真实 DTO，无 any 逃逸。
+- **D jsx-a11y 第四轮**: 18 个文件合计 **121 → 0**；全仓三类 **422 → 301**。遮罩改 presentation + 目标判断，弹窗语义下沉，卡片/行/导航补键盘事件；未新增原生 button。
+- **E 性能与 locales 复盘**: 178 个 locale JSON、18,835 键扫描，保守启发式判定 6,436 个键未被字面引用；因存在运行期拼键风险**不做删除**（删除会直接显示键名），仅登记。worker（DICOM 专用）与 antd-vendor 维持已记录结论。另：剩余 **7 条 exhaustive-deps → 0**（latest-ref 模式 3 处、移除多余依赖、补缺失依赖、`showToast` useCallback）。
+
+### 如实登记
+
+- 对标文档使用行业通用能力基线，不引用厂商营销口径；FHIR `transaction`/conditional-*/PATCH/Practitioner 仍为已声明的缺口。
+- 跨浏览器抽样首轮在 3 worker 并发下 WebKit 启动崩溃（环境资源问题，非应用错误），2 worker 重跑 **60/60** 通过。
+- locales 未删键；worker/antd 未拆分。
+- ④ 为「非空行」口径的当前快照。
+
 ## v3.0.6.29-1 (2026-12-19) — 无障碍 56 页 · any 清理 · hooks 清零
 
 > **背景**: 按 A→E 执行：axe 守卫 48→56 页（浅/深双主题）、`no-explicit-any` 定向清理、jsx-a11y 结构告警第三轮、Sentry 按需与 locales 复盘、剩余 exhaustive-deps 清零。

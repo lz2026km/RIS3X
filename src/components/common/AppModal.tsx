@@ -118,11 +118,8 @@ export function AppModal({
   if (!open && destroyOnHidden) return null;
   if (!open) return null;
 
-  const handleMaskClick = () => {
-    if (closeOnMaskClick) onClose();
-  };
-  const handleContentClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleMaskClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget && closeOnMaskClick) onClose();
   };
 
   const overlayStyle: CSSProperties = {
@@ -160,6 +157,7 @@ export function AppModal({
   return (
     <>
       <div
+        role="presentation"
         style={overlayStyle}
         onClick={handleMaskClick}
         data-testid={testId ? `${testId}-overlay` : "app-modal-overlay"}
@@ -172,7 +170,6 @@ export function AppModal({
           tabIndex={-1}
           className={className}
           style={panelStyle}
-          onClick={handleContentClick}
           data-testid={testId ?? "app-modal"}
         >
           {title !== undefined && title !== null && (

@@ -19,6 +19,7 @@ import { FhirService } from "./fhir.service";
 import { FhirCapabilityService } from "./fhir-capability.service";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import {
+  BatchBundleSchema,
   CreatePatientSchema,
   CreateSubscriptionSchema,
   UpdatePatientSchema,
@@ -28,6 +29,7 @@ import { z } from "zod";
 type CreatePatientDto = z.infer<typeof CreatePatientSchema>;
 type UpdatePatientDto = z.infer<typeof UpdatePatientSchema>;
 type CreateSubscriptionDto = z.infer<typeof CreateSubscriptionSchema>;
+type BatchBundleDto = z.infer<typeof BatchBundleSchema>;
 
 @ApiTags("fhir")
 @Controller("fhir/r4")
@@ -55,6 +57,16 @@ export class FhirController {
       gaps: this.capability.gaps(),
       supportedResourceTypes: this.capability.supportedResourceTypes(),
     };
+  }
+
+  // --- Bundle (batch) ---
+  // [v3.0.6.30-1] FHIR batch: 每条 entry 独立执行并各自返回结果 (batch 语义本身非原子)。
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  processBundle(
+    @Body(new ZodValidationPipe(BatchBundleSchema)) body: BatchBundleDto,
+  ) {
+    return this.service.processBundle(body);
   }
 
   // --- Patient ---

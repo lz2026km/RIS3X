@@ -163,7 +163,7 @@ export const dentalApi = {
   getCadMaterials: () => api.get<any[]>(`${DENTAL_API}/cad/materials`),
   getCadShades: () => api.get<any>(`${DENTAL_API}/cad/shades`),
   getCadMillingUnits: () => api.get<any[]>(`${DENTAL_API}/cad/milling-units`),
-  createCadDesign: (data: any) =>
+  createCadDesign: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/cad/design`, data),
   getCadDesign: (id: string) => api.get<any>(`${DENTAL_API}/cad/design/${id}`),
   listCadDesigns: (patientId?: string) =>
@@ -172,7 +172,7 @@ export const dentalApi = {
     ),
   saveMarginLine: (id: string, marginLine: number[][]) =>
     api.put<any>(`${DENTAL_API}/cad/design/${id}/margin-line`, { marginLine }),
-  saveAnatomy: (id: string, data: any) =>
+  saveAnatomy: (id: string, data: unknown) =>
     api.put<any>(`${DENTAL_API}/cad/design/${id}/anatomy`, data),
   previewCadDesign: (id: string) =>
     api.post<any>(`${DENTAL_API}/cad/design/${id}/preview`),
@@ -198,13 +198,13 @@ export const dentalApi = {
     if (toothNo) q += (q ? "&" : "?") + "toothNo=" + toothNo;
     return api.get<any[]>(`${DENTAL_API}/implant/inventory/models${q}`);
   },
-  createImplantPlan3d: (data: any) =>
+  createImplantPlan3d: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/implant/plan-3d`, data),
   // [G005 W3-B] 种植 3D 规划详情 (GET /dental/implant/plan-3d/:id, DentalImplant3DPage 详情刷新)
   getImplantPlan3d: (id: string) =>
     api.get<any>(`${DENTAL_API}/implant/plan-3d/${id}`),
   listImplantPlans3d: () => api.get<any[]>(`${DENTAL_API}/implant/plan-3d`),
-  updateImplantPlacement: (id: string, placement: any) =>
+  updateImplantPlacement: (id: string, placement: unknown) =>
     api.put<any>(`${DENTAL_API}/implant/plan-3d/${id}/placement`, placement),
   updateImplantModel: (id: string, brand: string, model: string) =>
     api.put<any>(`${DENTAL_API}/implant/plan-3d/${id}/implant`, {
@@ -215,7 +215,7 @@ export const dentalApi = {
     api.get<any>(`${DENTAL_API}/implant/plan-3d/${id}/nerve-distance`),
   getImplantBoneDensityRoi: (id: string) =>
     api.post<any>(`${DENTAL_API}/implant/plan-3d/${id}/bone-density-roi`, {}),
-  markImplantNerve: (id: string, points: any[]) =>
+  markImplantNerve: (id: string, points: unknown[]) =>
     api.post<any>(`${DENTAL_API}/implant/plan-3d/${id}/nerve-mark`, { points }),
   validateImplantPlan: (id: string) =>
     api.post<any>(`${DENTAL_API}/implant/plan-3d/${id}/validate`),
@@ -234,7 +234,7 @@ export const dentalApi = {
     ),
   getGuideMaterials: () => api.get<any[]>(`${DENTAL_API}/guide/materials`),
   listSurgicalGuides: () => api.get<any[]>(`${DENTAL_API}/guide/list`),
-  createSurgicalGuide: (data: any) =>
+  createSurgicalGuide: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/guide`, data),
   // [v3.0.6.11-92 Wave2A P1] 导板套筒配置: PUT /dental/guide/:id/sleeve (sleeveType/diameter/height/angle, 后端+MSW 均已支持)
   updateGuideSleeve: (
@@ -257,7 +257,7 @@ export const dentalApi = {
   // ===== [v3.0.6.11-20] 后端真实端点 18 个对齐 =====
   // AI 发现 (2) + [W3-C] 复核/确认端点
   listAiFindings: () => api.get<any[]>(`${DENTAL_API}/ai-findings`),
-  createAiFinding: (data: any) =>
+  createAiFinding: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/ai-findings`, data),
   updateAiFinding: (
     id: string,
@@ -272,22 +272,24 @@ export const dentalApi = {
   // 种植体 CRUD (3)
   listImplants: () => api.get<any[]>(`${DENTAL_API}/implants`),
   // [G005 W3-B] 种植体登记 (POST /dental/implants, DentalImplant3DPage 登记)
-  createImplant: (data: any) => api.post<any>(`${DENTAL_API}/implants`, data),
-  updateImplant: (id: string, data: any) =>
+  createImplant: (data: unknown) =>
+    api.post<any>(`${DENTAL_API}/implants`, data),
+  updateImplant: (id: string, data: unknown) =>
     api.put<any>(`${DENTAL_API}/implants/${id}`, data),
 
   // 预约 CRUD (3)
   listAppointments: () => api.get<any[]>(`${DENTAL_API}/appointments`),
   // [G005 W3-B] 预约登记 (POST /dental/appointments, DentalEmrPage 新建预约)
-  createAppointment: (data: any) =>
+  createAppointment: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/appointments`, data),
   // [G005 W3-B] 预约改期/更新 (PUT /dental/appointments/:id, DentalEmrPage 改期)
-  updateAppointment: (id: string, data: any) =>
+  updateAppointment: (id: string, data: unknown) =>
     api.put<any>(`${DENTAL_API}/appointments/${id}`, data),
 
   // 发票 CRUD (2)
   listInvoices: () => api.get<any[]>(`${DENTAL_API}/invoices`),
-  createInvoice: (data: any) => api.post<any>(`${DENTAL_API}/invoices`, data),
+  createInvoice: (data: unknown) =>
+    api.post<any>(`${DENTAL_API}/invoices`, data),
   // [G005 Wave1A P0] 收费/划价/医保 (DentalBillingPage, 后端 /dental/billing/* 真实实现)
   getFeeCatalog: () => api.get<any[]>(`${DENTAL_API}/billing/fee-catalog`),
   getPaymentMethods: () =>
@@ -296,7 +298,7 @@ export const dentalApi = {
     api.get<any[]>(
       `${DENTAL_API}/billing/invoices${patientId ? "?patientId=" + encodeURIComponent(patientId) : ""}`,
     ),
-  createBillingInvoice: (data: any) =>
+  createBillingInvoice: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/billing/invoices`, data),
   payBillingInvoice: (
     id: string,
@@ -318,9 +320,9 @@ export const dentalApi = {
 
   // 库存 CRUD (3)
   listInventory: () => api.get<any[]>(`${DENTAL_API}/inventory`),
-  addInventoryItem: (data: any) =>
+  addInventoryItem: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/inventory`, data),
-  updateInventoryItem: (id: string, data: any) =>
+  updateInventoryItem: (id: string, data: unknown) =>
     api.put<any>(`${DENTAL_API}/inventory/${id}`, data),
   // [v3.0.6.16-6] 删除库存项 (此前 DentalInventoryPage 只改本地 state)
   deleteInventoryItem: (id: string) =>
@@ -340,9 +342,9 @@ export const dentalApi = {
     ),
   // [G005 W3-B] 治疗详情 (GET /dental/treatments/:id, DentalTreatmentPage 详情)
   getTreatment: (id: string) => api.get<any>(`${DENTAL_API}/treatments/${id}`),
-  createTreatment: (data: any) =>
+  createTreatment: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/treatments`, data),
-  updateTreatment: (id: string, data: any) =>
+  updateTreatment: (id: string, data: unknown) =>
     api.put<any>(`${DENTAL_API}/treatments/${id}`, data),
   // [v3.0.6.16-6] 删除治疗记录 (此前 5 个口腔页只删本地 state + 弹绿勾)
   deleteTreatment: (id: string) =>
@@ -406,7 +408,8 @@ export const dentalApi = {
 
   // [W3-2] 跨科室转诊 (DentalRadFusionPages / CrossSpecialtyReferralPage)
   listReferrals: () => api.get<any[]>(`${DENTAL_API}/referrals`),
-  createReferral: (data: any) => api.post<any>(`${DENTAL_API}/referrals`, data),
+  createReferral: (data: unknown) =>
+    api.post<any>(`${DENTAL_API}/referrals`, data),
   acceptReferral: (id: string) =>
     api.post<any>(`${DENTAL_API}/referrals/${id}/accept`, {}),
   // [v3.0.6.16-7] 撤销/删除转诊 (此前页面裸 fetch 到不存在的端点)
@@ -428,7 +431,7 @@ export const dentalApi = {
 
   // [W3-2] 远程口腔会诊 (DentalTelePage)
   listTeleSessions: () => api.get<any[]>(`${DENTAL_API}/tele/sessions`),
-  createTeleSession: (data: any) =>
+  createTeleSession: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/tele/sessions`, data),
   endTeleSession: (id: string) =>
     api.delete<any>(`${DENTAL_API}/tele/sessions/${id}`),
@@ -455,7 +458,7 @@ export const dentalApi = {
       `${DENTAL_API}/schedule/appointments${date ? "?date=" + date : ""}`,
     ),
   // [v3.0.6.11-88 Round10] 排班新建预约 (POST /dental/schedule/appointments, DentalSchedulePage 在用)
-  createScheduleAppointment: (data: any) =>
+  createScheduleAppointment: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/schedule/appointments`, data),
   // [G005 W3-A] 排班端点补齐: 单条预约 / 状态流转 (后端 /dental/schedule/appointments/:id、/:id/status)
   // [G005 W3-B] 排班单条预约详情 (GET /dental/schedule/appointments/:id, DentalSchedulePage 详情)
@@ -474,22 +477,22 @@ export const dentalApi = {
     api.get<any>(`${DENTAL_API}/chart/${patientId}`),
   listPsrRecords: (patientId: string) =>
     api.get<any[]>(`${DENTAL_API}/chart/${patientId}/psr`),
-  savePsrRecord: (patientId: string, data: any) =>
+  savePsrRecord: (patientId: string, data: unknown) =>
     api.post<any>(`${DENTAL_API}/chart/${patientId}/psr`, data),
 
   // ===== [G005 Wave1B] 正畸 ortho (DentalOrthoPage / DentalAlignerPage, 后端 /dental/ortho/*) =====
   listOrthoPlans: () => api.get<any[]>(`${DENTAL_API}/ortho/plans`),
   // [G005 W3-B] 新建正畸病例 (POST /dental/ortho/plans, DentalOrthoPage 新建)
-  createOrthoPlan: (data: any) =>
+  createOrthoPlan: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/ortho/plans`, data),
   // [G005 W3-B] 正畸病例详情 (GET /dental/ortho/plans/:id, DentalOrthoPage 详情)
   getOrthoPlan: (id: string) =>
     api.get<any>(`${DENTAL_API}/ortho/plans/${encodeURIComponent(id)}`),
-  analyzeDentalArch: (data?: any) =>
+  analyzeDentalArch: (data?: unknown) =>
     api.post<any>(`${DENTAL_API}/ortho/arch-analysis`, data ?? {}),
   // [G005 W3-B] 隐形矫治方案 CRUD (DentalAlignerPage: 新建/详情/阶段生成/进度更新)
   listAlignerPlans: () => api.get<any[]>(`${DENTAL_API}/ortho/aligner-plans`),
-  createAlignerPlan: (data: any) =>
+  createAlignerPlan: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/ortho/aligner-plans`, data),
   getAlignerPlan: (id: string) =>
     api.get<any>(`${DENTAL_API}/ortho/aligner-plans/${encodeURIComponent(id)}`),
@@ -505,7 +508,7 @@ export const dentalApi = {
     api.get<any>(
       `${DENTAL_API}/ortho/aligner-plans/${encodeURIComponent(id)}/progress`,
     ),
-  updateAlignerProgress: (id: string, data: any) =>
+  updateAlignerProgress: (id: string, data: unknown) =>
     api.post<any>(
       `${DENTAL_API}/ortho/aligner-plans/${encodeURIComponent(id)}/progress`,
       data,
@@ -515,7 +518,7 @@ export const dentalApi = {
       `${DENTAL_API}/ortho/aligner-plans/${encodeURIComponent(id)}/approve`,
       {},
     ),
-  orderAlignerLab: (id: string, data: any) =>
+  orderAlignerLab: (id: string, data: unknown) =>
     api.post<any>(
       `${DENTAL_API}/ortho/aligner-plans/${encodeURIComponent(id)}/order-lab`,
       data,
@@ -530,7 +533,7 @@ export const dentalApi = {
   getCephStudy: (id: string) =>
     api.get<any>(`${DENTAL_API}/ceph/studies/${encodeURIComponent(id)}`),
   // [G005 W3-B] 新建头影检查 (POST /dental/ceph/studies, DentalCephPage 新建)
-  createCephStudy: (data: any) =>
+  createCephStudy: (data: unknown) =>
     api.post<any>(`${DENTAL_API}/ceph/studies`, data),
   getCephAnalysisTypes: () =>
     api.get<any[]>(`${DENTAL_API}/ceph/analysis-types`),

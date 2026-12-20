@@ -388,6 +388,7 @@ export default function BlockchainProofPage() {
                 />
               </div>
               <AppSelectField
+                aria-label={t("a11yE.filterStatus")}
                 value={filterStatus}
                 onChange={(v) => setFilterStatus(String(v ?? ""))}
                 style={selectStyle}

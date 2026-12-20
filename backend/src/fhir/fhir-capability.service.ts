@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable } from "@nestjs/common";
 
 /**
  * [G005 v3.0.6.16-0] FHIR R4 CapabilityStatement 生成
@@ -18,57 +18,57 @@ import { Injectable } from '@nestjs/common';
 const SUPPORTED = {
   Patient: {
     read: true,
-    'search-type': true,
+    "search-type": true,
     vread: true,
     create: true,
     update: true,
     delete: true,
-    'history-instance': false,
+    "history-instance": false,
   },
   Observation: {
     read: true,
-    'search-type': true,
+    "search-type": true,
     vread: true,
     create: false,
     update: false,
     delete: false,
-    'history-instance': false,
+    "history-instance": false,
   },
   DiagnosticReport: {
     read: true,
-    'search-type': true,
+    "search-type": true,
     vread: true,
     create: false,
     update: false,
     delete: false,
-    'history-instance': false,
+    "history-instance": false,
   },
   ImagingStudy: {
     read: true,
-    'search-type': true,
+    "search-type": true,
     vread: true,
     create: false,
     update: false,
     delete: false,
-    'history-instance': false,
+    "history-instance": false,
   },
   Subscription: {
     read: true,
-    'search-type': true,
+    "search-type": true,
     vread: true,
     create: true,
     update: false,
     delete: true,
-    'history-instance': false,
+    "history-instance": false,
   },
   Bundle: {
     read: true,
-    'search-type': false,
+    "search-type": false,
     vread: false,
     create: false,
     update: false,
     delete: false,
-    'history-instance': false,
+    "history-instance": false,
   },
 } as const;
 
@@ -76,12 +76,11 @@ export type FhirResourceType = keyof typeof SUPPORTED;
 
 /** 该服务**未实现**的常见交互, 用于生成诚实的缺口说明 */
 const NOT_IMPLEMENTED = {
-  'transaction': '批量事务未实现',
-  'batch': '批量事务未实现',
-  'conditional-create': '条件创建未实现',
-  'conditional-update': '条件更新未实现',
-  'conditional-delete': '条件删除未实现',
-  patch: 'PATCH 未实现',
+  transaction: "批量事务未实现",
+  "conditional-create": "条件创建未实现",
+  "conditional-update": "条件更新未实现",
+  "conditional-delete": "条件删除未实现",
+  patch: "PATCH 未实现",
 } as const;
 
 @Injectable()
@@ -99,22 +98,22 @@ export class FhirCapabilityService {
       return {
         type,
         interaction: supported,
-        versioning: 'versioned',
+        versioning: "versioned",
         readHistory: false,
         updateCreate: false,
         conditionalCreate: false,
-        conditionalRead: 'not-supported',
-        conditionalUpdate: 'not-supported',
-        conditionalDelete: 'not-supported',
-        referencePolicy: ['literal', 'resolves'],
-        searchInclude: ['*'],
+        conditionalRead: "not-supported",
+        conditionalUpdate: "not-supported",
+        conditionalDelete: "not-supported",
+        referencePolicy: ["literal", "resolves"],
+        searchInclude: ["*"],
         searchParam: [],
         ...(notSupported.length
           ? {
               extension: [
                 {
-                  url: 'http://hl7.org/fhir/StructureDefinition/capability-statement-not-supported',
-                  valueString: `未实现: ${notSupported.map((c) => c.code).join(', ')}`,
+                  url: "http://hl7.org/fhir/StructureDefinition/capability-statement-not-supported",
+                  valueString: `未实现: ${notSupported.map((c) => c.code).join(", ")}`,
                 },
               ],
             }
@@ -123,24 +122,32 @@ export class FhirCapabilityService {
     });
 
     const interactions = Array.from(
-      new Set(resources.flatMap((r) => (r.interaction as Array<{ code: string }>).map((i) => i.code))),
+      new Set(
+        resources.flatMap((r) =>
+          (r.interaction as Array<{ code: string }>).map((i) => i.code),
+        ),
+      ),
     );
 
     return {
-      resourceType: 'CapabilityStatement',
-      id: 'g005-ris-fhir-r4',
-      status: 'active',
+      resourceType: "CapabilityStatement",
+      id: "g005-ris-fhir-r4",
+      status: "active",
       date: new Date().toISOString(),
-      publisher: 'G005 Radiology RIS',
-      kind: 'instance',
-      software: { name: 'G005 RIS FHIR Facade', version: '3.0.6.16' },
-      implementation: { description: 'G005 RIS FHIR R4 服务端', url: `${baseUrl}/fhir/r4` },
-      fhirVersion: '4.0.1',
-      format: ['application/fhir+json', 'json'],
+      publisher: "G005 Radiology RIS",
+      kind: "instance",
+      software: { name: "G005 RIS FHIR Facade", version: "3.0.6.16" },
+      implementation: {
+        description: "G005 RIS FHIR R4 服务端",
+        url: `${baseUrl}/fhir/r4`,
+      },
+      fhirVersion: "4.0.1",
+      format: ["application/fhir+json", "json"],
       rest: [
         {
-          mode: 'server',
-          documentation: '支持 search-type / read / create / update / delete (按资源类型差异化, 见各资源 not-supported 扩展)',
+          mode: "server",
+          documentation:
+            "支持 search-type / read / create / update / delete (按资源类型差异化, 见各资源 not-supported 扩展)",
           security: {
             cors: true,
             // [G005 v3.0.6.16-0] SMART on FHIR **确实已实现** (见 smart-auth.controller.ts:
@@ -152,8 +159,9 @@ export class FhirCapabilityService {
               {
                 coding: [
                   {
-                    system: 'http://terminology.hl7.org/CodeSystem/restful-security-service',
-                    code: 'SMART on FHIR',
+                    system:
+                      "http://terminology.hl7.org/CodeSystem/restful-security-service",
+                    code: "SMART on FHIR",
                   },
                 ],
               },
@@ -163,8 +171,11 @@ export class FhirCapabilityService {
           resource: resources,
           interaction: interactions.map((code) => ({ code })),
           operation: [
-            { name: 'export', definition: `GET ${baseUrl}/fhir/r4/$export` },
-            { name: 'export-status', definition: `GET ${baseUrl}/fhir/r4/$export-status/{jobId}` },
+            { name: "export", definition: `GET ${baseUrl}/fhir/r4/$export` },
+            {
+              name: "export-status",
+              definition: `GET ${baseUrl}/fhir/r4/$export-status/{jobId}`,
+            },
           ],
         },
       ],
@@ -174,9 +185,18 @@ export class FhirCapabilityService {
   /** 能力缺口清单 (前端可直接展示, 避免"宣称支持但实际不可用") */
   gaps(): Array<{ code: string; reason: string }> {
     return [
-      ...Object.entries(NOT_IMPLEMENTED).map(([code, reason]) => ({ code, reason })),
-      { code: 'Practitioner 资源', reason: '未实现 (前端资源类型下拉中不应出现该选项)' },
-      { code: 'Bundle 写事务', reason: '仅支持只读 Bundle, 不支持 transaction/batch 写入' },
+      ...Object.entries(NOT_IMPLEMENTED).map(([code, reason]) => ({
+        code,
+        reason,
+      })),
+      {
+        code: "Practitioner 资源",
+        reason: "未实现 (前端资源类型下拉中不应出现该选项)",
+      },
+      {
+        code: "Bundle 写事务",
+        reason: "仅支持只读 Bundle, 不支持 transaction/batch 写入",
+      },
     ];
   }
 

@@ -150,19 +150,19 @@ export const dicomWebApi = {
 
   // ══════════════════════════════════════════════════════════════════════════
   // WADO-RS 完整实现
-  // [v3.0.6.11-104 Wave 1A] 后端 dicom-web.controller.ts 真实端点仅:
-  //   GET  studies / studies/:study/series / studies/:study/instances
-  //   GET  studies/:study/series/:series/instances/:sop
-  //   GET  studies/:study/series/:series/instances/:sop/metadata
-  //   POST studies/:study (STOW)
-  // 无 study 级 / series 级 retrieve, 故下列方法仅实例级可对齐。
+  // [v3.0.6.30-1] 后端 dicom-web.controller.ts 现有端点:
+  //   GET  studies / studies/:study / studies/:study/series
+  //   GET  studies/:study/series/:series / studies/:study/instances
+  //   GET  studies/:study/series/:series/instances/:sop (+ /metadata)
+  //   POST studies/:study (STOW) / prefetch
+  // 旧注释"无 study/series 级 retrieve"已过时, 已更正。
   // ══════════════════════════════════════════════════════════════════════════
 
-  // MOCK-ONLY: 后端未实现 study 级 WADO-RS retrieve (GET /studies/:uid); 如需请走后端实例级 retrieve
+  // study 级 WADO-RS retrieve (后端 GET /studies/:uid 已实现)
   wadoRsRetrieveStudy: (studyUID: string) =>
     api.get<ArrayBuffer>(`/dicom-web/studies/${encodeURIComponent(studyUID)}`),
 
-  // MOCK-ONLY: 后端未实现 series 级 WADO-RS retrieve (GET /studies/:study/series/:series); 仅 GET /studies/:study/series 列表
+  // series 级 WADO-RS retrieve (后端 GET /studies/:study/series/:series 已实现)
   wadoRsRetrieveSeries: (studyUID: string, seriesUID: string) =>
     api.get<ArrayBuffer>(
       `/dicom-web/studies/${encodeURIComponent(studyUID)}/series/${encodeURIComponent(seriesUID)}`,

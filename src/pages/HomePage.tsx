@@ -110,6 +110,43 @@ import {
   IconRadiationSign,
 } from "../components/icons/radiologyIcons";
 
+// 首页数据行: mockBackend store / 轻量 API 的宽松记录, 只声明本页读取的字段
+type HomeRow = {
+  id: string;
+  reportId?: string;
+  state?: string;
+  status?: string;
+  patientName?: string;
+  examItem?: string;
+  examName?: string;
+  createdAt?: string;
+  priority?: string;
+  radiologistId?: string;
+  doctorId?: string;
+  findingDetails?: string;
+  finding?: string;
+  triggeredAt?: string;
+  reportedTime?: string;
+  severity?: string;
+  description?: string;
+  date?: string;
+  examCount?: number;
+};
+
+// 日 KPI 行 (dailyKpi 集合)
+type KpiHomeRow = {
+  examCount?: number;
+  reportCount?: number;
+  criticalCount?: number;
+};
+
+// Promise.allSettled 结果取值: 仅当成功且未被标记失败时取 data
+function settledData(r: PromiseSettledResult<unknown>): unknown {
+  if (r.status !== "fulfilled" || !r.value) return null;
+  const value = r.value as { success?: boolean; data?: unknown };
+  return value.success === false ? null : (value.data ?? null);
+}
+
 // ============================================================
 // 样式常量
 // ============================================================
@@ -441,9 +478,9 @@ const HomePage: FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [stats, setStats] = useState(() => {
-    const dailyKpis = list<any>("dailyKpi");
+    const dailyKpis = list<KpiHomeRow>("dailyKpi");
     if (dailyKpis.length > 0) {
-      const latest = dailyKpis[dailyKpis.length - 1];
+      const latest = dailyKpis[dailyKpis.length - 1]!;
       const exams = latest.examCount || 0;
       const reports = latest.reportCount || 0;
       return {
@@ -472,8 +509,8 @@ const HomePage: FC = () => {
     };
   });
   const [workload] = useState(() => {
-    const examsData = list<any>("exams");
-    const reportsData = list<any>("reports");
+    const examsData = list<HomeRow>("exams");
+    const reportsData = list<HomeRow>("reports");
     return {
       examsCompleted:
         examsData.length > 0 ? Math.min(examsData.length, 150) : 0,
@@ -481,7 +518,7 @@ const HomePage: FC = () => {
         reportsData.length > 0 ? Math.min(reportsData.length, 100) : 0,
       pendingReviews:
         reportsData.filter(
-          (r: any) => r.status === "审核中" || r.status === "初审中",
+          (r) => r.status === "审核中" || r.status === "初审中",
         ).length || 0,
     };
   });
@@ -527,22 +564,24 @@ const HomePage: FC = () => {
       severity: string;
     }>;
   }>(() => {
-    const reports = list<any>("reports");
-    let criticals: any[] = [];
+    const reports = list<HomeRow>("reports");
+    let criticals: HomeRow[] = [];
     try {
-      criticals = list<any>("criticalEvents");
+      criticals = list<HomeRow>("criticalEvents");
     } catch {
       criticals = [];
     }
+    const criticalPool: HomeRow[] =
+      criticals.length > 0 ? criticals : initialCriticalValues;
     return {
       pendingReports: reports
-        .filter((r: any) =>
+        .filter((r) =>
           ["WRITING", "PENDING_ASSIGNMENT", "ASSIGNED", "SUBMITTED"].includes(
             String(r.state ?? r.status ?? ""),
           ),
         )
         .slice(0, 8)
-        .map((r: any) => ({
+        .map((r) => ({
           id: r.id,
           patientName: r.patientName ?? t("secondaryI.home.unknownPatient"),
           examItem: r.examItem ?? t("secondaryI.home.examItemFallback"),
@@ -551,31 +590,28 @@ const HomePage: FC = () => {
         })),
       pendingReviews: reports
         .filter(
-          (r: any) =>
+          (r) =>
             ["INITIAL_REVIEW", "FINAL_REVIEW", "CO_SIGN_REVIEW"].includes(
               String(r.state ?? ""),
             ) || String(r.status ?? "") === "审核中",
         )
         .slice(0, 8)
-        .map((r: any) => ({
+        .map((r) => ({
           id: r.id,
           patientName: r.patientName ?? t("secondaryI.home.unknownPatient"),
           examItem: r.examItem ?? t("secondaryI.home.examItemFallback"),
           createdAt: r.createdAt ?? "",
           state: r.state,
         })),
-      pendingCriticals: (criticals.length > 0
-        ? criticals
-        : initialCriticalValues
-      )
+      pendingCriticals: criticalPool
         .filter(
-          (c: any) =>
+          (c) =>
             !["已处理", "已通知", "RESOLVED", "CLOSED_LOOP"].includes(
               String(c.status ?? c.state ?? ""),
             ),
         )
         .slice(0, 8)
-        .map((c: any) => ({
+        .map((c) => ({
           id: c.id,
           patientName: c.patientName ?? t("secondaryI.home.unknownPatient"),
           finding: c.findingDetails ?? c.finding ?? "",
@@ -614,10 +650,9 @@ const HomePage: FC = () => {
 
   // 区块15: 个人绩效卡
   const [perfCard, setPerfCard] = useState(() => {
-    const reports = list<any>("reports");
+    const reports = list<HomeRow>("reports");
     const myReports = reports.filter(
-      (r: any) =>
-        r.radiologistId === currentUserId || r.doctorId === currentUserId,
+      (r) => r.radiologistId === currentUserId || r.doctorId === currentUserId,
     );
     return {
       todayReports:
@@ -721,21 +756,17 @@ const HomePage: FC = () => {
         reportApi.list({ pageSize: 100 }),
         criticalApi.list({ take: 100 }),
       ]);
-      const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
-          : null;
-      const rawReports = settled(repRes);
-      const rawCriticals = settled(cvRes);
+      const rawReports = settledData(repRes);
+      const rawCriticals = settledData(cvRes);
       // [W4] reportApi/criticalApi 均已归一化为 { items, total }
-      const reports: any[] = (rawReports as any)?.items ?? [];
-      const criticals: any[] = (rawCriticals as any)?.items ?? [];
+      const reports: HomeRow[] =
+        (rawReports as { items?: HomeRow[] } | null)?.items ?? [];
+      const criticals: HomeRow[] =
+        (rawCriticals as { items?: HomeRow[] } | null)?.items ?? [];
       if (reports.length > 0 || criticals.length > 0) anyReal = true;
 
       const pendingReports = reports
-        .filter((r: any) =>
+        .filter((r) =>
           [
             "WRITING",
             "PENDING_ASSIGNMENT",
@@ -747,7 +778,7 @@ const HomePage: FC = () => {
         )
         .slice(0, 8);
       const pendingReviews = reports
-        .filter((r: any) =>
+        .filter((r) =>
           ["INITIAL_REVIEW", "FINAL_REVIEW", "CO_SIGN_REVIEW"].includes(
             String(r.state ?? ""),
           ),
@@ -755,13 +786,13 @@ const HomePage: FC = () => {
         .slice(0, 8);
       const pendingCriticals = criticals
         .filter(
-          (c: any) =>
+          (c) =>
             !["RESOLVED", "CLOSED_LOOP", "ACKNOWLEDGED"].includes(
               String(c.state ?? ""),
             ),
         )
         .slice(0, 8)
-        .map((c: any) => ({
+        .map((c) => ({
           id: c.id,
           patientName: c.patientName ?? t("secondaryI.home.unknownPatient"),
           finding: c.finding ?? c.description ?? "",
@@ -772,7 +803,7 @@ const HomePage: FC = () => {
       setMyTodos((prev) => ({
         pendingReports:
           pendingReports.length > 0
-            ? pendingReports.map((r: any) => ({
+            ? pendingReports.map((r) => ({
                 id: r.id,
                 patientName:
                   r.patientName ?? t("secondaryI.home.unknownPatient"),
@@ -786,7 +817,7 @@ const HomePage: FC = () => {
             : prev.pendingReports,
         pendingReviews:
           pendingReviews.length > 0
-            ? pendingReviews.map((r: any) => ({
+            ? pendingReviews.map((r) => ({
                 id: r.id,
                 patientName:
                   r.patientName ?? t("secondaryI.home.unknownPatient"),
@@ -835,23 +866,19 @@ const HomePage: FC = () => {
         deptApi.listActiveAnnouncements(),
         deptApi.listSchedules(new Date().toISOString().slice(0, 7)),
       ]);
-      const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
-          : null;
-      const ann = settled(annRes);
-      const sched = settled(schedRes);
+      const ann = settledData(annRes);
+      const sched = settledData(schedRes);
+      const annItems = (ann as { items?: DeptAnnouncement[] } | null)?.items;
+      const schedItems = (sched as { items?: OnCallSchedule[] } | null)?.items;
       const annList: DeptAnnouncement[] = Array.isArray(ann)
         ? ann
-        : Array.isArray((ann as any)?.items)
-          ? (ann as any).items
+        : Array.isArray(annItems)
+          ? annItems
           : [];
       const schedList: OnCallSchedule[] = Array.isArray(sched)
         ? sched
-        : Array.isArray((sched as any)?.items)
-          ? (sched as any).items
+        : Array.isArray(schedItems)
+          ? schedItems
           : [];
       if (annList.length > 0 || schedList.length > 0) anyReal = true;
 
@@ -913,36 +940,42 @@ const HomePage: FC = () => {
         statsApi.getTrend(7),
         statsApi.getByModality(),
       ]);
-      const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
-          : null;
-      const trendRaw: unknown = settled(trendRes);
-      const trend: any[] = Array.isArray(trendRaw) ? (trendRaw as any[]) : [];
-      const byMod: any = settled(modRes) ?? {};
+      const trendRaw = settledData(trendRes);
+      const trend: HomeRow[] = Array.isArray(trendRaw)
+        ? (trendRaw as HomeRow[])
+        : [];
+      const byMod = (settledData(modRes) ?? {}) as Record<string, unknown>;
       if (trend.length > 0) {
         const keys =
           Object.keys(byMod ?? {}).length > 0
             ? Object.keys(byMod).slice(0, 6)
             : ["CT", "MR", "DR", "DSA", "MG"];
-        const rows = trend.slice(-7).map((d: any) => {
+        const rows = trend.slice(-7).map((d) => {
           const row: Record<string, string | number> = {
             day: String(d.date ?? "").slice(5) || "—",
             合计: toNumber(d.examCount),
           };
           keys.forEach((k) => {
+            const entry = byMod[k];
             const share =
-              byMod && typeof byMod[k] === "object" && byMod[k] !== null
+              entry && typeof entry === "object"
                 ? Number(
-                    (byMod[k] as any)?.total ?? (byMod[k] as any)?.count ?? 0,
+                    (entry as { total?: number; count?: number }).total ??
+                      (entry as { total?: number; count?: number }).count ??
+                      0,
                   ) || 0
-                : Number(byMod?.[k] ?? 0) || 0;
-            const total = Object.values(byMod ?? {}).reduce(
-              (s: number, v: any) =>
+                : Number(entry ?? 0) || 0;
+            const total = Object.values(byMod).reduce(
+              (s: number, v) =>
                 s +
-                (typeof v === "number" ? v : Number(v?.total ?? v?.count ?? 0)),
+                (typeof v === "number"
+                  ? v
+                  : Number(
+                      (v as { total?: number; count?: number } | null)?.total ??
+                        (v as { total?: number; count?: number } | null)
+                          ?.count ??
+                        0,
+                    )),
               0,
             );
             row[k] =
@@ -991,26 +1024,33 @@ const HomePage: FC = () => {
         biApi.getReportTimeliness(),
         worklistApi.getStats(),
       ]);
-      const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
-          : null;
-      const perf = settled(perfRes);
-      const timing = settled(timingRes);
-      const wl = settled(wlRes);
+      const perf = settledData(perfRes) as {
+        byPhysician?: Array<{
+          doctorName?: string;
+          reportCount?: number;
+          rvu?: number;
+          qualityScore?: number;
+          avgTurnaround?: number;
+        }>;
+        totalRvu?: number;
+        qualityScore?: number;
+        avgTurnaround?: number;
+      } | null;
+      const timing = settledData(timingRes) as {
+        medianMinutes?: number;
+      } | null;
+      const wl = settledData(wlRes) as { completedToday?: number } | null;
       const me = currentUserName;
-      const myRow = Array.isArray((perf as any)?.byPhysician)
-        ? (perf as any).byPhysician.find(
-            (p: any) =>
+      const myRow = Array.isArray(perf?.byPhysician)
+        ? perf.byPhysician.find(
+            (p) =>
               p.doctorName === me || (me && (p.doctorName ?? "").includes(me)),
           )
         : null;
       if (myRow) {
         setPerfCard({
           todayReports: toNumber(myRow.reportCount),
-          todayExams: toNumber((wl as any)?.completedToday ?? 0),
+          todayExams: toNumber(wl?.completedToday ?? 0),
           rvu: Math.round(toNumber(myRow.rvu)),
           qualityScore: Math.round(toNumber(myRow.qualityScore ?? 0)),
           timelinessMin: Math.round(toNumber(myRow.avgTurnaround ?? 0)),
@@ -1024,13 +1064,11 @@ const HomePage: FC = () => {
         setPerfCard((prev) => ({
           ...prev,
           rvu: Math.round(
-            toNumber((perf as any)?.totalRvu ?? 0) /
-              Math.max(1, ((perf as any)?.byPhysician ?? []).length || 1),
+            toNumber(perf.totalRvu ?? 0) /
+              Math.max(1, (perf.byPhysician ?? []).length || 1),
           ),
-          qualityScore: Math.round(toNumber((perf as any)?.qualityScore ?? 0)),
-          timelinessMin: Math.round(
-            toNumber((perf as any)?.avgTurnaround ?? 0),
-          ),
+          qualityScore: Math.round(toNumber(perf.qualityScore ?? 0)),
+          timelinessMin: Math.round(toNumber(perf.avgTurnaround ?? 0)),
         }));
         setPerfSource("real");
         setPerfError(null);
@@ -1039,9 +1077,7 @@ const HomePage: FC = () => {
       if (timing) {
         setPerfCard((prev) => ({
           ...prev,
-          timelinessMin: Math.round(
-            toNumber((timing as any)?.medianMinutes ?? 0),
-          ),
+          timelinessMin: Math.round(toNumber(timing.medianMinutes ?? 0)),
         }));
         setPerfSource("real");
         setPerfError(null);

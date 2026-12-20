@@ -25,6 +25,48 @@ const delayMs = (min = 50, max = 180) =>
 const ok = (data: unknown, meta?: Record<string, unknown>) =>
   meta ? { success: true, data, meta } : { success: true, data };
 
+// 动态集合行: store 内为无类型对象, 声明本文件常用字段, 其余走宽松索引
+interface DynamicRow {
+  id: string;
+  key?: string;
+  status?: string;
+  patient?: string;
+  patientId?: string;
+  type?: string;
+  procedure?: string;
+  signedAt?: string | null;
+  signedBy?: string;
+  witness?: string | null;
+  createdAt?: string;
+  steps?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+// 术语自动匹配结果 (snomed/icd10 为并列候选编码)
+interface MatchedTerm {
+  keyword: string;
+  matched: boolean;
+  sourcePhrase: string;
+  start: number;
+  end: number;
+  section: string;
+  snomed: Array<{
+    conceptId: string;
+    pt: string;
+    fsn: string;
+    semanticTag: string;
+    matchType: string;
+    confidence: number;
+  }>;
+  icd10: Array<{
+    code: string;
+    title: string;
+    matchType: string;
+    confidence: number;
+  }>;
+  confidence: number;
+}
+
 // ── 数据池 ──────────────────────────────────────────────────────────────────
 const FUSION_STUDIES = [
   {
@@ -997,7 +1039,13 @@ const PACS_ROUTES = [
 ];
 
 // [G005 Wave1A P1-1] kiosk settings/messages/stats (kiosk.controller 已实现, mock 兜底)
-const memPacsConfigs: any[] = [];
+const memPacsConfigs: Array<{
+  key: string;
+  value?: string;
+  description?: string;
+  category?: string;
+  [key: string]: unknown;
+}> = [];
 
 const KIOSK_SETTINGS = [
   { key: "kiosk_enabled", value: "true", description: "自助签到机启用" },
@@ -1087,9 +1135,9 @@ export const shellBatch3Handlers = [
   // ========== PACS Admin ==========
   http.get(`${API_BASE}/pacs-admin/servers`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("pacs_servers");
+      items = list<DynamicRow>("pacs_servers");
     } catch {}
     const combined = [
       ...items,
@@ -1099,7 +1147,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/pacs-admin/servers`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `PS-${Date.now()}`,
       status: "online",
@@ -1118,8 +1166,8 @@ export const shellBatch3Handlers = [
     `${API_BASE}/pacs-admin/servers/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
-      const merged = { id: params.id, ...body };
+      const body = (await request.json()) as Partial<DynamicRow>;
+      const merged = { id: params.id as string, ...body };
       try {
         update("pacs_servers", params.id as string, merged);
       } catch {}
@@ -1150,9 +1198,9 @@ export const shellBatch3Handlers = [
   }),
   http.get(`${API_BASE}/pacs-admin/storage-groups`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("pacs_storage");
+      items = list<DynamicRow>("pacs_storage");
     } catch {}
     const combined = [
       ...items,
@@ -1162,7 +1210,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/pacs-admin/storage-groups`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `SG-${Date.now()}`,
       usedBytes: 0,
@@ -1474,7 +1522,7 @@ export const shellBatch3Handlers = [
       "R60.9": "水肿,未特指",
       "C80.1": "恶性肿瘤,未特指部位",
     };
-    const terms: any[] = [];
+    const terms: MatchedTerm[] = [];
     const seenSpans = new Set<string>();
     const ordered = [...AUTO_DICT].sort(
       (a, b) => b.keyword.length - a.keyword.length,
@@ -1538,9 +1586,9 @@ export const shellBatch3Handlers = [
   // ========== Terminology ==========
   http.get(`${API_BASE}/terminology/mappings`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("term_mappings");
+      items = list<DynamicRow>("term_mappings");
     } catch {}
     const combined = [
       ...items,
@@ -1550,7 +1598,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/terminology/mappings`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `TM-${Date.now()}`,
       status: "draft",
@@ -1665,7 +1713,7 @@ export const shellBatch3Handlers = [
   ),
   http.post(`${API_BASE}/clinical-pathways/enroll`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `PP-${Date.now()}`,
       patient: body?.patientName ?? "新患者",
@@ -1692,9 +1740,9 @@ export const shellBatch3Handlers = [
   // ========== Consent Education ==========
   http.get(`${API_BASE}/consent-education/consents`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("consents");
+      items = list<DynamicRow>("consents");
     } catch {}
     const combined = [
       ...items,
@@ -1704,7 +1752,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/consent-education/consents`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `C-${Date.now()}`,
       patient: body?.patient ?? "新患者",
@@ -1724,13 +1772,13 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/consents/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
-      let items: any[] = [];
+      const body = (await request.json()) as Partial<DynamicRow>;
+      let items: DynamicRow[] = [];
       try {
-        items = list<any>("consents");
+        items = list<DynamicRow>("consents");
       } catch {}
       const existing = items.find((i) => i.id === params.id) ??
-        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id };
+        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id as string };
       const updated = { ...existing, ...body };
       try {
         update("consents", params.id as string, updated);
@@ -1744,7 +1792,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/consent-education/materials`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `M-${Date.now()}`,
       lang: body?.lang ?? "zh-CN",
@@ -1761,9 +1809,9 @@ export const shellBatch3Handlers = [
   // [v3.0.6.11-88 Round10] 新路径 /records* + /education-materials* (与后端 consent-education.controller 对齐, 同存储)
   http.get(`${API_BASE}/consent-education/records`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("consents");
+      items = list<DynamicRow>("consents");
     } catch {}
     const combined = [
       ...items,
@@ -1773,7 +1821,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/consent-education/records`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `C-${Date.now()}`,
       patient: body?.patient ?? "新患者",
@@ -1791,9 +1839,9 @@ export const shellBatch3Handlers = [
   }),
   http.get(`${API_BASE}/consent-education/records/:id`, async ({ params }) => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("consents");
+      items = list<DynamicRow>("consents");
     } catch {}
     const found =
       items.find((i) => i.id === params.id) ??
@@ -1809,13 +1857,13 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/records/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
-      let items: any[] = [];
+      const body = (await request.json()) as Partial<DynamicRow>;
+      let items: DynamicRow[] = [];
       try {
-        items = list<any>("consents");
+        items = list<DynamicRow>("consents");
       } catch {}
       const existing = items.find((i) => i.id === params.id) ??
-        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id };
+        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id as string };
       const updated = { ...existing, ...body };
       try {
         update("consents", params.id as string, updated);
@@ -1827,13 +1875,13 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/records/:id/sign`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
-      let items: any[] = [];
+      const body = (await request.json()) as Partial<DynamicRow>;
+      let items: DynamicRow[] = [];
       try {
-        items = list<any>("consents");
+        items = list<DynamicRow>("consents");
       } catch {}
       const existing = items.find((i) => i.id === params.id) ??
-        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id };
+        CONSENTS.find((i) => i.id === params.id) ?? { id: params.id as string };
       const updated = {
         ...existing,
         status: "signed",
@@ -1852,12 +1900,15 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/:id/send`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => ({}))) as any;
-      let existing: any = null;
+      const body = (await request
+        .json()
+        .catch(() => ({}))) as Partial<DynamicRow>;
+      let existing: DynamicRow | undefined;
       try {
-        existing = list<any>("consents").find((i) => i.id === params.id);
+        existing = list<DynamicRow>("consents").find((i) => i.id === params.id);
       } catch {}
-      const record = existing ?? CONSENTS.find((i) => i.id === params.id);
+      const record: DynamicRow | undefined =
+        existing ?? CONSENTS.find((i) => i.id === params.id);
       if (!record)
         return HttpResponse.json(
           {
@@ -1913,7 +1964,7 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/education-materials`,
     async ({ request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Partial<DynamicRow>;
       const item = {
         id: `M-${Date.now()}`,
         lang: body?.lang ?? "zh-CN",
@@ -1931,7 +1982,7 @@ export const shellBatch3Handlers = [
     `${API_BASE}/consent-education/education-materials/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as Partial<DynamicRow>;
       const existing = EDUCATION_MATERIALS.find((m) => m.id === params.id) ?? {
         id: params.id,
       };
@@ -1942,9 +1993,9 @@ export const shellBatch3Handlers = [
   // ========== Dental AI findings ==========
   http.get(`${API_BASE}/dental/ai-findings`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("dental_ai_findings");
+      items = list<DynamicRow>("dental_ai_findings");
     } catch {}
     const combined = [
       ...items,
@@ -1954,7 +2005,7 @@ export const shellBatch3Handlers = [
   }),
   http.post(`${API_BASE}/dental/ai-findings`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DynamicRow>;
     const item = {
       id: `AF-${Date.now()}`,
       status: "pending",
@@ -1970,9 +2021,9 @@ export const shellBatch3Handlers = [
   // ========== Critical value 5-step workflow ==========
   http.get(`${API_BASE}/critical/value5step/list`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: DynamicRow[] = [];
     try {
-      items = list<any>("value5step");
+      items = list<DynamicRow>("value5step");
     } catch {}
     const combined = [
       ...items,
@@ -1984,14 +2035,14 @@ export const shellBatch3Handlers = [
     `${API_BASE}/critical/value5step/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json()) as any;
-      let items: any[] = [];
+      const body = (await request.json()) as Partial<DynamicRow>;
+      let items: DynamicRow[] = [];
       try {
-        items = list<any>("value5step");
+        items = list<DynamicRow>("value5step");
       } catch {}
       const existing = items.find((i) => i.id === params.id) ??
         VALUE5STEP.find((i) => i.id === params.id) ?? {
-          id: params.id,
+          id: params.id as string,
           steps: {},
         };
       const updated = { ...existing, ...body };

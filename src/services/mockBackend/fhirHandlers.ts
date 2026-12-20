@@ -15,7 +15,48 @@ import {
 } from "../../data/master";
 import { EXAM_REPORT_PRE } from "../../data/_generators";
 
-const API = "/api/v1/fhir/r4";
+// FHIR R4 资源: 只声明本文件读写到的字段, 其余字段保留在宽松索引签名里
+interface FhirCoding {
+  system?: string;
+  code?: string;
+  display?: string;
+}
+interface FhirIdentifier {
+  system?: string;
+  value?: string;
+  use?: string;
+  [key: string]: unknown;
+}
+interface FhirResource {
+  id: string;
+  resourceType: string;
+  identifier?: FhirIdentifier[];
+  name?: unknown;
+  gender?: string;
+  birthDate?: string;
+  telecom?: unknown[];
+  meta?: { lastUpdated?: string };
+  code?: { coding?: FhirCoding[]; text?: string };
+  category?: Array<{ coding?: FhirCoding[] }>;
+  subject?: { reference?: string; display?: string };
+  status?: string;
+  series?: Array<{
+    modality?: { coding?: FhirCoding[] };
+    numberOfInstances?: number;
+  }>;
+  modality?: { coding?: FhirCoding[] };
+  [key: string]: unknown;
+}
+
+// store 的集合名字面量联合 (含未内置的 FHIR 动态集合时需断言)
+type MockCollection = Parameters<typeof list>[0];
+
+// [v3.0.6.30-1] vitest/jsdom 下相对路径按 localhost:3000 解析, 与测试请求 (5173) 不匹配;
+// 与 handlers.ts 的 API_BASE 处理保持一致 (浏览器中仍用相对路径)。
+const API =
+  typeof process !== "undefined" && process.env["VITEST"]
+    ? "http://localhost:5173/api/v1/fhir/r4"
+    : "/api/v1/fhir/r4";
 
 let delayTick = 0;
 const delayMs = (min = 30, max = 120) =>
@@ -278,19 +319,19 @@ function pickSeedExams(count: number): SeedExamRef[] {
 }
 
 interface FhirCohort {
-  patients: any[];
-  observations: any[];
-  reports: any[];
-  studies: any[];
+  patients: FhirResource[];
+  observations: FhirResource[];
+  reports: FhirResource[];
+  studies: FhirResource[];
 }
 
 function buildCohort(): FhirCohort {
   const rng = makeRng(0x46484952);
   const exams = pickSeedExams(COHORT_SIZE);
-  const patients: any[] = [];
-  const observations: any[] = [];
-  const reports: any[] = [];
-  const studies: any[] = [];
+  const patients: FhirResource[] = [];
+  const observations: FhirResource[] = [];
+  const reports: FhirResource[] = [];
+  const studies: FhirResource[] = [];
 
   exams.forEach((exam, i) => {
     const fallback: PatientMaster | undefined =
@@ -516,10 +557,10 @@ function buildCohort(): FhirCohort {
 
 let cohortSeeded = false;
 
-function seedCollection(key: string, items: any[]): void {
+function seedCollection(key: string, items: FhirResource[]): void {
   try {
-    if (list<any>(key as any).length === 0) {
-      for (const item of items) create(key as any, { ...item });
+    if (list<FhirResource>(key as MockCollection).length === 0) {
+      for (const item of items) create(key as MockCollection, { ...item });
     }
   } catch {}
 }
@@ -535,7 +576,7 @@ function ensureCohortSeeded(): void {
 }
 
 // ── Subscription 种子 (5 条: webhook 端点 + 状态配比) ──
-const SEED_SUBSCRIPTIONS: any[] = [
+const SEED_SUBSCRIPTIONS: FhirResource[] = [
   {
     resourceType: "Subscription",
     id: "SUB-001",
@@ -603,16 +644,18 @@ const SEED_SUBSCRIPTIONS: any[] = [
   },
 ];
 
-const SEED_PRACTITIONERS: any[] = DOCTOR_MASTER.slice(0, 12).map((d) => {
-  const { family, given } = splitName(d.name);
-  return {
-    resourceType: "Practitioner",
-    id: d.id,
-    active: d.active,
-    name: [{ use: "official", family, given }],
-    qualification: [{ code: { text: d.title } }],
-  };
-});
+const SEED_PRACTITIONERS: FhirResource[] = DOCTOR_MASTER.slice(0, 12).map(
+  (d) => {
+    const { family, given } = splitName(d.name);
+    return {
+      resourceType: "Practitioner",
+      id: d.id,
+      active: d.active,
+      name: [{ use: "official", family, given }],
+      qualification: [{ code: { text: d.title } }],
+    };
+  },
+);
 
 // ── $export 任务历史 (4 条种子: 2 completed / 1 failed / 1 running) ──
 interface ExportJobRecord {
@@ -681,7 +724,7 @@ function liveExportOutput(): Array<{
 }> {
   const countOf = (key: string): number => {
     try {
-      return list<any>(key as any).length;
+      return list<FhirResource>(key as MockCollection).length;
     } catch {
       return 0;
     }
@@ -716,7 +759,7 @@ function liveExportOutput(): Array<{
 //   后端真实路径为 /fhir/r4/*, 此处为 demo 模式下的无 /r4 前缀兜底。
 const API_NO_R4 = "/api/v1/fhir";
 
-function genericResourceItems(type: string): any[] {
+function genericResourceItems(type: string): FhirResource[] {
   if (type === "Practitioner") return SEED_PRACTITIONERS;
   if (type === "Bundle") return [];
   ensureCohortSeeded();
@@ -729,13 +772,13 @@ function genericResourceItems(type: string): any[] {
   const col = colMap[type];
   if (!col) return [];
   try {
-    return list<any>(col as any);
+    return list<FhirResource>(col as MockCollection);
   } catch {
     return [];
   }
 }
 
-const bundle = (entries: any[]) => ({
+const bundle = (entries: FhirResource[]) => ({
   resourceType: "Bundle",
   type: "searchset",
   total: entries.length,
@@ -806,7 +849,7 @@ function capabilityStatement() {
     { type: "Bundle", interaction: [{ code: "read" }] },
   ];
   const interaction = Array.from(
-    new Set(resource.flatMap((r) => r.interaction.map((i: any) => i.code))),
+    new Set(resource.flatMap((r) => r.interaction.map((i) => i.code))),
   ).map((code) => ({ code }));
   return {
     resourceType: "CapabilityStatement",
@@ -841,7 +884,6 @@ function capabilityStatement() {
     supportedResourceTypes: SUPPORTED_TYPES,
     gaps: [
       { code: "transaction", reason: "批量事务未实现" },
-      { code: "batch", reason: "批量事务未实现" },
       { code: "conditional-create", reason: "条件创建未实现" },
       { code: "conditional-update", reason: "条件更新未实现" },
       { code: "conditional-delete", reason: "条件删除未实现" },
@@ -852,17 +894,17 @@ function capabilityStatement() {
       },
       {
         code: "Bundle 写事务",
-        reason: "仅支持只读 Bundle, 不支持 transaction/batch 写入",
+        reason: "支持 batch 写入, 不支持 transaction (需要整体回滚)",
       },
     ],
   };
 }
 
-const ensureSeeded = (key: string, seed: any[]) => {
+const ensureSeeded = (key: string, seed: FhirResource[]) => {
   try {
-    const existing = list<any>(key as any);
+    const existing = list<FhirResource>(key as MockCollection);
     if (!existing.length) {
-      for (const item of seed) create(key as any, { ...item });
+      for (const item of seed) create(key as MockCollection, { ...item });
     }
   } catch {}
 };
@@ -874,7 +916,7 @@ export const fhirHandlers = [
   http.get(`${API}/Patient/:id`, async ({ params }) => {
     await delay(delayMs());
     ensureCohortSeeded();
-    const found = list<any>("fhirPatients" as any).find(
+    const found = list<FhirResource>("fhirPatients" as MockCollection).find(
       (p) => p.id === params.id,
     );
     if (!found)
@@ -891,24 +933,24 @@ export const fhirHandlers = [
     const sp = urlParams(request);
     const name = sp.get("name")?.toLowerCase();
     const identifier = sp.get("identifier");
-    let items = list<any>("fhirPatients" as any);
+    let items = list<FhirResource>("fhirPatients" as MockCollection);
     if (name)
       items = items.filter((p) =>
         JSON.stringify(p.name).toLowerCase().includes(name),
       );
     if (identifier)
       items = items.filter((p) =>
-        p.identifier?.some((i: any) => String(i.value).includes(identifier)),
+        p.identifier?.some((i) => String(i.value).includes(identifier)),
       );
     return HttpResponse.json({ success: true, data: bundle(items) });
   }),
 
   http.post(`${API}/Patient`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<FhirResource>;
     const resource = { resourceType: "Patient", id: uuidv4(), ...body };
     try {
-      create("fhirPatients" as any, resource);
+      create("fhirPatients" as MockCollection, resource);
     } catch {}
     return HttpResponse.json(
       { success: true, data: resource },
@@ -918,13 +960,13 @@ export const fhirHandlers = [
 
   http.put(`${API}/Patient/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const existing = list<any>("fhirPatients" as any).find(
+    const body = (await request.json()) as Partial<FhirResource>;
+    const existing = list<FhirResource>("fhirPatients" as MockCollection).find(
       (p) => p.id === params.id,
-    ) ?? { id: params.id, resourceType: "Patient" };
-    const updated = { ...existing, ...body, id: params.id };
+    ) ?? { id: params.id as string, resourceType: "Patient" };
+    const updated = { ...existing, ...body, id: params.id as string };
     try {
-      update("fhirPatients" as any, params.id as string, updated);
+      update("fhirPatients" as MockCollection, params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
@@ -932,7 +974,7 @@ export const fhirHandlers = [
   http.delete(`${API}/Patient/:id`, async ({ params }) => {
     await delay(delayMs());
     try {
-      remove("fhirPatients" as any, params.id as string);
+      remove("fhirPatients" as MockCollection, params.id as string);
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -946,7 +988,7 @@ export const fhirHandlers = [
   http.get(`${API}/Patient/:id/$everything`, async ({ params }) => {
     await delay(delayMs());
     ensureCohortSeeded();
-    const patient = list<any>("fhirPatients" as any).find(
+    const patient = list<FhirResource>("fhirPatients" as MockCollection).find(
       (p) => p.id === params.id,
     );
     if (!patient)
@@ -955,13 +997,13 @@ export const fhirHandlers = [
         { status: 404 },
       );
     const related = [
-      ...list<any>("fhirObservations" as any).filter(
+      ...list<FhirResource>("fhirObservations" as MockCollection).filter(
         (o) => o.subject?.reference === `Patient/${params.id}`,
       ),
-      ...list<any>("fhirReports" as any).filter(
+      ...list<FhirResource>("fhirReports" as MockCollection).filter(
         (r) => r.subject?.reference === `Patient/${params.id}`,
       ),
-      ...list<any>("fhirStudies" as any).filter(
+      ...list<FhirResource>("fhirStudies" as MockCollection).filter(
         (s) => s.subject?.reference === `Patient/${params.id}`,
       ),
     ];
@@ -975,7 +1017,7 @@ export const fhirHandlers = [
   http.get(`${API}/Observation/:id`, async ({ params }) => {
     await delay(delayMs());
     ensureCohortSeeded();
-    const found = list<any>("fhirObservations" as any).find(
+    const found = list<FhirResource>("fhirObservations" as MockCollection).find(
       (o) => o.id === params.id,
     );
     if (!found)
@@ -990,7 +1032,7 @@ export const fhirHandlers = [
     await delay(delayMs());
     ensureCohortSeeded();
     const patient = urlParams(request).get("patient");
-    let items = list<any>("fhirObservations" as any);
+    let items = list<FhirResource>("fhirObservations" as MockCollection);
     if (patient)
       items = items.filter(
         (o) => o.subject?.reference === `Patient/${patient}`,
@@ -1002,7 +1044,7 @@ export const fhirHandlers = [
   http.get(`${API}/DiagnosticReport/:id`, async ({ params }) => {
     await delay(delayMs());
     ensureCohortSeeded();
-    const found = list<any>("fhirReports" as any).find(
+    const found = list<FhirResource>("fhirReports" as MockCollection).find(
       (r) => r.id === params.id,
     );
     if (!found)
@@ -1019,7 +1061,7 @@ export const fhirHandlers = [
     const sp = urlParams(request);
     const patient = sp.get("patient");
     const status = sp.get("status");
-    let items = list<any>("fhirReports" as any);
+    let items = list<FhirResource>("fhirReports" as MockCollection);
     if (patient)
       items = items.filter(
         (r) => r.subject?.reference === `Patient/${patient}`,
@@ -1032,7 +1074,7 @@ export const fhirHandlers = [
   http.get(`${API}/ImagingStudy/:id`, async ({ params }) => {
     await delay(delayMs());
     ensureCohortSeeded();
-    const found = list<any>("fhirStudies" as any).find(
+    const found = list<FhirResource>("fhirStudies" as MockCollection).find(
       (s) => s.id === params.id,
     );
     if (!found)
@@ -1049,16 +1091,14 @@ export const fhirHandlers = [
     const sp = urlParams(request);
     const patient = sp.get("patient");
     const modality = sp.get("modality");
-    let items = list<any>("fhirStudies" as any);
+    let items = list<FhirResource>("fhirStudies" as MockCollection);
     if (patient)
       items = items.filter(
         (s) => s.subject?.reference === `Patient/${patient}`,
       );
     if (modality)
       items = items.filter((s) =>
-        s.series?.some(
-          (ser: any) => ser.modality?.coding?.[0]?.code === modality,
-        ),
+        s.series?.some((ser) => ser.modality?.coding?.[0]?.code === modality),
       );
     return HttpResponse.json({ success: true, data: bundle(items) });
   }),
@@ -1066,10 +1106,10 @@ export const fhirHandlers = [
   // ── Subscription ──
   http.post(`${API}/Subscription`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<FhirResource>;
     const resource = { resourceType: "Subscription", id: uuidv4(), ...body };
     try {
-      create("fhirSubscriptions" as any, resource);
+      create("fhirSubscriptions" as MockCollection, resource);
     } catch {}
     return HttpResponse.json(
       { success: true, data: resource },
@@ -1080,9 +1120,9 @@ export const fhirHandlers = [
   http.get(`${API}/Subscription/:id`, async ({ params }) => {
     await delay(delayMs());
     ensureSeeded("fhirSubscriptions", SEED_SUBSCRIPTIONS);
-    const found = list<any>("fhirSubscriptions" as any).find(
-      (s) => s.id === params.id,
-    );
+    const found = list<FhirResource>(
+      "fhirSubscriptions" as MockCollection,
+    ).find((s) => s.id === params.id);
     if (!found)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND" } },
@@ -1097,14 +1137,14 @@ export const fhirHandlers = [
     ensureSeeded("fhirSubscriptions", SEED_SUBSCRIPTIONS);
     return HttpResponse.json({
       success: true,
-      data: list<any>("fhirSubscriptions" as any),
+      data: list<FhirResource>("fhirSubscriptions" as MockCollection),
     });
   }),
 
   http.delete(`${API}/Subscription/:id`, async ({ params }) => {
     await delay(delayMs());
     try {
-      remove("fhirSubscriptions" as any, params.id as string);
+      remove("fhirSubscriptions" as MockCollection, params.id as string);
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -1112,6 +1152,101 @@ export const fhirHandlers = [
         resourceType: "OperationOutcome",
         issue: [{ severity: "information", code: "deleted" }],
       },
+    });
+  }),
+
+  // ── [v3.0.6.30-1] FHIR batch Bundle (POST /fhir/r4) ──
+  // 与后端 fhir.controller/fhir.service 对齐: batch 条目独立执行, 失败只影响该条。
+  http.post(API, async ({ request }) => {
+    await delay(delayMs());
+    const bundle = (await request.json().catch(() => ({}))) as {
+      resourceType?: string;
+      type?: string;
+      entry?: Array<{
+        resource?: FhirResource;
+        request?: { method?: string; url?: string };
+      }>;
+    };
+    if (bundle.resourceType !== "Bundle") {
+      return HttpResponse.json(
+        {
+          success: false,
+          error: { code: "INVALID_BUNDLE", message: "请求体必须是 Bundle" },
+        },
+        { status: 400 },
+      );
+    }
+    if (bundle.type !== "batch") {
+      return HttpResponse.json(
+        {
+          success: false,
+          error: {
+            code: "NOT_SUPPORTED",
+            message: "仅支持 batch (transaction 需要整体回滚)",
+          },
+        },
+        { status: 400 },
+      );
+    }
+    const entry = (bundle.entry ?? []).map((e) => {
+      const method = String(e.request?.method ?? "").toUpperCase();
+      const [type, id] = String(e.request?.url ?? "").split("/");
+      try {
+        if (type === "Patient" && method === "POST") {
+          const resource: FhirResource = {
+            resourceType: "Patient",
+            ...(e.resource ?? {}),
+            id: e.resource?.id ?? uuidv4(),
+          };
+          create("fhirPatients" as MockCollection, resource);
+          return { resource, response: { status: "201 Created" } };
+        }
+        if (type === "Patient" && method === "PUT" && id) {
+          const existing =
+            list<FhirResource>("fhirPatients" as MockCollection).find(
+              (p) => p.id === id,
+            ) ?? ({ id, resourceType: "Patient" } as FhirResource);
+          const updated: FhirResource = {
+            ...existing,
+            ...(e.resource ?? {}),
+            id,
+          };
+          update("fhirPatients" as MockCollection, id, updated);
+          return { resource: updated, response: { status: "200 OK" } };
+        }
+        if (type === "Patient" && method === "DELETE" && id) {
+          remove("fhirPatients" as MockCollection, id);
+          return {
+            resource: {
+              id: uuidv4(),
+              resourceType: "OperationOutcome",
+              issue: [{ severity: "information", code: "deleted" }],
+            },
+            response: { status: "200 OK" },
+          };
+        }
+        throw new Error(`不支持批处理条目: ${method} ${type}/${id ?? ""}`);
+      } catch (err) {
+        return {
+          resource: {
+            id: uuidv4(),
+            resourceType: "OperationOutcome",
+            issue: [
+              {
+                severity: "error",
+                code: "processing",
+                diagnostics: err instanceof Error ? err.message : String(err),
+              },
+            ],
+          },
+          response: { status: "422 Unprocessable Entity" },
+        };
+      }
+    });
+    return HttpResponse.json({
+      resourceType: "Bundle",
+      type: "batch-response",
+      entry,
     });
   }),
 
@@ -1213,7 +1348,7 @@ export const fhirHandlers = [
 
   http.post(`${API}/auth/token`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { patient?: string };
     return HttpResponse.json({
       success: true,
       data: {
@@ -1230,7 +1365,7 @@ export const fhirHandlers = [
   // [G005 W2] SMART 授权流程: introspect 校验 / revoke 吊销
   http.post(`${API}/auth/introspect`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { token?: string };
     const token = String(body?.token ?? "");
     if (!token) {
       return HttpResponse.json({ success: true, data: { active: false } });
@@ -1303,7 +1438,10 @@ export const fhirHandlers = [
         { status: 400 },
       );
     }
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
     const resource = { resourceType: type, id: uuidv4(), ...body };
     return HttpResponse.json(resource, { status: 201 });
   }),

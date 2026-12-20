@@ -82,7 +82,7 @@ export interface SubspecialtyExam {
   patientId: string;
   diagnosis: string;
   examDate: string;
-  findings: Record<string, any>;
+  findings: Record<string, string | number | boolean | undefined>;
 }
 
 function buildQuery(
@@ -99,14 +99,15 @@ function buildQuery(
 export const eyeApi = {
   // ===== Studies / PACS =====
   // [G005 W3-A] 路径对齐: /eye/pacs/studies -> /eye/studies (后端 @Get('studies'))
-  getStudies: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/studies${buildQuery(params)}`),
+  getStudies: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/studies${buildQuery(params)}`),
   getStudy: (id: string) => api.get(`${EYE_API}/studies/${id}`),
   // [v3.0.6.11-88 P0] eye studies CRUD (后端 eye.controller: POST /eye/studies, PUT/DELETE /eye/studies/:id,
   //   GET /eye/patients/:patientId/studies) — 替换原指向不存在的 /eye/pacs/studies/by-patient/*
-  createStudy: (data: any) => api.post(`${EYE_API}/studies`, data),
+  createStudy: (data: unknown) => api.post(`${EYE_API}/studies`, data),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  updateStudy: (id: string, data: any) =>
+  updateStudy: (id: string, data: unknown) =>
     api.put(`${EYE_API}/studies/${encodeURIComponent(id)}`, data),
   deleteStudy: (id: string) =>
     api.delete(`${EYE_API}/studies/${encodeURIComponent(id)}`),
@@ -114,64 +115,76 @@ export const eyeApi = {
   getStudiesByPatient: (patientId: string) =>
     api.get(`${EYE_API}/patients/${encodeURIComponent(patientId)}/studies`),
   // [G005 W1-A] 危急值 (FfaViewerPage 在用) / 视野检查 (VisualFieldPage 在用)
-  getCriticalValues: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/pacs/critical-values${buildQuery(params)}`),
-  getVisualFields: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/pacs/visual-fields${buildQuery(params)}`),
+  getCriticalValues: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/pacs/critical-values${buildQuery(params)}`),
+  getVisualFields: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/pacs/visual-fields${buildQuery(params)}`),
   getComparison: (studyIds: string[]) =>
     api.post(`${EYE_API}/pacs/compare`, { studyIds }),
-  getMeasurements: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/pacs/measurements${buildQuery(params)}`),
+  getMeasurements: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/pacs/measurements${buildQuery(params)}`),
 
   // ===== RIS =====
-  getAppointments: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/appointments${buildQuery(params)}`),
+  getAppointments: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/appointments${buildQuery(params)}`),
   getTodayAppointments: () => api.get(`${EYE_API}/ris/appointments/today`),
   checkinAppointment: (id: string) =>
     api.post(`${EYE_API}/ris/appointments/${id}/checkin`),
   startAppointment: (id: string) =>
     api.post(`${EYE_API}/ris/appointments/${id}/start`),
-  getFollowups: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/follow-ups${buildQuery(params)}`),
-  getSurgeries: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/surgeries${buildQuery(params)}`),
-  scheduleSurgery: (data: any) => api.post(`${EYE_API}/ris/surgeries`, data),
+  getFollowups: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/follow-ups${buildQuery(params)}`),
+  getSurgeries: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/surgeries${buildQuery(params)}`),
+  scheduleSurgery: (data: unknown) =>
+    api.post(`${EYE_API}/ris/surgeries`, data),
   deleteSurgery: (id: string) => api.delete(`${EYE_API}/ris/surgeries/${id}`),
-  getReferrals: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/referrals${buildQuery(params)}`),
+  getReferrals: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/referrals${buildQuery(params)}`),
   acceptReferral: (id: string) =>
     api.post(`${EYE_API}/ris/referrals/${id}/accept`),
 
   // ===== RIS 检查记录 (视力 / 眼压) =====
   // [W3-2] VisionExamPage / IntraocularPressurePage 真实化
-  listVisionRecords: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/vision-records${buildQuery(params)}`),
-  createVisionRecord: (data: any) =>
+  listVisionRecords: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/vision-records${buildQuery(params)}`),
+  createVisionRecord: (data: unknown) =>
     api.post(`${EYE_API}/ris/vision-records`, data),
   // [W3-C] 视力记录删除端点 (与 deleteIopRecord 对齐)
   deleteVisionRecord: (id: string) =>
     api.delete(`${EYE_API}/ris/vision-records/${id}`),
-  listIopRecords: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/iop-records${buildQuery(params)}`),
-  createIopRecord: (data: any) => api.post(`${EYE_API}/ris/iop-records`, data),
+  listIopRecords: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/iop-records${buildQuery(params)}`),
+  createIopRecord: (data: unknown) =>
+    api.post(`${EYE_API}/ris/iop-records`, data),
   deleteIopRecord: (id: string) =>
     api.delete(`${EYE_API}/ris/iop-records/${id}`),
   // 兼容旧页面调用的别名
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  getIopRecords: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ris/iop-records${buildQuery(params)}`),
+  getIopRecords: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ris/iop-records${buildQuery(params)}`),
 
   // ===== EMR =====
   // [G005 W3-A] 路径对齐: /eye/emr/records* -> /eye/emr/:patientId (后端 @Get/@Put('emr/:patientId'))
   //   无 patientId 时回退 /eye/emr/records (后端 @Get('emr/records') 列表, EyeEmrPage 在用)
-  getEmr: (params?: Record<string, any>) =>
+  getEmr: (params?: Record<string, string | number | boolean | undefined>) =>
     params?.patientId
       ? api.get(
           `${EYE_API}/emr/${encodeURIComponent(String(params.patientId))}`,
         )
       : api.get(`${EYE_API}/emr/records${buildQuery(params)}`),
   // [G005 W1-Controls P0] 新建眼科病历: 后端无创建端点 → MSW POST /eye/emr/records 确定性兜底
-  createEmr: (data: Record<string, any>) =>
+  createEmr: (data: Record<string, string | number | boolean | undefined>) =>
     api.post<any>(`${EYE_API}/emr/records`, data),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
   getEmrById: (id: string) =>
@@ -180,26 +193,29 @@ export const eyeApi = {
   getEmrByPatient: (patientId: string) =>
     api.get(`${EYE_API}/emr/${encodeURIComponent(patientId)}`),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  updateEmr: (id: string, data: any) =>
+  updateEmr: (id: string, data: unknown) =>
     api.put(`${EYE_API}/emr/${encodeURIComponent(id)}`, data),
 
   // ===== AI =====
-  listModels: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ai/models${buildQuery(params)}`),
+  listModels: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ai/models${buildQuery(params)}`),
   // Note: legacy POST /eye/ai/inference has no equivalent handler. Use POST /eye/ai/inferences below.
   runInference: (data: {
     studyId: string;
     modelId: string;
-    [k: string]: any;
+    [k: string]: unknown;
   }) => api.post(`${EYE_API}/ai/inferences`, data),
-  listInferences: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ai/inferences${buildQuery(params)}`),
+  listInferences: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ai/inferences${buildQuery(params)}`),
   listPendingInferences: () => api.get(`${EYE_API}/ai/inferences/pending`),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
   getInference: (id: string) => api.get(`${EYE_API}/ai/inferences/${id}`),
   getDiagnoses: (id: string) => api.get(`${EYE_API}/ai/inferences/${id}`),
-  getHeatmaps: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/ai/heatmaps${buildQuery(params)}`),
+  getHeatmaps: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/ai/heatmaps${buildQuery(params)}`),
   getRocCurve: (modelId: string) => api.get(`${EYE_API}/ai/roc/${modelId}`),
   getDiseaseDistribution: () =>
     api.get(`${EYE_API}/ai/stats/disease-distribution`),
@@ -232,14 +248,17 @@ export const eyeApi = {
       : api.post(`${EYE_API}/iol/calculate/barrett`, body);
   },
   // [v3.0.6.11-88 P0] IOL 计算记录 (IolCalculatorPage 提交到病历; 后端 POST /eye/iol/calculations 内存+seed)
-  saveIolCalculation: (data: Record<string, any>) =>
-    api.post(`${EYE_API}/iol/calculations`, data),
-  listIolCalculations: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/iol/calculations${buildQuery(params)}`),
+  saveIolCalculation: (
+    data: Record<string, string | number | boolean | undefined>,
+  ) => api.post(`${EYE_API}/iol/calculations`, data),
+  listIolCalculations: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/iol/calculations${buildQuery(params)}`),
   // ===== IOL 库存 (后端 eye.controller: /eye/iol/inventory*) =====
   // [G005 Wave1A P0] 低库存 / 即将过期 / 出库 / 调拨 / 调整 (MaterialsPage 在用)
-  getIolInventory: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/iol/inventory${buildQuery(params)}`),
+  getIolInventory: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/iol/inventory${buildQuery(params)}`),
   getIolInventoryById: (id: string) =>
     api.get(`${EYE_API}/iol/inventory/${encodeURIComponent(id)}`),
   getIolLowStock: (threshold?: number) =>
@@ -268,11 +287,13 @@ export const eyeApi = {
 
   // ===== Reports (handler 路径前缀是 /report/ 单数) =====
   // [G005 W3-A] 路径对齐: getReports /eye/report/reports -> /eye/reports (后端 @Get('reports'))
-  getReports: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/reports${buildQuery(params)}`),
+  getReports: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/reports${buildQuery(params)}`),
   // [G005 W2] 旧报告列表路径 (后端 eye.controller @Get('report/reports') = listReportReports; MSW eyeHandlers 同路径)
-  getReportReportsLegacy: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/report/reports${buildQuery(params)}`),
+  getReportReportsLegacy: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/report/reports${buildQuery(params)}`),
   // [v3.0.6.11-88 P0] createReport 路径错位修复: 原 /eye/report/reports (仅 MSW 有)
   //   → 后端真实 POST /eye/reports (eye.controller generateReport, GenerateReportSchema: { studyId, template? })
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
@@ -281,37 +302,42 @@ export const eyeApi = {
   submitReport: (id: string) =>
     api.post(`${EYE_API}/report/reports/${id}/submit`),
   getDrafts: () => api.get(`${EYE_API}/report/drafts`),
-  createDraft: (data: any) => api.post(`${EYE_API}/report/drafts`, data),
-  getTemplates: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/report/templates${buildQuery(params)}`),
+  createDraft: (data: unknown) => api.post(`${EYE_API}/report/drafts`, data),
+  getTemplates: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/report/templates${buildQuery(params)}`),
 
   // ===== Subspecialty =====
   // [v3.0.6.11-103 Wave 3A] 亚专科检查记录 CRUD (SubspecialtyExamsPage 检查记录 UI 在用)
-  getSubspecialtyRecords: (sub: string, params?: Record<string, any>) =>
-    api.get(`${EYE_API}/subspecialty/${sub}/records${buildQuery(params)}`),
+  getSubspecialtyRecords: (
+    sub: string,
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/subspecialty/${sub}/records${buildQuery(params)}`),
   // [G005 W2] 旧亚专科列表路径 (后端 eye-subspecialty.controller @Get(':sub'); 等价 /:sub/records 的别名)
-  getSubspecialtyLegacy: (sub: string, params?: Record<string, any>) =>
-    api.get(`${EYE_API}/subspecialty/${sub}${buildQuery(params)}`),
-  createSubspecialtyRecord: (sub: string, data: any) =>
+  getSubspecialtyLegacy: (
+    sub: string,
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/subspecialty/${sub}${buildQuery(params)}`),
+  createSubspecialtyRecord: (sub: string, data: unknown) =>
     api.post(`${EYE_API}/subspecialty/${sub}/records`, data),
   // [G005 Wave1A P0] 亚专科检查动作 (SubspecialtyExamsPage 真实化, 后端 eye-subspecialty 模块)
-  strabismusSynoptophore: (data: any) =>
+  strabismusSynoptophore: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/strabismus/synoptophore`, data),
-  neuroColorVision: (data: any) =>
+  neuroColorVision: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/neuro/color-vision`, data),
-  neuroPvep: (data: any) =>
+  neuroPvep: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/neuro/pvep`, data),
-  oncologyExophthalmometry: (data: any) =>
+  oncologyExophthalmometry: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/oncology/exophthalmometry`, data),
-  corneaPentacam: (data: any) =>
+  corneaPentacam: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/cornea/pentacam`, data),
-  cataractLensOpacity: (data: any) =>
+  cataractLensOpacity: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/cataract/lens-opacity`, data),
   // 屈光手术处方 (GET=最近记录 / POST=开具)
   // [v3.0.6.11-103 Wave 3A] RefractivePage 加载最近处方 UI 在用
   getRefractivePrescription: () =>
     api.get(`${EYE_API}/subspecialty/refractive/prescription`),
-  refractivePrescription: (data: any) =>
+  refractivePrescription: (data: unknown) =>
     api.post(`${EYE_API}/subspecialty/refractive/prescription`, data),
   // 低视力助视器处方 (GET=最近记录 / POST=开具)
   // [v3.0.6.11-103 Wave 3A] LowVisionPage 加载最近处方 UI 在用
@@ -319,12 +345,13 @@ export const eyeApi = {
 
   // ===== Edu 教学病例库 (CaseLibraryPage, 后端 eye-edu 模块) =====
   // [G005 Wave1A P0] /eye/edu/* MSW-only → 真实后端 (Report 派生 + seed + 内存标注)
-  getEduCases: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/edu/cases${buildQuery(params)}`),
+  getEduCases: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/edu/cases${buildQuery(params)}`),
   getEduCase: (id: string) =>
     api.get(`${EYE_API}/edu/cases/${encodeURIComponent(id)}`),
-  createEduCase: (data: any) => api.post(`${EYE_API}/edu/cases`, data),
-  annotateEduCase: (caseId: string, data: any) =>
+  createEduCase: (data: unknown) => api.post(`${EYE_API}/edu/cases`, data),
+  annotateEduCase: (caseId: string, data: unknown) =>
     api.post(
       `${EYE_API}/edu/cases/${encodeURIComponent(caseId)}/annotate`,
       data,
@@ -332,26 +359,27 @@ export const eyeApi = {
   listEduAnnotationProjects: () =>
     api.get(`${EYE_API}/edu/annotation-projects`),
   // [v3.0.6.11-103 Wave 3A] 创建标注项目 (CaseLibraryPage 标注项目 tab 在用)
-  createEduAnnotationProject: (data: any) =>
+  createEduAnnotationProject: (data: unknown) =>
     api.post(`${EYE_API}/edu/annotation-projects`, data),
-  eduCohort: (data: any) => api.post(`${EYE_API}/edu/cohort`, data),
-  eduDeidentify: (data: any) => api.post(`${EYE_API}/edu/deidentify`, data),
-  eduExportSr: (data: any) => api.post(`${EYE_API}/edu/export-sr`, data),
-  eduStats: (params?: Record<string, any>) =>
+  eduCohort: (data: unknown) => api.post(`${EYE_API}/edu/cohort`, data),
+  eduDeidentify: (data: unknown) => api.post(`${EYE_API}/edu/deidentify`, data),
+  eduExportSr: (data: unknown) => api.post(`${EYE_API}/edu/export-sr`, data),
+  eduStats: (params?: Record<string, string | number | boolean | undefined>) =>
     api.get(`${EYE_API}/edu/stats${buildQuery(params)}`),
 
   // ===== Contact Lens (实际 handler 路径) =====
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  getContactLensInventory: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/contact-lens/inventory${buildQuery(params)}`),
+  getContactLensInventory: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/contact-lens/inventory${buildQuery(params)}`),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
   getContactLens: (id: string) =>
     api.get(`${EYE_API}/contact-lens/inventory/${encodeURIComponent(id)}`),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  createContactLens: (data: any) =>
+  createContactLens: (data: unknown) =>
     api.post(`${EYE_API}/contact-lens/inventory`, data),
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  updateContactLens: (id: string, data: any) =>
+  updateContactLens: (id: string, data: unknown) =>
     api.put(
       `${EYE_API}/contact-lens/inventory/${encodeURIComponent(id)}`,
       data,
@@ -359,55 +387,62 @@ export const eyeApi = {
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
   deleteContactLens: (id: string) =>
     api.delete(`${EYE_API}/contact-lens/inventory/${encodeURIComponent(id)}`),
-  contactLensFitting: (data: any) =>
+  contactLensFitting: (data: unknown) =>
     api.post(`${EYE_API}/contact-lens/fitting`, data),
 
   // [G005 Wave1A P0] OK 镜设计 (后端 POST /eye/optometry/ok-lens/design)
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
-  okLensDesign: (data: any) =>
+  okLensDesign: (data: unknown) =>
     api.post(`${EYE_API}/optometry/ok-lens/design`, data),
 
   // ===== [G005 Wave1B] IOL Toric 散光规划 (ToricPlannerPage 真实化, 后端 /eye/iol/*) =====
   getIolConstant: (model: string) =>
     api.get<any>(`${EYE_API}/iol/constant/${encodeURIComponent(model)}`),
-  calculateIolFormula: (formula: string, data: Record<string, any>) =>
+  calculateIolFormula: (
+    formula: string,
+    data: Record<string, string | number | boolean | undefined>,
+  ) =>
     api.post<any>(
       `${EYE_API}/iol/calculate/${encodeURIComponent(formula)}`,
       data,
     ),
-  planToricIol: (data: any) => api.post<any>(`${EYE_API}/iol/toric/plan`, data),
+  planToricIol: (data: unknown) =>
+    api.post<any>(`${EYE_API}/iol/toric/plan`, data),
   getToricCandidates: (params: { cornealAst: number; sia: number }) =>
     api.get<any>(
       `${EYE_API}/iol/toric/candidate?cornealAst=${params.cornealAst}&sia=${params.sia}`,
     ),
-  predictPostopIol: (data: any) =>
+  predictPostopIol: (data: unknown) =>
     api.post<any>(`${EYE_API}/iol/predict/postop`, data),
 
   // ===== [G005 Wave1B] 远程眼科 tele (TeleConsultPage, MSW eyeTeleModule 对齐) =====
   // [G005 Wave10A] /eye/tele/* 后端真实 (eye-tele 桥接 tele 模块): session CRUD + turn/stream/consult/stats
   getTeleTurn: () => api.get<any>(`${EYE_API}/tele/turn`),
-  createTeleSession: (data: any) =>
+  createTeleSession: (data: unknown) =>
     api.post<any>(`${EYE_API}/tele/session`, data),
-  createTeleStream: (data: any) =>
+  createTeleStream: (data: unknown) =>
     api.post<any>(`${EYE_API}/tele/stream`, data),
-  createTeleConsult: (data: any) =>
+  createTeleConsult: (data: unknown) =>
     api.post<any>(`${EYE_API}/tele/consult`, data),
-  listTeleSessions: (params?: Record<string, any>) =>
-    api.get<any>(`${EYE_API}/tele/sessions${buildQuery(params)}`),
+  listTeleSessions: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get<any>(`${EYE_API}/tele/sessions${buildQuery(params)}`),
   // [v3.0.6.11-103 Wave 3A] 会话详情/结束 (TeleConsultPage 远程阅片 tab)
   getTeleSession: (sessionId: string) =>
     api.get<any>(`${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`),
   endTeleSession: (sessionId: string) =>
     api.delete<any>(`${EYE_API}/tele/session/${encodeURIComponent(sessionId)}`),
   // [v3.0.6.11-103 Wave 3A] 流状态列表 (TeleConsultPage 远程阅片 tab)
-  listTeleStreams: (params?: Record<string, any>) =>
-    api.get<any>(`${EYE_API}/tele/streams${buildQuery(params)}`),
-  listTeleConsults: (params?: Record<string, any>) =>
-    api.get<any>(`${EYE_API}/tele/consults${buildQuery(params)}`),
+  listTeleStreams: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get<any>(`${EYE_API}/tele/streams${buildQuery(params)}`),
+  listTeleConsults: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get<any>(`${EYE_API}/tele/consults${buildQuery(params)}`),
   // [v3.0.6.11-103 Wave 3A] 会诊详情/答复 (TeleConsultPage 远程阅片 tab)
   getTeleConsult: (consultId: string) =>
     api.get<any>(`${EYE_API}/tele/consult/${encodeURIComponent(consultId)}`),
-  answerTeleConsult: (consultId: string, data: any) =>
+  answerTeleConsult: (consultId: string, data: unknown) =>
     api.post<any>(
       `${EYE_API}/tele/consult/${encodeURIComponent(consultId)}/answer`,
       data,
@@ -426,51 +461,54 @@ export const eyeApi = {
     api.get<any>(`${EYE_API}/pixel/colormap/${encodeURIComponent(modality)}`),
   // [G005 Wave 4B] 全部 colormap 目录 (EyePixelPage, 后端 GET /eye/pixel/colormaps)
   listPixelColormaps: () => api.get<any>(`${EYE_API}/pixel/colormaps`),
-  analyzePixelSharpness: (data: any) =>
+  analyzePixelSharpness: (data: unknown) =>
     api.post<any>(`${EYE_API}/pixel/sharpness`, data),
-  reconstructPixelMpr: (data: any) =>
+  reconstructPixelMpr: (data: unknown) =>
     api.post<any>(`${EYE_API}/pixel/mpr`, data),
-  detectPixelArtifact: (data: any) =>
+  detectPixelArtifact: (data: unknown) =>
     api.post<any>(`${EYE_API}/pixel/detect-artifact`, data),
 
   // ===== [G005 Wave1B] PACS 测量 (RealDicomViewerPage, MSW eyeHandlers 对齐) =====
   // [v3.0.6.11-104 Wave 1A] 路径对齐后端: /eye/pacs/measurement (单数) → /eye/pacs/measurements (复数)
   //   后端 eye.controller.ts 仅 @Get('pacs/measurements') (见 getMeasurements); 单数路径不存在 (404)。
-  // MOCK-ONLY: 后端未实现以下测量写端点 (eye.controller 无 POST/DELETE/export-sr), 目前仅 MSW eyeHandlers 兜底。
-  savePacsMeasurement: (data: any) =>
+  // [v3.0.6.30-1] 已核验: 后端 eye.controller.ts 另有 POST /eye/pacs/measurements、
+  //   DELETE /eye/pacs/measurements/:id、POST /eye/pacs/measurements/export-sr (W3-BackendParity);
+  //   旧注释"后端未实现, 仅 MSW 兜底"已过时, 已更正。
+  savePacsMeasurement: (data: unknown) =>
     api.post<any>(`${EYE_API}/pacs/measurements`, data),
-  // MOCK-ONLY: 后端未实现
   deletePacsMeasurement: (id: string) =>
     api.delete<any>(`${EYE_API}/pacs/measurements/${encodeURIComponent(id)}`),
-  // MOCK-ONLY: 后端未实现
-  exportPacsMeasurementSr: (data: any) =>
+  exportPacsMeasurementSr: (data: unknown) =>
     api.post<any>(`${EYE_API}/pacs/measurements/export-sr`, data),
 
   // ===== Optometry 视光中心闭环 (后端 /eye/optometry/*, MSW 仅 dev 兜底) =====
   // [G005 Wave1A 17] OptometryClosedLoopPage / TeleConsultPage 裸 fetch → eyeApi 封装
   getOptometryStats: () => api.get(`${EYE_API}/optometry/stats`),
-  optometryScreening: (data: any) =>
+  optometryScreening: (data: unknown) =>
     api.post(`${EYE_API}/optometry/screening`, data),
   getRefractionCurve: (patientId: string) =>
     api.get(
       `${EYE_API}/optometry/refraction-curve/${encodeURIComponent(patientId)}`,
     ),
-  okTrial: (data: any) => api.post(`${EYE_API}/optometry/ok-trial`, data),
-  orthoKOrder: (data: any) =>
+  okTrial: (data: unknown) => api.post(`${EYE_API}/optometry/ok-trial`, data),
+  orthoKOrder: (data: unknown) =>
     api.post(`${EYE_API}/optometry/ortho-k-order`, data),
-  defocusOrder: (data: any) =>
+  defocusOrder: (data: unknown) =>
     api.post(`${EYE_API}/optometry/defocus-order`, data),
   // 屈光检查记录 (与 vision-records 兼容)
   // [v3.0.6.11-103 Wave 3A] 验光档案 UI 在用 (OptometryClosedLoopPage)
-  listRefractionRecords: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/optometry/refraction${buildQuery(params)}`),
-  createRefractionRecord: (data: any) =>
+  listRefractionRecords: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/optometry/refraction${buildQuery(params)}`),
+  createRefractionRecord: (data: unknown) =>
     api.post(`${EYE_API}/optometry/refraction`, data),
   // OK 镜档案
   // [v3.0.6.11-103 Wave 3A] 验光档案 UI 在用 (OptometryClosedLoopPage)
-  listOkLens: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/optometry/ok-lens${buildQuery(params)}`),
-  createOkLens: (data: any) => api.post(`${EYE_API}/optometry/ok-lens`, data),
+  listOkLens: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/optometry/ok-lens${buildQuery(params)}`),
+  createOkLens: (data: unknown) =>
+    api.post(`${EYE_API}/optometry/ok-lens`, data),
   // 视力记录序列
   getOptometryVisionRecord: (patientId: string) =>
     api.get(
@@ -480,15 +518,17 @@ export const eyeApi = {
   getOptometryOrder: (id: string) =>
     api.get(`${EYE_API}/optometry/orders/${encodeURIComponent(id)}`),
   // 低视力助视器处方 POST (原有, 保留兼容); GET 见 Subspecialty 区块
-  lowVisionPrescription: (data: any) =>
+  lowVisionPrescription: (data: unknown) =>
     api.post(`${EYE_API}/low-vision/prescription`, data),
 
   // ===== KPI 看板 (EyeKpiDashboardPage, /eye/kpi/*) =====
   getKpiSummary: () => api.get(`${EYE_API}/kpi/summary`),
-  getQualityMetrics: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/kpi/quality-metrics${buildQuery(params)}`),
-  getPatientSatisfaction: (params?: Record<string, any>) =>
-    api.get(`${EYE_API}/kpi/satisfaction${buildQuery(params)}`),
+  getQualityMetrics: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/kpi/quality-metrics${buildQuery(params)}`),
+  getPatientSatisfaction: (
+    params?: Record<string, string | number | boolean | undefined>,
+  ) => api.get(`${EYE_API}/kpi/satisfaction${buildQuery(params)}`),
 
   // ===== [v3.0.6.16-6] 眼科报告 AI 辅助 (此前页面用裸 fetch 绕过 client) =====
   //   后端为确定性规则引擎 (engine: 'rule-based'), 非生成式模型

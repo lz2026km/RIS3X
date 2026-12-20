@@ -4915,14 +4915,22 @@ export default function ReportWritePage() {
                           return mods.map((m: any) => (
                             <div
                               key={m.modality}
+                              role="button"
+                              tabIndex={0}
                               className="flex flex-col items-center gap-1"
+                              onClick={() => openViewer(m.studyUID)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  openViewer(m.studyUID);
+                                }
+                              }}
                             >
                               <img
                                 src={m.thumbnail}
                                 alt={m.modality}
                                 loading="lazy"
                                 className="w-36 h-28 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80"
-                                onClick={() => openViewer(m.studyUID)}
                               />
                               <span className="text-xs text-slate-500">
                                 {m.modality} · {m.seriesCount}{" "}
@@ -4934,13 +4942,23 @@ export default function ReportWritePage() {
                         return (
                           <>
                             {/* [v3.0.6.11-99 Wave8A P1] 无真实影像数据时保留 mock 缩略图渲染 + 「示例影像」标注 */}
-                            <div className="flex flex-col items-center gap-1">
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              className="flex flex-col items-center gap-1"
+                              onClick={() => openViewer()}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  openViewer();
+                                }
+                              }}
+                            >
                               <img
                                 src="/mock/thumb-ct-001.png"
                                 alt="CT-1"
                                 loading="lazy"
                                 className="w-36 h-28 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80"
-                                onClick={() => openViewer()}
                               />
                               <span className="text-xs text-slate-500">
                                 {t("reportWrite.ctAxialSeries2")}{" "}
@@ -4949,13 +4967,23 @@ export default function ReportWritePage() {
                                 </Tag>
                               </span>
                             </div>
-                            <div className="flex flex-col items-center gap-1">
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              className="flex flex-col items-center gap-1"
+                              onClick={() => openViewer()}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  openViewer();
+                                }
+                              }}
+                            >
                               <img
                                 src="/mock/thumb-ct-002.png"
                                 alt="CT-2"
                                 loading="lazy"
                                 className="w-36 h-28 object-cover rounded border border-slate-200 cursor-pointer hover:opacity-80"
-                                onClick={() => openViewer()}
                               />
                               <span className="text-xs text-slate-500">
                                 {t("reportWrite.ctEnhanced")}{" "}

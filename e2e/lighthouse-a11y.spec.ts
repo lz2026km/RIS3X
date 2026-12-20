@@ -101,6 +101,15 @@ const CORE_ROUTES = [
   { name: "打印管理", path: "/print-management" },
   { name: "多学科协作", path: "/collaboration" },
   { name: "绿色 IT", path: "/green-it" },
+  // [v3.0.6.30-1] Round A 新增 8 页
+  { name: "报告检索 V2", path: "/report-search-v2" },
+  { name: "危急值规则", path: "/critical-value-rule" },
+  { name: "特殊评估", path: "/special-assessment" },
+  { name: "CA 签名", path: "/ca-signature" },
+  { name: "区块链存证", path: "/blockchain-proof" },
+  { name: "用户管理", path: "/user-management" },
+  { name: "院长驾驶舱", path: "/director-dashboard" },
+  { name: "科室驾驶舱", path: "/department-dashboard" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

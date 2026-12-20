@@ -1338,6 +1338,7 @@ export default function PatientPage() {
   // PMI搜索面板
   const renderPMISearchPanel = () => (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         top: 0,
@@ -1541,7 +1542,15 @@ export default function PatientPage() {
           {pmiSearchResults.map((result) => (
             <div
               key={result.patientId}
+              role="button"
+              tabIndex={0}
               onClick={() => handlePMISelectResult(result)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handlePMISelectResult(result);
+                }
+              }}
               style={{
                 background: "var(--bg-card)",
                 border: "1px solid var(--border-color)",
@@ -3248,6 +3257,7 @@ export default function PatientPage() {
       {/* [W4-A] 批量导入 Modal */}
       {showImportModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,

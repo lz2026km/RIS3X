@@ -222,6 +222,13 @@ if (USE_IDB) {
   }
 }
 
+// 动态表访问: Dexie 实例按集合名索引 (未在 schema 声明的集合运行时返回 undefined)
+type DbTable = EntityTable<{ id: string; data: unknown }, "id">;
+type DbWithTables = RISBackendDB & Record<string, DbTable | undefined>;
+function dbTable(name: string): DbTable | undefined {
+  return db ? (db as DbWithTables)[name] : undefined;
+}
+
 // ==================== In-memory 缓存 ====================
 const memoryStore: Map<string, Map<string, unknown>> = new Map();
 
@@ -520,11 +527,15 @@ async function loadGeneratedExamDataAsync(
         .catch(() => null),
     ]);
     if (examsData && Array.isArray(examsData)) {
-      examsData.forEach((e: any) => examsCol.set(e.id || e.reportId, e));
+      examsData.forEach((e: Record<string, unknown>) =>
+        examsCol.set((e.id || e.reportId) as string, e),
+      );
       console.info(`[RIS Seed] 加载了 ${examsData.length} 条统一检查数据`);
     }
     if (reportsData && Array.isArray(reportsData)) {
-      reportsData.forEach((r: any) => reportsCol.set(r.id || r.reportId, r));
+      reportsData.forEach((r: Record<string, unknown>) =>
+        reportsCol.set((r.id || r.reportId) as string, r),
+      );
       console.info(`[RIS Seed] 加载了 ${reportsData.length} 条统一报告数据`);
     }
   } catch (e) {
@@ -540,19 +551,21 @@ async function loadGeneratedExamDataAsync(
 function seedCriticalExamLinks(): void {
   const examsCol = getCollection("exams");
   const existing = new Set<string>();
-  Array.from(examsCol.values()).forEach((e: any) =>
-    existing.add(String(e.patientId ?? "")),
+  Array.from(examsCol.values()).forEach((e) =>
+    existing.add(String((e as Record<string, unknown>).patientId ?? "")),
   );
   const criticals = Array.from(
     getCollection("criticalEvents").values(),
-  ) as any[];
+  ) as Array<Record<string, unknown>>;
   let added = 0;
-  criticals.forEach((c: any, i: number) => {
+  criticals.forEach((c, i: number) => {
     const pid = String(c.patientId ?? "");
     if (!pid || existing.has(pid)) return;
     existing.add(pid);
-    const examId = c.examId || `RAD-EX-CRIT-${String(i + 1).padStart(6, "0")}`;
-    const reportId = c.reportId || `RPT-CRIT-${String(i + 1).padStart(6, "0")}`;
+    const examId = (c.examId ||
+      `RAD-EX-CRIT-${String(i + 1).padStart(6, "0")}`) as string;
+    const reportId = (c.reportId ||
+      `RPT-CRIT-${String(i + 1).padStart(6, "0")}`) as string;
     // 以 reportId 为 key (与 EXAM_REPORT_PRE 一致), 保证 /reports/:id 与 /reports 列表可命中
     if (examsCol.has(reportId)) return;
     examsCol.set(reportId, {
@@ -812,8 +825,8 @@ function seedReviewAssistCollections(): void {
   WORKLOAD_STATS_SEED.forEach((w) =>
     getCollection("review_workloads").set(w.reviewerId, w),
   );
-  getCollection("review_kpi_personal").set("current", REVIEW_KPI_SEED as any);
-  getCollection("review_sla").set("current", SLA_METRICS_SEED as any);
+  getCollection("review_kpi_personal").set("current", REVIEW_KPI_SEED);
+  getCollection("review_sla").set("current", SLA_METRICS_SEED);
   getCollection("review_sla_config").set("default", {
     id: "default",
     initialReviewSLA: SLA_METRICS_SEED.initialReviewSLA,
@@ -864,7 +877,7 @@ function seedCoreCollections(): void {
   CRITICAL_ESCALATION_RULES.forEach((r) =>
     criticalEscalationRules.set(r.id, r),
   );
-  getCollection("criticalKpi").set("current", CRITICAL_KPI as any);
+  getCollection("criticalKpi").set("current", CRITICAL_KPI);
 
   // [v3.0.6.12-B3] qualityScoringHandlers top-5 路由种子
   //   dimensions: 15 条按 key 作为 id 加载
@@ -888,8 +901,28 @@ function setSeedRecord(
   if (!col.has(key)) col.set(key, value);
 }
 
+// 种子记录: mock 数据为无类型对象字面量, 声明常用集合键字段便于派生 id
+type SeedRow = {
+  id: string;
+  patientId: string;
+  studyId: string;
+  seriesId: string;
+  emrId: string;
+  modelId: string;
+  diagnosisId: string;
+  appointmentId: string;
+  followUpId: string;
+  referralId: string;
+  drugId: string;
+  templateId: string;
+  reportId: string;
+  materialId: string;
+  criticalValueId: string;
+  [key: string]: unknown;
+};
+
 // [v3.0.6.8-33] 眼科专科数据 (21 个数据集)
-function seedEyeCollections(m: Record<string, any[]>): void {
+function seedEyeCollections(m: object): void {
   const {
     MOCK_EYE_PATIENTS = [],
     MOCK_EYE_STUDIES = [],
@@ -929,140 +962,138 @@ function seedEyeCollections(m: Record<string, any[]>): void {
     MOCK_DOCTOR_SCHEDULES = [],
     MOCK_NOTIFICATION_TEMPLATES = [],
     MOCK_CRITICAL_VALUES = [],
-  } = m;
+  } = m as Record<string, SeedRow[]>;
 
   const eyePatients = getCollection("eye_patients");
-  MOCK_EYE_PATIENTS.forEach((p: any) =>
+  MOCK_EYE_PATIENTS.forEach((p) =>
     setSeedRecord(eyePatients, p.id || p.patientId || sequentialId("EP"), p),
   );
   const eyeStudies = getCollection("eye_studies");
-  MOCK_EYE_STUDIES.forEach((s: any) =>
+  MOCK_EYE_STUDIES.forEach((s) =>
     setSeedRecord(eyeStudies, s.studyId || s.id, s),
   );
   const eyeSeries = getCollection("eye_series");
-  MOCK_EYE_SERIES.forEach((s: any) =>
+  MOCK_EYE_SERIES.forEach((s) =>
     setSeedRecord(eyeSeries, s.seriesId || s.id, s),
   );
   const eyeMeasurements = getCollection("eye_measurements");
-  MOCK_EYE_MEASUREMENTS.forEach((m: any, i: number) =>
+  MOCK_EYE_MEASUREMENTS.forEach((m, i: number) =>
     setSeedRecord(eyeMeasurements, m.id || `MS${i}`, m),
   );
   const eyeAnnotations = getCollection("eye_annotations");
-  MOCK_ANNOTATIONS.forEach((a: any, i: number) =>
+  MOCK_ANNOTATIONS.forEach((a, i: number) =>
     setSeedRecord(eyeAnnotations, a.id || `AN${i}`, a),
   );
   const eyeLesions = getCollection("eye_lesion_segmentations");
-  MOCK_LESION_SEGMENTATIONS.forEach((l: any, i: number) =>
+  MOCK_LESION_SEGMENTATIONS.forEach((l, i: number) =>
     setSeedRecord(eyeLesions, l.id || `LS${i}`, l),
   );
   const eyeInstances = getCollection("eye_instances");
-  MOCK_KEY_IMAGES.forEach((k: any, i: number) =>
+  MOCK_KEY_IMAGES.forEach((k, i: number) =>
     setSeedRecord(eyeInstances, k.id || `KI${i}`, k),
   );
-  MOCK_OCT_MAPS.forEach((o: any, i: number) =>
+  MOCK_OCT_MAPS.forEach((o, i: number) =>
     setSeedRecord(eyeInstances, o.id || `OCT${i}`, o),
   );
-  MOCK_VISUAL_FIELDS.forEach((v: any, i: number) =>
+  MOCK_VISUAL_FIELDS.forEach((v, i: number) =>
     setSeedRecord(eyeInstances, v.id || `VF${i}`, v),
   );
 
   const eyeEmrs = getCollection("eye_emrs");
-  MOCK_OPHTHALMOLOGY_EMR_LIST.forEach((e: any) =>
+  MOCK_OPHTHALMOLOGY_EMR_LIST.forEach((e) =>
     setSeedRecord(eyeEmrs, e.id || e.emrId, e),
   );
   const eyePreop = getCollection("eye_preop_assessments");
-  MOCK_PRE_OP_ASSESSMENTS.forEach((p: any, i: number) =>
+  MOCK_PRE_OP_ASSESSMENTS.forEach((p, i: number) =>
     setSeedRecord(eyePreop, p.id || `POA${i}`, p),
   );
 
   const eyeAiModels = getCollection("eye_ai_models");
-  MOCK_AI_MODELS.forEach((m: any) =>
+  MOCK_AI_MODELS.forEach((m) =>
     setSeedRecord(eyeAiModels, m.id || m.modelId, m),
   );
   const eyeAiDiagnoses = getCollection("eye_ai_diagnoses");
-  MOCK_AI_DIAGNOSES.forEach((d: any) =>
+  MOCK_AI_DIAGNOSES.forEach((d) =>
     setSeedRecord(eyeAiDiagnoses, d.id || d.diagnosisId, d),
   );
   const eyeAiHeatmaps = getCollection("eye_ai_heatmaps");
-  MOCK_AI_HEATMAPS.forEach((h: any, i: number) =>
+  MOCK_AI_HEATMAPS.forEach((h, i: number) =>
     setSeedRecord(eyeAiHeatmaps, h.id || `HM${i}`, h),
   );
 
   const eyeAppointments = getCollection("eye_appointments");
-  MOCK_APPOINTMENTS.forEach((a: any) =>
+  MOCK_APPOINTMENTS.forEach((a) =>
     setSeedRecord(eyeAppointments, a.id || a.appointmentId, a),
   );
   const eyeFollowUps = getCollection("eye_follow_ups");
-  MOCK_FOLLOW_UPS.forEach((f: any) =>
+  MOCK_FOLLOW_UPS.forEach((f) =>
     setSeedRecord(eyeFollowUps, f.id || f.followUpId, f),
   );
   const eyeReferrals = getCollection("eye_referrals");
-  MOCK_REFERRALS.forEach((r: any) =>
+  MOCK_REFERRALS.forEach((r) =>
     setSeedRecord(eyeReferrals, r.id || r.referralId, r),
   );
   const eyeSurgeries = getCollection("eye_surgeries");
-  MOCK_SURGERY_APPOINTMENTS.forEach((s: any, i: number) =>
+  MOCK_SURGERY_APPOINTMENTS.forEach((s, i: number) =>
     setSeedRecord(eyeSurgeries, s.id || `SURG${i}`, s),
   );
 
   const eyeDrugs = getCollection("eye_drugs");
-  MOCK_OPHTHALMIC_DRUGS.forEach((d: any) =>
+  MOCK_OPHTHALMIC_DRUGS.forEach((d) =>
     setSeedRecord(eyeDrugs, d.id || d.drugId, d),
   );
   const eyePrescriptions = getCollection("eye_prescriptions");
-  MOCK_PRESCRIPTIONS.forEach((p: any, i: number) =>
+  MOCK_PRESCRIPTIONS.forEach((p, i: number) =>
     setSeedRecord(eyePrescriptions, p.id || `RX${i}`, p),
   );
 
   const eyeExams = getCollection("eye_ophthalmic_exams");
-  MOCK_VISION.forEach((v: any, i: number) =>
+  MOCK_VISION.forEach((v, i: number) =>
     setSeedRecord(eyeExams, v.id || `VIS${i}`, v),
   );
 
   const eyeTemplates = getCollection("eye_report_templates");
-  MOCK_REPORT_TEMPLATES.forEach((t: any) =>
+  MOCK_REPORT_TEMPLATES.forEach((t) =>
     setSeedRecord(eyeTemplates, t.id || t.templateId, t),
   );
   const eyeReports = getCollection("eye_reports");
-  MOCK_REPORTS.forEach((r: any) =>
-    setSeedRecord(eyeReports, r.id || r.reportId, r),
-  );
+  MOCK_REPORTS.forEach((r) => setSeedRecord(eyeReports, r.id || r.reportId, r));
 
   const eyeKpis = getCollection("eye_kpis");
-  MOCK_QUALITY_METRICS.forEach((q: any, i: number) =>
+  MOCK_QUALITY_METRICS.forEach((q, i: number) =>
     setSeedRecord(eyeKpis, q.id || `KPI${i}`, q),
   );
   const eyeQualityMetrics = getCollection("eye_quality_metrics");
-  MOCK_IMAGE_QC.forEach((q: any, i: number) =>
+  MOCK_IMAGE_QC.forEach((q, i: number) =>
     setSeedRecord(eyeQualityMetrics, q.id || `QC${i}`, q),
   );
 
   const eyeSubspecialties = getCollection("eye_clinical_subspecialties");
-  MOCK_STRABISMUS_EXAMS.forEach((s: any, i: number) =>
+  MOCK_STRABISMUS_EXAMS.forEach((s, i: number) =>
     setSeedRecord(eyeSubspecialties, s.id || `STR${i}`, {
       ...s,
       subspecialtyType: "strabismus",
     }),
   );
-  MOCK_NEURO_OPHTHALMIC_EXAMS.forEach((n: any, i: number) =>
+  MOCK_NEURO_OPHTHALMIC_EXAMS.forEach((n, i: number) =>
     setSeedRecord(eyeSubspecialties, n.id || `NEURO${i}`, {
       ...n,
       subspecialtyType: "neuro_ophthalmology",
     }),
   );
-  MOCK_ONCOLOGY_RECORDS.forEach((o: any, i: number) =>
+  MOCK_ONCOLOGY_RECORDS.forEach((o, i: number) =>
     setSeedRecord(eyeSubspecialties, o.id || `ONC${i}`, {
       ...o,
       subspecialtyType: "ocular_oncology",
     }),
   );
-  MOCK_CONTACT_LENS_FITTINGS.forEach((c: any, i: number) =>
+  MOCK_CONTACT_LENS_FITTINGS.forEach((c, i: number) =>
     setSeedRecord(eyeSubspecialties, c.id || `CL${i}`, {
       ...c,
       subspecialtyType: "contact_lens",
     }),
   );
-  MOCK_LOW_VISION_ASSESSMENTS.forEach((l: any, i: number) =>
+  MOCK_LOW_VISION_ASSESSMENTS.forEach((l, i: number) =>
     setSeedRecord(eyeSubspecialties, l.id || `LV${i}`, {
       ...l,
       subspecialtyType: "low_vision",
@@ -1070,42 +1101,42 @@ function seedEyeCollections(m: Record<string, any[]>): void {
   );
 
   const eyeEducation = getCollection("eye_education_materials");
-  MOCK_EDUCATION_MATERIALS.forEach((e: any) =>
+  MOCK_EDUCATION_MATERIALS.forEach((e) =>
     setSeedRecord(eyeEducation, e.id || e.materialId, e),
   );
   const eyeClaims = getCollection("eye_insurance_claims");
-  MOCK_INSURANCE_CLAIMS.forEach((c: any, i: number) =>
+  MOCK_INSURANCE_CLAIMS.forEach((c, i: number) =>
     setSeedRecord(eyeClaims, c.id || `IC${i}`, c),
   );
   const eyeSchedules = getCollection("eye_schedules");
-  MOCK_DOCTOR_SCHEDULES.forEach((s: any, i: number) =>
+  MOCK_DOCTOR_SCHEDULES.forEach((s, i: number) =>
     setSeedRecord(eyeSchedules, s.id || `SCH${i}`, s),
   );
   const eyeNotificationTemplates = getCollection("eye_notification_templates");
-  MOCK_NOTIFICATION_TEMPLATES.forEach((n: any, i: number) =>
+  MOCK_NOTIFICATION_TEMPLATES.forEach((n, i: number) =>
     setSeedRecord(eyeNotificationTemplates, n.id || `NT${i}`, n),
   );
 
   const eyeJourney = getCollection("eye_journey_events");
-  MOCK_CRITICAL_VALUES.forEach((c: any) =>
+  MOCK_CRITICAL_VALUES.forEach((c) =>
     setSeedRecord(eyeJourney, c.id || c.criticalValueId, {
       ...c,
       eventType: "critical_value",
     }),
   );
-  MOCK_FINDINGS_LIBRARY.forEach((f: any, i: number) =>
+  MOCK_FINDINGS_LIBRARY.forEach((f, i: number) =>
     setSeedRecord(eyeJourney, f.id || `FL${i}`, {
       ...f,
       eventType: "finding",
     }),
   );
-  MOCK_GRADING_SCALES.forEach((g: any, i: number) =>
+  MOCK_GRADING_SCALES.forEach((g, i: number) =>
     setSeedRecord(eyeJourney, g.id || `GS${i}`, {
       ...g,
       eventType: "grading_scale",
     }),
   );
-  MOCK_IOL_INVENTORY.forEach((i: any, idx: number) =>
+  MOCK_IOL_INVENTORY.forEach((i, idx: number) =>
     setSeedRecord(eyeJourney, i.id || `IOL${idx}`, {
       ...i,
       eventType: "iol_inventory",
@@ -1132,34 +1163,34 @@ async function loadEyeSeedGroup(): Promise<void> {
     import("../../data/eyeSchedulingMock"),
     import("../../data/eyeCriticalValuesMock"),
   ]);
-  const merged = Object.assign({}, ...modules) as Record<string, any[]>;
+  const merged = Object.assign({}, ...modules);
   seedEyeCollections(merged);
   sanitizePatientIds(EYE_COLLECTIONS);
 }
 
 // [v3.0.6.8-53] 口腔专科数据
-function seedDentalCollections(m: Record<string, any[]>): void {
+function seedDentalCollections(m: object): void {
   const {
     MOCK_DENTAL_STUDIES = [],
     MOCK_DENTAL_CHARTS = [],
     MOCK_DENTAL_TREATMENTS = [],
     MOCK_INVOICES = [],
-  } = m;
+  } = m as Record<string, SeedRow[]>;
 
   const dentalStudies = getCollection("dental_studies");
-  MOCK_DENTAL_STUDIES.forEach((s: any) =>
+  MOCK_DENTAL_STUDIES.forEach((s) =>
     setSeedRecord(dentalStudies, s.id || s.studyId, s),
   );
   const dentalCharts = getCollection("dental_charts");
-  MOCK_DENTAL_CHARTS.forEach((c: any) =>
-    setSeedRecord(dentalCharts, c.patientId, c),
+  MOCK_DENTAL_CHARTS.forEach((c) =>
+    setSeedRecord(dentalCharts, c.patientId as string, c),
   );
   const dentalTreatments = getCollection("dental_treatments");
-  MOCK_DENTAL_TREATMENTS.forEach((t: any) =>
+  MOCK_DENTAL_TREATMENTS.forEach((t) =>
     setSeedRecord(dentalTreatments, t.id, t),
   );
   const dentalInvoices = getCollection("dental_invoices");
-  MOCK_INVOICES.forEach((inv: any, i: number) =>
+  MOCK_INVOICES.forEach((inv, i: number) =>
     setSeedRecord(dentalInvoices, inv.id || `INV${i}`, inv),
   );
 }
@@ -1171,7 +1202,7 @@ async function loadDentalSeedGroup(): Promise<void> {
     import("../../data/dental/dentalTreatmentMock"),
     import("../../data/dental/dentalBillingMock"),
   ]);
-  const merged = Object.assign({}, ...modules) as Record<string, any[]>;
+  const merged = Object.assign({}, ...modules);
   seedDentalCollections(merged);
   sanitizePatientIds(DENTAL_COLLECTIONS);
 }
@@ -1180,7 +1211,7 @@ async function loadCriticalValuesSeedGroup(): Promise<void> {
   const { GENERATED_CRITICAL_VALUES: cv } =
     await import("../../data/unifiedCriticalValues");
   const criticalEvents = getCollection("criticalEvents");
-  cv.forEach((item: any) => setSeedRecord(criticalEvents, item.id, item));
+  cv.forEach((item) => setSeedRecord(criticalEvents, item.id, item));
   // [W2-4] 危急值患者联动检查: 无检查记录的危急值患者派生一条 Exam
   seedCriticalExamLinks();
 }
@@ -1189,8 +1220,8 @@ async function loadKpiHistorySeedGroup(): Promise<void> {
   const { KPI_HISTORY: kpiH } = await import("../../data/kpiHistory");
   const kpiHistory = getCollection("kpiHistory");
   Object.entries(kpiH).forEach(([kpiId, days]) => {
-    (days as any[]).forEach((d: any) =>
-      setSeedRecord(kpiHistory, `${kpiId}-${d.date}`, d),
+    (days as unknown[]).forEach((d) =>
+      setSeedRecord(kpiHistory, `${kpiId}-${(d as { date: string }).date}`, d),
     );
   });
 }
@@ -1199,13 +1230,13 @@ async function loadFinanceSeedGroup(): Promise<void> {
   const { GENERATED_INVOICES: inv } =
     await import("../../data/unifiedFinanceMock");
   const invoices = getCollection("invoices");
-  inv.forEach((item: any) => setSeedRecord(invoices, item.invoiceId, item));
+  inv.forEach((item) => setSeedRecord(invoices, item.invoiceId, item));
 }
 
 async function loadSitesSeedGroup(): Promise<void> {
   const { SITE_CONFIG: sc } = await import("../../data/siteMasterMock");
   const sites = getCollection("sites");
-  sc.forEach((s: any) => setSeedRecord(sites, s.siteId, s));
+  sc.forEach((s) => setSeedRecord(sites, s.siteId, s));
 }
 
 const SEED_GROUP_LOADERS: Record<SeedGroupKey, () => Promise<void>> = {
@@ -1236,13 +1267,13 @@ function hydrateFromIdb(): Promise<void> {
   hydratePromise = (async () => {
     if (!db) return;
     try {
-      const tables = COLLECTIONS.map((name) => (db as any)[name]).filter(
-        Boolean,
+      const tables = COLLECTIONS.map((name) => dbTable(name)).filter(
+        (t): t is DbTable => Boolean(t),
       );
       const touched: Collection[] = [];
-      await db.transaction("r", tables as any, async () => {
+      await db.transaction("r", tables, async () => {
         for (const name of COLLECTIONS) {
-          const tbl = (db as any)[name];
+          const tbl = dbTable(name);
           if (!tbl) continue;
           const records = (await tbl.toArray()) as Array<{
             id: string;
@@ -1404,7 +1435,7 @@ export function remove(collection: Collection, id: string): boolean {
   const existed = col.delete(id);
   if (existed && db) {
     try {
-      const tbl = (db as any)[collection];
+      const tbl = dbTable(collection);
       if (tbl) tbl.delete(id);
     } catch {}
   }
@@ -1416,7 +1447,7 @@ export function clear(collection: Collection): void {
   getCollection(collection).clear();
   if (db) {
     try {
-      const tbl = (db as any)[collection];
+      const tbl = dbTable(collection);
       if (tbl) tbl.clear();
     } catch {}
   }
@@ -1425,7 +1456,7 @@ export function clear(collection: Collection): void {
 // ==================== 持久化 (异步, 不阻塞返回) ====================
 function persistAsync(collection: Collection, id: string, data: unknown): void {
   if (!db) return;
-  const tbl = (db as any)[collection];
+  const tbl = dbTable(collection);
   if (!tbl) return;
   tbl.put({ id, data }).catch((e: Error) => {
     console.warn(`[RIS Backend] IDB 写入失败 ${collection}/${id}:`, e.message);
@@ -1471,9 +1502,10 @@ export function listAudit(limit = 100): AuditEntry[] {
   ensureInitialized();
   const col = memoryStore.get("auditLog");
   if (!col) return [];
-  return Array.from(col.values())
-    .sort((a: any, b: any) => b.timestamp.localeCompare(a.timestamp))
-    .slice(0, limit) as AuditEntry[];
+  const entries = Array.from(col.values()) as AuditEntry[];
+  return entries
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, limit);
 }
 
 // ==================== 状态查询 ====================
@@ -1494,7 +1526,7 @@ export function isUsingIndexedDB(): boolean {
 export async function resetStore(): Promise<void> {
   if (db) {
     for (const coll of [...COLLECTIONS, "auditLog" as Collection]) {
-      const tbl = (db as any)[coll];
+      const tbl = dbTable(coll);
       if (tbl) await tbl.clear();
     }
   }

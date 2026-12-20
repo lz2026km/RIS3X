@@ -448,6 +448,7 @@ const CriticalValueRow = ({
 
   return (
     <div
+      role="presentation"
       style={{
         display: "grid",
         gridTemplateColumns: GRID_COLUMNS,
@@ -474,7 +475,17 @@ const CriticalValueRow = ({
         }}
       >
         <div
+          role="checkbox"
+          aria-checked={isSelected}
+          aria-label={t("a11yE.selectRow")}
+          tabIndex={0}
           onClick={onSelect}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onSelect();
+            }
+          }}
           style={{
             cursor: "pointer",
             color: isSelected
@@ -831,7 +842,17 @@ export const CriticalValueList = ({
               }}
             >
               <div
+                role="checkbox"
+                aria-checked={allSelected}
+                aria-label={t("a11yE.selectAll")}
+                tabIndex={0}
                 onClick={onToggleSelectAll}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onToggleSelectAll();
+                  }
+                }}
                 style={{
                   cursor: "pointer",
                   color: allSelected

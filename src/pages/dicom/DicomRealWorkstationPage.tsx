@@ -92,7 +92,11 @@ interface MeasureDef {
 const MEASURE_TOOLS: MeasureDef[] = [
   { id: "Length", labelKey: "dicomWs.toolLength", icon: <Ruler size={14} /> },
   { id: "Angle", labelKey: "dicomWs.toolAngle", icon: <Triangle size={14} /> },
-  { id: "Ellipse", labelKey: "dicomWs.toolEllipse", icon: <Circle size={14} /> },
+  {
+    id: "Ellipse",
+    labelKey: "dicomWs.toolEllipse",
+    icon: <Circle size={14} />,
+  },
   { id: "Rectangle", labelKey: "dicomWs.toolRect", icon: <Square size={14} /> },
   { id: "Probe", labelKey: "dicomWs.toolProbe", icon: <Crosshair size={14} /> },
 ];
@@ -152,8 +156,7 @@ function readHu(
     const world = vp.canvasToWorld?.([clientX - rect.left, clientY - rect.top]);
     const idx = world ? vp.worldToIndex?.(world) : undefined;
     const imageData = vp.getImageData?.() as
-      | { dimensions?: number[]; scalarData?: ArrayLike<number> }
-      | undefined;
+      { dimensions?: number[]; scalarData?: ArrayLike<number> } | undefined;
     const dims = imageData?.dimensions;
     const scalar = imageData?.scalarData;
     if (!idx || !dims || !scalar) return null;
@@ -220,15 +223,23 @@ function ViewportCell({
     }
   }, []);
 
-  const { elementRef, currentIndex, isLoading, error, annotations, setWWWC, jumpTo, reset } =
-    useViewport(`dws-cell-${cellIndex}`, {
-      imageIds,
-      modality: series?.modality,
-      onMount: (vp) => {
-        vpRef.current = vp as unknown as ProbeViewport;
-        applyPreset(vpRef.current);
-      },
-    });
+  const {
+    elementRef,
+    currentIndex,
+    isLoading,
+    error,
+    annotations,
+    setWWWC,
+    jumpTo,
+    reset,
+  } = useViewport(`dws-cell-${cellIndex}`, {
+    imageIds,
+    modality: series?.modality,
+    onMount: (vp) => {
+      vpRef.current = vp as unknown as ProbeViewport;
+      applyPreset(vpRef.current);
+    },
+  });
 
   // 预设变化时同步窗宽窗位
   useEffect(() => {
@@ -284,7 +295,15 @@ function ViewportCell({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onActivate(cellIndex)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onActivate(cellIndex);
+        }
+      }}
       style={{
         position: "relative",
         overflow: "hidden",
@@ -297,6 +316,7 @@ function ViewportCell({
       <div
         ref={elementRef}
         id={`dws-cell-${cellIndex}`}
+        role="presentation"
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHover(null)}
         style={{ position: "absolute", inset: 0, background: "#000" }}
@@ -304,11 +324,10 @@ function ViewportCell({
 
       {/* 患者/序列 HUD (左上) */}
       <div style={s.hudTop} data-testid={`hud-top-${cellIndex}`}>
-        <div style={s.hudTitle}>
-          {series?.studyDescription || "-"}
-        </div>
+        <div style={s.hudTitle}>{series?.studyDescription || "-"}</div>
         <div style={s.hudLine}>
-          {t("dicomWs.patient")}: {series?.patientName?.replace("^", " ") || "-"} ·{" "}
+          {t("dicomWs.patient")}:{" "}
+          {series?.patientName?.replace("^", " ") || "-"} ·{" "}
           {series?.patientId || "-"}
         </div>
         <div style={s.hudMuted}>
@@ -338,7 +357,9 @@ function ViewportCell({
         <span>
           {t("dicomWs.annotations")}: {annotations.length}
         </span>
-        {active && <span style={{ color: "#38bdf8" }}>{t("dicomWs.activeCell")}</span>}
+        {active && (
+          <span style={{ color: "#38bdf8" }}>{t("dicomWs.activeCell")}</span>
+        )}
       </div>
 
       {/* 十字准星 HUD */}
@@ -385,7 +406,15 @@ function VolumePane({
   const loading = status === "loading";
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onActivate}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onActivate();
+        }
+      }}
       data-testid={`mpr-pane-${paneId}`}
       style={{
         ...s.pane,
@@ -458,10 +487,7 @@ export const DicomRealWorkstationPage: React.FC = () => {
   const [mprTool, setMprTool] = useState<MprTool>("Crosshairs");
   const [activePane, setActivePane] = useState<MprPaneId>("axial");
 
-  const volumeImageIds = useMemo(
-    () => getSeriesImageIds(DEFAULT_SERIES),
-    [],
-  );
+  const volumeImageIds = useMemo(() => getSeriesImageIds(DEFAULT_SERIES), []);
 
   const mprEnabled = layout !== "1x1";
   const mpr = useVolumeViewports({
@@ -766,14 +792,28 @@ export const DicomRealWorkstationPage: React.FC = () => {
           {/* 序列元数据 */}
           <div style={s.metaBox}>
             <div style={s.sideHeader}>{t("dicomWs.study")}</div>
-            <Meta label={t("dicomWs.patient")} value={activeSeries?.patientName?.replace("^", " ")} />
-            <Meta label={t("dicomWs.patientId")} value={activeSeries?.patientId} />
-            <Meta label={t("dicomWs.modality")} value={activeSeries?.modality} />
-            <Meta label={t("dicomWs.seriesDesc")} value={activeSeries?.seriesDescription} />
+            <Meta
+              label={t("dicomWs.patient")}
+              value={activeSeries?.patientName?.replace("^", " ")}
+            />
+            <Meta
+              label={t("dicomWs.patientId")}
+              value={activeSeries?.patientId}
+            />
+            <Meta
+              label={t("dicomWs.modality")}
+              value={activeSeries?.modality}
+            />
+            <Meta
+              label={t("dicomWs.seriesDesc")}
+              value={activeSeries?.seriesDescription}
+            />
             <Meta
               label={t("dicomWs.size")}
               value={
-                activeSeries ? `${activeSeries.rows}×${activeSeries.columns}` : undefined
+                activeSeries
+                  ? `${activeSeries.rows}×${activeSeries.columns}`
+                  : undefined
               }
             />
             <Meta
@@ -925,8 +965,13 @@ const s: Record<string, React.CSSProperties> = {
     borderBottom: "1px solid #1e293b",
     flexWrap: "wrap",
   },
-  brand: { display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' },
-  brandText: { fontSize: 12, fontWeight: 700, color: "#f8fafc", whiteSpace: "nowrap" },
+  brand: { display: "flex", alignItems: "center", gap: "var(--space-2, 8px)" },
+  brandText: {
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#f8fafc",
+    whiteSpace: "nowrap",
+  },
   pill: {
     fontSize: 10,
     padding: "2px 6px",
@@ -936,15 +981,19 @@ const s: Record<string, React.CSSProperties> = {
   toolGroup: {
     display: "flex",
     alignItems: "center",
-    gap: 'var(--space-1, 4px)',
-    paddingLeft: 'var(--space-2, 8px)',
+    gap: "var(--space-1, 4px)",
+    paddingLeft: "var(--space-2, 8px)",
     borderLeft: "1px solid #1e293b",
   },
-  groupLabel: { fontSize: 10, color: 'var(--text-muted, #64748b)', whiteSpace: "nowrap" },
+  groupLabel: {
+    fontSize: 10,
+    color: "var(--text-muted, #64748b)",
+    whiteSpace: "nowrap",
+  },
   btn: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 'var(--space-1, 4px)',
+    gap: "var(--space-1, 4px)",
     background: "#111c2e",
     color: "#cbd5e1",
     border: "1px solid #1e293b",
@@ -971,7 +1020,7 @@ const s: Record<string, React.CSSProperties> = {
   sideHeader: {
     fontSize: 11,
     fontWeight: 700,
-    color: 'var(--text-muted, #94a3b8)',
+    color: "var(--text-muted, #94a3b8)",
     padding: "6px 10px",
     borderBottom: "1px solid #1e293b",
     background: "#0f172a",
@@ -990,7 +1039,11 @@ const s: Record<string, React.CSSProperties> = {
     color: "#cbd5e1",
     fontFamily: "inherit",
   },
-  seriesTop: { display: "flex", justifyContent: "space-between", alignItems: "center" },
+  seriesTop: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   seriesMod: {
     fontSize: 10,
     fontWeight: 700,
@@ -999,27 +1052,32 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 3,
     padding: "1px 5px",
   },
-  seriesKey: { fontSize: 10, color: 'var(--text-muted, #64748b)' },
+  seriesKey: { fontSize: 10, color: "var(--text-muted, #64748b)" },
   seriesDesc: { fontSize: 11, color: "#e2e8f0", marginTop: 2 },
   metaBox: { borderTop: "1px solid #1e293b" },
   metaRow: {
     display: "flex",
     justifyContent: "space-between",
-    gap: 'var(--space-2, 8px)',
+    gap: "var(--space-2, 8px)",
     padding: "3px 10px",
     fontSize: 11,
   },
-  metaLabel: { color: 'var(--text-muted, #64748b)' },
+  metaLabel: { color: "var(--text-muted, #64748b)" },
   metaValue: { color: "#e2e8f0", textAlign: "right", wordBreak: "break-all" },
   viewportArea: {
     flex: 1,
     minWidth: 0,
     minHeight: 0,
-    padding: 'var(--space-1, 4px)',
+    padding: "var(--space-1, 4px)",
     background: "#000",
     position: "relative",
   },
-  grid: { display: "grid", width: "100%", height: "100%", gap: 'var(--space-1, 4px)' },
+  grid: {
+    display: "grid",
+    width: "100%",
+    height: "100%",
+    gap: "var(--space-1, 4px)",
+  },
   pane: {
     position: "relative",
     overflow: "hidden",
@@ -1048,7 +1106,7 @@ const s: Record<string, React.CSSProperties> = {
   slabLabel: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 'var(--space-1, 4px)',
+    gap: "var(--space-1, 4px)",
     fontSize: 11,
     color: "#cbd5e1",
     whiteSpace: "nowrap",
@@ -1078,9 +1136,13 @@ const s: Record<string, React.CSSProperties> = {
     pointerEvents: "none",
     textShadow: "0 1px 2px #000",
   },
-  hudTitle: { fontSize: 12, fontWeight: 700, color: "var(--color-warning-400)" },
+  hudTitle: {
+    fontSize: 12,
+    fontWeight: 700,
+    color: "var(--color-warning-400)",
+  },
   hudLine: { fontSize: 11, color: "#e2e8f0" },
-  hudMuted: { fontSize: 10, color: 'var(--text-muted, #94a3b8)' },
+  hudMuted: { fontSize: 10, color: "var(--text-muted, #94a3b8)" },
   hudRight: {
     position: "absolute",
     top: 6,
@@ -1128,13 +1190,13 @@ const s: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     gap: 6,
     background: "rgba(2,6,23,0.75)",
-    color: 'var(--text-muted, #94a3b8)',
+    color: "var(--text-muted, #94a3b8)",
     fontSize: 12,
   },
   thumbStrip: {
     display: "flex",
     alignItems: "center",
-    gap: 'var(--space-2, 8px)',
+    gap: "var(--space-2, 8px)",
     padding: "6px 10px",
     background: "#0b1220",
     borderTop: "1px solid #1e293b",
@@ -1156,7 +1218,7 @@ const s: Record<string, React.CSSProperties> = {
     fontFamily: "inherit",
   },
   thumbMod: { fontSize: 10, color: "#38bdf8", fontWeight: 700 },
-  thumbCount: { fontSize: 10, color: 'var(--text-muted, #94a3b8)' },
+  thumbCount: { fontSize: 10, color: "var(--text-muted, #94a3b8)" },
   thumbDesc: { fontSize: 10, color: "#e2e8f0", whiteSpace: "nowrap" },
 };
 

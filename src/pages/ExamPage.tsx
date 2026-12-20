@@ -4792,6 +4792,7 @@ export default function ExamPage() {
       {/* [G005 Wave4B] G-18 检查合并 Modal */}
       {showMergeModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -4993,6 +4994,7 @@ export default function ExamPage() {
       {/* [G005 Wave4B] G-18 检查拆分 Modal */}
       {splitExam && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -5159,6 +5161,7 @@ export default function ExamPage() {
       {/* [W4-A] 批量导入 Modal */}
       {showImportModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,

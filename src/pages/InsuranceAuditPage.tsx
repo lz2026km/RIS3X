@@ -5804,15 +5804,17 @@ export default function InsuranceAuditPage() {
       {/* [W2-B] 保险审计详情 Modal (getInsuranceAudit) */}
       {showAuditDetail && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("insuranceAudit.auditDetailTitle")}
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => setShowAuditDetail(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAuditDetail(false);
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("insuranceAudit.auditDetailTitle")}
             style={{ ...styles.modal, width: 560, maxWidth: "92vw" }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div style={styles.modalTitle}>
               <FileText
@@ -5988,13 +5990,18 @@ export default function InsuranceAuditPage() {
       {/* 拒绝确认 Modal */}
       {showRejectModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr("confirmRejectTitle")}
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => setShowRejectModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRejectModal(false);
+          }}
         >
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={tr("confirmRejectTitle")}
+            style={styles.modal}
+          >
             <div style={styles.modalTitle}>{tr("confirmRejectTitle")}</div>
             <div style={styles.modalText}>{tr("confirmRejectText")}</div>
             <textarea
@@ -6035,13 +6042,18 @@ export default function InsuranceAuditPage() {
       {/* 补充资料 Modal */}
       {showRequestInfoModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr("confirmRequestTitle")}
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => setShowRequestInfoModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRequestInfoModal(false);
+          }}
         >
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={tr("confirmRequestTitle")}
+            style={styles.modal}
+          >
             <div style={styles.modalTitle}>{tr("confirmRequestTitle")}</div>
             <div style={styles.modalText}>{tr("confirmRequestText")}</div>
             <div style={styles.modalActions}>
@@ -6089,15 +6101,18 @@ export default function InsuranceAuditPage() {
       {/* [Wave 4A] 新建医保审核记录 Modal (insuranceApi.create) */}
       {showCreateModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("insuranceAudit.newRecordTitle")}
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => !creating && setShowCreateModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !creating)
+              setShowCreateModal(false);
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("insuranceAudit.newRecordTitle")}
             style={{ ...styles.modal, width: 520, maxWidth: "92vw" }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div style={styles.modalTitle}>
               <Plus

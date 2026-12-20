@@ -1391,6 +1391,7 @@ export default function TemplateDesignerPage() {
                           return (
                             <div
                               key={meta.type}
+                              role="presentation"
                               draggable
                               onDragStart={(e) => handleDragStart(e, meta.type)}
                               style={{
@@ -1497,6 +1498,7 @@ export default function TemplateDesignerPage() {
                   {sections.map((section) => (
                     <div
                       key={section.id}
+                      role="presentation"
                       onDragOver={handleDragOver}
                       onDrop={(e) => handleDrop(e, section.id)}
                       onClick={() => setSelectedSectionId(section.id)}
@@ -1601,9 +1603,18 @@ export default function TemplateDesignerPage() {
                             return (
                               <div
                                 key={field.id}
+                                role="button"
+                                tabIndex={0}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedFieldId(field.id);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setSelectedFieldId(field.id);
+                                  }
                                 }}
                                 style={{
                                   padding: "var(--space-2, 8px)",
@@ -3199,6 +3210,7 @@ const VisualDesignerBody: React.FC<{
           return (
             <div
               key={idx}
+              role="presentation"
               onClick={() => onSelect(selected ? null : idx)}
               style={{
                 background: "var(--bg-card)",

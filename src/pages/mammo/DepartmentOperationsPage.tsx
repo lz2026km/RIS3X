@@ -805,6 +805,7 @@ const DepartmentOperationsPage = () => {
 
       {showStatsModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -817,7 +818,9 @@ const DepartmentOperationsPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowStatsModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowStatsModal(false);
+          }}
         >
           <div
             style={{
@@ -828,7 +831,6 @@ const DepartmentOperationsPage = () => {
               overflow: "auto",
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
@@ -998,6 +1000,7 @@ const DepartmentOperationsPage = () => {
 
       {showAddModal && (
         <div
+          role="presentation"
           style={{
             position: "fixed",
             top: 0,
@@ -1010,7 +1013,9 @@ const DepartmentOperationsPage = () => {
             justifyContent: "center",
             zIndex: 1000,
           }}
-          onClick={() => setShowAddModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddModal(false);
+          }}
         >
           <div
             style={{
@@ -1019,7 +1024,6 @@ const DepartmentOperationsPage = () => {
               width: 440,
               boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
             <div
               style={{
