@@ -291,8 +291,11 @@ export default function CASignaturePage() {
       } else {
         message.error(res.error?.message || t("caSignature.uploadFailed"));
       }
-    } catch (e: any) {
-      message.error("上传失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "上传失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     } finally {
       setUploading(false);
     }
@@ -318,8 +321,11 @@ export default function CASignaturePage() {
       } else {
         message.error(res.error?.message || t("caSignature.revokeFailed"));
       }
-    } catch (e: any) {
-      message.error("吊销失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "吊销失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     } finally {
       setRevoking(false);
     }
@@ -343,8 +349,11 @@ export default function CASignaturePage() {
       } else {
         message.error(res.error?.message || t("caSignature.verifyFailed"));
       }
-    } catch (e: any) {
-      message.error("验签失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "验签失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     } finally {
       setVerifying(false);
     }
@@ -361,8 +370,11 @@ export default function CASignaturePage() {
         message.error(
           res.error?.message || t("caSignature.signatureHistoryLoadFailed"),
         );
-    } catch (e: any) {
-      message.error("签名历史加载失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "签名历史加载失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     } finally {
       setSignaturesLoading(false);
     }
@@ -378,8 +390,11 @@ export default function CASignaturePage() {
         message.error(
           res.error?.message || t("caSignature.caHistoryLoadFailed"),
         );
-    } catch (e: any) {
-      message.error("操作历史加载失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "操作历史加载失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     } finally {
       setHistoryLoading(false);
     }
@@ -1131,9 +1146,12 @@ export default function CASignaturePage() {
                                 t("caSignature.renewFailed"),
                             );
                           }
-                        } catch (e: any) {
+                        } catch (e) {
                           message.error(
-                            "续期失败: " + (e?.message || String(e)),
+                            "续期失败: " +
+                              (e instanceof Error
+                                ? e.message || String(e)
+                                : String(e)),
                           );
                         }
                       }}

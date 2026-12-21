@@ -70,6 +70,10 @@ export interface DentalTreatmentRow {
   status?: string;
   createdAt?: string;
   type?: string;
+  date?: string;
+  description?: string;
+  dentist?: string;
+  patientPaid?: number;
 }
 
 /** 正畸病例 (对齐 DentalOrthoPage.OrthoPlan) */
@@ -124,8 +128,79 @@ export interface DentalAppointmentRow {
   patientName?: string;
   status?: string;
   date?: string;
+  time?: string;
+  type?: string;
+  description?: string;
+  dentist?: string;
+  chair?: string;
   doctorName?: string;
   [key: string]: unknown;
+}
+
+/** 患者 360° 视图概况 */
+export interface DentalPatientOverview {
+  id?: string;
+  name: string;
+  gender?: string;
+  age?: number;
+  phone?: string;
+  insuranceType?: string;
+  occupation?: string;
+  address?: string;
+  allergies?: string[];
+  systemicDisease?: string[];
+  tags?: string[];
+  firstVisit?: string;
+  dentist?: string;
+  totalVisits?: number;
+  totalSpent?: number;
+  summary?: { unpaid?: number; appointments?: number };
+}
+
+/** 患者费用单行 */
+export interface DentalBillingRecord {
+  id: string;
+  date?: string;
+  items?: Array<{
+    code?: string;
+    name?: string;
+    qty?: number;
+    unitPrice?: number;
+  }>;
+  total?: number;
+  insurance?: number;
+  selfPay?: number;
+  status?: string;
+}
+
+/** 处方行 */
+export interface DentalPrescriptionRow {
+  id: string;
+  drug?: string;
+  dosage?: string;
+  date?: string;
+  dentist?: string;
+  note?: string;
+}
+
+/** 知情同意书行 */
+export interface DentalConsentRow {
+  id: string;
+  type?: string;
+  signed?: boolean;
+  date?: string;
+  signedBy?: string;
+  witness?: string;
+}
+
+/** 复诊提醒行 */
+export interface DentalRecallRow {
+  id: string;
+  type?: string;
+  description?: string;
+  date?: string;
+  method?: string;
+  sent?: boolean;
 }
 
 /** 患者列表行 */
@@ -780,31 +855,31 @@ export const dentalApi = {
 
   // [v3.0.6.11-96 Wave2A P0] 患者 360° 视图 7 端点 (DentalEmrPage 在用, 后端 /dental/patients/:id/overview*)
   getPatientOverview: (patientId: string) =>
-    api.get<unknown>(
+    api.get<DentalPatientOverview>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview`,
     ),
   getPatientTreatments: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalTreatmentRow[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/treatments`,
     ),
   getPatientAppointments: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalAppointmentRow[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/appointments`,
     ),
   getPatientBilling: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalBillingRecord[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/billing`,
     ),
   getPatientPrescriptions: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalPrescriptionRow[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/prescriptions`,
     ),
   getPatientConsents: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalConsentRow[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/consents`,
     ),
   getPatientRecalls: (patientId: string) =>
-    api.get<unknown[]>(
+    api.get<DentalRecallRow[]>(
       `${DENTAL_API}/patients/${encodeURIComponent(patientId)}/overview/recalls`,
     ),
 };

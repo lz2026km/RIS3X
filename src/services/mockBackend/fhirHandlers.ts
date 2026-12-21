@@ -809,8 +809,13 @@ function capabilityStatement() {
         { code: "vread" },
         { code: "create" },
         { code: "update" },
+        { code: "patch" },
         { code: "delete" },
       ],
+      // [v3.0.6.33-1] If-None-Exist 条件创建 / PUT 条件更新已实现
+      conditionalCreate: true,
+      conditionalUpdate: true,
+      conditionalDelete: "not-supported",
     },
     {
       type: "Observation",
@@ -884,10 +889,7 @@ function capabilityStatement() {
     supportedResourceTypes: SUPPORTED_TYPES,
     gaps: [
       { code: "transaction", reason: "批量事务未实现" },
-      { code: "conditional-create", reason: "条件创建未实现" },
-      { code: "conditional-update", reason: "条件更新未实现" },
       { code: "conditional-delete", reason: "条件删除未实现" },
-      { code: "patch", reason: "PATCH 未实现" },
       {
         code: "Practitioner 资源",
         reason: "未实现 (前端资源类型下拉中不应出现该选项)",
@@ -910,6 +912,258 @@ const ensureSeeded = (key: string, seed: FhirResource[]) => {
 };
 
 const urlParams = (request: Request) => new URL(request.url).searchParams;
+
+// ── [v3.0.6.33-1] FHIR conditional create/update + JSON Patch (RFC 6902) ──
+// 与后端 backend/src/fhir/fhir-json-patch.ts 同一语义, 供演示态 MSW 使用。
+interface JsonPatchEntry {
+  op?: unknown;
+  path?: unknown;
+  value?: unknown;
+  from?: unknown;
+}
+
+const CONDITIONAL_PARAMS = ["name", "identifier", "birthdate", "_id"];
+
+const operationOutcome = (code: string, diagnostics: string) => ({
+  resourceType: "OperationOutcome",
+  issue: [{ severity: "error", code, diagnostics }],
+});
+
+function validateConditionalParams(sp: URLSearchParams): string | null {
+  if ([...sp.keys()].length === 0)
+    return "条件查询不能为空 (例如 identifier=xxx)";
+  for (const key of sp.keys()) {
+    if (!CONDITIONAL_PARAMS.includes(key))
+      return `不支持的条件查询参数: ${key}`;
+  }
+  return null;
+}
+
+function matchesPatientQuery(
+  patient: FhirResource,
+  sp: URLSearchParams,
+): boolean {
+  const name = sp.get("name")?.toLowerCase();
+  if (
+    name &&
+    !JSON.stringify(patient.name ?? "")
+      .toLowerCase()
+      .includes(name)
+  )
+    return false;
+  const identifier = sp.get("identifier");
+  if (identifier) {
+    const sep = identifier.indexOf("|");
+    const system = sep >= 0 ? identifier.slice(0, sep) : undefined;
+    const value = sep >= 0 ? identifier.slice(sep + 1) : identifier;
+    const hit = patient.identifier?.some(
+      (i) =>
+        (system === undefined || i.system === system) &&
+        String(i.value) === value,
+    );
+    if (!hit) return false;
+  }
+  const birthdate = sp.get("birthdate");
+  if (birthdate && patient.birthDate !== birthdate) return false;
+  const byId = sp.get("_id");
+  if (byId && patient.id !== byId) return false;
+  return true;
+}
+
+function cloneJson<T>(value: T): T {
+  if (value === undefined) return value;
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function jsonPointerTokens(pointer: string): string[] {
+  if (pointer === "") return [];
+  if (!pointer.startsWith("/"))
+    throw new Error(`JSON Pointer 必须以 / 开头: ${pointer}`);
+  return pointer
+    .slice(1)
+    .split("/")
+    .map((s) => s.replace(/~1/g, "/").replace(/~0/g, "~"));
+}
+
+function jsonArrayIndex(
+  token: string,
+  length: number,
+  allowEnd: boolean,
+): number {
+  if (token === "-") {
+    if (allowEnd) return length;
+    throw new Error('数组末尾下标 "-" 仅用于 add');
+  }
+  if (!/^(0|[1-9]\d*)$/.test(token)) throw new Error(`非法数组下标: ${token}`);
+  const index = Number(token);
+  if (index > (allowEnd ? length : length - 1))
+    throw new Error(`数组下标越界: ${index}`);
+  return index;
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getJsonAt(document: unknown, tokens: string[]): unknown {
+  let node: unknown = document;
+  for (const token of tokens) {
+    if (Array.isArray(node)) {
+      node = node[jsonArrayIndex(token, node.length, false)];
+    } else if (isJsonObject(node)) {
+      if (!Object.prototype.hasOwnProperty.call(node, token))
+        throw new Error(`路径不存在: 缺少 "${token}"`);
+      node = node[token];
+    } else {
+      throw new Error(`路径不存在: 无法在 ${typeof node} 上读取 "${token}"`);
+    }
+  }
+  return node;
+}
+
+function addJsonAt(
+  document: unknown,
+  tokens: string[],
+  value: unknown,
+): unknown {
+  if (tokens.length === 0) return cloneJson(value);
+  const parent = getJsonAt(document, tokens.slice(0, -1));
+  const key = tokens[tokens.length - 1]!;
+  if (Array.isArray(parent)) {
+    parent.splice(
+      jsonArrayIndex(key, parent.length, true),
+      0,
+      cloneJson(value),
+    );
+  } else if (isJsonObject(parent)) {
+    parent[key] = cloneJson(value);
+  } else {
+    throw new Error(`无法在 ${typeof parent} 上添加 "${key}"`);
+  }
+  return document;
+}
+
+function removeJsonAt(
+  document: unknown,
+  tokens: string[],
+): { document: unknown; value: unknown } {
+  if (tokens.length === 0) throw new Error("不能删除整个文档");
+  const parent = getJsonAt(document, tokens.slice(0, -1));
+  const key = tokens[tokens.length - 1]!;
+  if (Array.isArray(parent)) {
+    const [value] = parent.splice(jsonArrayIndex(key, parent.length, false), 1);
+    return { document, value };
+  }
+  if (isJsonObject(parent)) {
+    if (!Object.prototype.hasOwnProperty.call(parent, key))
+      throw new Error(`路径不存在: 缺少 "${key}"`);
+    const value = parent[key];
+    delete parent[key];
+    return { document, value };
+  }
+  throw new Error(`无法在 ${typeof parent} 上删除 "${key}"`);
+}
+
+function replaceJsonAt(
+  document: unknown,
+  tokens: string[],
+  value: unknown,
+): unknown {
+  if (tokens.length === 0) return cloneJson(value);
+  const parent = getJsonAt(document, tokens.slice(0, -1));
+  const key = tokens[tokens.length - 1]!;
+  if (Array.isArray(parent)) {
+    parent[jsonArrayIndex(key, parent.length, false)] = cloneJson(value);
+  } else if (isJsonObject(parent)) {
+    if (!Object.prototype.hasOwnProperty.call(parent, key))
+      throw new Error(`路径不存在: 缺少 "${key}"`);
+    parent[key] = cloneJson(value);
+  } else {
+    throw new Error(`无法在 ${typeof parent} 上替换 "${key}"`);
+  }
+  return document;
+}
+
+function jsonDeepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => jsonDeepEqual(v, b[i]));
+  }
+  if (
+    isJsonObject(a) &&
+    isJsonObject(b) &&
+    !Array.isArray(a) &&
+    !Array.isArray(b)
+  ) {
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    return (
+      ka.length === kb.length &&
+      ka.every(
+        (k) =>
+          Object.prototype.hasOwnProperty.call(b, k) &&
+          jsonDeepEqual(a[k], b[k]),
+      )
+    );
+  }
+  return false;
+}
+
+function applyJsonPatch<T>(target: T, operations: JsonPatchEntry[]): T {
+  if (!Array.isArray(operations))
+    throw new Error("JSON Patch 必须是操作数组 (RFC 6902)");
+  let document: unknown = cloneJson(target);
+  operations.forEach((raw, index) => {
+    try {
+      if (!isJsonObject(raw) || Array.isArray(raw))
+        throw new Error("操作必须是 {op,path,...} 对象");
+      const op = raw.op;
+      const path = raw.path;
+      if (typeof op !== "string" || typeof path !== "string")
+        throw new Error("操作缺少字符串字段 op/path");
+      const tokens = jsonPointerTokens(path);
+      switch (op) {
+        case "add":
+          document = addJsonAt(document, tokens, raw.value);
+          break;
+        case "remove":
+          document = removeJsonAt(document, tokens).document;
+          break;
+        case "replace":
+          document = replaceJsonAt(document, tokens, raw.value);
+          break;
+        case "move": {
+          if (typeof raw.from !== "string") throw new Error("move 缺少 from");
+          const removed = removeJsonAt(document, jsonPointerTokens(raw.from));
+          document = addJsonAt(removed.document, tokens, removed.value);
+          break;
+        }
+        case "copy": {
+          if (typeof raw.from !== "string") throw new Error("copy 缺少 from");
+          document = addJsonAt(
+            document,
+            tokens,
+            getJsonAt(document, jsonPointerTokens(raw.from)),
+          );
+          break;
+        }
+        case "test":
+          if (!jsonDeepEqual(getJsonAt(document, tokens), raw.value))
+            throw new Error("test 操作失败: 目标值与 value 不相等");
+          break;
+        default:
+          throw new Error(`不支持的操作 "${op}"`);
+      }
+    } catch (e) {
+      throw new Error(
+        `操作 #${index}${typeof raw?.path === "string" ? ` @ ${raw.path}` : ""}: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
+    }
+  });
+  return document as T;
+}
 
 export const fhirHandlers = [
   // ── Patient ──
@@ -947,7 +1201,37 @@ export const fhirHandlers = [
 
   http.post(`${API}/Patient`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as Partial<FhirResource>;
+    ensureCohortSeeded();
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<FhirResource>;
+    // [v3.0.6.33-1] FHIR conditional create: If-None-Exist 命中则返回已有资源 (200)
+    const ifNoneExist = request.headers.get("if-none-exist");
+    if (ifNoneExist !== null) {
+      const sp = new URLSearchParams(ifNoneExist.replace(/^\?/, ""));
+      const invalid = validateConditionalParams(sp);
+      if (invalid) {
+        return HttpResponse.json(operationOutcome("invalid", invalid), {
+          status: 400,
+        });
+      }
+      const matches = list<FhirResource>(
+        "fhirPatients" as MockCollection,
+      ).filter((p) => matchesPatientQuery(p, sp));
+      if (matches.length > 1) {
+        return HttpResponse.json(
+          operationOutcome(
+            "multiple-matches",
+            "If-None-Exist 匹配到多个 Patient",
+          ),
+          { status: 412 },
+        );
+      }
+      const found = matches[0];
+      if (found) {
+        return HttpResponse.json({ success: true, data: found });
+      }
+    }
     const resource = { resourceType: "Patient", id: uuidv4(), ...body };
     try {
       create("fhirPatients" as MockCollection, resource);
@@ -969,6 +1253,102 @@ export const fhirHandlers = [
       update("fhirPatients" as MockCollection, params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
+  }),
+
+  // [v3.0.6.33-1] FHIR conditional update: PUT /Patient?identifier=xxx
+  //   命中 1 条更新 (200), 未命中且可创建则新建 (201), 多条 412。
+  http.put(`${API}/Patient`, async ({ request }) => {
+    await delay(delayMs());
+    ensureCohortSeeded();
+    const sp = urlParams(request);
+    const invalid = validateConditionalParams(sp);
+    if (invalid) {
+      return HttpResponse.json(operationOutcome("invalid", invalid), {
+        status: 400,
+      });
+    }
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<FhirResource>;
+    const matches = list<FhirResource>("fhirPatients" as MockCollection).filter(
+      (p) => matchesPatientQuery(p, sp),
+    );
+    if (matches.length > 1) {
+      return HttpResponse.json(
+        operationOutcome("multiple-matches", "条件更新匹配到多个 Patient"),
+        { status: 412 },
+      );
+    }
+    const existing = matches[0];
+    if (existing) {
+      const updated: FhirResource = {
+        ...existing,
+        ...body,
+        resourceType: "Patient",
+        id: existing.id,
+      };
+      try {
+        update("fhirPatients" as MockCollection, existing.id, updated);
+      } catch {}
+      return HttpResponse.json({ success: true, data: updated });
+    }
+    if (!Array.isArray(body.name) || body.name.length === 0) {
+      return HttpResponse.json(
+        operationOutcome("required", "未命中且缺少 name, 无法创建 Patient"),
+        { status: 400 },
+      );
+    }
+    const resource: FhirResource = {
+      resourceType: "Patient",
+      id: uuidv4(),
+      ...body,
+    };
+    try {
+      create("fhirPatients" as MockCollection, resource);
+    } catch {}
+    return HttpResponse.json(
+      { success: true, data: resource },
+      { status: 201 },
+    );
+  }),
+
+  // [v3.0.6.33-1] FHIR JSON Patch (RFC 6902): PATCH /Patient/:id
+  http.patch(`${API}/Patient/:id`, async ({ params, request }) => {
+    await delay(delayMs());
+    ensureCohortSeeded();
+    const id = String(params.id ?? "");
+    const existing = list<FhirResource>("fhirPatients" as MockCollection).find(
+      (p) => p.id === id,
+    );
+    if (!existing) {
+      return HttpResponse.json(
+        operationOutcome("not-found", `Patient ${id} not found`),
+        { status: 404 },
+      );
+    }
+    const payload = await request.json().catch(() => undefined);
+    let patched: FhirResource;
+    try {
+      patched = applyJsonPatch(existing, payload as JsonPatchEntry[]);
+    } catch (e) {
+      return HttpResponse.json(
+        operationOutcome(
+          "invalid",
+          `JSON Patch 无效: ${e instanceof Error ? e.message : String(e)}`,
+        ),
+        { status: 400 },
+      );
+    }
+    if (patched.resourceType !== "Patient" || patched.id !== id) {
+      return HttpResponse.json(
+        operationOutcome("invalid", "PATCH 不允许修改 resourceType/id"),
+        { status: 400 },
+      );
+    }
+    try {
+      update("fhirPatients" as MockCollection, id, patched);
+    } catch {}
+    return HttpResponse.json({ success: true, data: patched });
   }),
 
   http.delete(`${API}/Patient/:id`, async ({ params }) => {

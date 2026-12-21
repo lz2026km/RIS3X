@@ -9,6 +9,8 @@ import {
   update as storeUpdate,
   list as storeList,
   create as storeCreate,
+  remove as storeRemove,
+  flushPersistence,
 } from "./store";
 
 // store.list 的集合名类型 (与 fhirHandlers 相同的本地派生)
@@ -66,6 +68,95 @@ const clampDays = (raw: string | null, def = 30) => {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 && n <= 365 ? Math.floor(n) : def;
 };
+
+// ───────────────────────────────────────────────────────────────────────────
+// [v3.0.6.33-1] 演示 store 统一: canonical store 是唯一事实源, 本地 seed 仅作缺省补充。
+//   背景: 本文件曾各自持有 patientStore/examStore/reportStore/criticalStore 副本,
+//   通过 canonical API 新建的数据在这些端点里"不存在", 甚至回退到种子第 0 条
+//   (例如 /reports/:id/related 对未知 id 返回 reportStore[0] 的错误患者)。
+//   规则:
+//     - 读: canonical 命中即返回; 未命中回退本地 seed (seed id 仍可演示)
+//     - 写: 一律写 canonical, 并同步本地 seed (同会话内前后一致)
+//     - 两边都没有: 返回 404, 不再伪装成功
+// ───────────────────────────────────────────────────────────────────────────
+type StoreRow = Record<string, unknown> & { id?: string };
+
+function canonicalRows(collection: MockCollection): StoreRow[] {
+  try {
+    return storeList<StoreRow>(collection);
+  } catch {
+    return [];
+  }
+}
+
+function canonicalFind(
+  collection: MockCollection,
+  id: string,
+): StoreRow | null {
+  try {
+    return storeGet<StoreRow>(collection, id) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function seedFind(seed: StoreRow[], id: string): StoreRow | null {
+  return seed.find((x) => String(x.id) === id) ?? null;
+}
+
+/** canonical 优先, 本地 seed 兜底 */
+function findCanonicalOrSeed(
+  collection: MockCollection,
+  id: string,
+  seed: StoreRow[],
+): StoreRow | null {
+  return canonicalFind(collection, id) ?? seedFind(seed, id);
+}
+
+/** canonical 写入优先, 未命中再写本地 seed */
+function patchCanonicalOrSeed(
+  collection: MockCollection,
+  id: string,
+  patch: Record<string, unknown>,
+  seed: StoreRow[],
+): StoreRow | null {
+  try {
+    const updated = storeUpdate<Record<string, unknown> & { id: string }>(
+      collection,
+      id,
+      patch,
+    );
+    if (updated) return updated;
+  } catch {
+    /* 集合未就绪 */
+  }
+  const local = seedFind(seed, id);
+  if (local) {
+    Object.assign(local, patch);
+    return local;
+  }
+  return null;
+}
+
+/** canonical 删除优先, 再删本地 seed; 返回是否删到 */
+function removeCanonicalOrSeed(
+  collection: MockCollection,
+  id: string,
+  seed: StoreRow[],
+): boolean {
+  let removed = false;
+  try {
+    removed = storeRemove(collection, id);
+  } catch {
+    /* 集合未就绪 */
+  }
+  const idx = seed.findIndex((x) => String(x.id) === id);
+  if (idx >= 0) {
+    seed.splice(idx, 1);
+    removed = true;
+  }
+  return removed;
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // 共享 seed
@@ -1197,7 +1288,13 @@ const examHandlers = [
 
   http.get(`${API_BASE}/exams/timeline/:id`, ({ params }) => {
     const id = String(params.id);
-    const e = examStore.find((x) => x.id === id) ?? examStore[0];
+    // [v3.0.6.33-1] canonical 'exams' 优先: 通过 API 新建的检查也能查到时间线
+    const e = findCanonicalOrSeed("exams" as MockCollection, id, examStore);
+    if (!e)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "检查不存在" } },
+        { status: 404 },
+      );
     const events = [
       { type: "created", label: "登记", timestamp: e.createdAt, actor: "系统" },
       {
@@ -1236,7 +1333,18 @@ const examHandlers = [
       string,
       unknown
     >;
-    const id = `EX${String(examStore.length + 1).padStart(3, "0")}`;
+    // [v3.0.6.33-1] id 需避开 canonical 中已存在的记录 (上一会话新建的 EX005 不能
+    //   被本会话的种子计数覆盖写)。
+    const usedExamIds = new Set(
+      canonicalRows("exams" as MockCollection).map((e) => String(e.id ?? "")),
+    );
+    examStore.forEach((e) => usedExamIds.add(String(e.id)));
+    let seq = examStore.length + 1;
+    let id = `EX${String(seq).padStart(3, "0")}`;
+    while (usedExamIds.has(id)) {
+      seq += 1;
+      id = `EX${String(seq).padStart(3, "0")}`;
+    }
     // [v3.0.6.32-1] 新登记患者写在 canonical 'patients' 集合; 本地 patientStore 只是种子副本,
     // 只查它会得到「未知患者」。先查 canonical, 再回退种子。
     const sharedPatient = storeList<{ id: string; name?: string }>(
@@ -1267,6 +1375,8 @@ const examHandlers = [
     } catch {
       /* 已存在或集合不可写时保持原行为 */
     }
+    // [v3.0.6.33-1] 响应前落盘, 避免「登记 → 立刻跳转」丢失新检查
+    await flushPersistence();
     return HttpResponse.json(record);
   }),
 
@@ -1277,15 +1387,34 @@ const examHandlers = [
       unknown
     >;
     const note = String(body.note ?? "");
-    const e = examStore.find((x) => x.id === id);
-    if (e) e.techNotes = note;
+    // [v3.0.6.33-1] 写 canonical, 本地 seed 同步; 不存在的检查不再假成功
+    const updated = patchCanonicalOrSeed(
+      "exams" as MockCollection,
+      id,
+      { techNotes: note },
+      examStore,
+    );
+    if (!updated)
+      return HttpResponse.json(
+        { ok: false, examId: id, error: { code: "NOT_FOUND" } },
+        { status: 404 },
+      );
     return HttpResponse.json({ ok: true, examId: id, techNotes: note });
   }),
 
   http.delete(`${API_BASE}/exams/:id`, ({ params }) => {
     const id = String(params.id);
-    const idx = examStore.findIndex((x) => x.id === id);
-    if (idx >= 0) examStore.splice(idx, 1);
+    // [v3.0.6.33-1] 同步删除 canonical, 否则删掉的检查会从 IDB/工作列表"复活"
+    const removed = removeCanonicalOrSeed(
+      "exams" as MockCollection,
+      id,
+      examStore,
+    );
+    if (!removed)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND" } },
+        { status: 404 },
+      );
     return HttpResponse.json({ success: true, data: null });
   }),
 ];
@@ -1342,7 +1471,36 @@ const patientHandlers = [
 
   http.get(`${API_BASE}/patients/:id/summary`, ({ params }) => {
     const id = String(params.id);
-    const p = patientStore.find((x) => x.id === id) ?? patientStore[0];
+    // [v3.0.6.33-1] canonical 'patients' 优先, 本地 seed 兜底; 都没有则 404
+    const p = findCanonicalOrSeed(
+      "patients" as MockCollection,
+      id,
+      patientStore,
+    );
+    if (!p)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "患者不存在" } },
+        { status: 404 },
+      );
+    // 检查/报告同源读取 canonical 'exams', 本地 seed 仅补缺
+    const patientExams = canonicalRows("exams" as MockCollection).filter(
+      (e) => String(e.patientId ?? "") === id,
+    );
+    const examRows: StoreRow[] =
+      patientExams.length > 0
+        ? patientExams
+        : examStore.filter((e) => String(e.patientId) === id);
+    const reportRows: StoreRow[] = (
+      patientExams.length > 0
+        ? patientExams.filter(
+            (e) =>
+              e.reportId !== undefined ||
+              e.findings !== undefined ||
+              e.impression !== undefined ||
+              e.status !== undefined,
+          )
+        : reportStore.filter((r) => String(r.patientId) === id)
+    ) as StoreRow[];
     return HttpResponse.json({
       patient: {
         id: p.id,
@@ -1350,29 +1508,30 @@ const patientHandlers = [
         gender: p.gender,
         birthDate: p.birthDate,
         phone: p.phone,
-        type: p.type,
-        createdAt: p.createdAt,
+        type: p.type ?? p.patientType ?? "门诊",
+        createdAt: p.createdAt ?? p.createdTime,
       },
       counts: {
-        exams: 3,
-        reports: 2,
+        exams: examRows.length,
+        reports: reportRows.length,
         followUps: 1,
-        criticalValues: 1,
+        criticalValues: criticalStore.filter((c) => String(c.patientId) === id)
+          .length,
         invoices: 2,
       },
       totalCharges: 1860.5,
-      recentExams: examStore.slice(0, 3).map((e) => ({
+      recentExams: examRows.slice(0, 3).map((e) => ({
         id: e.id,
         modality: e.modality,
         bodyPart: e.bodyPart,
-        state: e.state,
-        createdAt: e.createdAt,
+        state: e.state ?? e.status,
+        createdAt: e.createdAt ?? e.createdTime ?? e.scheduledAt,
       })),
-      recentReports: reportStore.slice(0, 2).map((r) => ({
-        id: r.id,
-        state: r.state,
-        conclusion: r.conclusion,
-        createdAt: r.createdAt,
+      recentReports: reportRows.slice(0, 2).map((r) => ({
+        id: r.reportId ?? r.id,
+        state: r.state ?? r.status,
+        conclusion: r.impression ?? r.conclusion ?? r.diagnosis,
+        createdAt: r.createdAt ?? r.createdTime ?? r.reportAt,
       })),
       followUps: [
         {
@@ -1382,24 +1541,54 @@ const patientHandlers = [
           note: "3 个月后复查",
         },
       ],
-      criticals: [
-        {
-          id: "CV-001",
-          description: "疑似肺栓塞",
-          severity: "critical",
-          state: "active",
-          createdAt: nowIso(),
-        },
-      ],
+      criticals: criticalStore
+        .filter((c) => String(c.patientId) === id)
+        .map((c) => ({
+          id: c.id,
+          description: c.description,
+          severity: c.severity,
+          state: c.status,
+          createdAt: c.createdAt,
+        })),
     });
   }),
 
   http.get(`${API_BASE}/patients/:id/visit-history`, ({ params }) => {
     const id = String(params.id);
-    return HttpResponse.json({
-      patientId: id,
-      total: 4,
-      events: [
+    // [v3.0.6.33-1] 就诊历史从 canonical 'exams' 派生 (同一患者), 不再固定返回假事件;
+    //   仅当该患者只存在于本地 seed 时保留演示事件。
+    const rows = canonicalRows("exams" as MockCollection).filter(
+      (e) => String(e.patientId ?? "") === id,
+    );
+    const events: Array<Record<string, unknown>> = [];
+    for (const e of rows.slice(0, 20)) {
+      const date = String(
+        e.createdAt ?? e.createdTime ?? e.examAt ?? e.scheduledAt ?? "",
+      ).slice(0, 10);
+      events.push({
+        type: "exam",
+        label: `${String(e.modality ?? "检查")} 检查`,
+        date,
+        detail: String(e.bodyPart ?? e.examItem ?? e.id ?? ""),
+        status: "done",
+      });
+      if (
+        e.reportId !== undefined ||
+        e.findings !== undefined ||
+        e.impression !== undefined ||
+        e.status !== undefined
+      ) {
+        events.push({
+          type: "report",
+          label: "报告",
+          date,
+          detail: String(e.reportId ?? e.id ?? ""),
+          status: "done",
+        });
+      }
+    }
+    if (events.length === 0 && seedFind(patientStore, id)) {
+      events.push(
         {
           type: "registration",
           label: "建档",
@@ -1421,14 +1610,12 @@ const patientHandlers = [
           detail: "RPT-0001",
           status: "done",
         },
-        {
-          type: "followup",
-          label: "随访计划",
-          date: dateOnly(14),
-          detail: "3 个月后复查",
-          status: "pending",
-        },
-      ],
+      );
+    }
+    return HttpResponse.json({
+      patientId: id,
+      total: events.length,
+      events,
     });
   }),
 
@@ -1438,9 +1625,19 @@ const patientHandlers = [
       string,
       unknown
     >;
-    const p = patientStore.find((x) => x.id === id);
-    if (p) Object.assign(p, body);
-    return HttpResponse.json(p ?? { id, ...body });
+    // [v3.0.6.33-1] 先写 canonical 'patients', 未命中再写本地 seed; 都没有则 404
+    const updated = patchCanonicalOrSeed(
+      "patients" as MockCollection,
+      id,
+      body,
+      patientStore,
+    );
+    if (!updated)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "患者不存在" } },
+        { status: 404 },
+      );
+    return HttpResponse.json(updated);
   }),
 ];
 
@@ -1495,9 +1692,71 @@ const reportHandlers = [
 
   http.get(`${API_BASE}/reports/:id/related`, ({ params }) => {
     const id = String(params.id);
-    const r = reportStore.find((x) => x.id === id) ?? reportStore[0];
-    const p = patientStore.find((x) => x.id === r.patientId);
-    const e = examStore.find((x) => x.id === r.examId);
+    // [v3.0.6.33-1] canonical 'exams' 优先 (通过 API 新建的报告), seed 兜底;
+    //   未知 id 返回 404, 不再把 reportStore[0] 的错误患者/检查当成该报告返回。
+    const r = findCanonicalOrSeed("exams" as MockCollection, id, reportStore);
+    if (!r)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "报告不存在" } },
+        { status: 404 },
+      );
+    const patientId = String(r.patientId ?? "");
+    const examId = String(r.examId ?? "");
+    const p = patientId
+      ? findCanonicalOrSeed(
+          "patients" as MockCollection,
+          patientId,
+          patientStore,
+        )
+      : null;
+    const e = examId
+      ? findCanonicalOrSeed("exams" as MockCollection, examId, examStore)
+      : r;
+    // 同患者既往报告: canonical 报告行 + 本地 seed, 按 id 去重
+    const prevMap = new Map<string, Record<string, unknown>>();
+    canonicalRows("exams" as MockCollection)
+      .filter(
+        (x) =>
+          String(x.patientId ?? "") === patientId &&
+          String(x.reportId ?? x.id ?? "") !== id &&
+          (x.reportId !== undefined ||
+            x.findings !== undefined ||
+            x.impression !== undefined ||
+            x.status !== undefined),
+      )
+      .forEach((x) =>
+        prevMap.set(String(x.reportId ?? x.id), {
+          id: x.reportId ?? x.id,
+          state: x.state ?? x.status,
+          findings: x.findings,
+          conclusion: x.impression ?? x.conclusion ?? x.diagnosis,
+          createdAt: x.createdTime ?? x.createdAt ?? x.reportAt,
+          isCritical: x.hasCriticalValue,
+        }),
+      );
+    reportStore
+      .filter((x) => String(x.patientId) === patientId && x.id !== id)
+      .forEach((x) => {
+        if (!prevMap.has(String(x.id)))
+          prevMap.set(String(x.id), {
+            id: x.id,
+            state: x.state,
+            findings: x.findings,
+            conclusion: x.conclusion,
+            createdAt: x.createdAt,
+            isCritical: x.isCritical,
+          });
+      });
+    // 危急值: canonical 'criticalEvents' + 本地 seed
+    const criticalMap = new Map<string, Record<string, unknown>>();
+    criticalStore.forEach((c) => criticalMap.set(String(c.id), c));
+    canonicalRows("criticalEvents" as MockCollection).forEach((c) => {
+      if (String(c.patientId ?? "") !== patientId) return;
+      criticalMap.set(String(c.id), {
+        ...(criticalMap.get(String(c.id)) ?? {}),
+        ...c,
+      });
+    });
     return HttpResponse.json({
       reportId: id,
       patient: p
@@ -1515,21 +1774,12 @@ const reportHandlers = [
             accessionNumber: e.accessionNumber,
             modality: e.modality,
             bodyPart: e.bodyPart,
-            state: e.state,
+            state: e.state ?? e.status,
             scheduledAt: e.scheduledAt,
             completedAt: e.completedAt,
           }
         : null,
-      previousReports: reportStore
-        .filter((x) => x.patientId === r.patientId && x.id !== id)
-        .map((x) => ({
-          id: x.id,
-          state: x.state,
-          findings: x.findings,
-          conclusion: x.conclusion,
-          createdAt: x.createdAt,
-          isCritical: x.isCritical,
-        })),
+      previousReports: [...prevMap.values()],
       followUpPlans: [
         {
           id: "FU-001",
@@ -1539,13 +1789,13 @@ const reportHandlers = [
           note: "复查",
         },
       ],
-      criticalValues: criticalStore.map((c) => ({
+      criticalValues: [...criticalMap.values()].map((c) => ({
         id: c.id,
-        description: c.description,
+        description: c.description ?? c.criticalFinding ?? c.findingDetails,
         severity: c.severity,
         state: c.status,
-        createdAt: c.createdAt,
-        linkedByReport: c.patientId === r.patientId,
+        createdAt: c.createdAt ?? c.reportedTime,
+        linkedByReport: String(c.patientId ?? "") === patientId,
       })),
     });
   }),
@@ -1558,16 +1808,31 @@ const reportHandlers = [
         string,
         unknown
       >;
-      const r = reportStore.find((x) => x.id === id) ?? reportStore[0];
+      // [v3.0.6.33-1] canonical 优先; 未知 id 404 而不是套用 seed 第 0 条
+      const r = findCanonicalOrSeed("exams" as MockCollection, id, reportStore);
+      if (!r)
+        return HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: "报告不存在" },
+          },
+          { status: 404 },
+        );
       const mode = String(body.mode ?? "append");
       const appended = "【模板应用】双肺纹理清晰，未见明显实质性病变。";
-      if (r)
-        r.findings =
-          mode === "overwrite"
-            ? appended
-            : `${r.findings ? r.findings + "\n" : ""}${appended}`;
+      const prevFindings = String(r.findings ?? "");
+      const nextFindings =
+        mode === "overwrite"
+          ? appended
+          : `${prevFindings ? prevFindings + "\n" : ""}${appended}`;
+      const updated = patchCanonicalOrSeed(
+        "exams" as MockCollection,
+        id,
+        { findings: nextFindings },
+        reportStore,
+      );
       return HttpResponse.json({
-        ...r,
+        ...(updated ?? r),
         templateApplied: {
           templateId: String(body.templateId ?? "tpl-1"),
           name: "胸部 CT 常规模板",

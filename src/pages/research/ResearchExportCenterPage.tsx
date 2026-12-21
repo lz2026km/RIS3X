@@ -312,9 +312,14 @@ export default function ResearchExportCenterPage() {
         cursor: "pointer",
         fontSize: 12,
         fontWeight: activeTab === key ? 600 : 400,
-        color: activeTab === key ? "#1677ff" : "var(--text-secondary, #475569)",
+        color:
+          activeTab === key
+            ? "var(--color-primary-300)"
+            : "var(--text-secondary, #475569)",
         borderBottom:
-          activeTab === key ? "2px solid #1677ff" : "2px solid transparent",
+          activeTab === key
+            ? "2px solid var(--color-primary-300)"
+            : "2px solid transparent",
       }}
     >
       {icon}
@@ -498,6 +503,7 @@ export default function ResearchExportCenterPage() {
                       {tD("secondaryD.research.modality")}
                     </div>
                     <Select
+                      aria-label={tD("secondaryD.research.modality")}
                       style={{ width: "100%" }}
                       value={criteria.modality}
                       onChange={(v) =>

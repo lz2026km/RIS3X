@@ -1,10 +1,10 @@
-export type BiometricCredential = { id: string; type: string; };
-export type GesturePattern = { points: { x: number; y: number; t: number; }[]; };
-export type OfflineCache = { key: string; data: unknown; timestamp: number; };
-export type PushChannel = 'web-push' | 'apns' | 'fcm';
+export type BiometricCredential = { id: string; type: string };
+export type GesturePattern = { points: { x: number; y: number; t: number }[] };
+export type OfflineCache = { key: string; data: unknown; timestamp: number };
+export type PushChannel = "web-push" | "apns" | "fcm";
 export type PushSubscription = {
   endpoint: string;
-  keys: { p256dh: string; auth: string; };
+  keys: { p256dh: string; auth: string };
   userId?: string;
   deviceId?: string;
   channel?: PushChannel;
@@ -12,24 +12,26 @@ export type PushSubscription = {
   topics?: string[];
   silent?: boolean;
 };
-export type MobileSyncStatus = { lastSync: string; pending: number; };
+export type MobileSyncStatus = { lastSync: string; pending: number };
 
-export type BiometricType = any;
-export type BiometricAuthResult = any;
-export type CameraCaptureResult = any;
-export type CameraMode = any;
-export type MobileConflict = any;
-export type ConflictResolutionStrategy = any;
-export type NetworkConnectivity = any;
-export type OfflineEditPayload = any;
-export type SyncBatchResult = any;
-export type PushPayload = any;
-export type MobileCacheEntry = any;
-export type MobileSettings = any;
-export type MobileCacheStats = any;
-export type CameraCaptureOptions = any;
-export type HapticPattern = any;
-export type VoiceActivationConfig = any;
-export type VoiceActivationResult = any;
-export type VoiceActivationState = any;
-export type VoiceActivationCommand = any;
+/** Push 通知动作按钮 */
+export interface PushAction {
+  action: string;
+  title: string;
+  icon?: string;
+}
+
+/** Web Push / 本地通知载荷 (PushService / MobilePushPage) */
+export interface PushPayload {
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  tag?: string;
+  icon?: string;
+  badge?: string;
+  actions?: PushAction[];
+  silent?: boolean;
+  topic?: string;
+  severity?: string;
+  requireInteraction?: boolean;
+}

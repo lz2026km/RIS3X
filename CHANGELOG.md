@@ -1,3 +1,33 @@
+## v3.0.6.33-1 (2026-12-21) — 流程断点修复 · FHIR 条件交互 · any 1,470 · 无障碍 88 页
+
+> **背景**: 按 A→E 执行：流程断点与演示 store 统一、axe 守卫 80→88 页（浅/深双主题）、`no-explicit-any` 第四轮、jsx-a11y 归零、FHIR conditional-create/update 与 PATCH。
+> **验证**: 前端 tsc 0 / vitest 63 文件 974 用例 / 后端 tsc 0 / jest 381 套件 4159 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 88 页 × 浅深双主题 176/176 / E2E chromium 416/416（410 页面 + 6 流程用例） / 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.32-1` / ad094986）
+
+| 指标         | 数据                                                |
+| ------------ | --------------------------------------------------- |
+| ① 增加行数   | **+4,048 / -731**（66 个文件；语义 diff）           |
+| ② 增加功能   | **5 项**（A→E）                                     |
+| ③ 增加文件数 | **+6 新增 / -0 删除**                               |
+| ④ 总代码行数 | **1,107,973 行**（代码 1,055,108；演示数据 52,865） |
+
+### 说明
+
+- **A 流程断点与 store 统一**: 「新建报告 → 书写页打不开」的两条根因均为假 404：① IndexedDB 异步恢复早于 `/reports/:id` 读取（恢复后又变 200）；② 异步落盘是 fire-and-forget，POST 返回 201 时记录可能尚未写入 IDB。新增 `ensureHydrated()` / `flushPersistence()`，未命中时等待恢复后重试、写操作响应前落盘；并修复 `sanitizePatientIds` 把新登记患者号误哈希成另一患者的问题。`w5MissingHandlers` 的报告/检查/患者链路改为 canonical 优先、seed 兜底、未知 id 返回 404（不再回退种子第 0 条）；`p0ReportDataConfigHandlers` 的模块内 Map 迁入 canonical 集合。产出 `docs/MOCK-STORE-AUDIT.md`（本轮修复 4 处、登记 8 处风险）。工作流 E2E 恢复「书写页按 id 打开」断言。
+- **B axe 扩页 80→88**: 新增 8 页（科研导出中心 / 报告短语库 / 报告 KPI 看板 / 医生工作量 / 诊断准确率 / 报告时效 / 收费项目 / 应收账龄），88 页 × 双主题 **176/176**、豁免为空。修复：axe 采样到淡入动画中间透明度（扫描前关闭动画，对比度在最终态评估）、KPI 墙 Spin 文字、success 实底白字、报告短语库原生 textarea 无名称、心血管质控加载时用 opacity 淡化导致整块文字不达标（改为不淡化）、带 fallback 的 token 色（如 `var(--color-success-600, #059669)`）未覆盖等。
+- **C no-explicit-any 第四轮**: **1,868 → 1,470（-398，目标 ≥370）**，约 35 个文件清零或大幅下降（牙科、眼科、财务、材料、安全签署、报告审核等），复用真实 DTO，无 any 逃逸。
+- **D jsx-a11y 归零**: 6 个文件 **17 → 0**；三类全仓 **0**。未新增原生 button。
+- **E FHIR conditional/PATCH**: 后端实现 `conditional-create`（`If-None-Exist`，命中 1 条 200、未命中创建 201、多条 412）、`conditional-update`（`PUT Patient?<search>`，命中更新 200 / 未命中创建 201 / 多条 412）、`PATCH Patient/:id`（RFC 6902 JSON Patch，支持 application/json-patch+json，原子语义）。新增 `fhir-json-patch.ts` 与统一 `OperationOutcome`；CapabilityStatement 的 gaps 收窄为 `transaction / conditional-delete / Practitioner 资源 / Bundle 写事务`。MSW 演示端同步实现，`fhirApi` 增加 `patchPatient()`。后端 fhir 4 套件 40 用例通过。
+
+### 如实登记
+
+- A 项修复的是演示后端（MSW）的 store 一致性；真实后端行为不受影响。审计文档仍登记 8 处未统一的种子副本。
+- B 项因运行环境进程守护多次重启，axe 以 4 分片执行（每片 44 用例）并全部通过。
+- WebKit 并发下仍会启动崩溃（环境资源问题），跨浏览器抽样采用 WebKit 串行 15/15 + 其余 45/45。
+- E 项 `transaction`、`conditional-delete`、`Practitioner` 资源仍未实现，CapabilityStatement 如实声明。
+- ④ 为「非空行」口径的当前快照。
+
 ## v3.0.6.32-1 (2026-12-21) — 流程贯通 · 危急值闭环 · 状态机 · TAT/审计 · 无障碍 80 页
 
 > **背景**: 以放射 RIS 流程为主线执行 A→E：主流程端到端 E2E、危急值闭环 E2E、状态机一致性、流程可观测性（TAT/审计）、流程页 axe 扩页 72→80。

@@ -10,6 +10,18 @@ import { v4 as uuidv4 } from "uuid";
 const API_EXT = "/api/v1/report-quality-ext";
 const API_QUALITY = "/api/v1/reports/quality";
 
+type StoreCollection = Parameters<typeof list>[0];
+const storeKey = (key: string): StoreCollection => key as StoreCollection;
+
+/** 请求体: 只声明读取的字段, 其余字段原样透传 */
+interface QualityPayload {
+  id?: string;
+  reportId?: string;
+  [key: string]: unknown;
+}
+
+type StoredRow = Record<string, unknown>;
+
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
     seededUnit("a2:src/services/mockBackend/reportQualityHandlers.ts:1") *
@@ -41,7 +53,10 @@ const qualityRules = {
   blacklist: ["似乎", "大概", "可能病变?"],
 };
 
-const mockEvaluation = (reportId: string, overrides?: any) => ({
+const mockEvaluation = (
+  reportId: string,
+  overrides?: Record<string, unknown>,
+) => ({
   id: `QE-${Date.now()}`,
   reportId,
   totalScore: 88,
@@ -72,7 +87,7 @@ const qualityCoreHandlers = [
   }),
   http.post(`${API_QUALITY}/evaluate`, async ({ request }) => {
     await delay(delayMs(120, 350));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as QualityPayload;
     return HttpResponse.json(
       { success: true, data: mockEvaluation(body?.reportId ?? "RPT-001") },
       { status: 201 },
@@ -104,7 +119,7 @@ const qualityCoreHandlers = [
     `${API_QUALITY}/re-evaluate/:reportId`,
     async ({ params, request }) => {
       await delay(delayMs(120, 350));
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as QualityPayload;
       return HttpResponse.json(
         {
           success: true,
@@ -119,9 +134,9 @@ const qualityCoreHandlers = [
 const makeHandlers = (api: string) => [
   http.get(`${api}/score-rules`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("rules" as any);
+      items = list<StoredRow>("rules");
     } catch {}
     if (!items.length)
       items = [
@@ -134,31 +149,31 @@ const makeHandlers = (api: string) => [
   }),
   http.post(`${api}/score-rules`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as QualityPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("rule" as any, newItem);
+      create("rule", newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
   http.put(`${api}/score-rules/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const updated = { id: params.id, ...body };
+    const body = (await request.json()) as QualityPayload;
+    const updated = { id: params.id as string, ...body };
     try {
-      update("rule" as any, params.id as string, updated);
+      update("rule", params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
   http.get(`${api}/defect-library`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("entries" as any);
+      items = list<StoredRow>(storeKey("entries"));
     } catch {}
     if (!items.length)
       items = [
@@ -202,31 +217,31 @@ const makeHandlers = (api: string) => [
   }),
   http.post(`${api}/defect-library`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as QualityPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("entry" as any, newItem);
+      create(storeKey("entry"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),
   http.put(`${api}/defect-library/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const updated = { id: params.id, ...body };
+    const body = (await request.json()) as QualityPayload;
+    const updated = { id: params.id as string, ...body };
     try {
-      update("entry" as any, params.id as string, updated);
+      update(storeKey("entry"), params.id as string, updated);
     } catch {}
     return HttpResponse.json({ success: true, data: updated });
   }),
   http.get(`${api}/ai-report-drafts`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("drafts" as any);
+      items = list<StoredRow>(storeKey("drafts"));
     } catch {}
     if (!items.length)
       items = [
@@ -244,14 +259,14 @@ const makeHandlers = (api: string) => [
   }),
   http.post(`${api}/ai-report-drafts`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as QualityPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
       createdAt: new Date().toISOString(),
     };
     try {
-      create("draft" as any, newItem);
+      create(storeKey("draft"), newItem);
     } catch {}
     return HttpResponse.json({ success: true, data: newItem }, { status: 201 });
   }),

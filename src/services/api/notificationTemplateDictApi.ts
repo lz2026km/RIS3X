@@ -78,7 +78,7 @@ export interface ReportTemplateDto {
   name: string;
   modality: string;
   bodyPart?: string;
-  category: "CT" | "MR" | "DR" | "US" | "MG" | "通用";
+  category: string;
   sections: Array<{
     title: string;
     type: "text" | "select" | "measure";

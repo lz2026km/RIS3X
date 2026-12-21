@@ -8,6 +8,14 @@ import { v4 as uuidv4 } from "uuid";
 
 const API = "/api/v1/dental";
 
+/** 请求体: 只声明读取的字段, 其余字段原样透传 */
+interface DentalPayload {
+  id?: string;
+  [key: string]: unknown;
+}
+
+type StoredRow = Record<string, unknown>;
+
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
     seededUnit("a2:src/services/mockBackend/dentalNewHandlers.ts:1") *
@@ -20,9 +28,9 @@ export const dentalNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("dental_treatments");
+      items = list<StoredRow>("dental_treatments");
     } catch {}
     if (!items.length)
       items = [
@@ -56,7 +64,7 @@ export const dentalNewHandlers = [
   }),
   http.post(`${API}/implants`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -69,9 +77,9 @@ export const dentalNewHandlers = [
   }),
   http.put(`${API}/implants/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     try {
-      update("dental_treatments", params.id as string, body);
+      update<{ id: string }>("dental_treatments", params.id as string, body);
     } catch {}
     return HttpResponse.json({
       success: true,
@@ -82,9 +90,9 @@ export const dentalNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("dental_appointments");
+      items = list<StoredRow>("dental_appointments");
     } catch {}
     if (!items.length)
       items = [
@@ -106,7 +114,7 @@ export const dentalNewHandlers = [
   }),
   http.post(`${API}/appointments`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -121,9 +129,9 @@ export const dentalNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("invoices");
+      items = list<StoredRow>("invoices");
     } catch {}
     if (!items.length)
       items = [
@@ -144,7 +152,7 @@ export const dentalNewHandlers = [
   }),
   http.post(`${API}/invoices`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -159,9 +167,9 @@ export const dentalNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("dental_treatments");
+      items = list<StoredRow>("dental_treatments");
     } catch {}
     if (!items.length)
       items = [
@@ -184,7 +192,7 @@ export const dentalNewHandlers = [
   }),
   http.post(`${API}/inventory`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -197,9 +205,9 @@ export const dentalNewHandlers = [
   }),
   http.put(`${API}/inventory/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DentalPayload;
     try {
-      update("dental_treatments", params.id as string, body);
+      update<{ id: string }>("dental_treatments", params.id as string, body);
     } catch {}
     return HttpResponse.json({
       success: true,

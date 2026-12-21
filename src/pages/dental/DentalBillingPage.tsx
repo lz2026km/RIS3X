@@ -41,23 +41,131 @@ import { dentalApi } from "../../services/api/dentalApi";
 import { ErrorBanner } from "../../components/feedback";
 import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
+import { asRecord, errorMessage } from "../../utils/format";
 
 const WECHAT_METHOD_ID = "wechat";
 const DEFAULT_METHOD = WECHAT_METHOD_ID;
 
+/** 收费目录项 */
+interface FeeCatalogItem {
+  code: string;
+  name: string;
+  unitPrice: number;
+  insuranceType?: string;
+  [key: string]: unknown;
+}
+
+/** 发票/账单明细项 */
+interface InvoiceItem {
+  code?: string;
+  name?: string;
+  qty?: number;
+  unitPrice?: number;
+  [key: string]: unknown;
+}
+
+/** 账单列表行 */
+interface BillingInvoice {
+  id: string;
+  date: string;
+  items: InvoiceItem[];
+  total: number;
+  insuranceCover: number;
+  selfPay: number;
+  status: "pending" | "paid";
+  patientId?: string;
+}
+
+/** 支付方式 */
+interface PayMethod {
+  id: string;
+  name: string;
+}
+
+/** 新建账单草稿: 明细来自收费目录 + 数量 */
+interface NewInvoice {
+  patientId: string;
+  items: Array<FeeCatalogItem & { qty: number }>;
+}
+
+const toCatalogItem = (raw: unknown): FeeCatalogItem => {
+  const o = asRecord(raw);
+  return {
+    ...o,
+    code: typeof o.code === "string" ? o.code : String(o.code ?? ""),
+    name: typeof o.name === "string" ? o.name : String(o.name ?? ""),
+    unitPrice: Number(o.unitPrice ?? 0),
+    insuranceType:
+      typeof o.insuranceType === "string" ? o.insuranceType : undefined,
+  };
+};
+
+const toInvoiceItem = (raw: unknown): InvoiceItem => {
+  const o = asRecord(raw);
+  return {
+    code: typeof o.code === "string" ? o.code : undefined,
+    name: typeof o.name === "string" ? o.name : undefined,
+    qty: typeof o.qty === "number" ? o.qty : undefined,
+    unitPrice: typeof o.unitPrice === "number" ? o.unitPrice : undefined,
+  };
+};
+
+const toBillingInvoice = (raw: unknown): BillingInvoice => {
+  const o = asRecord(raw);
+  const rawItems = Array.isArray(o.items) ? o.items : null;
+  return {
+    id:
+      typeof o.id === "string"
+        ? o.id
+        : typeof o.invoiceNumber === "string"
+          ? o.invoiceNumber
+          : "",
+    date: String(o.date ?? o.createdAt ?? "").slice(0, 10),
+    items: rawItems
+      ? rawItems.map(toInvoiceItem)
+      : [
+          {
+            code:
+              typeof o.invoiceNumber === "string"
+                ? o.invoiceNumber
+                : typeof o.id === "string"
+                  ? o.id
+                  : undefined,
+            name: t("dentalBilling.defaultItem"),
+          },
+        ],
+    total: Number(o.totalAmount ?? o.total ?? 0),
+    insuranceCover: Number(o.insuranceCover ?? 0),
+    selfPay: Number(o.selfPay ?? o.totalAmount ?? o.total ?? 0),
+    status:
+      o.status === "UNPAID" || o.status === "PENDING" ? "pending" : "paid",
+    patientId: typeof o.patientId === "string" ? o.patientId : undefined,
+  };
+};
+
+const toPayMethod = (raw: unknown): PayMethod => {
+  const o = asRecord(raw);
+  return {
+    id: typeof o.id === "string" ? o.id : String(o.id ?? ""),
+    name: typeof o.name === "string" ? o.name : String(o.name ?? ""),
+  };
+};
+
 export const DentalBillingPage: React.FC = () => {
   const [tab, setTab] = useState("charge");
-  const [catalog, setCatalog] = useState<any[]>([]);
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [payMethods, setPayMethods] = useState<any[]>([]);
+  const [catalog, setCatalog] = useState<FeeCatalogItem[]>([]);
+  const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
+  const [payMethods, setPayMethods] = useState<PayMethod[]>([]);
   const [_busy, setBusy] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState("P100001");
-  const [newInvoice, setNewInvoice] = useState<any>({
+  const [newInvoice, setNewInvoice] = useState<NewInvoice>({
     patientId: "P100001",
     items: [],
   });
   const [payModal, setPayModal] = useState(false);
-  const [currentInvoice, setCurrentInvoice] = useState<any>(null);
+  const [currentInvoice, setCurrentInvoice] = useState<BillingInvoice | null>(
+    null,
+  );
   const [paymentMethod, setPaymentMethod] = useState<string>(DEFAULT_METHOD);
   // [G005 Wave1A P1] 开票: dentalApi.createInvoice (POST /dental/invoices, 后端真实)
   const [invoiceModal, setInvoiceModal] = useState<{
@@ -75,10 +183,12 @@ export const DentalBillingPage: React.FC = () => {
     usePagination(invoices, 10);
 
   // [G005 Wave1A P0] 兼容两种信封: 后端 { data:[...] } 与 { success, data:[...] }
-  const unwrapList = (res: any): any[] | null => {
+  const unwrapList = (res: unknown): unknown[] | null => {
     if (!res) return null;
-    if (Array.isArray(res.data)) return res.data;
-    if (Array.isArray((res.data as any)?.data)) return (res.data as any).data;
+    const body = asRecord(res);
+    if (Array.isArray(body.data)) return body.data;
+    const inner = asRecord(body.data);
+    if (Array.isArray(inner.data)) return inner.data;
     if (Array.isArray(res)) return res;
     return null;
   };
@@ -88,25 +198,7 @@ export const DentalBillingPage: React.FC = () => {
       const res = await dentalApi.listInvoices();
       const list = unwrapList(res);
       if (Array.isArray(list) && list.length > 0) {
-        setInvoices(
-          list.map((inv: any) => ({
-            id: inv.id ?? inv.invoiceNumber,
-            date: String(inv.date ?? inv.createdAt ?? "").slice(0, 10),
-            items: inv.items ?? [
-              {
-                code: inv.invoiceNumber ?? inv.id,
-                name: t("dentalBilling.defaultItem"),
-              },
-            ],
-            total: Number(inv.totalAmount ?? inv.total ?? 0),
-            insuranceCover: Number(inv.insuranceCover ?? 0),
-            selfPay: Number(inv.selfPay ?? inv.totalAmount ?? inv.total ?? 0),
-            status:
-              inv.status === "UNPAID" || inv.status === "PENDING"
-                ? "pending"
-                : "paid",
-          })),
-        );
+        setInvoices(list.map(toBillingInvoice));
         return;
       }
       throw new Error("listInvoices 空/不可用");
@@ -115,7 +207,7 @@ export const DentalBillingPage: React.FC = () => {
         const res = await dentalApi.listBillingInvoices(selectedPatient);
         const list = unwrapList(res);
         if (Array.isArray(list) && list.length > 0) {
-          setInvoices(list);
+          setInvoices(list.map(toBillingInvoice));
           return;
         }
         throw new Error("listBillingInvoices 空/不可用");
@@ -131,7 +223,7 @@ export const DentalBillingPage: React.FC = () => {
       const res = await dentalApi.getFeeCatalog();
       const list = unwrapList(res);
       if (Array.isArray(list) && list.length > 0) {
-        setCatalog(list);
+        setCatalog(list.map(toCatalogItem));
         return;
       }
       throw new Error("fee-catalog 空/不可用");
@@ -147,7 +239,7 @@ export const DentalBillingPage: React.FC = () => {
       const res = await dentalApi.getPaymentMethods();
       const list = unwrapList(res);
       if (Array.isArray(list) && list.length > 0) {
-        setPayMethods(list);
+        setPayMethods(list.map(toPayMethod));
         return;
       }
       throw new Error("payment-methods 空/不可用");
@@ -247,9 +339,11 @@ export const DentalBillingPage: React.FC = () => {
         setPayModal(false);
         await loadInvoices();
       }
-    } catch (e: any) {
+    } catch (e) {
       message.error(
-        t("secondaryF.dentalBilling.chargeError", { msg: e?.message || e }),
+        t("secondaryF.dentalBilling.chargeError", {
+          msg: errorMessage(e) ?? String(e),
+        }),
       );
     }
     setBusy(false);
@@ -257,7 +351,7 @@ export const DentalBillingPage: React.FC = () => {
 
   // [G005 Wave1A P1] 开票: dentalApi.createInvoice (POST /dental/invoices, 后端真实)
   const handleCreateInvoice = async () => {
-    let values: any = {};
+    let values: Record<string, unknown> = {};
     try {
       values = await invoiceForm.validateFields();
     } catch {
@@ -290,16 +384,16 @@ export const DentalBillingPage: React.FC = () => {
         );
         setInvoiceModal((prev) => ({ ...prev, saving: false }));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalBilling.invoiceCreateFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("dentalBilling.invoiceCreateFailed"));
       setInvoiceModal((prev) => ({ ...prev, saving: false }));
     }
   };
 
-  const handlePrint = (invoice: any) => {
+  const handlePrint = (invoice: BillingInvoice) => {
     const rows = (invoice.items || [])
       .map(
-        (i: any) =>
+        (i) =>
           `<tr><td>${i.name}</td><td style="text-align:right">${i.qty || 1}</td><td style="text-align:right">¥${i.unitPrice ?? 0}</td><td style="text-align:right">¥${((i.unitPrice ?? 0) * (i.qty || 1)).toFixed(2)}</td></tr>`,
       )
       .join("");
@@ -443,7 +537,7 @@ export const DentalBillingPage: React.FC = () => {
                             width: "100%",
                             marginBottom: "var(--space-2, 8px)",
                           }}
-                          options={catalog.map((c: any) => ({
+                          options={catalog.map((c) => ({
                             value: c.code,
                             label: `${c.name} ¥${c.unitPrice}`,
                           }))}
@@ -491,7 +585,7 @@ export const DentalBillingPage: React.FC = () => {
                             },
                             {
                               title: "",
-                              render: (_, r: any) => (
+                              render: (_, r) => (
                                 <Button
                                   size="small"
                                   icon={<Plus size={14} />}
@@ -518,7 +612,7 @@ export const DentalBillingPage: React.FC = () => {
                         size="small"
                         title={t("dentalBilling.selectedItems")}
                       >
-                        {newInvoice.items.map((item: any, i: number) => (
+                        {newInvoice.items.map((item, i: number) => (
                           <div
                             key={i}
                             style={{
@@ -541,8 +635,11 @@ export const DentalBillingPage: React.FC = () => {
                                 style={{ width: 60 }}
                                 onChange={(v) => {
                                   const items = [...newInvoice.items];
-                                  items[i] = { ...items[i], qty: v || 1 };
-                                  setNewInvoice({ ...newInvoice, items });
+                                  const cur = items[i];
+                                  if (cur) {
+                                    items[i] = { ...cur, qty: v || 1 };
+                                    setNewInvoice({ ...newInvoice, items });
+                                  }
                                 }}
                               />
                               <span style={{ fontWeight: 600 }}>
@@ -558,7 +655,7 @@ export const DentalBillingPage: React.FC = () => {
                                   setNewInvoice({
                                     ...newInvoice,
                                     items: newInvoice.items.filter(
-                                      (_: any, j: number) => j !== i,
+                                      (_: unknown, j: number) => j !== i,
                                     ),
                                   })
                                 }
@@ -578,8 +675,7 @@ export const DentalBillingPage: React.FC = () => {
                           <span>
                             ¥
                             {newInvoice.items.reduce(
-                              (s: number, i: any) =>
-                                s + i.unitPrice * (i.qty || 1),
+                              (s: number, i) => s + i.unitPrice * (i.qty || 1),
                               0,
                             )}
                           </span>
@@ -597,7 +693,7 @@ export const DentalBillingPage: React.FC = () => {
                                   patientId: selectedPatient,
                                   items: newInvoice.items,
                                   total: newInvoice.items.reduce(
-                                    (s: number, i: any) =>
+                                    (s: number, i) =>
                                       s + i.unitPrice * (i.qty || 1),
                                     0,
                                   ),
@@ -650,7 +746,7 @@ export const DentalBillingPage: React.FC = () => {
                                 patientId: selectedPatient,
                                 insuranceType: "城镇职工",
                                 feeTotal: newInvoice.items.reduce(
-                                  (s: number, i: any) =>
+                                  (s: number, i) =>
                                     s + i.unitPrice * (i.qty || 1),
                                   0,
                                 ),
@@ -725,9 +821,9 @@ export const DentalBillingPage: React.FC = () => {
                     {
                       title: t("dentalBilling.colItem"),
                       dataIndex: "items",
-                      render: (items: any[]) => (
+                      render: (items: InvoiceItem[]) => (
                         <>
-                          {items.map((i: any) => (
+                          {items.map((i) => (
                             <Tag key={i.code}>{i.name}</Tag>
                           ))}
                         </>
@@ -774,7 +870,7 @@ export const DentalBillingPage: React.FC = () => {
                     },
                     {
                       title: t("dentalBilling.colActions"),
-                      render: (_, r: any) => (
+                      render: (_, r) => (
                         <Space>
                           {r.status === "pending" && (
                             <Button
@@ -877,7 +973,7 @@ export const DentalBillingPage: React.FC = () => {
                       <List
                         size="small"
                         dataSource={catalog.slice(0, 3)}
-                        renderItem={(d: any) => (
+                        renderItem={(d) => (
                           <List.Item>
                             <span>{d.name}</span>
                             <Tag>¥{d.unitPrice}</Tag>
@@ -925,7 +1021,7 @@ export const DentalBillingPage: React.FC = () => {
             value={paymentMethod}
             onChange={setPaymentMethod}
             style={{ width: "100%" }}
-            options={payMethods.map((m: any) => ({
+            options={payMethods.map((m) => ({
               value: m.id,
               label: m.name,
             }))}

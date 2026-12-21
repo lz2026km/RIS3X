@@ -357,7 +357,7 @@ export default function AIReportDraftPage() {
       setEditedDiagnosis(draft.generatedDiagnosis);
       setEditedImpression(draft.generatedImpression);
       setSelectedTemplateId(draft.id);
-    } catch (e: any) {
+    } catch (e) {
       if (intervalRef.current) clearInterval(intervalRef.current);
       intervalRef.current = null;
       setGenerating(false);
@@ -392,10 +392,14 @@ export default function AIReportDraftPage() {
         setEditedImpression(draft.generatedImpression);
         setSelectedTemplateId(draft.id);
         message.warning(
-          t("aiDraft.serviceUnavailable", { message: e?.message || "" }),
+          t("aiDraft.serviceUnavailable", {
+            message: e instanceof Error ? e.message : "",
+          }),
         );
       } else {
-        message.error("AI 生成失败: " + (e?.message || String(e)));
+        message.error(
+          "AI 生成失败: " + (e instanceof Error ? e.message : String(e)),
+        );
       }
     } finally {
       if (intervalRef.current) {
@@ -450,8 +454,10 @@ export default function AIReportDraftPage() {
         message.warning(t("aiDraft.jumpDraftFailed"));
         navigate(`/reports/v3-write`);
       }
-    } catch (e: any) {
-      message.error("应用到报告书写失败: " + (e?.message || "网络异常"));
+    } catch (e) {
+      message.error(
+        "应用到报告书写失败: " + (e instanceof Error ? e.message : "网络异常"),
+      );
     }
   };
 
@@ -468,8 +474,11 @@ export default function AIReportDraftPage() {
       } else {
         message.error(t("aiDraft.saveFailed"));
       }
-    } catch (e: any) {
-      message.error("保存失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error(
+        "保存失败: " +
+          (e instanceof Error ? e.message || String(e) : String(e)),
+      );
     }
   };
 

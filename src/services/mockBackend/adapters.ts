@@ -233,9 +233,12 @@ export interface ExamDto {
 }
 
 export function toExamDto(r: ExamReportRecord): ExamDto {
+  // [v3.0.6.33-1] 检查行可能只有 id (POST /exams 新建), 不一定有 reportId:
+  //   对外主键回退到 id, 保证 GET /exams/:id 返回的实体能继续被 id 引用。
+  const examKey = r.reportId ?? (r as unknown as { id?: string }).id ?? "";
   return {
-    id: r.reportId,
-    examId: r.reportId,
+    id: examKey,
+    examId: examKey,
     patientId: r.patientId,
     patientName: r.patientName,
     gender: r.patientGender,

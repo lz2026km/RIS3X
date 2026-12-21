@@ -17,6 +17,7 @@
 //   journey 4 (getJourney/getEducation/getInsurance/getJourneyNotifications, 无后端无 MSW)
 //   保留方法均为后端 eye.controller / eye-subspecialty / eye-edu 已实现端点。
 import { api } from "./client";
+import type { IolItemDto } from "./materialsApi";
 
 const EYE_API = "/eye";
 
@@ -343,6 +344,90 @@ function buildQuery(
   return "?" + new URLSearchParams(filtered as [string, string][]).toString();
 }
 
+// ===== 亚专科检查结果 (SubspecialtyExamsPage) =====
+export interface SynoptophoreResult {
+  result: {
+    horizontal: { value: number; unit: string; type?: string };
+    vertical: { value: number; unit: string; type?: string };
+    torsion: { value: number; unit: string };
+  };
+  diagnosis: string;
+  method: string;
+}
+
+export interface NeuroColorVisionResult {
+  diagnosis: string;
+  method: string;
+  errors: number;
+}
+
+export interface NeuroPvepResult {
+  p100Latency: { value: number; unit: string; normal?: boolean };
+  p100Amplitude: { value: number; unit: string };
+  diagnosis: string;
+}
+
+export interface ExophthalmometryResult {
+  od: { value: number };
+  os: { value: number };
+  difference: number;
+  diagnosis: string;
+}
+
+export interface PentacamResult {
+  kmax: { value: number };
+  thinnestPachy: { value: number };
+  badScore: number;
+  diagnosis: string;
+  isKeratoconus: boolean;
+}
+
+export interface LensOpacityResult {
+  nuclearGrade: number;
+  corticalGrade: number;
+  pscGrade: number;
+  totalScore: number;
+  diagnosis: string;
+  recommendation: string;
+  needsSurgery: boolean;
+}
+
+export interface ContactLensFittingResult {
+  fittingId: string;
+  lensType: string;
+  bc: number;
+  dia: number;
+  power: number;
+  fit: string;
+}
+
+export interface LowVisionPrescriptionResult {
+  rightEye?: { distance?: string; near?: string; device?: string };
+  leftEye?: { distance?: string; near?: string; device?: string };
+  odDistance?: string;
+  odNear?: string;
+  osDistance?: string;
+  osNear?: string;
+  deviceRecommendation?: string;
+}
+
+export interface RefractivePrescriptionResult {
+  prescription: {
+    rightEye: { sphere: number; cylinder: number; axis: number; se: number };
+    leftEye: { sphere: number; cylinder: number; axis: number; se: number };
+  };
+  recommendedProcedure: string;
+  procedureRationale: string;
+  expectedPostopVA: string;
+  riskLevel: string;
+}
+
+/** IOL 常数条目 (GET /eye/iol/constant/:model) */
+export interface IolConstantEntry {
+  aConst?: number | null;
+  [key: string]: unknown;
+}
+
 export const eyeApi = {
   // ===== Studies / PACS =====
   // [G005 W3-A] 路径对齐: /eye/pacs/studies -> /eye/studies (后端 @Get('studies'))
@@ -507,7 +592,7 @@ export const eyeApi = {
     params?: Record<string, string | number | boolean | undefined>,
   ) => api.get(`${EYE_API}/iol/inventory${buildQuery(params)}`),
   getIolInventoryById: (id: string) =>
-    api.get(`${EYE_API}/iol/inventory/${encodeURIComponent(id)}`),
+    api.get<IolItemDto>(`${EYE_API}/iol/inventory/${encodeURIComponent(id)}`),
   getIolLowStock: (threshold?: number) =>
     api.get(
       `${EYE_API}/iol/inventory/low-stock${threshold ? `?threshold=${threshold}` : ""}`,
@@ -559,7 +644,10 @@ export const eyeApi = {
   getSubspecialtyRecords: (
     sub: string,
     params?: Record<string, string | number | boolean | undefined>,
-  ) => api.get(`${EYE_API}/subspecialty/${sub}/records${buildQuery(params)}`),
+  ) =>
+    api.get<SubspecialtyExam[] | { data: SubspecialtyExam[] }>(
+      `${EYE_API}/subspecialty/${sub}/records${buildQuery(params)}`,
+    ),
   // [G005 W2] 旧亚专科列表路径 (后端 eye-subspecialty.controller @Get(':sub'); 等价 /:sub/records 的别名)
   getSubspecialtyLegacy: (
     sub: string,
@@ -569,26 +657,44 @@ export const eyeApi = {
     api.post(`${EYE_API}/subspecialty/${sub}/records`, data),
   // [G005 Wave1A P0] 亚专科检查动作 (SubspecialtyExamsPage 真实化, 后端 eye-subspecialty 模块)
   strabismusSynoptophore: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/strabismus/synoptophore`, data),
+    api.post<SynoptophoreResult>(
+      `${EYE_API}/subspecialty/strabismus/synoptophore`,
+      data,
+    ),
   neuroColorVision: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/neuro/color-vision`, data),
+    api.post<NeuroColorVisionResult>(
+      `${EYE_API}/subspecialty/neuro/color-vision`,
+      data,
+    ),
   neuroPvep: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/neuro/pvep`, data),
+    api.post<NeuroPvepResult>(`${EYE_API}/subspecialty/neuro/pvep`, data),
   oncologyExophthalmometry: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/oncology/exophthalmometry`, data),
+    api.post<ExophthalmometryResult>(
+      `${EYE_API}/subspecialty/oncology/exophthalmometry`,
+      data,
+    ),
   corneaPentacam: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/cornea/pentacam`, data),
+    api.post<PentacamResult>(`${EYE_API}/subspecialty/cornea/pentacam`, data),
   cataractLensOpacity: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/cataract/lens-opacity`, data),
+    api.post<LensOpacityResult>(
+      `${EYE_API}/subspecialty/cataract/lens-opacity`,
+      data,
+    ),
   // 屈光手术处方 (GET=最近记录 / POST=开具)
   // [v3.0.6.11-103 Wave 3A] RefractivePage 加载最近处方 UI 在用
   getRefractivePrescription: () =>
-    api.get(`${EYE_API}/subspecialty/refractive/prescription`),
+    api.get<RefractivePrescriptionResult>(
+      `${EYE_API}/subspecialty/refractive/prescription`,
+    ),
   refractivePrescription: (data: unknown) =>
-    api.post(`${EYE_API}/subspecialty/refractive/prescription`, data),
+    api.post<RefractivePrescriptionResult>(
+      `${EYE_API}/subspecialty/refractive/prescription`,
+      data,
+    ),
   // 低视力助视器处方 (GET=最近记录 / POST=开具)
   // [v3.0.6.11-103 Wave 3A] LowVisionPage 加载最近处方 UI 在用
-  getLowVisionPrescription: () => api.get(`${EYE_API}/low-vision/prescription`),
+  getLowVisionPrescription: () =>
+    api.get<LowVisionPrescriptionResult>(`${EYE_API}/low-vision/prescription`),
 
   // ===== Edu 教学病例库 (CaseLibraryPage, 后端 eye-edu 模块) =====
   // [G005 Wave1A P0] /eye/edu/* MSW-only → 真实后端 (Report 派生 + seed + 内存标注)
@@ -635,7 +741,7 @@ export const eyeApi = {
   deleteContactLens: (id: string) =>
     api.delete(`${EYE_API}/contact-lens/inventory/${encodeURIComponent(id)}`),
   contactLensFitting: (data: unknown) =>
-    api.post(`${EYE_API}/contact-lens/fitting`, data),
+    api.post<ContactLensFittingResult>(`${EYE_API}/contact-lens/fitting`, data),
 
   // [G005 Wave1A P0] OK 镜设计 (后端 POST /eye/optometry/ok-lens/design)
   /** @deprecated v3.0.6.11-100 unused — 无页面引用，仅供 API 兼容保留 */
@@ -644,7 +750,9 @@ export const eyeApi = {
 
   // ===== [G005 Wave1B] IOL Toric 散光规划 (ToricPlannerPage 真实化, 后端 /eye/iol/*) =====
   getIolConstant: (model: string) =>
-    api.get<any>(`${EYE_API}/iol/constant/${encodeURIComponent(model)}`),
+    api.get<Record<string, IolConstantEntry>>(
+      `${EYE_API}/iol/constant/${encodeURIComponent(model)}`,
+    ),
   calculateIolFormula: (
     formula: string,
     data: Record<string, string | number | boolean | undefined>,
@@ -782,7 +890,10 @@ export const eyeApi = {
     api.get(`${EYE_API}/optometry/orders/${encodeURIComponent(id)}`),
   // 低视力助视器处方 POST (原有, 保留兼容); GET 见 Subspecialty 区块
   lowVisionPrescription: (data: unknown) =>
-    api.post(`${EYE_API}/low-vision/prescription`, data),
+    api.post<LowVisionPrescriptionResult>(
+      `${EYE_API}/low-vision/prescription`,
+      data,
+    ),
 
   // ===== KPI 看板 (EyeKpiDashboardPage, /eye/kpi/*) =====
   getKpiSummary: () => api.get(`${EYE_API}/kpi/summary`),

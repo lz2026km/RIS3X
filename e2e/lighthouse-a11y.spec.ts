@@ -128,6 +128,15 @@ const CORE_ROUTES = [
   { name: "报告审核", path: "/report-review" },
   { name: "报告修订", path: "/report-revisions" },
   { name: "报告书写 V3", path: "/reports/v3-write" },
+  // [v3.0.6.33-1] Round B 新增 8 页
+  { name: "科研导出中心", path: "/research/export-center" },
+  { name: "报告短语库", path: "/report-phrase-bank" },
+  { name: "报告 KPI 看板", path: "/report-kpi-dashboard" },
+  { name: "医生工作量", path: "/doctor-workload" },
+  { name: "诊断准确率", path: "/diagnosis-accuracy" },
+  { name: "报告时效", path: "/report-timeliness" },
+  { name: "收费项目", path: "/charge-items" },
+  { name: "应收账龄", path: "/accounts-receivable" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖
@@ -172,6 +181,15 @@ async function openPage(
   await page.waitForLoadState("networkidle").catch(() => undefined);
   // 等待懒加载路由与异步数据落地, 避免扫到骨架屏阶段
   await page.waitForTimeout(2500);
+  // [v3.0.6.33-1] 关闭动画/过渡后再扫描: 淡入动画的中间透明度会让 axe 误判对比度,
+  // 对比度应在最终态评估 (不影响静态颜色问题)。
+  await page
+    .addStyleTag({
+      content:
+        "*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }",
+    })
+    .catch(() => undefined);
+  await page.waitForTimeout(100);
 }
 
 async function seedA11ySession(

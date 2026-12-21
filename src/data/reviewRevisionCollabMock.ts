@@ -44,6 +44,12 @@ export interface ReviewTask {
   criticalFinding: boolean;
   isOverdue: boolean;
   hoursToDeadline: number;
+  // 报告正文片段 (审核详情展示用, 列表/详情可能附带)
+  findingsText?: string;
+  impressionText?: string;
+  recommendationsText?: string;
+  patientId?: string;
+  statusRaw?: string;
 }
 
 // 模拟审核任务池

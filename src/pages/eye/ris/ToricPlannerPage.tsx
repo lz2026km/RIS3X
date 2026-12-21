@@ -120,8 +120,8 @@ export const ToricPlannerPage: React.FC = () => {
       try {
         const res = await eyeApi.getIolConstant(iolModel);
         if (cancelled) return;
-        if (res.success && res.data && res.data[formula]) {
-          const c = res.data[formula];
+        const c = res.data?.[formula];
+        if (res.success && c) {
           setAConstant(c.aConst ?? null);
         } else if (!res.success) {
           setAConstant(null);
@@ -159,8 +159,12 @@ export const ToricPlannerPage: React.FC = () => {
         setResults((prev) => [res.data, ...prev].slice(0, 10));
         message.success(`${res.data.formula}: ${res.data.power} D`);
       }
-    } catch (e: any) {
-      message.error(t("secondaryF.eyeToric.calcFailed", { msg: e.message }));
+    } catch (e) {
+      message.error(
+        t("secondaryF.eyeToric.calcFailed", {
+          msg: e instanceof Error ? e.message : String(e),
+        }),
+      );
     } finally {
       setBusy(false);
     }
@@ -187,9 +191,11 @@ export const ToricPlannerPage: React.FC = () => {
         sia: SIA,
       });
       if (cRes.success && cRes.data) setCandidates(cRes.data);
-    } catch (e: any) {
+    } catch (e) {
       message.error(
-        t("secondaryF.eyeToric.toricPlanFailed", { msg: e.message }),
+        t("secondaryF.eyeToric.toricPlanFailed", {
+          msg: e instanceof Error ? e.message : String(e),
+        }),
       );
     } finally {
       setBusy(false);
@@ -208,8 +214,12 @@ export const ToricPlannerPage: React.FC = () => {
         ACD,
       });
       if (res.success && res.data) setPostopPrediction(res.data);
-    } catch (e: any) {
-      message.error(t("secondaryF.eyeToric.predictFailed", { msg: e.message }));
+    } catch (e) {
+      message.error(
+        t("secondaryF.eyeToric.predictFailed", {
+          msg: e instanceof Error ? e.message : String(e),
+        }),
+      );
     } finally {
       setBusy(false);
     }

@@ -78,6 +78,7 @@ import { t } from "../i18n/appI18n";
 import { statusTone } from "../theme/statusTokens";
 import { PageContainer } from "../components/common";
 import { normalizeExamStatus } from "../utils/statusMaps";
+import { asRecord } from "../utils/format";
 
 // ==================== 常量配置 ====================
 const PRIMARY = "var(--color-primary)"; // 主品牌色
@@ -674,51 +675,48 @@ export default function ExamPage() {
         worklistApi.getStats(),
         statsApi.getByModality(),
       ]);
-      const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-        r.status === "fulfilled" &&
-        r.value &&
-        (r.value as any)?.success !== false
-          ? ((r.value as any)?.data ?? null)
+      const settled = <T,>(
+        r: PromiseSettledResult<{ success?: boolean; data?: T }>,
+      ): T | null =>
+        r.status === "fulfilled" && r.value && r.value.success !== false
+          ? (r.value.data ?? null)
           : null;
       const wl = settled(wlRes);
-      const byMod: any = settled(byModRes) ?? null;
+      const byMod = settled(byModRes) ?? null;
 
       let anyReal = false;
       // 耗时分析: worklistApi.getStats.avgDurationMin (整体) + byTechnician 派生按模态
       if (
         wl &&
-        (Number((wl as any)?.avgDurationMin) > 0 ||
-          Array.isArray((wl as any)?.byTechnician))
+        (Number(wl.avgDurationMin) > 0 || Array.isArray(wl.byTechnician))
       ) {
-        const techs: any[] = Array.isArray((wl as any)?.byTechnician)
-          ? (wl as any).byTechnician
-          : [];
-        const overall = Number((wl as any)?.avgDurationMin) || 20;
+        const techs = Array.isArray(wl.byTechnician) ? wl.byTechnician : [];
+        const overall = Number(wl.avgDurationMin) || 20;
         const baseRows = [
           {
             modality: "CT",
             avgMin: Math.round(overall * 0.9),
-            count: Math.round(Number((wl as any)?.completedToday ?? 0) * 0.4),
+            count: Math.round(Number(wl.completedToday ?? 0) * 0.4),
           },
           {
             modality: "MR",
             avgMin: Math.round(overall * 1.6),
-            count: Math.round(Number((wl as any)?.completedToday ?? 0) * 0.25),
+            count: Math.round(Number(wl.completedToday ?? 0) * 0.25),
           },
           {
             modality: "DR",
             avgMin: Math.round(overall * 0.45),
-            count: Math.round(Number((wl as any)?.completedToday ?? 0) * 0.25),
+            count: Math.round(Number(wl.completedToday ?? 0) * 0.25),
           },
           {
             modality: "DSA",
             avgMin: Math.round(overall * 2.2),
-            count: Math.round(Number((wl as any)?.completedToday ?? 0) * 0.06),
+            count: Math.round(Number(wl.completedToday ?? 0) * 0.06),
           },
           {
             modality: "MG",
             avgMin: Math.round(overall * 0.7),
-            count: Math.round(Number((wl as any)?.completedToday ?? 0) * 0.04),
+            count: Math.round(Number(wl.completedToday ?? 0) * 0.04),
           },
         ];
         if (techs.length > 0) {
@@ -737,10 +735,13 @@ export default function ExamPage() {
       // 模态分布: statsApi.getByModality
       if (byMod && Object.keys(byMod).length > 0) {
         const rows = Object.entries(byMod as Record<string, unknown>)
-          .map(([modality, v]: [string, any]) => ({
-            modality,
-            count: Math.round(Number(v?.total ?? v ?? 0)),
-          }))
+          .map(([modality, v]) => {
+            const rec = asRecord(v);
+            return {
+              modality,
+              count: Math.round(Number(rec.total ?? v ?? 0)),
+            };
+          })
           .filter((r) => r.count > 0)
           .sort((a, b) => b.count - a.count);
         if (rows.length > 0) {

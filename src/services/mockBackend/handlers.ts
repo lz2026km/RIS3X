@@ -50,7 +50,16 @@ import { complianceDocsHandlers } from "./complianceDocsHandlers";
 import { tenantHandlers } from "./tenantHandlers";
 import { storageHandlers } from "./storageHandlers"; // [v3.0.6.11-60] cloud-storage 配置
 // [v3.0.6.8-32] 主数据池 + 业务逻辑
-import { list, get, create, update, remove, findOne } from "./store";
+import {
+  list,
+  get,
+  create,
+  update,
+  remove,
+  findOne,
+  ensureHydrated,
+  flushPersistence,
+} from "./store";
 import { parseQuery, applyQuery, groupBy, sumBy, avgBy } from "./queryBuilder";
 import {
   toPatientDto,
@@ -616,6 +625,8 @@ export const reportHandlers = [
   // [v3.0.6.11-81 W2-B] state 无直接匹配时按 status 派生虚拟 state, 保证审核/质控列表有数据
   http.get(`${API_BASE}/reports`, async ({ request }) => {
     await delay(80);
+    // [v3.0.6.33-1] 列表同样等待 IDB 恢复, 保证刷新后新建报告出现在列表/上下文导航中
+    await ensureHydrated();
     const url = new URL(request.url);
     const opts = parseQuery(url);
     const takeParam = url.searchParams.get("take");
@@ -1108,7 +1119,13 @@ export const reportHandlers = [
   // 详情
   http.get(`${API_BASE}/reports/:id`, async ({ params }) => {
     await delay(50);
-    const report = get<ExamRow>("exams", params.id as string);
+    let report = get<ExamRow>("exams", params.id as string);
+    if (!report) {
+      // [v3.0.6.33-1] 刷新后首个读请求可能早于 IDB 恢复 (用户新建的报告只在 IDB 里):
+      //   等恢复完成后重试一次, 避免「GET 能返回但书写页打不开」的假 404。
+      await ensureHydrated();
+      report = get<ExamRow>("exams", params.id as string);
+    }
     if (!report)
       return HttpResponse.json(
         {
@@ -1311,6 +1328,8 @@ export const reportHandlers = [
       reportAt: new Date().toISOString(),
     };
     create("exams", newReport as ExamRow);
+    // [v3.0.6.33-1] 响应前确保 IDB 已落盘: 「新建 → 立刻打开书写页」不会因刷新丢记录
+    await flushPersistence();
     auditCreate("reports", newReport);
     const cosignTrigger = determineCosignTrigger({
       reportDoctorTitle: (body.doctorTitle as string) ?? "住院医师",
@@ -1351,6 +1370,7 @@ export const reportHandlers = [
     const before = get<ExamRow>("exams", id);
     if (!before) return HttpResponse.json({ success: false }, { status: 404 });
     const updated = update<ExamRow>("exams", id, body);
+    await flushPersistence();
     if (updated) auditUpdate("reports", before, updated);
     return HttpResponse.json({
       success: true,
@@ -1653,6 +1673,7 @@ export const reportHandlers = [
             : before.qualityScore,
         reportAt: new Date().toISOString(),
       });
+      await flushPersistence();
       if (updated) {
         auditStatusChange("reports", updated, before.status, nextStatus);
         recordWorkflowEvent({
@@ -2515,6 +2536,11 @@ export const examListHandlers = [
     await delay(50);
     const id = params.id as string;
     let exam = get<ExamRow>("exams", id);
+    if (!exam) {
+      // [v3.0.6.33-1] 刷新后首个读请求可能早于 IDB 恢复, 等恢复后重试一次
+      await ensureHydrated();
+      exam = get<ExamRow>("exams", id);
+    }
     // [v3.0.6.11-96 Wave 3A P1] 演示检查 TMP001 兜底 (/exam/TMP001 独立详情路由 e2e/演示)
     if (!exam && id === "TMP001") {
       const demo = createExamRow({

@@ -25,7 +25,12 @@ import {
   Stamp,
   Send,
 } from "lucide-react";
-import { signApi, amendApi } from "@/services/api/signAmendApi";
+import {
+  signApi,
+  amendApi,
+  type AmendmentDto,
+  type CertificateDto,
+} from "@/services/api/signAmendApi";
 import { reportApi } from "@/services/api/reportApi";
 import { sha256 } from "@/services/caService";
 import {
@@ -50,26 +55,70 @@ const AMEND_STATUS_LABEL: Record<string, string> = {
   rejected: "已驳回",
 };
 
+type CertModalType = "apply" | "revoke" | "sign" | "verify" | null;
+
+interface CertModalData {
+  id?: string;
+  subject?: { commonName?: string; department?: string };
+  commonName?: string;
+  userId?: string;
+  department?: string;
+  title?: string;
+  algorithm?: string;
+  reportId?: string;
+  certId?: string;
+  signatureHash?: string;
+  reason?: string;
+}
+
+type AmendModalType =
+  "start" | "complete" | "approve" | "reject" | "history" | null;
+
+interface AmendModalData {
+  id?: string;
+  reportId?: string;
+  reason?: string;
+  changes?: string;
+  comment?: string;
+}
+
+type VerifyResult = {
+  valid: boolean;
+  signer: string;
+  signedAt: string;
+  reportId?: string;
+};
+
+type ChainProof = {
+  reportId: string;
+  txHash: string;
+  blockNumber: number;
+  chain: string;
+  createdAt: string;
+};
+
+type AmendHistory = { reportId: string; history: AmendmentDto[] };
+
 export const SignAmendPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("cert");
   // CA 证书
-  const [certs, setCerts] = useState<any[]>([]);
+  const [certs, setCerts] = useState<CertificateDto[]>([]);
   const [certFilter, setCertFilter] = useState({ status: "" });
   const [certModal, setCertModal] = useState<{
-    type: "apply" | "revoke" | "sign" | "verify" | null;
-    data: any;
+    type: CertModalType;
+    data: CertModalData;
   }>({ type: null, data: {} });
-  const [verifyResult, setVerifyResult] = useState<any>(null);
-  const [chainProof, setChainProof] = useState<any>(null);
+  const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
+  const [chainProof, setChainProof] = useState<ChainProof | null>(null);
 
   // 修订
-  const [amends, setAmends] = useState<any[]>([]);
+  const [amends, setAmends] = useState<AmendmentDto[]>([]);
   const [amendFilter, setAmendFilter] = useState({ status: "" });
   const [amendModal, setAmendModal] = useState<{
-    type: "start" | "complete" | "approve" | "reject" | "history" | null;
-    data: any;
+    type: AmendModalType;
+    data: AmendModalData;
   }>({ type: null, data: {} });
-  const [amendHistory, setAmendHistory] = useState<any>(null);
+  const [amendHistory, setAmendHistory] = useState<AmendHistory | null>(null);
 
   // [G005 W4A] 报告补发 (POST /amend/supplement + GET /amend/supplements/:parentReportId)
   const [supplementModal, setSupplementModal] = useState(false);
@@ -79,7 +128,7 @@ export const SignAmendPage: React.FC = () => {
     reason: "",
     changes: "",
   });
-  const [supplements, setSupplements] = useState<any[]>([]);
+  const [supplements, setSupplements] = useState<AmendmentDto[]>([]);
   const [supplementQuery, setSupplementQuery] = useState("");
   const [supplementLoading, setSupplementLoading] = useState(false);
 
@@ -101,8 +150,8 @@ export const SignAmendPage: React.FC = () => {
         setCerts(r.data);
         setLoadError(null);
       } else setLoadError(t("w9.states.error"));
-    } catch (e: any) {
-      setLoadError(e?.message ?? t("w9.states.error"));
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : t("w9.states.error"));
     } finally {
       setCertsLoading(false);
     }
@@ -116,8 +165,8 @@ export const SignAmendPage: React.FC = () => {
         setAmends(r.data);
         setLoadError(null);
       } else setLoadError(t("w9.states.error"));
-    } catch (e: any) {
-      setLoadError(e?.message ?? t("w9.states.error"));
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : t("w9.states.error"));
     } finally {
       setAmendsLoading(false);
     }
@@ -131,14 +180,20 @@ export const SignAmendPage: React.FC = () => {
   // CA 操作
   const handleCertApply = async () => {
     try {
-      const r = await signApi.requestCertificate(certModal.data);
+      const r = await signApi.requestCertificate({
+        commonName: certModal.data.commonName ?? "",
+        userId: certModal.data.userId ?? "",
+        department: certModal.data.department ?? "",
+        title: certModal.data.title ?? "",
+        algorithm: certModal.data.algorithm,
+      });
       if (r.success) {
         message.success(t("signAmend.applySuccess"));
         setCertModal({ type: null, data: {} });
         loadCerts();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -153,8 +208,8 @@ export const SignAmendPage: React.FC = () => {
         setCertModal({ type: null, data: {} });
         loadCerts();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -200,8 +255,8 @@ export const SignAmendPage: React.FC = () => {
       } else {
         message.error(r.error?.message ?? t("signAmend.signFailed"));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("signAmend.signFailed"));
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : t("signAmend.signFailed"));
     }
   };
 
@@ -220,8 +275,8 @@ export const SignAmendPage: React.FC = () => {
             : t("signAmend.signatureInvalidMsg"),
         );
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -251,8 +306,10 @@ export const SignAmendPage: React.FC = () => {
           t("signAmend.timestampIssued", { ts: r.data.timestamp }),
         );
       } else message.error(r.error?.message ?? t("signAmend.timestampFailed"));
-    } catch (e: any) {
-      message.error(e?.message ?? t("signAmend.timestampFailed"));
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("signAmend.timestampFailed"),
+      );
     }
   };
 
@@ -264,8 +321,8 @@ export const SignAmendPage: React.FC = () => {
         setChainProof(r.data);
         message.success("区块链存证: " + r.data.txHash.slice(0, 12));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -284,8 +341,8 @@ export const SignAmendPage: React.FC = () => {
         setAmendModal({ type: null, data: {} });
         loadAmends();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -293,7 +350,7 @@ export const SignAmendPage: React.FC = () => {
     if (!amendModal.data.id) return;
     try {
       const r = await amendApi.completeAmendment(amendModal.data.id, {
-        finalReason: amendModal.data.reason,
+        finalReason: amendModal.data.reason ?? "",
         changes: amendModal.data.changes || "已修订",
       });
       if (r.success) {
@@ -301,8 +358,8 @@ export const SignAmendPage: React.FC = () => {
         setAmendModal({ type: null, data: {} });
         loadAmends();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -317,8 +374,8 @@ export const SignAmendPage: React.FC = () => {
         setAmendModal({ type: null, data: {} });
         loadAmends();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -326,15 +383,15 @@ export const SignAmendPage: React.FC = () => {
     if (!amendModal.data.id) return;
     try {
       const r = await amendApi.rejectAmendment(amendModal.data.id, {
-        reason: amendModal.data.reason,
+        reason: amendModal.data.reason ?? "",
       });
       if (r.success) {
         message.success(t("signAmend.rejected"));
         setAmendModal({ type: null, data: {} });
         loadAmends();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -366,8 +423,10 @@ export const SignAmendPage: React.FC = () => {
         });
         void handleQuerySupplements(supplementForm.parentReportId.trim());
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("w4a.supplement.createFailed"));
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("w4a.supplement.createFailed"),
+      );
     }
   };
 
@@ -393,16 +452,16 @@ export const SignAmendPage: React.FC = () => {
       if (r.success) {
         setAmendHistory(r.data);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
   const filteredCerts = certs.filter(
-    (c: any) => !certFilter.status || c.status === certFilter.status,
+    (c) => !certFilter.status || c.status === certFilter.status,
   );
   const filteredAmends = amends.filter(
-    (a: any) => !amendFilter.status || a.status === amendFilter.status,
+    (a) => !amendFilter.status || a.status === amendFilter.status,
   );
 
   return (
@@ -796,7 +855,7 @@ export const SignAmendPage: React.FC = () => {
               style={{ marginTop: "var(--space-4, 16px)" }}
             >
               <Timeline
-                items={(amendHistory.history || []).map((a: any) => ({
+                items={(amendHistory.history || []).map((a) => ({
                   color:
                     a.status === "completed"
                       ? "green"
@@ -864,7 +923,7 @@ export const SignAmendPage: React.FC = () => {
                 {
                   title: t("w4a.supplement.documentIdCol"),
                   dataIndex: "documentId",
-                  render: (v, r: any) => v ?? r.reportId,
+                  render: (v, r) => v ?? r.reportId,
                 },
                 {
                   title: t("w4a.supplement.reasonCol"),
@@ -914,7 +973,7 @@ export const SignAmendPage: React.FC = () => {
         }
         open={
           (!!certModal.type && certModal.type !== "verify") ||
-          (certModal.type === "verify" && verifyResult)
+          (certModal.type === "verify" && !!verifyResult)
         }
         onCancel={() => {
           setCertModal({ type: null, data: {} });

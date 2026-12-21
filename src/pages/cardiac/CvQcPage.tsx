@@ -260,7 +260,6 @@ const STATUS_CONFIG = {
 export default function CvQcPage() {
   const [activeModality, setActiveModality] = useState(0);
   const [generating, setGenerating] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<{
     totalInspected: number;
@@ -313,7 +312,6 @@ export default function CvQcPage() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      setLoading(true);
       try {
         const [dashRes, statsRes] = await Promise.all([
           qcextApi.getQcDashboard(),
@@ -347,8 +345,6 @@ export default function CvQcPage() {
       } catch (e) {
         if (!cancelled)
           setError(e instanceof Error ? e.message : t("cvQc.apiUnavailable"));
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -458,7 +454,9 @@ export default function CvQcPage() {
           gridTemplateColumns: "repeat(4, 1fr)",
           gap: "var(--space-4, 16px)",
           marginBottom: "var(--space-6, 24px)",
-          opacity: loading ? 0.6 : 1,
+          // [v3.0.6.33-1] 不用半透明淡化表示加载: 会整体降低文字对比度;
+          // 加载状态由数据区自身的空态/骨架表达。
+          opacity: 1,
         }}
       >
         <div
@@ -499,7 +497,16 @@ export default function CvQcPage() {
         {MODALITY_QC.map((m, i) => (
           <div
             key={m.modality}
+            role="button"
+            tabIndex={0}
             onClick={() => setActiveModality(i)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                if (e.repeat) return;
+                setActiveModality(i);
+              }
+            }}
             style={{
               padding: "var(--space-4, 16px)",
               background:

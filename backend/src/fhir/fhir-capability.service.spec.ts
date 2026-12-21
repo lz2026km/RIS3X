@@ -47,7 +47,7 @@ describe("FhirCapabilityService", () => {
     );
   });
 
-  it("Patient 声明了 create/update/delete (后端确有这些路由)", () => {
+  it("Patient 声明了 create/update/patch/delete (后端确有这些路由)", () => {
     const patient = cs.rest[0].resource.find((r: any) => r.type === "Patient");
     const codes = patient.interaction.map((i: any) => i.code);
     expect(codes).toEqual(
@@ -57,9 +57,21 @@ describe("FhirCapabilityService", () => {
         "vread",
         "create",
         "update",
+        "patch",
         "delete",
       ]),
     );
+    // [v3.0.6.33-1] conditional-create / conditional-update 已实现并据实声明
+    expect(patient.conditionalCreate).toBe(true);
+    expect(patient.conditionalUpdate).toBe(true);
+    expect(patient.conditionalDelete).toBe("not-supported");
+  });
+
+  it("其他资源不宣称条件写能力", () => {
+    const obs = cs.rest[0].resource.find((r: any) => r.type === "Observation");
+    expect(obs.conditionalCreate).toBe(false);
+    expect(obs.conditionalUpdate).toBe(false);
+    expect(obs.conditionalDelete).toBe("not-supported");
   });
 
   it("Observation 不宣称 create/update/delete (后端无这些路由)", () => {
@@ -92,7 +104,11 @@ describe("FhirCapabilityService", () => {
     expect(codes).toContain("transaction");
     // [v3.0.6.30-1] batch 已由 POST /fhir/r4 (Bundle) 实现
     expect(codes).not.toContain("batch");
-    expect(codes).toContain("patch");
+    // [v3.0.6.33-1] conditional-create / conditional-update / patch 已实现
+    expect(codes).not.toContain("conditional-create");
+    expect(codes).not.toContain("conditional-update");
+    expect(codes).not.toContain("patch");
+    expect(codes).toContain("conditional-delete");
     expect(codes).toContain("Practitioner 资源");
     for (const g of gaps) {
       expect(typeof g.reason).toBe("string");

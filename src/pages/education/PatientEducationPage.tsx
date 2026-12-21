@@ -639,24 +639,14 @@ export default function PatientEducationPage() {
             ) : (
               <div style={s.grid2}>
                 {filtered.map((m) => (
-                  <div
-                    key={m.id}
-                    style={{
-                      padding: "var(--space-4, 16px)",
-                      background: "var(--bg-card)",
-                      borderRadius: 8,
-                      border: "1px solid var(--border-color)",
-                      cursor: "pointer",
-                      position: "relative",
-                    }}
-                    onClick={() => handlePlay(m)}
-                  >
+                  <div key={m.id} style={{ position: "relative" }}>
                     <button
                       title={t("patientEdu.deleteMaterialTitle")}
                       style={{
                         position: "absolute",
                         top: 8,
                         right: 8,
+                        zIndex: 1,
                         border: "none",
                         background: "transparent",
                         color: "var(--text-muted, #94a3b8)",
@@ -664,62 +654,68 @@ export default function PatientEducationPage() {
                         cursor: "pointer",
                         lineHeight: 1,
                       }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDeleteMaterial(m);
-                      }}
+                      onClick={() => void handleDeleteMaterial(m)}
                     >
                       ×
                     </button>
                     <div
+                      role="button"
+                      tabIndex={0}
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "var(--space-2, 8px)",
-                        marginBottom: "var(--space-1, 4px)",
+                        padding: "var(--space-4, 16px)",
+                        background: "var(--bg-card)",
+                        borderRadius: 8,
+                        border: "1px solid var(--border-color)",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => handlePlay(m)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          if (e.repeat) return;
+                          handlePlay(m);
+                        }
                       }}
                     >
-                      <span style={{ fontSize: 20 }}>
-                        {m.contentType === "video"
-                          ? ""
-                          : m.contentType === "audio"
-                            ? ""
-                            : m.contentType === "pdf"
-                              ? ""
-                              : ""}
-                      </span>
                       <div
                         style={{
-                          fontSize: 14,
-                          fontWeight: 600,
-                          color: "var(--text-primary)",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "var(--space-2, 8px)",
+                          marginBottom: "var(--space-1, 4px)",
                         }}
                       >
-                        {m.title}
+                        <span style={{ fontSize: 20 }}>
+                          {m.contentType === "video"
+                            ? ""
+                            : m.contentType === "audio"
+                              ? ""
+                              : m.contentType === "pdf"
+                                ? ""
+                                : ""}
+                        </span>
+                        <div
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {m.title}
+                        </div>
                       </div>
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text-muted, #64748b)",
-                        marginBottom: "var(--space-2, 8px)",
-                      }}
-                    >
-                      {m.summary}
-                    </div>
-                    <span style={s.badge("#fff", "var(--color-primary-800)")}>
-                      {CATEGORY_LABELS[m.category] || m.category}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text-muted, #94a3b8)",
-                        marginLeft: "var(--space-2, 8px)",
-                      }}
-                    >
-                      {CONTENT_TYPE_LABELS[m.contentType] || m.contentType}
-                    </span>
-                    {m.duration && (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-muted, #64748b)",
+                          marginBottom: "var(--space-2, 8px)",
+                        }}
+                      >
+                        {m.summary}
+                      </div>
+                      <span style={s.badge("#fff", "var(--color-primary-800)")}>
+                        {CATEGORY_LABELS[m.category] || m.category}
+                      </span>
                       <span
                         style={{
                           fontSize: 12,
@@ -727,12 +723,23 @@ export default function PatientEducationPage() {
                           marginLeft: "var(--space-2, 8px)",
                         }}
                       >
-                        {Math.floor(m.duration / 60)}
-                        {t("patientEdu.minuteUnit")}
-                        {m.duration % 60}
-                        {t("patientEdu.secondUnit")}
+                        {CONTENT_TYPE_LABELS[m.contentType] || m.contentType}
                       </span>
-                    )}
+                      {m.duration && (
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: "var(--text-muted, #94a3b8)",
+                            marginLeft: "var(--space-2, 8px)",
+                          }}
+                        >
+                          {Math.floor(m.duration / 60)}
+                          {t("patientEdu.minuteUnit")}
+                          {m.duration % 60}
+                          {t("patientEdu.secondUnit")}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -772,6 +779,8 @@ export default function PatientEducationPage() {
               {eduFiltered.map((m) => (
                 <div
                   key={m.code}
+                  role="button"
+                  tabIndex={0}
                   style={{
                     padding: "var(--space-4, 16px)",
                     background: "var(--bg-card)",
@@ -780,6 +789,13 @@ export default function PatientEducationPage() {
                     cursor: "pointer",
                   }}
                   onClick={() => setEduDetail(m)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      if (e.repeat) return;
+                      setEduDetail(m);
+                    }
+                  }}
                 >
                   <div
                     style={{

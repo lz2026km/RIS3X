@@ -1805,6 +1805,7 @@ export default function TechWorkbenchPage() {
         );
         return (
           <div
+            role="presentation"
             style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
             onClick={(e) => e.stopPropagation()}
           >

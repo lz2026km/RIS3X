@@ -3,6 +3,8 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ConflictException,
+  PreconditionFailedException,
   OnModuleInit,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -18,6 +20,12 @@ import {
 } from "./fhir.schema";
 import { isPublicUrl } from "./fhir-ssrf";
 import { getCurrentTenantId } from "../common/interceptors/tenant-context.interceptor";
+import {
+  applyJsonPatch,
+  JsonPatchError,
+  parseJsonPatch,
+} from "./fhir-json-patch";
+import { operationOutcome } from "./fhir-operation-outcome";
 import { z } from "zod";
 
 type CreatePatientDto = z.infer<typeof CreatePatientSchema>;
@@ -82,13 +90,387 @@ export class FhirService implements OnModuleInit {
     birthdate?: string;
     _count?: string;
   }) {
-    const where: any = { tenantId: getCurrentTenantId() };
-    if (query.name) where.name = { contains: query.name, mode: "insensitive" };
-    if (query.identifier) where.idCard = query.identifier;
-    if (query.birthdate) where.birthDate = new Date(query.birthdate);
+    const where = this.patientSearchWhere(query);
     const take = Number(query._count ?? 50);
     const patients = await this.prisma.patient.findMany({ where, take });
     return this.Bundle(patients.map((p) => this.toFhirPatient(p)));
+  }
+
+  /**
+   * [v3.0.6.33-1] 患者搜索条件 -> Prisma where (search-type 与条件写操作共用一套语义)。
+   * identifier 支持 FHIR token 形式 `system|value` (system 未落库, 仅按 value 匹配)。
+   */
+  private patientSearchWhere(query: {
+    name?: string;
+    identifier?: string;
+    birthdate?: string;
+    _id?: string;
+  }): Record<string, unknown> {
+    const where: Record<string, unknown> = {
+      tenantId: getCurrentTenantId(),
+    };
+    if (query.name) {
+      where.name = { contains: query.name, mode: "insensitive" };
+    }
+    if (query.identifier) {
+      const raw = query.identifier;
+      const value = raw.includes("|") ? raw.slice(raw.indexOf("|") + 1) : raw;
+      if (!value) {
+        throw new BadRequestException(
+          operationOutcome("invalid", "identifier 条件缺少 value", {
+            expression: "identifier",
+          }),
+        );
+      }
+      where.idCard = value;
+    }
+    if (query.birthdate) {
+      const date = new Date(query.birthdate);
+      if (Number.isNaN(date.getTime())) {
+        throw new BadRequestException(
+          operationOutcome("invalid", `无效的 birthdate: ${query.birthdate}`, {
+            expression: "birthdate",
+          }),
+        );
+      }
+      where.birthDate = date;
+    }
+    if (query._id) where.id = query._id;
+    return where;
+  }
+
+  /**
+   * [v3.0.6.33-1] 解析条件查询串 (If-None-Exist 头 / PUT 条件更新的 URL 参数)。
+   * 只接受服务端真实支持的搜索参数, 编码错误 / 重复参数 / 未知参数一律 400。
+   */
+  private parseConditionalQuery(rawQuery: string): {
+    name?: string;
+    identifier?: string;
+    birthdate?: string;
+    _id?: string;
+  } {
+    const text = (rawQuery ?? "").trim().replace(/^\?/, "");
+    if (!text) {
+      throw new BadRequestException(
+        operationOutcome("invalid", "条件查询不能为空 (例如 identifier=xxx)"),
+      );
+    }
+    const params: Record<string, string> = {};
+    for (const pair of text.split("&")) {
+      if (!pair) continue;
+      const eq = pair.indexOf("=");
+      const rawKey = eq === -1 ? pair : pair.slice(0, eq);
+      const rawValue = eq === -1 ? "" : pair.slice(eq + 1);
+      let key: string;
+      let value: string;
+      try {
+        key = decodeURIComponent(rawKey);
+        value = decodeURIComponent(rawValue.replace(/\+/g, " "));
+      } catch {
+        throw new BadRequestException(
+          operationOutcome("invalid", `条件查询编码无效: ${pair}`),
+        );
+      }
+      if (Object.prototype.hasOwnProperty.call(params, key)) {
+        throw new BadRequestException(
+          operationOutcome("not-supported", `暂不支持重复参数: ${key}`),
+        );
+      }
+      params[key] = value;
+    }
+    const allowed = ["name", "identifier", "birthdate", "_id"];
+    for (const key of Object.keys(params)) {
+      if (!allowed.includes(key)) {
+        throw new BadRequestException(
+          operationOutcome("not-supported", `不支持的条件查询参数: ${key}`),
+        );
+      }
+    }
+    return params;
+  }
+
+  /** 条件写操作: 最多取 2 条即可区分 0 / 1 / 多条 (多条在 FHIR 里是 412) */
+  private async findPatientsByCondition(query: {
+    name?: string;
+    identifier?: string;
+    birthdate?: string;
+    _id?: string;
+  }) {
+    return this.prisma.patient.findMany({
+      where: this.patientSearchWhere(query),
+      take: 2,
+    });
+  }
+
+  /**
+   * [v3.0.6.33-1] POST /fhir/r4/Patient + If-None-Exist (FHIR conditional create)
+   *   命中 1 条 -> 返回已存在资源 (HTTP 200)
+   *   命中多条 -> 412 OperationOutcome
+   *   未命中   -> 正常创建 (HTTP 201)
+   */
+  async conditionalCreatePatient(
+    body: CreatePatientDto,
+    ifNoneExist: string,
+  ): Promise<{ created: boolean; resource: Record<string, unknown> }> {
+    const matches = await this.findPatientsByCondition(
+      this.parseConditionalQuery(ifNoneExist),
+    );
+    if (matches.length > 1) {
+      throw new PreconditionFailedException(
+        operationOutcome(
+          "multiple-matches",
+          "If-None-Exist 匹配到多个 Patient, 拒绝创建",
+          { expression: "If-None-Exist" },
+        ),
+      );
+    }
+    const existing = matches[0];
+    if (existing) {
+      return { created: false, resource: this.toFhirPatient(existing) };
+    }
+    return { created: true, resource: await this.createPatient(body) };
+  }
+
+  /**
+   * [v3.0.6.33-1] PUT /fhir/r4/Patient?<search> (FHIR conditional update)
+   *   命中 1 条 -> 更新该条 (HTTP 200)
+   *   命中多条 -> 412 OperationOutcome
+   *   未命中   -> 请求体足以创建时新建 (HTTP 201), 否则 400
+   */
+  async conditionalUpdatePatient(
+    body: UpdatePatientDto,
+    rawQuery: string,
+  ): Promise<{ created: boolean; resource: Record<string, unknown> }> {
+    const matches = await this.findPatientsByCondition(
+      this.parseConditionalQuery(rawQuery),
+    );
+    if (matches.length > 1) {
+      throw new PreconditionFailedException(
+        operationOutcome(
+          "multiple-matches",
+          "条件更新匹配到多个 Patient, 拒绝更新",
+        ),
+      );
+    }
+    const existing = matches[0];
+    if (existing) {
+      return {
+        created: false,
+        resource: await this.updatePatient(existing.id, body),
+      };
+    }
+    const parsed = CreatePatientSchema.safeParse({
+      resourceType: "Patient",
+      ...body,
+    });
+    if (!parsed.success) {
+      throw new BadRequestException(
+        operationOutcome(
+          "required",
+          "条件更新未命中且请求体不足以创建 Patient (至少需要 name)",
+          { expression: "Patient.name" },
+        ),
+      );
+    }
+    return { created: true, resource: await this.createPatient(parsed.data) };
+  }
+
+  /**
+   * [v3.0.6.33-1] PATCH /fhir/r4/Patient/:id —— RFC 6902 JSON Patch。
+   * 在 toFhirPatient 的 JSON 视图上原子应用补丁, 校验后写回 Patient 列;
+   * 完整补丁结果另存 FhirResource.content (版本号 +1) 以便审计追溯。
+   */
+  async patchPatient(
+    id: string,
+    payload: unknown,
+  ): Promise<Record<string, unknown>> {
+    let operations: ReturnType<typeof parseJsonPatch>;
+    try {
+      operations = parseJsonPatch(payload);
+    } catch (error) {
+      throw this.patchException(error);
+    }
+    const tenantId = getCurrentTenantId();
+    const existing = await this.prisma.patient.findFirst({
+      where: { id, tenantId },
+    });
+    if (!existing) {
+      throw new NotFoundException(
+        operationOutcome("not-found", `Patient ${id} not found`, {
+          expression: `Patient/${id}`,
+        }),
+      );
+    }
+    const current = this.toFhirPatient(existing);
+    let patched: Record<string, unknown>;
+    try {
+      patched = applyJsonPatch(current, operations);
+    } catch (error) {
+      throw this.patchException(error);
+    }
+    if (patched.resourceType !== "Patient") {
+      throw new BadRequestException(
+        operationOutcome(
+          "invalid",
+          "PATCH 结果 resourceType 必须保持为 Patient",
+          { expression: "/resourceType" },
+        ),
+      );
+    }
+    if (patched.id !== id) {
+      throw new BadRequestException(
+        operationOutcome("invalid", "PATCH 不允许修改资源 id", {
+          expression: "/id",
+        }),
+      );
+    }
+    const data = this.patientDataFromFhir(patched);
+    let updated;
+    try {
+      updated = await this.prisma.patient.update({
+        where: { id, tenantId },
+        data,
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === "P2002") {
+        throw new ConflictException(
+          operationOutcome("duplicate", "identifier 已被其他 Patient 占用", {
+            expression: "/identifier",
+          }),
+        );
+      }
+      throw error;
+    }
+    await this.prisma.fhirResource
+      .updateMany({
+        where: { id, tenantId },
+        data: { content: patched as never, versionId: { increment: 1 } },
+      })
+      .catch((error: Error) =>
+        this.logger.warn(
+          `Failed to persist patched FHIR Patient ${id}: ${error.message}`,
+        ),
+      );
+    return this.toFhirPatient(updated);
+  }
+
+  private patchException(error: unknown): BadRequestException {
+    if (error instanceof JsonPatchError) {
+      const at =
+        error.index >= 0
+          ? ` (操作 #${error.index}${error.path ? ` @ ${error.path}` : ""})`
+          : "";
+      return new BadRequestException(
+        operationOutcome(
+          "invalid",
+          `JSON Patch 无效${at}: ${error.message}`,
+          error.path ? { expression: error.path } : {},
+        ),
+      );
+    }
+    return new BadRequestException(
+      operationOutcome(
+        "invalid",
+        error instanceof Error ? error.message : String(error),
+      ),
+    );
+  }
+
+  /**
+   * PATCH 后的 FHIR 视图 -> Patient 表可写列。
+   * 只映射服务端真实存储的字段 (name/gender/birthDate/idCard/phone);
+   * name 列与 create/update 一致取 family。
+   */
+  private patientDataFromFhir(
+    resource: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const genderMap: Record<string, "MALE" | "FEMALE" | "OTHER"> = {
+      male: "MALE",
+      female: "FEMALE",
+      other: "OTHER",
+      unknown: "OTHER",
+    };
+    const data: Record<string, unknown> = {};
+
+    const names = Array.isArray(resource.name)
+      ? (resource.name as Array<Record<string, unknown>>)
+      : [];
+    const first = names[0];
+    const family = typeof first?.family === "string" ? first.family : "";
+    const given = Array.isArray(first?.given)
+      ? (first.given as unknown[]).filter(
+          (g): g is string => typeof g === "string",
+        )
+      : [];
+    if (family) data.name = family;
+    else if (given.length > 0) data.name = given.join(" ");
+
+    if (typeof resource.gender === "string") {
+      if (!Object.prototype.hasOwnProperty.call(genderMap, resource.gender)) {
+        throw new BadRequestException(
+          operationOutcome(
+            "code-invalid",
+            `无效的 gender: ${resource.gender}`,
+            {
+              expression: "/gender",
+            },
+          ),
+        );
+      }
+      data.gender = genderMap[resource.gender];
+    }
+
+    if (resource.birthDate === null) {
+      data.birthDate = null;
+    } else if (typeof resource.birthDate === "string") {
+      const date = new Date(resource.birthDate);
+      if (Number.isNaN(date.getTime())) {
+        throw new BadRequestException(
+          operationOutcome(
+            "invalid",
+            `无效的 birthDate: ${resource.birthDate}`,
+            { expression: "/birthDate" },
+          ),
+        );
+      }
+      data.birthDate = date;
+    }
+
+    if (resource.identifier === undefined || resource.identifier === null) {
+      // 视图恒含 identifier 数组; 缺失只可能来自 PATCH remove
+      data.idCard = null;
+    } else if (Array.isArray(resource.identifier)) {
+      const identifier = resource.identifier[0] as
+        Record<string, unknown> | undefined;
+      data.idCard =
+        typeof identifier?.value === "string" && identifier.value
+          ? identifier.value
+          : null;
+    } else {
+      throw new BadRequestException(
+        operationOutcome("invalid", "identifier 必须是数组", {
+          expression: "/identifier",
+        }),
+      );
+    }
+
+    if (resource.telecom === undefined || resource.telecom === null) {
+      data.phone = null;
+    } else if (Array.isArray(resource.telecom)) {
+      const phone = (resource.telecom as Array<Record<string, unknown>>).find(
+        (t) => t.system === "phone",
+      );
+      data.phone =
+        typeof phone?.value === "string" && phone.value ? phone.value : null;
+    } else {
+      throw new BadRequestException(
+        operationOutcome("invalid", "telecom 必须是数组", {
+          expression: "/telecom",
+        }),
+      );
+    }
+
+    return data;
   }
 
   async createPatient(body: CreatePatientDto) {

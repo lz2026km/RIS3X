@@ -33,6 +33,18 @@ import { Inbox } from "lucide-react";
 import { DataTable, StatCard, StatCardGrid } from "../../../components/common";
 // [v3.0.6.11-88 Round10] 接触镜验配走 API 层 (后端 POST /eye/contact-lens/fitting)
 import { eyeApi } from "../../../services/api/eyeApi";
+import type {
+  ContactLensFittingResult,
+  ExophthalmometryResult,
+  LensOpacityResult,
+  LowVisionPrescriptionResult,
+  NeuroColorVisionResult,
+  NeuroPvepResult,
+  PentacamResult,
+  RefractivePrescriptionResult,
+  SubspecialtyExam,
+  SynoptophoreResult,
+} from "../../../services/api/eyeApi";
 import { t } from "../../../i18n/appI18n";
 import React, { useState, useEffect } from "react";
 
@@ -42,7 +54,7 @@ const SubRecordHistory: React.FC<{
   patientId: string;
   refreshKey: number;
 }> = ({ sub, patientId, refreshKey }) => {
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<SubspecialtyExam[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -50,10 +62,11 @@ const SubRecordHistory: React.FC<{
       try {
         const res = await eyeApi.getSubspecialtyRecords(sub, { patientId });
         if (!cancelled && res.success) {
-          const list = Array.isArray((res.data as any)?.data)
-            ? (res.data as any).data
-            : Array.isArray(res.data)
-              ? res.data
+          const payload = res.data;
+          const list = Array.isArray(payload)
+            ? payload
+            : Array.isArray(payload?.data)
+              ? payload.data
               : [];
           setRecords(list);
         }
@@ -90,7 +103,7 @@ const SubRecordHistory: React.FC<{
         />
       ) : (
         <DataTable
-          rowKey={(r: any) => r.id}
+          rowKey={(r) => r.id}
           dataSource={records.slice(0, 5)}
           pagination={false}
           columns={[
@@ -103,7 +116,7 @@ const SubRecordHistory: React.FC<{
             { title: t("eyeSub.thDate"), dataIndex: "examDate" },
             {
               title: t("eyeSub.thKeyValues"),
-              render: (_, r: any) =>
+              render: (_, r) =>
                 r.findings
                   ? JSON.stringify(
                       Object.fromEntries(
@@ -136,7 +149,7 @@ export const StrabismusPage: React.FC = () => {
   const [vert, setVert] = useState(0);
   const [torsion, setTorsion] = useState(0);
   const [patientId, setPatientId] = useState("P000001");
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<SynoptophoreResult | null>(null);
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
 
@@ -155,8 +168,8 @@ export const StrabismusPage: React.FC = () => {
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.strabismusDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -306,7 +319,11 @@ export const NeuroOphthalmologyPage: React.FC = () => {
   const [errors, setErrors] = useState(0);
   const [p100Lat, setP100Lat] = useState(105);
   const [p100Amp, setP100Amp] = useState(8.5);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<
+    | (NeuroColorVisionResult & { type: "color" })
+    | (NeuroPvepResult & { type: "pvep" })
+    | null
+  >(null);
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
 
@@ -320,12 +337,12 @@ export const NeuroOphthalmologyPage: React.FC = () => {
         eye: "OD",
       });
       if (res.success) {
-        setResult({ ...(res.data as any), type: "color" });
+        setResult({ ...res.data, type: "color" as const });
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.colorDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -339,12 +356,12 @@ export const NeuroOphthalmologyPage: React.FC = () => {
         p100Amplitude: p100Amp,
       });
       if (res.success) {
-        setResult({ ...(res.data as any), type: "pvep" });
+        setResult({ ...res.data, type: "pvep" as const });
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.pvepDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -476,7 +493,7 @@ export const OcularOncologyPage: React.FC = () => {
   const [od, setOd] = useState(14);
   const [os, setOs] = useState(15);
   const [ref, setRef] = useState(12);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ExophthalmometryResult | null>(null);
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
   const handleSubmit = async () => {
@@ -493,8 +510,8 @@ export const OcularOncologyPage: React.FC = () => {
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.exophDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   return (
@@ -596,7 +613,7 @@ export const CorneaPage: React.FC = () => {
   const [kmax, setKmax] = useState(46.5);
   const [pachy, setPachy] = useState(540);
   const [bad, setBad] = useState(1.2);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<PentacamResult | null>(null);
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
   const handleSubmit = async () => {
@@ -616,8 +633,8 @@ export const CorneaPage: React.FC = () => {
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.corneaDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   return (
@@ -728,7 +745,7 @@ export const ContactLensFittingPage: React.FC = () => {
   const [bc, setBc] = useState(7.8);
   const [dia, setDia] = useState(14.0);
   const [power, setPower] = useState(-3.0);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ContactLensFittingResult | null>(null);
   const handleSubmit = async () => {
     try {
       // [v3.0.6.11-88 Round10] raw fetch → eyeApi.contactLensFitting (后端 POST /eye/contact-lens/fitting 真实存在)
@@ -744,8 +761,8 @@ export const ContactLensFittingPage: React.FC = () => {
         setResult(res.data);
         message.success(t("eyeSub.lensSaved"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   return (
@@ -878,7 +895,9 @@ export const LowVisionPage: React.FC = () => {
   const [leDist, setLeDist] = useState("0.08");
   const [leNear, setLeNear] = useState("0.4");
   const [reDevice, setReDevice] = useState("普通眼镜 + 手持放大镜 4X");
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<LowVisionPrescriptionResult | null>(
+    null,
+  );
   const handleSubmit = async () => {
     try {
       // [G005 Wave1A P0] raw fetch → eyeApi (后端真实实现)
@@ -896,8 +915,8 @@ export const LowVisionPage: React.FC = () => {
         setResult(res.data);
         message.success(t("eyeSub.lowVisionSaved"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   // [v3.0.6.11-103 Wave 3A] 加载最近处方 (后端 GET /eye/low-vision/prescription)
@@ -908,8 +927,8 @@ export const LowVisionPage: React.FC = () => {
         setResult(res.data);
         message.success(t("eyeSub.latestLoaded"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   return (
@@ -1049,7 +1068,7 @@ export const CataractPage: React.FC = () => {
   const [corticalGrade, setCorticalGrade] = useState(1);
   const [pscGrade, setPscGrade] = useState(0);
   const [va, setVa] = useState("0.3");
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<LensOpacityResult | null>(null);
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
   const handleSubmit = async () => {
@@ -1068,8 +1087,8 @@ export const CataractPage: React.FC = () => {
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.cataractDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   const gradeColor = (g: number) =>
@@ -1196,7 +1215,9 @@ export const RefractivePage: React.FC = () => {
   const [sphereOS, setSphereOS] = useState(-3.0);
   const [cylinderOS, setCylinderOS] = useState(-0.5);
   const [axisOS, setAxisOS] = useState(170);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<RefractivePrescriptionResult | null>(
+    null,
+  );
   // [v3.0.6.11-103 Wave 3A] 检查记录历史刷新
   const [histVer, setHistVer] = useState(0);
   const handleSubmit = async () => {
@@ -1212,8 +1233,8 @@ export const RefractivePage: React.FC = () => {
         setHistVer((v) => v + 1);
         message.success(t("eyeSub.refractiveDone"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   // [v3.0.6.11-103 Wave 3A] 加载最近处方 (后端 GET /eye/subspecialty/refractive/prescription)
@@ -1224,8 +1245,8 @@ export const RefractivePage: React.FC = () => {
         setResult(res.data);
         message.success(t("eyeSub.latestLoaded"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
   return (

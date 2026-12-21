@@ -5,8 +5,31 @@ import { http, HttpResponse, delay } from "msw";
 import { list, get, create } from "./store";
 import { parseQuery, applyQuery } from "./queryBuilder";
 import { v4 as uuidv4 } from "uuid";
+import { asRecord } from "../../utils/format";
 
 const API = "/api/v1/finance";
+
+/** 财务发票行 (字段多为历史兼容别名, 均按 unknown 边界读取) */
+interface FinanceInvoiceRow {
+  totalAmount?: unknown;
+  insurancePaid?: unknown;
+  insuranceCovered?: unknown;
+  selfPaid?: unknown;
+  selfPayAmount?: unknown;
+  issuedAt?: unknown;
+  examDate?: unknown;
+  createdAt?: unknown;
+  items?: unknown;
+  examItem?: unknown;
+  examItemName?: unknown;
+  [key: string]: unknown;
+}
+
+/** 请求体: 只声明读取的字段, 其余字段原样透传 */
+interface FinancePayload {
+  id?: string;
+  [key: string]: unknown;
+}
 
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
@@ -59,14 +82,14 @@ interface FinanceAggregate {
   byModality: FinanceModalityPoint[];
 }
 
-function aggregateFinance(invoices: any[]): FinanceAggregate {
+function aggregateFinance(invoices: FinanceInvoiceRow[]): FinanceAggregate {
   let totalRevenue = 0;
   let insuranceTotal = 0;
   let selfPayTotal = 0;
   const monthMap = new Map<string, { revenue: number; count: number }>();
   const modalityMap = new Map<string, number>();
   for (const inv of Array.isArray(invoices) ? invoices : []) {
-    const rec = (inv ?? {}) as any;
+    const rec = asRecord(inv);
     const amount = Number(rec.totalAmount) || 0;
     if (!(amount > 0)) continue;
     totalRevenue += amount;
@@ -82,7 +105,7 @@ function aggregateFinance(invoices: any[]): FinanceAggregate {
     }
     const itemName =
       Array.isArray(rec.items) && rec.items[0]
-        ? String((rec.items[0] as any).itemName ?? "")
+        ? String(asRecord(rec.items[0]).itemName ?? "")
         : "";
     const mod = guessModality(
       String(rec.examItem ?? rec.examItemName ?? itemName),
@@ -170,9 +193,9 @@ export const financeHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: FinanceInvoiceRow[] = [];
     try {
-      items = list<any>("chargeItems");
+      items = list<FinanceInvoiceRow>("chargeItems");
     } catch {}
     if (!items.length)
       items = [
@@ -194,7 +217,7 @@ export const financeHandlers = [
   }),
   http.post(`${API}/charge-items`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as FinancePayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -209,9 +232,9 @@ export const financeHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: FinanceInvoiceRow[] = [];
     try {
-      items = list<any>("invoices");
+      items = list<FinanceInvoiceRow>("invoices");
     } catch {}
     if (!items.length)
       items = [
@@ -300,9 +323,9 @@ export const financeHandlers = [
   }),
   http.get(`${API}/invoices/:id`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: FinanceInvoiceRow | null | undefined = null;
     try {
-      item = get<any>("invoices", params.id as string);
+      item = get<FinanceInvoiceRow>("invoices", params.id as string);
     } catch {}
     if (!item)
       return HttpResponse.json(
@@ -313,7 +336,7 @@ export const financeHandlers = [
   }),
   http.post(`${API}/invoices`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as FinancePayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -326,7 +349,7 @@ export const financeHandlers = [
   }),
   http.post(`${API}/invoices/:id/pay`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as FinancePayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -339,9 +362,9 @@ export const financeHandlers = [
   }),
   http.get(`${API}/revenue-analysis`, async () => {
     await delay(delayMs());
-    let invoices: any[] = [];
+    let invoices: FinanceInvoiceRow[] = [];
     try {
-      invoices = list<any>("invoices");
+      invoices = list<FinanceInvoiceRow>("invoices");
     } catch {}
     const agg = aggregateFinance(invoices);
     const data =
@@ -355,9 +378,9 @@ export const financeHandlers = [
   }),
   http.get(`${API}/cost-accounting`, async () => {
     await delay(delayMs());
-    let invoices: any[] = [];
+    let invoices: FinanceInvoiceRow[] = [];
     try {
-      invoices = list<any>("invoices");
+      invoices = list<FinanceInvoiceRow>("invoices");
     } catch {}
     const agg = aggregateFinance(invoices);
     const total =
@@ -413,9 +436,9 @@ export const financeHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: FinanceInvoiceRow[] = [];
     try {
-      items = list<any>("invoices");
+      items = list<FinanceInvoiceRow>("invoices");
     } catch {}
     if (!Array.isArray(items) || !items.length) {
       return HttpResponse.json({

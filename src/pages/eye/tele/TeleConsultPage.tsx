@@ -169,9 +169,9 @@ export const TeleConsultPage: React.FC = () => {
         setSessionDetail(res.data);
         message.success(t("eye.tele.sessionDetailLoaded"));
       }
-    } catch (e: any) {
+    } catch (e) {
       setSessionDetail(null);
-      message.error(e.message);
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -186,8 +186,8 @@ export const TeleConsultPage: React.FC = () => {
         const sRes = await eyeApi.listTeleSessions();
         if (sRes.success) setTeleSessions(sRes.data || []);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -216,9 +216,9 @@ export const TeleConsultPage: React.FC = () => {
         setAnswerText("");
         message.success(t("eye.tele.consultLoaded"));
       }
-    } catch (e: any) {
+    } catch (e) {
       setConsultDetail(null);
-      message.error(e.message);
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -239,8 +239,8 @@ export const TeleConsultPage: React.FC = () => {
         const cRes = await eyeApi.listTeleConsults();
         if (cRes.success) setTeleConsults(cRes.data || []);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -257,8 +257,8 @@ export const TeleConsultPage: React.FC = () => {
         setSession(res.data);
         message.success(t("eye.tele.sessionCreated"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -277,8 +277,8 @@ export const TeleConsultPage: React.FC = () => {
           }),
         );
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -294,8 +294,8 @@ export const TeleConsultPage: React.FC = () => {
         setConsult(res.data);
         message.success(t("eye.tele.consultSent"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -316,8 +316,8 @@ export const TeleConsultPage: React.FC = () => {
         setRefraction(res.data);
         message.success(t("eye.tele.refractionSaved"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -335,8 +335,8 @@ export const TeleConsultPage: React.FC = () => {
         setOkLens(res.data);
         message.success(t("eye.tele.okLensGenerated"));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 

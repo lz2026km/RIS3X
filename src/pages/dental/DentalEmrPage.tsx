@@ -35,6 +35,17 @@ import {
   Plus,
 } from "lucide-react";
 import { dentalApi } from "../../services/api/dentalApi";
+import type {
+  DentalAppointmentRow,
+  DentalBillingRecord,
+  DentalConsentRow,
+  DentalPatientOverview,
+  DentalPrescriptionRow,
+  DentalRecallRow,
+  DentalStudy,
+  DentalTreatmentRow,
+} from "../../services/api/dentalApi";
+import type { ApiResponse } from "../../services/api/types";
 import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
 import { usePagination } from "../../hooks/usePagination";
@@ -46,35 +57,39 @@ import {
 } from "../../components/common";
 
 export const DentalEmrPage: React.FC = () => {
-  const [patients, setPatients] = useState([
+  const [patients, setPatients] = useState<
+    Array<{ id: string; name?: string }>
+  >([
     { id: "P100001", name: "张伟" },
     { id: "P100002", name: "李娜" },
     { id: "P100003", name: "王芳" },
   ]);
   const [selectedId, setSelectedId] = useState("P100001");
-  const [overview, setOverview] = useState<any>(null);
-  const [treatments, setTreatments] = useState<any[]>([]);
-  const [appts, setAppts] = useState<any[]>([]);
-  const [bills, setBills] = useState<any[]>([]);
-  const [scripts, setScripts] = useState<any[]>([]);
-  const [consents, setConsents] = useState<any[]>([]);
-  const [recalls, setRecalls] = useState<any[]>([]);
+  const [overview, setOverview] = useState<DentalPatientOverview | null>(null);
+  const [treatments, setTreatments] = useState<DentalTreatmentRow[]>([]);
+  const [appts, setAppts] = useState<DentalAppointmentRow[]>([]);
+  const [bills, setBills] = useState<DentalBillingRecord[]>([]);
+  const [scripts, setScripts] = useState<DentalPrescriptionRow[]>([]);
+  const [consents, setConsents] = useState<DentalConsentRow[]>([]);
+  const [recalls, setRecalls] = useState<DentalRecallRow[]>([]);
   const [tab, setTab] = useState("overview");
   const [_busy, setBusy] = useState(false);
   // [v3.0.6.11-96 Wave2A P0] 数据源标注: 后端 overview 7 端点成功 → api, 失败回退演示数据 → mock
   const [emrSource, setEmrSource] = useState<"api" | "mock">("mock");
   const [loadError, setLoadError] = useState<string | null>(null);
   // [G005 Wave1B] 影像 Tab: dentalApi.listPanoramic / listPeriapical (全景 + 根尖片)
-  const [panoImages, setPanoImages] = useState<any[]>([]);
-  const [periaImages, setPeriaImages] = useState<any[]>([]);
+  const [panoImages, setPanoImages] = useState<DentalStudy[]>([]);
+  const [periaImages, setPeriaImages] = useState<DentalStudy[]>([]);
   const [imgLoading, setImgLoading] = useState(false);
   // [G005 Wave1A P1] 影像详情: getStudy / getPanoramic / getPeriapical / listBitewing
-  const [bitewingImages, setBitewingImages] = useState<any[]>([]);
-  const [imgDetail, setImgDetail] = useState<any>(null);
+  const [bitewingImages, setBitewingImages] = useState<DentalStudy[]>([]);
+  const [imgDetail, setImgDetail] = useState<DentalStudy | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   // [G005 W3-B] 预约登记/改期: POST /dental/appointments (createAppointment) + PUT /dental/appointments/:id (updateAppointment)
   const [apptCreateOpen, setApptCreateOpen] = useState(false);
-  const [apptEditItem, setApptEditItem] = useState<any>(null);
+  const [apptEditItem, setApptEditItem] = useState<DentalAppointmentRow | null>(
+    null,
+  );
   const [apptSaving, setApptSaving] = useState(false);
   const [apptForm] = Form.useForm();
 
@@ -91,7 +106,7 @@ export const DentalEmrPage: React.FC = () => {
     setApptCreateOpen(true);
   };
 
-  const openApptEdit = (a: any) => {
+  const openApptEdit = (a: DentalAppointmentRow) => {
     setApptEditItem(a);
     apptForm.setFieldsValue({
       dateTime: `${a.date ?? ""} ${a.time ?? ""}`.trim(),
@@ -163,11 +178,14 @@ export const DentalEmrPage: React.FC = () => {
     setImgLoading(false);
   };
 
-  const openImageDetail = async (img: any) => {
+  const openImageDetail = async (img: DentalStudy) => {
     setImgDetail(img);
     setDetailLoading(true);
     try {
-      const fetchers: Record<string, (id: string) => any> = {
+      const fetchers: Record<
+        string,
+        (id: string) => Promise<ApiResponse<DentalStudy>>
+      > = {
         Panoramic: dentalApi.getPanoramic,
         Periapical: dentalApi.getPeriapical,
       };
@@ -206,11 +224,11 @@ export const DentalEmrPage: React.FC = () => {
     let cancelled = false;
     void dentalApi
       .listPatients()
-      .then((res: any) => {
+      .then((res) => {
         if (cancelled) return;
         if (res.success && Array.isArray(res.data) && res.data.length > 0) {
           setPatients(
-            res.data.map((p: any) => ({
+            res.data.map((p) => ({
               id: p.id ?? p.patientId,
               name: p.name ?? p.patientName,
             })),
@@ -239,21 +257,30 @@ export const DentalEmrPage: React.FC = () => {
       dentalApi.getPatientConsents(pid),
       dentalApi.getPatientRecalls(pid),
     ]);
-    const dataOf = (r: PromiseSettledResult<any>): any =>
+    const dataOf = <T,>(
+      r: PromiseSettledResult<ApiResponse<T>>,
+    ): T | undefined =>
       r.status === "fulfilled" && r.value?.success ? r.value.data : undefined;
-    if (dataOf(ov)) {
-      setOverview(dataOf(ov));
+    const ovData = dataOf(ov);
+    if (ovData) {
+      setOverview(ovData);
       setEmrSource("api");
     } else {
       setEmrSource("mock");
       setLoadError(t("w9.states.error"));
     }
-    if (Array.isArray(dataOf(tr))) setTreatments(dataOf(tr));
-    if (Array.isArray(dataOf(ap))) setAppts(dataOf(ap));
-    if (Array.isArray(dataOf(bl))) setBills(dataOf(bl));
-    if (Array.isArray(dataOf(rx))) setScripts(dataOf(rx));
-    if (Array.isArray(dataOf(co))) setConsents(dataOf(co));
-    if (Array.isArray(dataOf(re))) setRecalls(dataOf(re));
+    const trData = dataOf(tr);
+    if (Array.isArray(trData)) setTreatments(trData);
+    const apData = dataOf(ap);
+    if (Array.isArray(apData)) setAppts(apData);
+    const blData = dataOf(bl);
+    if (Array.isArray(blData)) setBills(blData);
+    const rxData = dataOf(rx);
+    if (Array.isArray(rxData)) setScripts(rxData);
+    const coData = dataOf(co);
+    if (Array.isArray(coData)) setConsents(coData);
+    const reData = dataOf(re);
+    if (Array.isArray(reData)) setRecalls(reData);
     setBusy(false);
   };
 
@@ -371,9 +398,13 @@ export const DentalEmrPage: React.FC = () => {
             <Col span={6}>
               <Card size="small">
                 <Space wrap>
-                  <Tag color={overview.allergies?.length > 0 ? "red" : "green"}>
-                    {overview.allergies?.length > 0
-                      ? `${t("dentalEmr.allergy")}: ${overview.allergies.join(",")}`
+                  <Tag
+                    color={
+                      (overview.allergies?.length ?? 0) > 0 ? "red" : "green"
+                    }
+                  >
+                    {(overview.allergies?.length ?? 0) > 0
+                      ? `${t("dentalEmr.allergy")}: ${(overview.allergies ?? []).join(",")}`
                       : t("dentalEmr.noAllergy")}
                   </Tag>
                   {overview.systemicDisease?.map((d: string) => (
@@ -459,7 +490,7 @@ export const DentalEmrPage: React.FC = () => {
                       </Descriptions>
                       <Timeline
                         style={{ marginTop: "var(--space-4, 16px)" }}
-                        items={treatments.slice(0, 5).map((tr: any) => ({
+                        items={treatments.slice(0, 5).map((tr) => ({
                           color:
                             tr.type === "Implant"
                               ? "red"
@@ -606,7 +637,7 @@ export const DentalEmrPage: React.FC = () => {
                           {
                             title: t("dentalEmr.colActions"),
                             width: 80,
-                            render: (_, r: any) => (
+                            render: (_, r) => (
                               <Button
                                 size="small"
                                 type="link"
@@ -640,9 +671,9 @@ export const DentalEmrPage: React.FC = () => {
                         {
                           title: t("dentalEmr.colItems"),
                           dataIndex: "items",
-                          render: (i: any[]) => (
+                          render: (i) => (
                             <>
-                              {i.map((x: any) => (
+                              {i.map((x: { name?: string }) => (
                                 <Tag key={x.name}>{x.name}</Tag>
                               ))}
                             </>
@@ -701,7 +732,7 @@ export const DentalEmrPage: React.FC = () => {
                     <List
                       size="small"
                       dataSource={scripts}
-                      renderItem={(rx: any) => (
+                      renderItem={(rx) => (
                         <List.Item>
                           <List.Item.Meta
                             title={
@@ -738,7 +769,7 @@ export const DentalEmrPage: React.FC = () => {
                     <List
                       size="small"
                       dataSource={consents}
-                      renderItem={(c: any) => (
+                      renderItem={(c) => (
                         <List.Item>
                           <List.Item.Meta
                             title={
@@ -785,7 +816,7 @@ export const DentalEmrPage: React.FC = () => {
                     <List
                       size="small"
                       dataSource={recalls}
-                      renderItem={(r: any) => (
+                      renderItem={(r) => (
                         <List.Item>
                           <List.Item.Meta
                             title={
@@ -911,7 +942,7 @@ export const DentalEmrPage: React.FC = () => {
                           {
                             title: t("dentalEmr.colActions"),
                             width: 80,
-                            render: (_, r: any) => (
+                            render: (_, r) => (
                               <Button
                                 size="small"
                                 type="link"

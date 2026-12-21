@@ -128,9 +128,9 @@ export const ReportWorkflowPage: React.FC = () => {
       // [W4] api.getList 已归一化为 { items, total }
       if (r.success) setReports(r.data?.items ?? []);
       else setLoadError(t("w9.states.error"));
-    } catch (e: any) {
+    } catch (e) {
       setLoadError(t("w9.states.error"));
-      message.error(e.message);
+      message.error(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -190,8 +190,8 @@ export const ReportWorkflowPage: React.FC = () => {
             : (r?.error?.message ?? `${type} 失败`),
         );
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }

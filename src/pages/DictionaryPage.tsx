@@ -785,8 +785,8 @@ export default function DictionaryPage() {
         }
       }
       setDictionaries(items);
-    } catch (e: any) {
-      setDictLoadError(e?.message ?? String(e));
+    } catch (e) {
+      setDictLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setDictLoading(false);
     }
@@ -1062,9 +1062,10 @@ export default function DictionaryPage() {
         } else {
           message.error(res.error?.message ?? t("dictionary.deleteFailed"));
         }
-      } catch (e: any) {
+      } catch (e) {
         message.error(
-          t("w9a.dictionary.deleteFailedPrefix") + (e?.message ?? String(e)),
+          t("w9a.dictionary.deleteFailedPrefix") +
+            (e instanceof Error ? e.message : String(e)),
         );
       } finally {
         setSaving(false);
@@ -1113,9 +1114,10 @@ export default function DictionaryPage() {
       } else {
         message.error(res.error?.message ?? t("dictionary.saveFailed"));
       }
-    } catch (e: any) {
+    } catch (e) {
       message.error(
-        t("w9a.dictionary.saveFailedPrefix") + (e?.message ?? String(e)),
+        t("w9a.dictionary.saveFailedPrefix") +
+          (e instanceof Error ? e.message : String(e)),
       );
     } finally {
       setSaving(false);
@@ -1150,7 +1152,7 @@ export default function DictionaryPage() {
     <button
       key={key}
       onClick={() => {
-        setActiveTab(key as any);
+        setActiveTab(key as typeof activeTab);
         setPage(1);
       }}
       style={{
@@ -2006,10 +2008,12 @@ export default function DictionaryPage() {
                         res.error?.message || t("dictionary.applyFailed"),
                       );
                     }
-                  } catch (e: any) {
+                  } catch (e) {
                     message.error(
                       t("w9a.dictionary.applyFailedPrefix") +
-                        (e?.message || String(e)),
+                        (e instanceof Error
+                          ? e.message || String(e)
+                          : String(e)),
                     );
                   }
                 }}
@@ -2139,10 +2143,12 @@ export default function DictionaryPage() {
                           t("dictionary.submitReviewFailed"),
                       );
                     }
-                  } catch (e: any) {
+                  } catch (e) {
                     message.error(
                       t("w9a.dictionary.submitReviewFailedPrefix") +
-                        (e?.message || String(e)),
+                        (e instanceof Error
+                          ? e.message || String(e)
+                          : String(e)),
                     );
                   }
                 }}
@@ -2173,10 +2179,12 @@ export default function DictionaryPage() {
                         res.error?.message || t("dictionary.publishFailed"),
                       );
                     }
-                  } catch (e: any) {
+                  } catch (e) {
                     message.error(
                       t("w9a.dictionary.publishFailedPrefix") +
-                        (e?.message || String(e)),
+                        (e instanceof Error
+                          ? e.message || String(e)
+                          : String(e)),
                     );
                   }
                 }}
@@ -2211,10 +2219,12 @@ export default function DictionaryPage() {
                         res.error?.message || t("dictionary.rollbackFailed"),
                       );
                     }
-                  } catch (e: any) {
+                  } catch (e) {
                     message.error(
                       t("w9a.dictionary.rollbackFailedPrefix") +
-                        (e?.message || String(e)),
+                        (e instanceof Error
+                          ? e.message || String(e)
+                          : String(e)),
                     );
                   }
                 }}
@@ -2329,12 +2339,13 @@ export default function DictionaryPage() {
       let text = "";
       try {
         text = await importFile.text();
-      } catch (e: any) {
+      } catch (e) {
         setImportResult({
           success: 0,
           errors: 1,
           warnings: [
-            t("w9a.dictionary.fileReadFailed") + (e?.message ?? String(e)),
+            t("w9a.dictionary.fileReadFailed") +
+              (e instanceof Error ? e.message : String(e)),
           ],
         });
         return;
@@ -2347,7 +2358,7 @@ export default function DictionaryPage() {
           const arr = JSON.parse(trimmed);
           if (Array.isArray(arr))
             rows.push(
-              ...arr.map((r: any) => ({
+              ...arr.map((r) => ({
                 category: String(r.category ?? ""),
                 code: String(r.code ?? r.key ?? ""),
                 name: String(r.name ?? r.value ?? ""),
@@ -2408,9 +2419,11 @@ export default function DictionaryPage() {
               `${code}: ${res.error?.message ?? t("w9a.dictionary.importFailed")}`,
             );
           }
-        } catch (e: any) {
+        } catch (e) {
           errors++;
-          warnings.push(`${code}: ${e?.message ?? String(e)}`);
+          warnings.push(
+            `${code}: ${e instanceof Error ? e.message : String(e)}`,
+          );
         }
       }
       setImportResult({ success, errors, warnings });
@@ -3006,10 +3019,12 @@ export default function DictionaryPage() {
                               t("dictionary.operationFailed"),
                           );
                         }
-                      } catch (e: any) {
+                      } catch (e) {
                         message.error(
                           t("w9a.dictionary.operationFailedPrefix") +
-                            (e?.message || String(e)),
+                            (e instanceof Error
+                              ? e.message || String(e)
+                              : String(e)),
                         );
                       }
                     }}

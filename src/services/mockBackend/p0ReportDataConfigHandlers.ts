@@ -7,6 +7,19 @@
  *   - PUT      /dist/channel-configs/:channel
  */
 import { http, HttpResponse, delay } from "msw";
+// [v3.0.6.33-1] 数据统一入 canonical store (可持久化到 IDB), 不再用模块内 Map
+import {
+  list as storeList,
+  get as storeGet,
+  create as storeCreate,
+  update as storeUpdate,
+  ensureHydrated,
+} from "./store";
+
+type CollectionName = Parameters<typeof storeList>[0];
+const STRUCTURED_FIELDS = "report_structured_fields" as CollectionName;
+const REPORT_COMMENTS = "report_comments" as CollectionName;
+const CHANNEL_CONFIGS = "dist_channel_configs" as CollectionName;
 
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -38,26 +51,27 @@ interface StoredChannelConfig {
   source: "db" | "default";
 }
 
-const structuredFields = new Map<string, Record<string, unknown>>();
-const comments = new Map<string, StoredComment[]>();
-const channelConfigs = new Map<string, StoredChannelConfig>();
+interface StructuredFieldRow {
+  id: string;
+  reportId: string;
+  fields: Record<string, unknown>;
+  updatedAt: string;
+}
+
 let seq = 0;
 
 const now = () => new Date().toISOString();
 
 function reportComments(reportId: string): StoredComment[] {
-  let rows = comments.get(reportId);
-  if (!rows) {
-    rows = [];
-    comments.set(reportId, rows);
-  }
-  return rows;
+  return storeList<StoredComment>(REPORT_COMMENTS).filter(
+    (c) => c.reportId === reportId,
+  );
 }
 
 function channelConfig(channel: string): StoredChannelConfig {
-  const existing = channelConfigs.get(channel);
+  const existing = storeGet<StoredChannelConfig>(CHANNEL_CONFIGS, channel);
   if (existing) return existing;
-  const fallback: StoredChannelConfig = {
+  return {
     channel,
     enabled: false,
     endpoint: null,
@@ -66,18 +80,22 @@ function channelConfig(channel: string): StoredChannelConfig {
     updatedAt: now(),
     source: "default",
   };
-  channelConfigs.set(channel, fallback);
-  return fallback;
 }
 
 export const p0ReportDataConfigHandlers = [
   http.get(`${API_BASE}/reports/:id/structured-fields`, async ({ params }) => {
     await delay(80);
+    // [v3.0.6.33-1] 刷新后 IDB 恢复未完成时读到空字段会丢正文: 先等恢复
+    await ensureHydrated();
     const reportId = String(params.id);
-    const fields = structuredFields.get(reportId) ?? {};
+    const row = storeGet<StructuredFieldRow>(STRUCTURED_FIELDS, reportId);
     return HttpResponse.json({
       success: true,
-      data: { reportId, fields, updatedAt: null },
+      data: {
+        reportId,
+        fields: row?.fields ?? {},
+        updatedAt: row?.updatedAt ?? null,
+      },
     });
   }),
 
@@ -98,16 +116,35 @@ export const p0ReportDataConfigHandlers = [
         );
       }
       const fields = body.fields as Record<string, unknown>;
-      structuredFields.set(reportId, fields);
+      await ensureHydrated();
+      const existing = storeGet<StructuredFieldRow>(
+        STRUCTURED_FIELDS,
+        reportId,
+      );
+      const updatedAt = now();
+      if (existing) {
+        storeUpdate<StructuredFieldRow>(STRUCTURED_FIELDS, reportId, {
+          fields,
+          updatedAt,
+        });
+      } else {
+        storeCreate(STRUCTURED_FIELDS, {
+          id: reportId,
+          reportId,
+          fields,
+          updatedAt,
+        });
+      }
       return HttpResponse.json({
         success: true,
-        data: { reportId, fields, updatedAt: now() },
+        data: { reportId, fields, updatedAt },
       });
     },
   ),
 
   http.get(`${API_BASE}/reports/:id/comments`, async ({ params }) => {
     await delay(80);
+    await ensureHydrated();
     const reportId = String(params.id);
     const data = reportComments(reportId).filter((c) => c.deletedAt === null);
     return HttpResponse.json({
@@ -130,6 +167,7 @@ export const p0ReportDataConfigHandlers = [
         { status: 400 },
       );
     }
+    await ensureHydrated();
     const rows = reportComments(reportId);
     const parentId = body?.parentId?.trim() || null;
     if (parentId && !rows.some((c) => c.id === parentId && !c.deletedAt)) {
@@ -139,7 +177,8 @@ export const p0ReportDataConfigHandlers = [
       );
     }
     const row: StoredComment = {
-      id: `cm-${++seq}`,
+      // 会话序号 + 时间戳, 避免刷新后序号归零与 IDB 中旧评论撞 id
+      id: `cm-${Date.now().toString(36)}-${++seq}`,
       reportId,
       authorId: "u-demo",
       authorName: "演示医师",
@@ -148,7 +187,7 @@ export const p0ReportDataConfigHandlers = [
       createdAt: now(),
       deletedAt: null,
     };
-    rows.push(row);
+    storeCreate(REPORT_COMMENTS, row);
     return HttpResponse.json({ success: true, data: row }, { status: 201 });
   }),
 
@@ -156,6 +195,7 @@ export const p0ReportDataConfigHandlers = [
     `${API_BASE}/reports/:id/comments/:commentId`,
     async ({ params }) => {
       await delay(100);
+      await ensureHydrated();
       const reportId = String(params.id);
       const commentId = String(params.commentId);
       const row = reportComments(reportId).find((c) => c.id === commentId);
@@ -165,7 +205,9 @@ export const p0ReportDataConfigHandlers = [
           { status: 404 },
         );
       }
-      row.deletedAt = now();
+      storeUpdate<StoredComment>(REPORT_COMMENTS, commentId, {
+        deletedAt: now(),
+      });
       return HttpResponse.json({
         success: true,
         data: { reportId, commentId, deleted: true },
@@ -175,6 +217,7 @@ export const p0ReportDataConfigHandlers = [
 
   http.get(`${API_BASE}/dist/channel-configs`, async () => {
     await delay(80);
+    await ensureHydrated();
     return HttpResponse.json({
       success: true,
       data: CHANNELS.map((channel) => channelConfig(channel)),
@@ -197,6 +240,7 @@ export const p0ReportDataConfigHandlers = [
         endpoint?: string | null;
         config?: Record<string, unknown> | null;
       };
+      await ensureHydrated();
       const current = channelConfig(channel);
       const updated: StoredChannelConfig = {
         ...current,
@@ -210,7 +254,14 @@ export const p0ReportDataConfigHandlers = [
         updatedAt: now(),
         source: "db",
       };
-      channelConfigs.set(channel, updated);
+      const existing = storeGet<StoredChannelConfig>(CHANNEL_CONFIGS, channel);
+      if (existing)
+        storeUpdate<StoredChannelConfig & { id: string }>(
+          CHANNEL_CONFIGS,
+          channel,
+          updated,
+        );
+      else storeCreate(CHANNEL_CONFIGS, { ...updated, id: channel });
       return HttpResponse.json({ success: true, data: updated });
     },
   ),

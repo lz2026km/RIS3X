@@ -215,6 +215,23 @@ test.describe("放射 RIS 主流程端到端 [v3.0.6.32-1]", () => {
       : ((audit as { items?: unknown[] })?.items ?? []);
     expect(auditList.length, "报告流转后审计轨迹不应为空").toBeGreaterThan(0);
 
+    // ── 4b. 书写页: 通过 /write-report?reportId= 按 id 打开并渲染患者/报告内容 ──
+    // 整页跳转 (非 SPA 内导航) 会触发 IndexedDB 恢复与首个读请求的竞态:
+    // 新建报告只存在于 IDB, 恢复未完成时 GET /reports/:id 会假 404。
+    await page.goto(
+      `${BASE}/write-report?reportId=${encodeURIComponent(report.id)}`,
+      { waitUntil: "domcontentloaded" },
+    );
+    await expect(page.getByText(patientName).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText("报告不存在或无权访问")).toHaveCount(0);
+
+    // 回到首页继续状态机流转 (整页跳转后等 MSW 重新接管)
+    await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await ensureMockApi(page);
+
     // ── 5. 审核 → 签发 → 发布 (状态机逐个推进) ──
     for (const to of [
       "SUBMITTED",

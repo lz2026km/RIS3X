@@ -34,7 +34,12 @@ import {
   Edit3,
   Trash2,
 } from "lucide-react";
-import { iolApi, contactLensApi } from "@/services/api/materialsApi";
+import {
+  iolApi,
+  contactLensApi,
+  type IolItemDto,
+  type ContactLensDto,
+} from "@/services/api/materialsApi";
 // [G005 Wave1B] 单条 IOL 库存详情 (getIolInventoryById, GET /eye/iol/inventory/:id)
 import { eyeApi } from "@/services/api/eyeApi";
 // [G005 2B] 试戴患者选择: patientApi.list
@@ -65,39 +70,83 @@ const LENS_TYPE_LABEL: Record<string, string> = {
   Hybrid: t("materialsPage.lensTypeHybrid"),
 };
 
+/** 数字字段保留 InputNumber 的 null 值 (与运行时一致) */
+type NumericNullable<T> = {
+  [K in keyof T]: T[K] extends number
+    ? T[K] | null
+    : T[K] extends number | undefined
+      ? T[K] | null
+      : T[K];
+};
+
+/** IOL 弹窗表单: 入库字段 + 出库/调拨/调整字段 */
+type IolModalData = NumericNullable<
+  Partial<Omit<IolItemDto, "type" | "status">>
+> & {
+  type?: string;
+  status?: string;
+  id?: string;
+  reason?: string;
+  toLocation?: string;
+  deltaQty?: number | null;
+  adjustReason?: string;
+  patientId?: string;
+  surgeon?: string;
+};
+
+/** 接触镜弹窗表单: 接触镜字段 + 试戴患者 */
+type LensModalData = NumericNullable<Partial<Omit<ContactLensDto, "id">>> & {
+  id?: string;
+  patientId?: string;
+};
+
+interface OkDesignData {
+  patientId?: string;
+  k1?: number | null;
+  k2?: number | null;
+  kAxis?: number | null;
+  targetReduction?: number | null;
+  brand?: string;
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
 export const MaterialsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("iol");
   // IOL
-  const [iols, setIols] = useState<any[]>([]);
+  const [iols, setIols] = useState<IolItemDto[]>([]);
   const [iolModal, setIolModal] = useState<{
     type: "in" | "out" | "transfer" | "adjust" | null;
-    data: any;
+    data: IolModalData;
   }>({ type: null, data: {} });
   const [iolDetail, setIolDetail] = useState<{
     open: boolean;
-    data: any;
+    data: IolItemDto | null;
     loading: boolean;
   }>({ open: false, data: null, loading: false });
   const [iolFilter, setIolFilter] = useState({ type: "", status: "" });
-  const [lowStock, setLowStock] = useState<any[]>([]);
-  const [expiring, setExpiring] = useState<any[]>([]);
+  const [lowStock, setLowStock] = useState<IolItemDto[]>([]);
+  const [expiring, setExpiring] = useState<IolItemDto[]>([]);
 
   // 接触镜
-  const [lenses, setLenses] = useState<any[]>([]);
+  const [lenses, setLenses] = useState<ContactLensDto[]>([]);
   const [lensModal, setLensModal] = useState<{
     type: "create" | "update" | "fitting" | null;
-    data: any;
+    data: LensModalData;
   }>({ type: null, data: {} });
   const [lensFilter, setLensFilter] = useState({ type: "", brand: "" });
 
   // [G005 Wave1A P0] OK 镜设计 (POST /eye/optometry/ok-lens/design)
   const [okDesignModal, setOkDesignModal] = useState<{
     open: boolean;
-    data: any;
+    data: OkDesignData;
     submitting: boolean;
   }>({ open: false, data: {}, submitting: false });
   // [G005 2B] 接触镜试戴患者列表 (写死 P000001 真实化)
-  const [patientOptions, setPatientOptions] = useState<any[]>([]);
+  const [patientOptions, setPatientOptions] = useState<SelectOption[]>([]);
 
   // 加载
   const loadIols = async () => {
@@ -108,8 +157,8 @@ export const MaterialsPage: React.FC = () => {
       if (ls.success) setLowStock(ls.data);
       const ex = await iolApi.getExpiring(90);
       if (ex.success) setExpiring(ex.data);
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -117,8 +166,8 @@ export const MaterialsPage: React.FC = () => {
     try {
       const r = await contactLensApi.list({ pageSize: 50 });
       if (r.success) setLenses(r.data);
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -135,7 +184,7 @@ export const MaterialsPage: React.FC = () => {
         const raw = r.data?.items ?? [];
         if (Array.isArray(raw)) {
           setPatientOptions(
-            raw.map((p: any) => ({
+            raw.map((p) => ({
               value: p.id,
               label: `${p.name} (${p.id})`,
             })),
@@ -154,14 +203,16 @@ export const MaterialsPage: React.FC = () => {
       return;
     }
     try {
-      const r = await iolApi.inStock(iolModal.data);
+      const r = await iolApi.inStock(
+        iolModal.data as Omit<IolItemDto, "id" | "createdAt" | "status">,
+      );
       if (r.success) {
         message.success(t("materialsPage.msgInStockSuccess"));
         setIolModal({ type: null, data: {} });
         loadIols();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -176,8 +227,8 @@ export const MaterialsPage: React.FC = () => {
         setIolModal({ type: null, data: {} });
         loadIols();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -197,8 +248,8 @@ export const MaterialsPage: React.FC = () => {
         setIolModal({ type: null, data: {} });
         loadIols();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -220,13 +271,13 @@ export const MaterialsPage: React.FC = () => {
         setIolModal({ type: null, data: {} });
         loadIols();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
   // [G005 Wave1B] 单条 IOL 详情: eyeApi.getIolInventoryById (GET /eye/iol/inventory/:id), 失败回退行数据
-  const handleIolDetail = async (row: any) => {
+  const handleIolDetail = async (row: IolItemDto) => {
     setIolDetail({ open: true, data: row, loading: true });
     try {
       const r = await eyeApi.getIolInventoryById(row.id);
@@ -243,7 +294,7 @@ export const MaterialsPage: React.FC = () => {
     setOkDesignModal((prev) => ({ ...prev, submitting: true }));
     try {
       const r = await contactLensApi.okLensDesign({
-        patientId: okDesignModal.data.patientId,
+        patientId: okDesignModal.data.patientId ?? "",
         k1: Number(okDesignModal.data.k1) || 42,
         k2: Number(okDesignModal.data.k2) || 42,
         kAxis: Number(okDesignModal.data.kAxis) || 0,
@@ -259,8 +310,10 @@ export const MaterialsPage: React.FC = () => {
         message.error(r.error?.message ?? t("materialsPage.msgOkDesignFail"));
         setOkDesignModal((prev) => ({ ...prev, submitting: false }));
       }
-    } catch (e: any) {
-      message.error(e.message ?? t("materialsPage.msgOkDesignFail"));
+    } catch (e) {
+      message.error(
+        e instanceof Error ? e.message : t("materialsPage.msgOkDesignFail"),
+      );
       setOkDesignModal((prev) => ({ ...prev, submitting: false }));
     }
   };
@@ -274,15 +327,21 @@ export const MaterialsPage: React.FC = () => {
     try {
       let r;
       if (lensModal.type === "create")
-        r = await contactLensApi.create(lensModal.data);
-      else r = await contactLensApi.update(lensModal.data.id, lensModal.data);
+        r = await contactLensApi.create(
+          lensModal.data as Omit<ContactLensDto, "id">,
+        );
+      else
+        r = await contactLensApi.update(
+          lensModal.data.id!,
+          lensModal.data as Partial<ContactLensDto>,
+        );
       if (r.success) {
         message.success(t("materialsPage.msgSaveSuccess"));
         setLensModal({ type: null, data: {} });
         loadLenses();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -293,18 +352,18 @@ export const MaterialsPage: React.FC = () => {
         message.success(t("materialsPage.msgDeleteSuccess"));
         loadLenses();
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e));
     }
   };
 
-  const filteredIols = iols.filter((i: any) => {
+  const filteredIols = iols.filter((i) => {
     if (iolFilter.type && i.type !== iolFilter.type) return false;
     if (iolFilter.status && i.status !== iolFilter.status) return false;
     return true;
   });
 
-  const filteredLenses = lenses.filter((l: any) => {
+  const filteredLenses = lenses.filter((l) => {
     if (lensFilter.type && l.type !== lensFilter.type) return false;
     if (lensFilter.brand && l.brand !== lensFilter.brand) return false;
     return true;
@@ -1146,13 +1205,13 @@ export const MaterialsPage: React.FC = () => {
               block
               onClick={async () => {
                 try {
-                  const r = await contactLensApi.fitting(lensModal.data.id, {
-                    patientId: lensModal.data.patientId,
+                  const r = await contactLensApi.fitting(lensModal.data.id!, {
+                    patientId: lensModal.data.patientId ?? "",
                     fittingData: { trial: true },
                   });
                   if (r.success) message.success("试戴成功: " + r.data.result);
-                } catch (e: any) {
-                  message.error(e.message);
+                } catch (e) {
+                  message.error(e instanceof Error ? e.message : String(e));
                 }
               }}
             >

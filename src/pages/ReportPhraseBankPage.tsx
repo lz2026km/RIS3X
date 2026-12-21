@@ -872,6 +872,7 @@ export default function ReportPhraseBankPage() {
                 </div>
                 <textarea
                   ref={editorRef}
+                  aria-label={t("rpb.rawWithPlaceholders")}
                   value={editedContent}
                   onChange={(e) => setEditedContent(e.target.value)}
                   rows={5}
@@ -1146,6 +1147,7 @@ export default function ReportPhraseBankPage() {
           </Form.Item>
           <Form.Item label={t("rpb.category")}>
             <Select
+              aria-label={t("rpb.category")}
               value={newPhrase.category}
               onChange={(v) => setNewPhrase((p) => ({ ...p, category: v }))}
               options={PHRASE_CATEGORIES.map((c) => ({

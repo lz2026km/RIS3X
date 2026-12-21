@@ -1172,9 +1172,20 @@ export default function DepartmentPage() {
     return (
       <div key={node.id}>
         <div
+          role="button"
+          tabIndex={0}
+          aria-label={node.name}
           onClick={() => {
             setSelectedOrg(node);
             if (hasChildren) toggleOrg(node.id);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              if (e.repeat) return;
+              setSelectedOrg(node);
+              if (hasChildren) toggleOrg(node.id);
+            }
           }}
           style={{
             display: "flex",
@@ -2216,7 +2227,17 @@ export default function DepartmentPage() {
                 ).map((s) => (
                   <div
                     key={s.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={s.name}
                     onClick={() => setSelectedCredStaff(s)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        if (e.repeat) return;
+                        setSelectedCredStaff(s);
+                      }
+                    }}
                     style={{
                       padding: "10px 12px",
                       borderRadius: 6,

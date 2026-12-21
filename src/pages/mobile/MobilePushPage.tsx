@@ -389,7 +389,7 @@ export default function MobilePushPage() {
       id: `PN-TEST-${Date.now()}`,
       title: payload.title,
       body: payload.body,
-      tag: payload.tag,
+      tag: payload.tag ?? "",
       topic: "critical",
       severity: "info",
       read: false,

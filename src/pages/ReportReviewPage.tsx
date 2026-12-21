@@ -53,6 +53,7 @@ import { DataTable } from "../components/common/DataTable";
 import type { ContextMenuItem } from "../components/common/ContextMenu";
 import BatchActionBar from "../components/batch/BatchActionBar";
 import { CheckCircle2, Siren, CalendarClock } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import ReportFlowBar from "../components/report/ReportFlowBar";
 import CosignApproveForm from "@components/report/v3/R3.REVIEW/CosignApproveForm";
 import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
@@ -147,7 +148,13 @@ function normalizeLaterality(value?: string | null): string {
 // ============================================================
 const STAGE_CONFIG: Record<
   ReviewStage,
-  { label: string; color: string; bg: string; icon: any; description: string }
+  {
+    label: string;
+    color: string;
+    bg: string;
+    icon: LucideIcon;
+    description: string;
+  }
 > = {
   initial: {
     label: t("reportReviewPage.stageInitial"),
@@ -920,7 +927,7 @@ ${printKeyValueHtml(rows)}
           return (
             <button
               key={tab.key}
-              onClick={() => setStage(tab.key as any)}
+              onClick={() => setStage(tab.key as ReviewStage | "all")}
               style={{
                 padding: "10px 16px",
                 border: "none",
@@ -976,7 +983,7 @@ ${printKeyValueHtml(rows)}
           </div>
           <Select
             value={status}
-            onChange={(value) => setStatus(value as any)}
+            onChange={(value) => setStatus(value as ReviewStatus | "all")}
             style={{ width: 120 }}
             options={[
               { value: "all", label: t("reportReviewPage.allStatus") },
@@ -1128,7 +1135,7 @@ ${printKeyValueHtml(rows)}
 // KPI 卡片
 // ============================================================
 const KpiMini: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;
@@ -1184,13 +1191,13 @@ const CRITICAL_KEYWORDS = [
 ];
 const ReviewTaskDetail: React.FC<{
   task: ReviewTask;
-  currentUser: any;
+  currentUser: { id: string; name: string; title: string };
   auditSuggestion: string;
   setAuditSuggestion: (v: string) => void;
   auditScore: number;
   setAuditScore: (v: number) => void;
   auditDecision: "approve" | "reject" | null;
-  setAuditDecision: (v: any) => void;
+  setAuditDecision: (v: "approve" | "reject" | null) => void;
   submitting: boolean;
   onAuditSubmit: (decision: "approve" | "reject") => void;
   onReloadTasks?: () => void;
@@ -1242,8 +1249,8 @@ const ReviewTaskDetail: React.FC<{
     };
   }, [task.examId, task.requestedLaterality]);
 
-  const findingsText = String((task as any).findingsText ?? "").trim();
-  const impressionText = String((task as any).impressionText ?? "").trim();
+  const findingsText = String(task.findingsText ?? "").trim();
+  const impressionText = String(task.impressionText ?? "").trim();
   const reportContentMissing =
     findingsText.length === 0 || impressionText.length === 0;
 
@@ -1291,7 +1298,7 @@ const ReviewTaskDetail: React.FC<{
   }, [task.reportId, findingsText, diffOpen]);
 
   // [v3.0.6.11-103 Wave 12] 发布后处置: 危急值关键词自动检测 (报告正文命中即提示转危急值处置)
-  const fullText = `${findingsText}\n${impressionText}\n${(task as any).recommendationsText ?? ""}`;
+  const fullText = `${findingsText}\n${impressionText}\n${task.recommendationsText ?? ""}`;
   const reportLaterality = detectReportLaterality(fullText);
   const orderedLaterality = normalizeLaterality(requestedLaterality);
   const lateralityConflict =
@@ -1312,7 +1319,7 @@ const ReviewTaskDetail: React.FC<{
       const res = await criticalAlertApi.create({
         criticalValueId: task.reportId,
         level: "critical",
-        patientId: (task as any).patientId || task.reportId,
+        patientId: task.patientId || task.reportId,
         patientName: task.patientName,
         studyId: task.reportId,
         modality: task.modality,
@@ -1369,7 +1376,7 @@ const ReviewTaskDetail: React.FC<{
       <div style={{ marginBottom: "var(--space-3, 12px)" }}>
         <ReportFlowBar
           status={
-            (task as any).statusRaw ||
+            task.statusRaw ||
             (task.stage === "initial"
               ? "INITIAL_REVIEW"
               : task.stage === "final"
@@ -1645,11 +1652,11 @@ const ReviewTaskDetail: React.FC<{
               <CalendarClock size={13} /> {t("w12.review.followupSuggest")}
             </div>
             <FollowupAutoBookPanel
-              reportText={`${findingsText}\n${impressionText}\n${(task as any).recommendationsText ?? ""}`}
-              patientId={(task as any).patientId || task.reportId}
+              reportText={`${findingsText}\n${impressionText}\n${task.recommendationsText ?? ""}`}
+              patientId={task.patientId || task.reportId}
               patientName={task.patientName}
               reportId={task.reportId}
-              examId={(task as any).examId}
+              examId={task.examId}
             />
           </div>
         </div>
@@ -2040,8 +2047,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {(task as any).recommendationsText ||
-                t("reportReviewPage.followupAdvice")}
+              {task.recommendationsText || t("reportReviewPage.followupAdvice")}
             </div>
           </div>
         </div>
@@ -2147,8 +2153,7 @@ const ReviewTaskDetail: React.FC<{
                 borderRadius: 4,
               }}
             >
-              {(task as any).recommendationsText ||
-                t("reportReviewPage.followupAdvice")}
+              {task.recommendationsText || t("reportReviewPage.followupAdvice")}
             </div>
           </div>
         </div>

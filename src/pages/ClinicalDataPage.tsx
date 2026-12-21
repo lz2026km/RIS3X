@@ -3803,6 +3803,7 @@ const CDRSearchView = ({
             {searchResults.map((result) => (
               <div
                 key={result.patientId}
+                role="presentation"
                 style={{
                   padding: "16px",
                   border: `1px solid ${COLORS.border}`,

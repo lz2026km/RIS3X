@@ -2384,7 +2384,7 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 /* KPI 墙屏: antd 提示/空态文字在常暗页面上使用浅色 */
 .kpi-wall .ant-spin-description,
 .kpi-wall .ant-empty-description {
-  color: var(--color-gray-400, #94a3b8) !important;
+  color: var(--a11y-on-dark-secondary) !important;
 }
 [data-theme="dark"] .ant-spin-description {
   color: var(--text-secondary) !important;
@@ -2393,6 +2393,25 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 /* --- [v3.0.6.31-1] Round C 五轮: 深色下 info 实底徽标 --- */
 [data-theme="dark"] [style*="background: var(--color-info)"] {
   background: var(--color-info-800, #155e75) !important;
+}
+
+/* --- [v3.0.6.33-1] Round B 二轮: 深色下浅红标签底改深 --- */
+[data-theme="dark"] [style*="background: rgb(254, 202, 202)"] {
+  background: rgba(248, 113, 113, 0.18) !important;
+}
+
+/* --- [v3.0.6.33-1] Round B: 带 fallback 的 token 形式 (如 var(--color-success-600, #059669)) --- */
+[style*="color: var(--color-success-600"] {
+  color: var(--color-success-800) !important;
+}
+[style*="color: var(--color-warning-600"] {
+  color: var(--color-warning-800) !important;
+}
+[style*="color: var(--color-error-600"] {
+  color: var(--color-error-700) !important;
+}
+[style*="color: var(--color-primary-500"] {
+  color: var(--color-primary-700) !important;
 }
 
 /* --- [v3.0.6.32-1] Round E: 深色下棕红文字改浅琥珀 --- */

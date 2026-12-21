@@ -1,22 +1,26 @@
 ﻿import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Put,
   Query,
   Req,
   Res,
 } from "@nestjs/common";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { Roles } from "../common/decorators/roles.decorator";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { FhirService } from "./fhir.service";
 import { FhirCapabilityService } from "./fhir-capability.service";
+import { operationOutcome } from "./fhir-operation-outcome";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import {
   BatchBundleSchema,
@@ -87,9 +91,20 @@ export class FhirController {
 
   @Post("Patient")
   @HttpCode(HttpStatus.CREATED)
-  createPatient(
+  async createPatient(
     @Body(new ZodValidationPipe(CreatePatientSchema)) body: CreatePatientDto,
+    @Headers("if-none-exist") ifNoneExist?: string,
+    @Res({ passthrough: true }) res?: Response,
   ) {
+    // [v3.0.6.33-1] FHIR conditional create: If-None-Exist 命中则 200 + 已有资源
+    if (ifNoneExist !== undefined) {
+      const result = await this.service.conditionalCreatePatient(
+        body,
+        ifNoneExist,
+      );
+      if (!result.created) res?.status(HttpStatus.OK);
+      return result.resource;
+    }
     return this.service.createPatient(body);
   }
 
@@ -99,6 +114,73 @@ export class FhirController {
     @Body(new ZodValidationPipe(UpdatePatientSchema)) body: UpdatePatientDto,
   ) {
     return this.service.updatePatient(id, body);
+  }
+
+  /**
+   * [v3.0.6.33-1] FHIR conditional update: PUT /fhir/r4/Patient?identifier=xxx
+   * 命中 1 条更新, 未命中创建, 多条 412。
+   */
+  @Put("Patient")
+  async conditionalUpdatePatient(
+    @Query() query: Record<string, string>,
+    @Body(new ZodValidationPipe(UpdatePatientSchema)) body: UpdatePatientDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const rawQuery = Object.entries(query ?? {})
+      .map(
+        ([key, value]) =>
+          `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`,
+      )
+      .join("&");
+    const result = await this.service.conditionalUpdatePatient(body, rawQuery);
+    if (result.created) res.status(HttpStatus.CREATED);
+    return result.resource;
+  }
+
+  /**
+   * [v3.0.6.33-1] PATCH /fhir/r4/Patient/:id —— RFC 6902 JSON Patch。
+   * 支持 Content-Type: application/json-patch+json (Nest 默认 body parser 不解析
+   * 该类型, 因此未解析时由本方法读取原始请求流) 以及 application/json。
+   */
+  @Patch("Patient/:id")
+  async patchPatient(
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    const payload = body === undefined ? await this.readRawJsonBody(req) : body;
+    return this.service.patchPatient(id, payload);
+  }
+
+  /** 读取未被 body parser 消费的 JSON 请求体 (上限 1MB) */
+  private async readRawJsonBody(req: Request): Promise<unknown> {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      const buffer = Buffer.isBuffer(chunk)
+        ? chunk
+        : Buffer.from(chunk as string);
+      size += buffer.length;
+      if (size > 1_000_000) {
+        throw new BadRequestException(
+          operationOutcome("too-cost", "PATCH 请求体过大 (上限 1MB)"),
+        );
+      }
+      chunks.push(buffer);
+    }
+    const raw = Buffer.concat(chunks).toString("utf8");
+    if (!raw.trim()) {
+      throw new BadRequestException(
+        operationOutcome("required", "PATCH 请求体为空"),
+      );
+    }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new BadRequestException(
+        operationOutcome("invalid", "PATCH 请求体不是合法 JSON"),
+      );
+    }
   }
 
   @Delete("Patient/:id")

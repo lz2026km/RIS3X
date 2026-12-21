@@ -64,8 +64,18 @@ const PARAM_VALUES: Record<string, string> = {
   ":patientId": "P001",
   ":visitNumber": "V001",
   ":reportId": "RPT001",
-  ":id": "TMP001",
 };
+
+// [v3.0.6.33-1] 同一参数名在不同路由指向不同资源: 用真实存在的演示 id,
+// 避免占位 id 被诚实的 404 命中 (store 统一后未知 id 不再回退种子第 0 条)。
+const ROUTE_PARAM_OVERRIDES: Array<{
+  prefix: string;
+  param: string;
+  value: string;
+}> = [
+  { prefix: "/exam/", param: ":id", value: "RAD-EX002" },
+  { prefix: "/patients/", param: ":id", value: "P000001" },
+];
 
 interface RouteResult {
   route: string;
@@ -126,6 +136,9 @@ function extractRouteTablePaths(): string[] {
 
 function resolveParams(route: string): string {
   let out = route;
+  for (const o of ROUTE_PARAM_OVERRIDES) {
+    if (out.startsWith(o.prefix)) out = out.split(o.param).join(o.value);
+  }
   for (const [k, v] of Object.entries(PARAM_VALUES)) {
     out = out.split(k).join(v);
   }

@@ -3036,10 +3036,13 @@ export default function StatsReportPage() {
       {/* 导出模态框 */}
       {showExportModal && (
         <div
+          role="presentation"
           style={styles.modalOverlay}
-          onClick={() => setShowExportModal(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowExportModal(false);
+          }}
         >
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+          <div style={styles.modal}>
             <div style={styles.modalHeader}>
               <div style={styles.modalTitle}>
                 <Download size={18} />

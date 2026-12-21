@@ -97,7 +97,51 @@ const pushLog = (peer: string, event: string, detail?: string) => {
   ];
 };
 
-const buildORU = (r: any): string => {
+// ── 消息构建载荷 (与 Hl7BuilderPage 表单 / 后端字段对齐) ──
+interface OruReport {
+  reportId?: string;
+  patientId?: string;
+  patientName?: string;
+  patientBirthDate?: string;
+  patientSex?: string;
+  accessionNumber?: string;
+  modality?: string;
+  studyDate?: string;
+  studyTime?: string;
+  authorId?: string;
+  authorName?: string;
+  findings?: string;
+  conclusion?: string;
+  radsCategory?: string;
+}
+
+interface OrmOrder {
+  accessionNumber?: string;
+  patientId?: string;
+  patientName?: string;
+  patientBirthDate?: string;
+  patientSex?: string;
+  orderNumber?: string;
+  orderingDoctor?: string;
+  modality?: string;
+  studyDate?: string;
+  studyTime?: string;
+  bodyPart?: string;
+}
+
+interface DftInvoice {
+  invoiceNumber?: string;
+  patientId?: string;
+  patientName?: string;
+  patientSex?: string;
+  transactionDate?: string;
+  chargeCode?: string;
+  chargeName?: string;
+  totalAmount?: string | number;
+  paidAmount?: string | number;
+}
+
+const buildORU = (r: OruReport): string => {
   const ts = nowHL7();
   const ctrlId = `G005-${r.reportId ?? "REPORT"}-${ts}`;
   const msh = `MSH|^~\\&|G005_RIS|G005_HOSPITAL|HIS_RECEIVER|HIS|${ts}||ORU^R01|${ctrlId}|P|2.5.1`;
@@ -112,7 +156,7 @@ const buildORU = (r: any): string => {
   return [msh, pid, pv1, obr, obx1, obx2, obx3].filter(Boolean).join("\r");
 };
 
-const buildORM = (o: any): string => {
+const buildORM = (o: OrmOrder): string => {
   const ts = nowHL7();
   const ctrlId = `ORM-G005-${o.accessionNumber ?? "ACC"}-${ts}`;
   const msh = `MSH|^~\\&|G005_RIS|G005_HOSPITAL|HIS_ORDER|HIS|${ts}||ORM^O01|${ctrlId}|P|2.5.1`;
@@ -122,7 +166,7 @@ const buildORM = (o: any): string => {
   return [msh, pid, orc, obr].join("\r");
 };
 
-const buildDFT = (d: any): string => {
+const buildDFT = (d: DftInvoice): string => {
   const ts = nowHL7();
   const ctrlId = `DFT-G005-${d.invoiceNumber ?? "INV"}-${ts}`;
   const msh = `MSH|^~\\&|G005_RIS|G005_HOSPITAL|HIS_FINANCE|HIS|${ts}||DFT^P03|${ctrlId}|P|2.5.1`;
@@ -137,7 +181,7 @@ export const hl7Handlers = [
   // ── 消息构建 ──
   http.post(`${API}/oru`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as OruReport;
     const message = buildORU(body);
     const controlId = `G005-${body?.reportId ?? "REPORT"}-${nowHL7()}`;
     pushArchive({
@@ -160,7 +204,7 @@ export const hl7Handlers = [
 
   http.post(`${API}/orm`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as OrmOrder;
     const message = buildORM(body);
     const controlId = `ORM-G005-${body?.accessionNumber ?? "ACC"}-${nowHL7()}`;
     pushArchive({
@@ -183,7 +227,7 @@ export const hl7Handlers = [
 
   http.post(`${API}/dft`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as DftInvoice;
     const message = buildDFT(body);
     const controlId = `DFT-G005-${body?.invoiceNumber ?? "INV"}-${nowHL7()}`;
     pushArchive({
@@ -207,11 +251,15 @@ export const hl7Handlers = [
   // batch 双重用途: { reports: [] } 批量构建 / { ids: [] } 重发归档
   http.post(`${API}/batch`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      ids?: number[];
+      reports?: OruReport[];
+    };
     if (Array.isArray(body?.ids)) {
-      const count = body.ids.length;
+      const ids = body.ids;
+      const count = ids.length;
       archive = archive.map((a) =>
-        body.ids.includes(a.id)
+        ids.includes(a.id)
           ? {
               ...a,
               ackStatus: "SUCCESS" as const,
@@ -221,7 +269,9 @@ export const hl7Handlers = [
       );
       return response({ success: true, retried: count });
     }
-    const reports: any[] = Array.isArray(body?.reports) ? body.reports : [];
+    const reports: OruReport[] = Array.isArray(body?.reports)
+      ? body.reports
+      : [];
     const messages = reports.map((r) => ({
       reportId: r.reportId,
       message: buildORU(r),
@@ -231,7 +281,10 @@ export const hl7Handlers = [
 
   http.post(`${API}/push-oru`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      examId?: string;
+      reportId?: string;
+    };
     mllpMessages += 1;
     pushLog(
       "RIS→HIS",
@@ -310,7 +363,7 @@ export const hl7Handlers = [
 
   http.post(`${API}/mllp/whitelist/add`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { cidr?: string };
     if (body?.cidr && !mllpWhitelist.includes(body.cidr))
       mllpWhitelist = [...mllpWhitelist, body.cidr];
     return response({ success: true });
@@ -318,14 +371,14 @@ export const hl7Handlers = [
 
   http.post(`${API}/mllp/whitelist/remove`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { cidr?: string };
     mllpWhitelist = mllpWhitelist.filter((c) => c !== body?.cidr);
     return response({ success: true });
   }),
 
   http.post(`${API}/mllp/tls`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { enabled?: boolean };
     mllpTls = Boolean(body?.enabled);
     return response({ success: true });
   }),

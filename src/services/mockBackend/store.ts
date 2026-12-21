@@ -198,6 +198,13 @@ class RISBackendDB extends Dexie {
       review_reject_templates: "id, category",
       review_assignments: "id, taskId, reviewerId",
     });
+    // [v3.0.6.33-1] 报告书写数据统一入 canonical store 并持久化 (原先只在模块内 Map,
+    //   刷新即丢): 结构化字段 / 报告批注 / 分发渠道配置
+    this.version(5).stores({
+      report_structured_fields: "id",
+      report_comments: "id, reportId",
+      dist_channel_configs: "id",
+    });
   }
 }
 
@@ -348,6 +355,10 @@ const COLLECTIONS = [
   "policy",
   "rules",
   "rule",
+  // [v3.0.6.33-1] 报告书写数据 (p0ReportDataConfigHandlers): 原先模块内 Map, 刷新即丢
+  "report_structured_fields",
+  "report_comments",
+  "dist_channel_configs",
 ] as const;
 type Collection = (typeof COLLECTIONS)[number];
 
@@ -622,11 +633,16 @@ export function sanitizePatientIds(
         .map((name) => memoryStore.get(name))
         .filter((col): col is Map<string, unknown> => !!col)
     : Array.from(memoryStore.values());
+  // [v3.0.6.33-1] canonical 患者主数据中真实存在的 id 不参与遗留别名归一:
+  //   POST /patients 新建的 id (如 P281561) 超出主数据区间, 会被 resolvePatientId
+  //   当成遗留命名空间哈希成另一个患者, 导致刚建的检查/报告挂到错误患者。
+  const canonicalPatients = memoryStore.get("patients");
   for (const col of targets) {
     for (const [key, value] of col) {
       if (!value || typeof value !== "object") continue;
       const raw = (value as { patientId?: unknown }).patientId;
       if (typeof raw !== "string" || raw === "") continue;
+      if (canonicalPatients?.has(raw)) continue;
       const next = resolvePatientId(raw);
       if (next === raw) continue;
       patches.push({
@@ -1293,6 +1309,21 @@ function hydrateFromIdb(): Promise<void> {
   return hydratePromise;
 }
 
+// ==================== 读路径就绪 ====================
+/**
+ * [v3.0.6.33-1] 等待 IndexedDB 恢复完成后再读。
+ *
+ * ensureInitialized() 是同步的: 它只写入基线种子, `hydrateFromIdb()` 在后台异步恢复
+ * 上一次会话持久化的数据 (用户新建的报告/检查/患者等)。刷新页面后的第一个读请求
+ * 可能早于恢复完成, 于是同一个 id 先 404、几秒后再 GET 却 200。
+ * 读 handler 在"内存里没有"时 await 本函数再重试, 即可消除该竞态。
+ * 幂等: 恢复完成后立即 resolve; IDB 不可用时也立即 resolve。
+ */
+export async function ensureHydrated(): Promise<void> {
+  ensureInitialized();
+  await hydrateFromIdb();
+}
+
 // ==================== 初始化 ====================
 export async function initStore(): Promise<void> {
   // 同步路径 (ensureInitialized) 已先跑过: 等待其后台上未完成的分组与 IDB 恢复
@@ -1454,13 +1485,29 @@ export function clear(collection: Collection): void {
 }
 
 // ==================== 持久化 (异步, 不阻塞返回) ====================
+// [v3.0.6.33-1] 记录在途写入: 写响应返回前可 await flushPersistence(),
+//   避免「新建 → 立刻跳转/刷新」时 IDB 尚未落盘, 新记录丢失 (假 404)。
+const pendingPersists = new Set<Promise<unknown>>();
+
 function persistAsync(collection: Collection, id: string, data: unknown): void {
   if (!db) return;
   const tbl = dbTable(collection);
   if (!tbl) return;
-  tbl.put({ id, data }).catch((e: Error) => {
+  const task = tbl.put({ id, data }).catch((e: Error) => {
     console.warn(`[RIS Backend] IDB 写入失败 ${collection}/${id}:`, e.message);
   });
+  pendingPersists.add(task);
+  void task.then(() => pendingPersists.delete(task));
+}
+
+/**
+ * [v3.0.6.33-1] 等待所有在途 IDB 写入完成。
+ * 写 handler 在返回响应前 await, 保证客户端收到 201/200 时数据已可跨刷新恢复。
+ */
+export async function flushPersistence(): Promise<void> {
+  while (pendingPersists.size > 0) {
+    await Promise.allSettled([...pendingPersists]);
+  }
 }
 
 // ==================== 审计日志 ====================

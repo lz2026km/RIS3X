@@ -14,7 +14,7 @@ import { Injectable } from "@nestjs/common";
  *    (旧版前端硬编码的 `tokenEndpoint: '/oauth2/token'` 是一个并不存在的路径)
  */
 
-/** 服务端实际支持的交互 (与 fhir.controller.ts 中的 @Get/@Post/@Put/@Delete 一一对应) */
+/** 服务端实际支持的交互 (与 fhir.controller.ts 中的 @Get/@Post/@Put/@Patch/@Delete 一一对应) */
 const SUPPORTED = {
   Patient: {
     read: true,
@@ -22,6 +22,7 @@ const SUPPORTED = {
     vread: true,
     create: true,
     update: true,
+    patch: true,
     delete: true,
     "history-instance": false,
   },
@@ -74,13 +75,25 @@ const SUPPORTED = {
 
 export type FhirResourceType = keyof typeof SUPPORTED;
 
+/**
+ * [v3.0.6.33-1] 条件写能力 (按资源类型)。
+ * FHIR 中 conditional-create/update 是布尔声明, conditional-delete 是
+ * "not-supported" | "single" | "multiple" 代码; patch 则是 interaction 里的 `patch`。
+ */
+interface ConditionalSupport {
+  create: boolean;
+  update: boolean;
+  delete: "not-supported" | "single" | "multiple";
+}
+
+const CONDITIONAL: Partial<Record<FhirResourceType, ConditionalSupport>> = {
+  Patient: { create: true, update: true, delete: "not-supported" },
+};
+
 /** 该服务**未实现**的常见交互, 用于生成诚实的缺口说明 */
 const NOT_IMPLEMENTED = {
   transaction: "批量事务未实现",
-  "conditional-create": "条件创建未实现",
-  "conditional-update": "条件更新未实现",
   "conditional-delete": "条件删除未实现",
-  patch: "PATCH 未实现",
 } as const;
 
 @Injectable()
@@ -94,6 +107,7 @@ export class FhirCapabilityService {
       const notSupported = Object.entries(interactions)
         .filter(([, enabled]) => !enabled)
         .map(([code]) => ({ code }));
+      const conditional = CONDITIONAL[type as FhirResourceType];
 
       return {
         type,
@@ -101,10 +115,10 @@ export class FhirCapabilityService {
         versioning: "versioned",
         readHistory: false,
         updateCreate: false,
-        conditionalCreate: false,
+        conditionalCreate: conditional?.create ?? false,
         conditionalRead: "not-supported",
-        conditionalUpdate: "not-supported",
-        conditionalDelete: "not-supported",
+        conditionalUpdate: conditional?.update ?? false,
+        conditionalDelete: conditional?.delete ?? "not-supported",
         referencePolicy: ["literal", "resolves"],
         searchInclude: ["*"],
         searchParam: [],
@@ -147,7 +161,7 @@ export class FhirCapabilityService {
         {
           mode: "server",
           documentation:
-            "支持 search-type / read / create / update / delete (按资源类型差异化, 见各资源 not-supported 扩展)",
+            "支持 search-type / read / create / update / patch / delete (按资源类型差异化, 见各资源 not-supported 扩展); Patient 支持 conditional-create (If-None-Exist) 与 conditional-update",
           security: {
             cors: true,
             // [G005 v3.0.6.16-0] SMART on FHIR **确实已实现** (见 smart-auth.controller.ts:
@@ -195,7 +209,7 @@ export class FhirCapabilityService {
       },
       {
         code: "Bundle 写事务",
-        reason: "仅支持只读 Bundle, 不支持 transaction/batch 写入",
+        reason: "支持 batch 写入, 不支持 transaction (需要整体回滚)",
       },
     ];
   }

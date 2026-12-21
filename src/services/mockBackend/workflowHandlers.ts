@@ -8,6 +8,14 @@ import { v4 as uuidv4 } from "uuid";
 
 const API = "/api/v1/workflow";
 
+/** 请求体: 只声明读取的字段, 其余字段原样透传 */
+interface WorkflowPayload {
+  id?: string;
+  [key: string]: unknown;
+}
+
+type StoredRow = Record<string, unknown>;
+
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
     seededUnit("a2:src/services/mockBackend/workflowHandlers.ts:1") *
@@ -20,9 +28,9 @@ export const workflowHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("definitions");
+      items = list<StoredRow>("definitions");
     } catch {}
     if (!items.length)
       items = [
@@ -43,7 +51,7 @@ export const workflowHandlers = [
   }),
   http.post(`${API}/definitions`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -56,9 +64,9 @@ export const workflowHandlers = [
   }),
   http.get(`${API}/definitions/:id`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: StoredRow | StoredRow[] | null | undefined = null;
     try {
-      item = get<any>("definition", params.id as string);
+      item = get<StoredRow>("definition", params.id as string);
     } catch {}
     if (!item)
       return HttpResponse.json(
@@ -76,20 +84,20 @@ export const workflowHandlers = [
   }),
   http.put(`${API}/definitions/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const merged = {
-      id: params.id,
+      id: params.id as string,
       ...body,
       updatedAt: new Date().toISOString(),
     };
     try {
-      create("definition" as any, merged);
+      create("definition", merged);
     } catch {}
     return HttpResponse.json({ success: true, data: merged });
   }),
   http.post(`${API}/definitions/:id/activate`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -102,9 +110,9 @@ export const workflowHandlers = [
   }),
   http.get(`${API}/definitions/:id/steps`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: StoredRow | StoredRow[] | null | undefined = null;
     try {
-      item = get<any>("steps", params.id as string);
+      item = get<StoredRow | StoredRow[]>("steps", params.id as string);
     } catch {}
     if (!item) {
       item = [
@@ -114,7 +122,7 @@ export const workflowHandlers = [
         { id: "step-4", name: "发布", type: "publish", order: 4 },
       ];
       try {
-        create("steps" as any, { id: params.id as string, steps: item });
+        create("steps", { id: params.id as string, steps: item });
       } catch {}
     }
     return HttpResponse.json({
@@ -126,9 +134,9 @@ export const workflowHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("policies");
+      items = list<StoredRow>("policies");
     } catch {}
     if (!items.length)
       items = [
@@ -149,7 +157,7 @@ export const workflowHandlers = [
   }),
   http.post(`${API}/sla-policies`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -163,7 +171,7 @@ export const workflowHandlers = [
   http.delete(`${API}/sla-policies/:id`, async ({ params }) => {
     await delay(delayMs());
     try {
-      remove("policy" as any, params.id as string);
+      remove("policy", params.id as string);
     } catch {}
     return HttpResponse.json({ success: true, data: {} });
   }),
@@ -171,9 +179,9 @@ export const workflowHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoredRow[] = [];
     try {
-      items = list<any>("rules");
+      items = list<StoredRow>("rules");
     } catch {}
     if (!items.length)
       items = [
@@ -194,7 +202,7 @@ export const workflowHandlers = [
   }),
   http.post(`${API}/routing-rules`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -207,27 +215,27 @@ export const workflowHandlers = [
   }),
   http.put(`${API}/routing-rules/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const merged = {
-      id: params.id,
+      id: params.id as string,
       ...body,
       updatedAt: new Date().toISOString(),
     };
     try {
-      create("rule" as any, merged);
+      create("rule", merged);
     } catch {}
     return HttpResponse.json({ success: true, data: merged });
   }),
   http.put(`${API}/sla-policies/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as WorkflowPayload;
     const merged = {
-      id: params.id,
+      id: params.id as string,
       ...body,
       updatedAt: new Date().toISOString(),
     };
     try {
-      create("policy" as any, merged);
+      create("policy", merged);
     } catch {}
     return HttpResponse.json({ success: true, data: merged });
   }),

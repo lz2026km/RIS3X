@@ -84,6 +84,7 @@ import {
 import React, { useEffect, useMemo, useState } from "react";
 import { Inbox } from "lucide-react";
 import { t } from "../../../../i18n/appI18n";
+import { errorMessage } from "../../../../utils/format";
 
 const SHIFT_META: Record<string, { color: string; label: string; bg: string }> =
   {
@@ -364,8 +365,8 @@ export const CosignSchedule: React.FC = () => {
       setCalendarModalOpen(false);
       calendarForm.resetFields();
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.addFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.addFailed"));
     }
   };
 
@@ -380,8 +381,8 @@ export const CosignSchedule: React.FC = () => {
       );
       setAutoAssignResult({ assigned: r.assigned, reason: r.reason });
       setAutoAssignModal(true);
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.assignFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.assignFailed"));
     }
   };
 
@@ -410,8 +411,8 @@ export const CosignSchedule: React.FC = () => {
       setTempAuthModal(false);
       tempAuthForm.resetFields();
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.createFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.createFailed"));
     }
   };
 
@@ -433,8 +434,8 @@ export const CosignSchedule: React.FC = () => {
       setBatchModal(false);
       batchForm.resetFields();
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.startFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.startFailed"));
     }
   };
 
@@ -457,8 +458,8 @@ export const CosignSchedule: React.FC = () => {
       setSkipModal(null);
       setSkipComment("");
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.skipFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.skipFailed"));
     }
   };
 
@@ -483,8 +484,8 @@ export const CosignSchedule: React.FC = () => {
       message.success(t("reportReview.cosign.conflictResolved"));
       setConflictResolveModal(null);
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.resolveFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.resolveFailed"));
     }
   };
 
@@ -499,8 +500,8 @@ export const CosignSchedule: React.FC = () => {
         }),
       );
       loadAll();
-    } catch (e: any) {
-      message.error(e?.message ?? t("reportReview.cosign.refreshFailed"));
+    } catch (e) {
+      message.error(errorMessage(e) ?? t("reportReview.cosign.refreshFailed"));
     }
   };
 
@@ -1061,7 +1062,7 @@ export const CosignSchedule: React.FC = () => {
                       title: t("reportReview.cosign.colProgress"),
                       dataIndex: "slaMinutes",
                       width: 200,
-                      render: (_: any, r: CosignSLAMetric) => {
+                      render: (_, r: CosignSLAMetric) => {
                         const pct = Math.min(
                           100,
                           (r.elapsedMinutes / r.slaMinutes) * 100,
@@ -1169,7 +1170,7 @@ export const CosignSchedule: React.FC = () => {
                     {
                       title: t("reportReview.cosign.colAction"),
                       width: 100,
-                      render: (_: any, r: SignConflict) => (
+                      render: (_, r: SignConflict) => (
                         <Button
                           size="small"
                           disabled={r.status === "resolved"}
@@ -1572,7 +1573,7 @@ export const CosignSchedule: React.FC = () => {
                     {
                       title: t("reportReview.cosign.colAction"),
                       width: 100,
-                      render: (_: any, r: TemporaryAuth) => (
+                      render: (_, r: TemporaryAuth) => (
                         <Popconfirm
                           title={t("reportReview.cosign.confirmRevoke")}
                           onConfirm={async () => {

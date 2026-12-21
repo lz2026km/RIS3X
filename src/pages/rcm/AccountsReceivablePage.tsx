@@ -708,6 +708,7 @@ export default function AccountsReceivablePage() {
               />
             </div>
             <AppSelectField
+              aria-label={t("ar.allPayers")}
               value={payerFilter}
               onChange={(v) => setPayerFilter(String(v ?? "") as PayerFilter)}
               style={{
