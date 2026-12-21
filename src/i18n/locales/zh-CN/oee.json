@@ -20,10 +20,5 @@
   "oee": "OEE%",
   "availability": "可用性%",
   "performance": "性能%",
-  "quality": "质量%",
-  "trendShort": "趋势",
-  "causeBreakdown": "停机故障",
-  "causeSetup": "换型调整",
-  "causeSpeed": "速度减速",
-  "causeDefect": "缺陷返工"
+  "quality": "质量%"
 }

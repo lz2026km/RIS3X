@@ -32,15 +32,5 @@
   "unpaid": "未支付",
   "paid": "已支付",
   "refunded": "已退款",
-  "notes": "备注",
-  "modalityCT": "CT",
-  "modalityMR": "MR",
-  "modalityDR": "DR",
-  "modalityCR": "CR",
-  "modalityDSA": "DSA",
-  "modalityMG": "乳腺钼靶",
-  "modalityUS": "超声",
-  "modalityRF": "胃肠造影",
-  "modalityPET": "PET-CT",
-  "modalitySPECT": "SPECT"
+  "notes": "备注"
 }

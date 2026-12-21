@@ -16,6 +16,73 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
+/** store/seed 集合中的松散记录: 字段随集合而异, 已知字段在使用处收窄 */
+type StoreRecord = Record<string, unknown>;
+
+/** 医联体转诊记录 (可变数据源) */
+interface AllianceReferral {
+  id: string;
+  patientName: string;
+  patientId: string;
+  fromMemberId: string;
+  fromMemberName: string;
+  toMemberId: string;
+  toMemberName: string;
+  modality: string;
+  examItem: string;
+  reason: string;
+  status: string;
+  applyTime: string;
+  source: string;
+  acceptTime?: string;
+  note?: string;
+}
+
+interface AllianceReferralInput {
+  patientName?: string;
+  patientId?: string;
+  fromMemberId?: string;
+  fromMemberName?: string;
+  toMemberId?: string;
+  toMemberName?: string;
+  modality?: string;
+  examItem?: string;
+  reason?: string;
+}
+
+/** 多站点仪表板的站点行 (内存可写) */
+interface SiteRecord {
+  id: string;
+  name: string;
+  code: string;
+  region: string;
+  city: string;
+  status: string;
+  studies: number;
+  patients: number;
+  users: number;
+  storage: number;
+  bandwidth: number;
+  lastSync: string;
+  latencyMs: number;
+  uptimePct: number;
+  version: string;
+  primary: boolean;
+}
+
+/** 联邦配置 (内存可写) */
+interface FederationRecord {
+  federationId: string;
+  name: string;
+  mode: string;
+  syncIntervalSec: number;
+  autoFailover: boolean;
+  crossSiteQueryEnabled: boolean;
+  sharedPatientIndex: boolean;
+  members: string[];
+  updatedAt: string;
+}
+
 // ── [G005-P1] seed 数据 (与后端 regional.service.ts 对齐) ──
 
 const SEED_APPLICATIONS = [
@@ -721,7 +788,7 @@ const SEED_INTEGRATION_STATUS: Record<string, Record<string, unknown>> = {
 };
 
 // [G005 8C] 医联体转诊可变数据源 (POST/PATCH 持久化到本次会话)
-let ALLIANCE_REFERRALS: any[] = [
+let ALLIANCE_REFERRALS: AllianceReferral[] = [
   {
     id: "REF-001",
     patientName: "张伟",
@@ -776,7 +843,7 @@ export const regionalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const result = applyQuery(SEED_REGIONAL_IMAGING as any[], opts);
+    const result = applyQuery(SEED_REGIONAL_IMAGING as StoreRecord[], opts);
     return HttpResponse.json({
       success: true,
       data: result.data,
@@ -787,7 +854,7 @@ export const regionalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const result = applyQuery(SEED_SCHEDULE as any[], opts);
+    const result = applyQuery(SEED_SCHEDULE as StoreRecord[], opts);
     return HttpResponse.json({
       success: true,
       data: result.data,
@@ -827,7 +894,7 @@ export const regionalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    const result = applyQuery(SEED_DEPARTMENTS as any[], opts);
+    const result = applyQuery(SEED_DEPARTMENTS as StoreRecord[], opts);
     return HttpResponse.json({
       success: true,
       data: result.data,
@@ -848,7 +915,7 @@ export const regionalHandlers = [
           memberCount: 4,
           status: "ACTIVE",
         },
-      ] as any[],
+      ] as StoreRecord[],
       opts,
     );
     return HttpResponse.json({
@@ -869,7 +936,9 @@ export const regionalHandlers = [
   }),
   http.post(`${API}/alliance-referrals`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as AllianceReferralInput;
     const item = {
       id: `REF-${Date.now()}`,
       patientName: body.patientName ?? "",
@@ -890,7 +959,10 @@ export const regionalHandlers = [
   }),
   http.patch(`${API}/alliance-referrals/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: string;
+      note?: string;
+    };
     const idx = ALLIANCE_REFERRALS.findIndex((r) => r.id === params.id);
     if (idx < 0)
       return HttpResponse.json(
@@ -1095,7 +1167,7 @@ export const regionalHandlers = [
   }),
   http.post(`${API}/imaging/consultations/:id/accept`, async ({ params }) => {
     await delay(delayMs());
-    const item = SEED_CONSULTATIONS.find((c: any) => c.id === params.id);
+    const item = SEED_CONSULTATIONS.find((c) => c.id === params.id);
     if (item) {
       item.status = item.status === "completed" ? item.status : "in-progress";
       item.expert = item.expert ?? "王建华 主任医师";
@@ -1358,7 +1430,7 @@ export const regionalHandlers = [
   }),
   http.put(`${API}/federation/config`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await request.json()) as Partial<FederationRecord>;
     const current = ensureFederation();
     const next = {
       ...current,
@@ -1374,15 +1446,15 @@ export const regionalHandlers = [
 ];
 
 // [G005 W11-MultiSite] 内存持久化 (模块级, 跨请求保留)
-let sitesStore: Array<Record<string, any>> | null = null;
-let federationStore: Record<string, any> | null = null;
+let sitesStore: SiteRecord[] | null = null;
+let federationStore: FederationRecord | null = null;
 
-function ensureSites(): Array<Record<string, any>> {
+function ensureSites(): SiteRecord[] {
   if (!sitesStore) sitesStore = SEED_SITES.map((s) => ({ ...s }));
   return sitesStore;
 }
 
-function ensureFederation(): Record<string, any> {
+function ensureFederation(): FederationRecord {
   if (!federationStore) {
     federationStore = {
       federationId: "FED-SDPH-001",

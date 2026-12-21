@@ -4,7 +4,12 @@
 import { dentalApi } from "../../services/api/dentalApi";
 import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
-import { DataTable, PageContainer, StatCard, StatCardGrid } from "../../components/common";
+import {
+  DataTable,
+  PageContainer,
+  StatCard,
+  StatCardGrid,
+} from "../../components/common";
 import {
   Card,
   Space,
@@ -33,7 +38,7 @@ import {
   TrendingUp,
   ListTree,
 } from "lucide-react";
-import { Inbox } from 'lucide-react'
+import { Inbox } from "lucide-react";
 import React, { useState, useEffect, useRef } from "react";
 
 const ANALYSIS_TYPES = [
@@ -45,18 +50,96 @@ const ANALYSIS_TYPES = [
   { value: "coben", label: t("ceph.analysis.coben") },
 ];
 
+/** 后端统一响应包装 ({ success, data, error }) */
+interface ApiEnvelope<T> {
+  success?: boolean;
+  data?: T;
+  error?: { message?: string };
+}
+
+/** 把后端松散响应收窄为具体 envelope */
+function asEnvelope<T>(res: unknown): ApiEnvelope<T> {
+  if (res && typeof res === "object") {
+    const record = res as {
+      success?: unknown;
+      data?: unknown;
+      error?: { message?: string };
+    };
+    return {
+      success: record.success as boolean | undefined,
+      data: record.data as T,
+      error: record.error,
+    };
+  }
+  return { success: false };
+}
+
+/** 头影检查 (dentalApi.listCephStudies / getCephStudy / createCephStudy) */
+interface CephStudy {
+  id: string;
+  patientName?: string;
+  age?: number;
+  gender?: string;
+  status?: string;
+  analysisType?: string;
+  acquisitionDate?: string;
+}
+
+/** 头影分析类型 (dentalApi.getCephAnalysisTypes) */
+interface CephAnalysisType {
+  id: string;
+  name: string;
+  description?: string;
+  landmarks?: string[];
+  keyMeasurements?: string[];
+}
+
+/** 测量参考范围 */
+interface MeasurementNorm {
+  min: number;
+  max: number;
+}
+
+/** 单项测量结果 */
+interface CephMeasurement {
+  key: string;
+  label: string;
+  value: number;
+  unit?: string;
+  norm?: MeasurementNorm;
+  status?: string;
+}
+
+/** 头影分析结果 (dentalApi.getCephAnalysis / runCephAnalysis) */
+interface CephAnalysis {
+  analysisType?: string;
+  diagnosis?: string;
+  measurements: CephMeasurement[];
+}
+
+/** 牙弓分析结果 (dentalApi.analyzeDentalArch) */
+interface ArchAnalysis {
+  maxillaArch: { archLength: number };
+  mandibleArch: { archLength: number };
+  discrepancy: {
+    maxillaCrowding: number;
+    mandibleCrowding: number;
+    needExtraction: boolean;
+  };
+}
+
 export const DentalCephPage: React.FC = () => {
-  const [studies, setStudies] = useState<any[]>([]);
-  const [current, setCurrent] = useState<any>(null);
-  const [analysis, setAnalysis] = useState<any>(null);
+  const [studies, setStudies] = useState<CephStudy[]>([]);
+  const [current, setCurrent] = useState<CephStudy | null>(null);
+  const [analysis, setAnalysis] = useState<CephAnalysis | null>(null);
   const [landmarks, setLandmarks] = useState<
     Record<string, { x: number; y: number }>
   >({});
-  const [analysisTypes, setAnalysisTypes] = useState<any[]>([]);
+  const [analysisTypes, setAnalysisTypes] = useState<CephAnalysisType[]>([]);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"list" | "analysis">("list");
   const [selType, setSelType] = useState("steiner");
-  const [archData, setArchData] = useState<any>(null);
+  const [archData, setArchData] = useState<ArchAnalysis | null>(null);
   const [dragPoint, setDragPoint] = useState<string | null>(null);
   const cephCanvasRef = useRef<HTMLCanvasElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,7 +154,8 @@ export const DentalCephPage: React.FC = () => {
   const [studyLandmarks, setStudyLandmarks] = useState<
     Record<string, { x: number; y: number }>
   >({});
-  const [studyLandmarkSource, setStudyLandmarkSource] = useState<string>("default");
+  const [studyLandmarkSource, setStudyLandmarkSource] =
+    useState<string>("default");
 
   const openLandmarkDefs = async (studyId?: string) => {
     setLmDefOpen(true);
@@ -79,20 +163,24 @@ export const DentalCephPage: React.FC = () => {
     setLmDefError(null);
     try {
       // GET /dental/ceph/landmarks — 全局默认标定点集
-      const g = await dentalApi.getCephLandmarks();
+      const g = asEnvelope<Record<string, { x: number; y: number }>>(
+        await dentalApi.getCephLandmarks(),
+      );
       if (g.success) setGlobalLandmarks(g.data || {});
       if (studyId) {
         // GET /dental/ceph/:id/landmarks — 单检查标定点集
-        const s = await dentalApi.getCephLandmarks(studyId);
+        const s = asEnvelope<Record<string, { x: number; y: number }>>(
+          await dentalApi.getCephLandmarks(studyId),
+        );
         if (s.success) {
           setStudyLandmarks(s.data || {});
-          setStudyLandmarkSource((s as { meta?: { source?: string } }).meta?.source ?? "default");
+          setStudyLandmarkSource(
+            (s as { meta?: { source?: string } }).meta?.source ?? "default",
+          );
         }
       }
     } catch (e) {
-      setLmDefError(
-        (e as Error)?.message ?? t("w4b.ceph.loadFailed"),
-      );
+      setLmDefError((e as Error)?.message ?? t("w4b.ceph.loadFailed"));
     } finally {
       setLmDefLoading(false);
     }
@@ -113,7 +201,7 @@ export const DentalCephPage: React.FC = () => {
 
   const fetchStudies = async () => {
     try {
-      const res = await dentalApi.listCephStudies();
+      const res = asEnvelope<CephStudy[]>(await dentalApi.listCephStudies());
       if (res.success) setStudies(res.data || []);
       else setLoadError(t("w9.states.error"));
     } catch (e) {
@@ -121,28 +209,35 @@ export const DentalCephPage: React.FC = () => {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
     try {
-      const at = await dentalApi.getCephAnalysisTypes();
+      const at = asEnvelope<CephAnalysisType[]>(
+        await dentalApi.getCephAnalysisTypes(),
+      );
       if (at.success) setAnalysisTypes(at.data || []);
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
   };
 
-  const handleSelect = async (s: any) => {
+  const handleSelect = async (s: CephStudy) => {
     setCurrent(s);
     setMode("analysis");
     setBusy(true);
     try {
       // [G005 W3-B] 详情刷新: GET /dental/ceph/studies/:id (getCephStudy)
-      const studyRes = await dentalApi.getCephStudy(s.id);
-      if (studyRes.success && studyRes.data) setCurrent({ ...s, ...studyRes.data });
-      const lm = await dentalApi.getCephLandmarks();
-      const ld = lm;
+      const studyRes = asEnvelope<CephStudy>(
+        await dentalApi.getCephStudy(s.id),
+      );
+      if (studyRes.success && studyRes.data)
+        setCurrent({ ...s, ...studyRes.data });
+      const ld = asEnvelope<Record<string, { x: number; y: number }>>(
+        await dentalApi.getCephLandmarks(),
+      );
       if (ld.success) setLandmarks(ld.data || {});
       if (s.analysisType) {
-        const ar = await dentalApi.getCephAnalysis(s.id);
-        const ad = ar;
-        if (ad.success) setAnalysis(ad.data);
+        const ad = asEnvelope<CephAnalysis>(
+          await dentalApi.getCephAnalysis(s.id),
+        );
+        if (ad.success) setAnalysis(ad.data ?? null);
       }
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
@@ -167,11 +262,13 @@ export const DentalCephPage: React.FC = () => {
     }
     setCreating(true);
     try {
-      const res = await dentalApi.createCephStudy({
-        ...cephForm,
-        patientId: `C${Date.now()}`,
-        status: "pending",
-      });
+      const res = asEnvelope<CephStudy>(
+        await dentalApi.createCephStudy({
+          ...cephForm,
+          patientId: `C${Date.now()}`,
+          status: "pending",
+        }),
+      );
       if (res.success && res.data) {
         message.success(t("ceph.registered"));
         setCreateModal(false);
@@ -191,11 +288,13 @@ export const DentalCephPage: React.FC = () => {
     if (!current) return;
     setBusy(true);
     try {
-      const r = await dentalApi.runCephAnalysis(current.id, selType);
+      const r = asEnvelope<CephAnalysis>(
+        await dentalApi.runCephAnalysis(current.id, selType),
+      );
       if (r.success && r.data) setAnalysis(r.data);
       message.success(t("ceph.analysisDone"));
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
     setBusy(false);
   };
@@ -203,7 +302,7 @@ export const DentalCephPage: React.FC = () => {
   const handleArchAnalysis = async () => {
     setBusy(true);
     try {
-      const r = await dentalApi.analyzeDentalArch();
+      const r = asEnvelope<ArchAnalysis>(await dentalApi.analyzeDentalArch());
       if (r.success && r.data) setArchData(r.data);
       message.success(t("ceph.archDone"));
     } catch (e) {
@@ -325,7 +424,7 @@ export const DentalCephPage: React.FC = () => {
   if (mode === "list") {
     return (
       <PageContainer padding={24}>
-        <Space style={{ marginBottom: 'var(--space-4, 16px)' }}>
+        <Space style={{ marginBottom: "var(--space-4, 16px)" }}>
           <Crosshair size={20} color="var(--color-primary-600)" />
           <span style={{ fontSize: 18, fontWeight: 600 }}>
             {t("ceph.title")}
@@ -336,17 +435,48 @@ export const DentalCephPage: React.FC = () => {
           {/* [G005 Wave1B] /dental/ceph/* + /dental/ortho/arch-analysis 后端真实实现, dentalApi 封装 */}
           <Tag color="green">{t("ceph.realBackend")}</Tag>
           {/* [G005 W3-B] 新建头影检查: POST /dental/ceph/studies (createCephStudy) */}
-          <Button size="small" type="primary" onClick={() => setCreateModal(true)}>{t("w3b.cephCreate")}</Button>
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => setCreateModal(true)}
+          >
+            {t("w3b.cephCreate")}
+          </Button>
         </Space>
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t("w9.states.retry")} />}
-        <StatCardGrid minWidth={200} gap={16} style={{ marginBottom: 'var(--space-4, 16px)' }}>
-          <StatCard title={t("ceph.totalStudies")} value={studies.length} icon={<Crosshair size={16} />} />
-          <StatCard title={t("ceph.analyzed")} value={studies.filter((s: any) => s.status === "analyzed").length} color="success" />
-          <StatCard title={t("ceph.pending")} value={studies.filter((s: any) => s.status === "pending").length} color="warning" />
-          <StatCard title={t("ceph.analysisTypes")} value={analysisTypes.length} />
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        <StatCardGrid
+          minWidth={200}
+          gap={16}
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+        >
+          <StatCard
+            title={t("ceph.totalStudies")}
+            value={studies.length}
+            icon={<Crosshair size={16} />}
+          />
+          <StatCard
+            title={t("ceph.analyzed")}
+            value={studies.filter((s) => s.status === "analyzed").length}
+            color="success"
+          />
+          <StatCard
+            title={t("ceph.pending")}
+            value={studies.filter((s) => s.status === "pending").length}
+            color="warning"
+          />
+          <StatCard
+            title={t("ceph.analysisTypes")}
+            value={analysisTypes.length}
+          />
         </StatCardGrid>
         <Row gutter={12}>
-          {studies.map((s: any) => (
+          {studies.map((s) => (
             <Col span={6} key={s.id}>
               <Card
                 size="small"
@@ -354,7 +484,7 @@ export const DentalCephPage: React.FC = () => {
                 onClick={() => handleSelect(s)}
                 style={{
                   cursor: "pointer",
-                  marginBottom: 'var(--space-3, 12px)',
+                  marginBottom: "var(--space-3, 12px)",
                   borderLeft: `4px solid ${s.status === "analyzed" ? "#52c41a" : "#faad14"}`,
                 }}
               >
@@ -367,9 +497,18 @@ export const DentalCephPage: React.FC = () => {
                     text={s.status}
                   />
                 </Space>
-                <div style={{ marginTop: 'var(--space-1, 4px)', fontSize: 12, color: "var(--text-secondary)" }}>
-                  {s.age}{t("ceph.ageSuffix")} {s.gender === "M" ? t("ceph.male") : t("ceph.female")} |{" "}
-                  {s.analysisType || t("ceph.notAnalyzed")} | {s.acquisitionDate}
+                <div
+                  style={{
+                    marginTop: "var(--space-1, 4px)",
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {s.age}
+                  {t("ceph.ageSuffix")}{" "}
+                  {s.gender === "M" ? t("ceph.male") : t("ceph.female")} |{" "}
+                  {s.analysisType || t("ceph.notAnalyzed")} |{" "}
+                  {s.acquisitionDate}
                 </div>
               </Card>
             </Col>
@@ -384,31 +523,79 @@ export const DentalCephPage: React.FC = () => {
           confirmLoading={creating}
           width={420}
         >
-          <Row gutter={12} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Row gutter={12} style={{ marginTop: "var(--space-2, 8px)" }}>
             <Col span={12}>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 'var(--space-1, 4px)' }}>{t("w3b.patientName")}</div>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  marginBottom: "var(--space-1, 4px)",
+                }}
+              >
+                {t("w3b.patientName")}
+              </div>
               <Input
                 value={cephForm.patientName}
-                onChange={(e) => setCephForm({ ...cephForm, patientName: e.target.value })}
+                onChange={(e) =>
+                  setCephForm({ ...cephForm, patientName: e.target.value })
+                }
                 placeholder={t("ceph.enterPatientName")}
               />
             </Col>
             <Col span={6}>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 'var(--space-1, 4px)' }}>{t("ceph.age")}</div>
-              <InputNumber min={3} max={90} style={{ width: "100%" }} value={cephForm.age}
-                onChange={(v) => setCephForm({ ...cephForm, age: v ?? 12 })} />
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  marginBottom: "var(--space-1, 4px)",
+                }}
+              >
+                {t("ceph.age")}
+              </div>
+              <InputNumber
+                min={3}
+                max={90}
+                style={{ width: "100%" }}
+                value={cephForm.age}
+                onChange={(v) => setCephForm({ ...cephForm, age: v ?? 12 })}
+              />
             </Col>
             <Col span={6}>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 'var(--space-1, 4px)' }}>{t("ceph.gender")}</div>
-              <Select style={{ width: "100%" }} value={cephForm.gender}
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  marginBottom: "var(--space-1, 4px)",
+                }}
+              >
+                {t("ceph.gender")}
+              </div>
+              <Select
+                style={{ width: "100%" }}
+                value={cephForm.gender}
                 onChange={(v) => setCephForm({ ...cephForm, gender: v })}
-                options={[{ value: "M", label: t("ceph.male") }, { value: "F", label: t("ceph.female") }]} />
+                options={[
+                  { value: "M", label: t("ceph.male") },
+                  { value: "F", label: t("ceph.female") },
+                ]}
+              />
             </Col>
-            <Col span={24} style={{ marginTop: 'var(--space-2, 8px)' }}>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 'var(--space-1, 4px)' }}>{t("ceph.analysisTypes")}</div>
-              <Select style={{ width: "100%" }} value={cephForm.analysisType}
+            <Col span={24} style={{ marginTop: "var(--space-2, 8px)" }}>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  marginBottom: "var(--space-1, 4px)",
+                }}
+              >
+                {t("ceph.analysisTypes")}
+              </div>
+              <Select
+                style={{ width: "100%" }}
+                value={cephForm.analysisType}
                 onChange={(v) => setCephForm({ ...cephForm, analysisType: v })}
-                options={ANALYSIS_TYPES} />
+                options={ANALYSIS_TYPES}
+              />
             </Col>
           </Row>
         </Modal>
@@ -418,7 +605,7 @@ export const DentalCephPage: React.FC = () => {
 
   return (
     <PageContainer padding={16}>
-      <Space style={{ marginBottom: 'var(--space-3, 12px)' }}>
+      <Space style={{ marginBottom: "var(--space-3, 12px)" }}>
         <Button icon={<RotateCcw size={14} />} onClick={() => setMode("list")}>
           {t("ceph.back")}
         </Button>
@@ -427,7 +614,10 @@ export const DentalCephPage: React.FC = () => {
           {t("ceph.shortTitle")} - {current?.patientName}
         </span>
         <Tag color="cyan">v3.0.6.8-90</Tag>
-        <Tag color="blue">{current?.age}{t("ceph.ageSuffix")}</Tag>
+        <Tag color="blue">
+          {current?.age}
+          {t("ceph.ageSuffix")}
+        </Tag>
       </Space>
       <Row gutter={12}>
         <Col span={16}>
@@ -477,7 +667,7 @@ export const DentalCephPage: React.FC = () => {
                 cursor: "crosshair",
               }}
             />
-            <Space style={{ marginTop: 'var(--space-2, 8px)' }}>
+            <Space style={{ marginTop: "var(--space-2, 8px)" }}>
               <Button
                 size="small"
                 icon={<Eye size={10} />}
@@ -494,7 +684,9 @@ export const DentalCephPage: React.FC = () => {
                 icon={<Save size={10} />}
                 onClick={async () => {
                   try {
-                    const r = await dentalApi.saveCephLandmarks(current.id, landmarks);
+                    const r = asEnvelope<unknown>(
+                      await dentalApi.saveCephLandmarks(current!.id, landmarks),
+                    );
                     if (r.success) message.success(t("ceph.saved"));
                   } catch (e) {
                     console.warn("[F03] Error:", (e as Error)?.message);
@@ -540,8 +732,15 @@ export const DentalCephPage: React.FC = () => {
                 </Space>
               }
             >
-              <div style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 'var(--space-1, 4px)' }}>
-                {t("ceph.diagnosis")}{analysis.diagnosis}
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "var(--text-secondary)",
+                  marginBottom: "var(--space-1, 4px)",
+                }}
+              >
+                {t("ceph.diagnosis")}
+                {analysis.diagnosis}
               </div>
               <DataTable
                 dataSource={analysis.measurements}
@@ -560,7 +759,7 @@ export const DentalCephPage: React.FC = () => {
                     title: t("ceph.colNorm"),
                     dataIndex: "norm",
                     width: 80,
-                    render: (n: any) => `${n.min}-${n.max}`,
+                    render: (n: MeasurementNorm) => `${n.min}-${n.max}`,
                   },
                   {
                     title: t("ceph.colStatus"),
@@ -574,12 +773,15 @@ export const DentalCephPage: React.FC = () => {
                     ),
                   },
                 ]}
-              scroll={{ x: 'max-content' }}
+                scroll={{ x: "max-content" }}
               />
             </Card>
           ) : (
             <Card size="small" title={t("ceph.analysisResult")}>
-              <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("ceph.emptyAnalysis")} />
+              <Empty
+                image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                description={t("ceph.emptyAnalysis")}
+              />
             </Card>
           )}
           {archData && (
@@ -591,17 +793,31 @@ export const DentalCephPage: React.FC = () => {
                   {t("ceph.archAnalysis")}
                 </Space>
               }
-              style={{ marginTop: 'var(--space-2, 8px)' }}
+              style={{ marginTop: "var(--space-2, 8px)" }}
             >
               <Space wrap>
-                <Tag>{t("ceph.maxillaArch")}{archData.maxillaArch.archLength}mm</Tag>
-                <Tag>{t("ceph.mandibleArch")}{archData.mandibleArch.archLength}mm</Tag>
-                <Tag>{t("ceph.maxillaCrowding")}{archData.discrepancy.maxillaCrowding}mm</Tag>
-                <Tag>{t("ceph.mandibleCrowding")}{archData.discrepancy.mandibleCrowding}mm</Tag>
+                <Tag>
+                  {t("ceph.maxillaArch")}
+                  {archData.maxillaArch.archLength}mm
+                </Tag>
+                <Tag>
+                  {t("ceph.mandibleArch")}
+                  {archData.mandibleArch.archLength}mm
+                </Tag>
+                <Tag>
+                  {t("ceph.maxillaCrowding")}
+                  {archData.discrepancy.maxillaCrowding}mm
+                </Tag>
+                <Tag>
+                  {t("ceph.mandibleCrowding")}
+                  {archData.discrepancy.mandibleCrowding}mm
+                </Tag>
                 <Tag
                   color={archData.discrepancy.needExtraction ? "red" : "green"}
                 >
-                  {archData.discrepancy.needExtraction ? t("ceph.needExtraction") : t("ceph.noExtraction")}
+                  {archData.discrepancy.needExtraction
+                    ? t("ceph.needExtraction")
+                    : t("ceph.noExtraction")}
                 </Tag>
               </Space>
             </Card>
@@ -617,10 +833,17 @@ export const DentalCephPage: React.FC = () => {
         footer={null}
         width={720}
       >
-        {lmDefError && <Alert type="error" showIcon message={lmDefError} style={{ marginBottom: 'var(--space-3, 12px)' }} />}
+        {lmDefError && (
+          <Alert
+            type="error"
+            showIcon
+            message={lmDefError}
+            style={{ marginBottom: "var(--space-3, 12px)" }}
+          />
+        )}
         <Spin spinning={lmDefLoading}>
-          <div style={{ marginBottom: 'var(--space-4, 16px)' }}>
-            <Space style={{ marginBottom: 'var(--space-2, 8px)' }}>
+          <div style={{ marginBottom: "var(--space-4, 16px)" }}>
+            <Space style={{ marginBottom: "var(--space-2, 8px)" }}>
               <b>{t("w4b.ceph.analysisCount")}</b>
               <Tag color="blue">{analysisTypes.length}</Tag>
             </Space>
@@ -630,12 +853,16 @@ export const DentalCephPage: React.FC = () => {
               dataSource={analysisTypes}
               columns={[
                 { title: t("ceph.colItem"), dataIndex: "name", width: 160 },
-                { title: t("ceph.analysis"), dataIndex: "description", ellipsis: true },
+                {
+                  title: t("ceph.analysis"),
+                  dataIndex: "description",
+                  ellipsis: true,
+                },
                 {
                   title: t("w4b.ceph.landmarkCount"),
                   key: "lm",
                   width: 90,
-                  render: (_: unknown, r: any) => (r.landmarks?.length ?? 0),
+                  render: (_, r) => r.landmarks?.length ?? 0,
                 },
                 {
                   title: t("w4b.ceph.measurements"),
@@ -643,7 +870,9 @@ export const DentalCephPage: React.FC = () => {
                   render: (v: string[]) => (
                     <Space wrap size={4}>
                       {(v ?? []).map((k) => (
-                        <Tag key={k} style={{ fontSize: 11 }}>{k}</Tag>
+                        <Tag key={k} style={{ fontSize: 11 }}>
+                          {k}
+                        </Tag>
                       ))}
                     </Space>
                   ),
@@ -651,35 +880,54 @@ export const DentalCephPage: React.FC = () => {
               ]}
             />
           </div>
-          <div style={{ marginBottom: 'var(--space-4, 16px)' }}>
-            <Space style={{ marginBottom: 'var(--space-2, 8px)' }}>
+          <div style={{ marginBottom: "var(--space-4, 16px)" }}>
+            <Space style={{ marginBottom: "var(--space-2, 8px)" }}>
               <b>{t("w4b.ceph.currentLandmarks")}</b>
-              <Tag color={studyLandmarkSource === "saved" ? "green" : "default"}>
-                {t("w4b.ceph.source")}: {studyLandmarkSource === "saved" ? t("w4b.ceph.sourceSaved") : t("w4b.ceph.sourceDefault")}
+              <Tag
+                color={studyLandmarkSource === "saved" ? "green" : "default"}
+              >
+                {t("w4b.ceph.source")}:{" "}
+                {studyLandmarkSource === "saved"
+                  ? t("w4b.ceph.sourceSaved")
+                  : t("w4b.ceph.sourceDefault")}
               </Tag>
             </Space>
             <DataTable
               rowKey="key"
               pagination={false}
-              dataSource={Object.entries(studyLandmarks).map(([key, v]) => ({ key, ...v }))}
+              dataSource={Object.entries(studyLandmarks).map(([key, v]) => ({
+                key,
+                ...v,
+              }))}
               columns={[
-                { title: t("w4b.ceph.landmarkKey"), dataIndex: "key", width: 100 },
+                {
+                  title: t("w4b.ceph.landmarkKey"),
+                  dataIndex: "key",
+                  width: 100,
+                },
                 { title: t("w4b.ceph.coordX"), dataIndex: "x", width: 90 },
                 { title: t("w4b.ceph.coordY"), dataIndex: "y", width: 90 },
               ]}
             />
           </div>
           <div>
-            <Space style={{ marginBottom: 'var(--space-2, 8px)' }}>
+            <Space style={{ marginBottom: "var(--space-2, 8px)" }}>
               <b>{t("w4b.ceph.landmarks")} (18)</b>
               <Tag>{Object.keys(globalLandmarks).length}</Tag>
             </Space>
             <DataTable
               rowKey="key"
               pagination={false}
-              dataSource={Object.entries(globalLandmarks).map(([key, v]) => ({ key, ...v }))}
+              dataSource={Object.entries(globalLandmarks).map(([key, v]) => ({
+                key,
+                ...v,
+              }))}
               columns={[
-                { title: t("w4b.ceph.landmarkKey"), dataIndex: "key", width: 100 },
+                {
+                  title: t("w4b.ceph.landmarkKey"),
+                  dataIndex: "key",
+                  width: 100,
+                },
                 { title: t("w4b.ceph.coordX"), dataIndex: "x", width: 90 },
                 { title: t("w4b.ceph.coordY"), dataIndex: "y", width: 90 },
               ]}

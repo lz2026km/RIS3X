@@ -41,6 +41,7 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
+  type LucideIcon,
 } from "lucide-react";
 import {
   useCornerstone3D,
@@ -68,7 +69,7 @@ import { t } from "../../i18n/appI18n";
 import { AppSelectField } from "../common/AppSelectField";
 
 // 将 tools.ts 中的字符串 icon 名称映射为 lucide 组件
-const ICON_MAP: Record<string, React.ComponentType<any>> = {
+const ICON_MAP: Record<string, LucideIcon> = {
   Sun,
   Move,
   ZoomIn,
@@ -95,6 +96,31 @@ function ToolIcon({
   return <IconComp size={size} color={color} />;
 }
 
+/** useViewport onMount 回调暴露的 Cornerstone viewport 句柄 (与 hooks/useCornerstone 的 ViewportLike 同构) */
+export interface DicomViewportHandle {
+  destroy?: () => void;
+  render?: () => void;
+  resize?: () => void;
+  setStack?: (ids: string[], currentImageIdIndex?: number) => void;
+  getImageIds?: () => string[];
+  setImageIds?: (ids: string[]) => void;
+  setImageIdIndex?: (index: number) => void;
+  getCurrentImageIdIndex?: () => number;
+  getCurrentImageId?: () => string;
+  setWindowLevel?: (windowCenter: number, windowWidth: number) => void;
+  setPreset?: (preset: string) => void;
+  resetCamera?: () => void;
+  setActiveTool?: (tool: string) => void;
+  addAnnotation?: (data: unknown) => unknown;
+  getAnnotations?: () => unknown[];
+  setProperties?: (props: Record<string, unknown>) => void;
+  getProperties?: () => unknown;
+  canvasToWorld?: (canvasPos: number[]) => number[];
+  worldToIndex?: (worldPos: number[]) => number[];
+  getImageData?: () => unknown;
+  getScalarData?: () => unknown;
+}
+
 export interface DicomViewerProProps {
   studyId?: string;
   sample?: DicomSample;
@@ -110,7 +136,7 @@ export interface DicomViewerProProps {
   // [G005 v3.0.6.11-85 Wave 4B] 多视口挂片: 唯一元素 id (Cornerstone viewportId 隔离)
   elementId?: string;
   onMeasurementCreate?: (m: DicomMeasurement) => void;
-  onViewportReady?: (viewport: any) => void;
+  onViewportReady?: (viewport: DicomViewportHandle) => void;
 }
 
 // 默认像素间距（演示用）
@@ -220,7 +246,7 @@ export default function DicomViewerPro({
     imageIds,
     modality: effectiveModality,
     preset: presetKey,
-    onMount: (vp: any) => onViewportReady?.(vp),
+    onMount: (vp) => onViewportReady?.(vp),
   });
 
   useEffect(() => {
@@ -491,7 +517,7 @@ export default function DicomViewerPro({
             .map(([key, tool]) => (
               <ToolButton
                 key={key}
-                icon={tool.icon as any}
+                icon={tool.icon}
                 active={activeTool === key}
                 onClick={() => setActiveTool(key as ToolType)}
                 title={`${t("w9d.tool." + key)} (${tool.shortcut})`}
@@ -874,7 +900,7 @@ export default function DicomViewerPro({
                 >
                   {currentSample?.modality} | {currentMeta.rows}×
                   {currentMeta.columns} | W:{ww} L:{wc} |{" "}
-                  {(currentSample as any)?.thickness ?? 0}mm
+                  {currentSample?.thickness ?? 0}mm
                 </text>
               )}
 
@@ -1304,7 +1330,7 @@ function ToolButton({
   onClick,
   title,
 }: {
-  icon: any;
+  icon: string | LucideIcon;
   active: boolean;
   onClick: () => void;
   title: string;

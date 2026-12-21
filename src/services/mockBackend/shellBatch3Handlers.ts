@@ -430,7 +430,36 @@ const PATHWAYS = [
   },
 ];
 
-const PATHWAY_PATIENTS = [
+// [v3.0.6.34-1] 患者路径统一: 入组数据挂在 canonical 'patients' 记录的
+//   pathwayEnrollment 字段 (读 canonical 优先); 本地数组仅作演示兜底。
+//   入组/推进/退出 优先写 canonical 患者记录; canonical 无匹配患者时写本地演示数组。
+interface PathwayPatientRow {
+  id: string;
+  patient: string;
+  pathway: string;
+  step: number;
+  totalSteps: number;
+  status: string;
+  enteredAt: string;
+  variance: string | null;
+  steps: string[];
+}
+
+interface PathwayEnrollment {
+  id: string;
+  pathway: string;
+  step: number;
+  totalSteps: number;
+  status: string;
+  enteredAt: string;
+  variance: string | null;
+  steps: string[];
+}
+
+const PATHWAY_FIELD = "pathwayEnrollment";
+const localPathwayRows: PathwayPatientRow[] = [];
+
+const PATHWAY_PATIENTS_SEED: PathwayPatientRow[] = [
   {
     id: "PP-001",
     patient: "张伟",
@@ -502,6 +531,57 @@ const PATHWAY_PATIENTS = [
     steps: ["急诊分诊", "影像采集", "AI 辅助诊断", "溶栓治疗"],
   },
 ];
+
+function canonicalPathwayRows(): PathwayPatientRow[] {
+  try {
+    return list<Record<string, unknown>>("patients")
+      .filter((p) => p[PATHWAY_FIELD] && typeof p[PATHWAY_FIELD] === "object")
+      .map((p) => {
+        const e = p[PATHWAY_FIELD] as PathwayEnrollment;
+        return {
+          id: e.id,
+          patient: String(p.name ?? ""),
+          pathway: e.pathway,
+          step: e.step,
+          totalSteps: e.totalSteps,
+          status: e.status,
+          enteredAt: e.enteredAt,
+          variance: e.variance,
+          steps: e.steps,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+/** canonical 入组 + 本会话本地入组; 都没有时回退演示种子 */
+function pathwayRows(): PathwayPatientRow[] {
+  const canonical = canonicalPathwayRows();
+  if (canonical.length > 0 || localPathwayRows.length > 0)
+    return [...canonical, ...localPathwayRows];
+  return PATHWAY_PATIENTS_SEED;
+}
+
+function pathwayEnrollmentOf(id: string): {
+  patient?: Record<string, unknown>;
+  enrollment?: PathwayEnrollment;
+} {
+  try {
+    const patient = list<Record<string, unknown>>("patients").find((p) => {
+      const e = p[PATHWAY_FIELD] as PathwayEnrollment | undefined;
+      return e?.id === id;
+    });
+    if (patient)
+      return {
+        patient,
+        enrollment: patient[PATHWAY_FIELD] as PathwayEnrollment,
+      };
+  } catch {
+    /* store 未就绪 */
+  }
+  return {};
+}
 
 const CONSENTS = [
   {
@@ -1642,24 +1722,25 @@ export const shellBatch3Handlers = [
   }),
   http.get(`${API_BASE}/clinical-pathways/stats`, async () => {
     await delay(delayMs());
+    const rows = pathwayRows();
     return HttpResponse.json(
       ok({
         active: PATHWAYS.filter((p) => p.status === "active").length,
         paused: PATHWAYS.filter((p) => p.status === "paused").length,
-        totalPatients: PATHWAY_PATIENTS.length,
-        onTrack: PATHWAY_PATIENTS.filter((p) => p.status === "on-track").length,
-        delayed: PATHWAY_PATIENTS.filter((p) => p.status === "delayed").length,
+        totalPatients: rows.length,
+        onTrack: rows.filter((p) => p.status === "on-track").length,
+        delayed: rows.filter((p) => p.status === "delayed").length,
       }),
     );
   }),
   http.get(`${API_BASE}/clinical-pathways/patients`, async () => {
     await delay(delayMs());
-    return HttpResponse.json(ok(PATHWAY_PATIENTS));
+    return HttpResponse.json(ok(pathwayRows()));
   }),
   http.get(`${API_BASE}/clinical-pathways/:id/steps`, async ({ params }) => {
     await delay(delayMs());
-    const p =
-      PATHWAY_PATIENTS.find((x) => x.id === params.id) ?? PATHWAY_PATIENTS[0];
+    const rows = pathwayRows();
+    const p = rows.find((x) => x.id === params.id) ?? rows[0];
     return HttpResponse.json(ok(p?.steps ?? []));
   }),
   // [G005 W2-B] 患者路径追踪: 推进阶段 / 退出路径 (前端操作列真实化)
@@ -1667,7 +1748,39 @@ export const shellBatch3Handlers = [
     `${API_BASE}/clinical-pathways/patients/:id/advance`,
     async ({ params }) => {
       await delay(delayMs());
-      const p = PATHWAY_PATIENTS.find((x) => x.id === params.id);
+      const id = String(params.id);
+      // [v3.0.6.34-1] canonical 患者上的入组优先, 本地演示行兜底
+      const found = pathwayEnrollmentOf(id);
+      if (found.patient && found.enrollment) {
+        const next: PathwayEnrollment = { ...found.enrollment };
+        if (next.step < next.totalSteps) {
+          next.step += 1;
+          if (next.step >= next.totalSteps) next.status = "completed";
+        }
+        update<Record<string, unknown> & { id: string }>(
+          "patients",
+          String(found.patient.id),
+          {
+            [PATHWAY_FIELD]: next,
+          },
+        );
+        return HttpResponse.json(
+          ok({
+            id: next.id,
+            patient: String(found.patient.name ?? ""),
+            pathway: next.pathway,
+            step: next.step,
+            totalSteps: next.totalSteps,
+            status: next.status,
+            enteredAt: next.enteredAt,
+            variance: next.variance,
+            steps: next.steps,
+          }),
+        );
+      }
+      const p = [...localPathwayRows, ...PATHWAY_PATIENTS_SEED].find(
+        (x) => x.id === id,
+      );
       if (!p)
         return HttpResponse.json(
           {
@@ -1687,7 +1800,25 @@ export const shellBatch3Handlers = [
     `${API_BASE}/clinical-pathways/patients/:id/exit`,
     async ({ params }) => {
       await delay(delayMs());
-      const idx = PATHWAY_PATIENTS.findIndex((x) => x.id === params.id);
+      const id = String(params.id);
+      // [v3.0.6.34-1] canonical 入组优先清除; 本地演示行随后
+      const found = pathwayEnrollmentOf(id);
+      if (found.patient) {
+        update<Record<string, unknown> & { id: string }>(
+          "patients",
+          String(found.patient.id),
+          {
+            [PATHWAY_FIELD]: null,
+          },
+        );
+        return HttpResponse.json(ok({ deleted: true }));
+      }
+      const localIdx = localPathwayRows.findIndex((x) => x.id === id);
+      if (localIdx >= 0) {
+        localPathwayRows.splice(localIdx, 1);
+        return HttpResponse.json(ok({ deleted: true }));
+      }
+      const idx = PATHWAY_PATIENTS_SEED.findIndex((x) => x.id === id);
       if (idx < 0)
         return HttpResponse.json(
           {
@@ -1696,7 +1827,7 @@ export const shellBatch3Handlers = [
           },
           { status: 404 },
         );
-      PATHWAY_PATIENTS.splice(idx, 1);
+      PATHWAY_PATIENTS_SEED.splice(idx, 1);
       return HttpResponse.json(ok({ deleted: true }));
     },
   ),
@@ -1714,26 +1845,58 @@ export const shellBatch3Handlers = [
   http.post(`${API_BASE}/clinical-pathways/enroll`, async ({ request }) => {
     await delay(delayMs());
     const body = (await request.json()) as Partial<DynamicRow>;
-    const item = {
-      id: `PP-${Date.now()}`,
-      patient: body?.patientName ?? "新患者",
-      pathway: body?.pathwayName ?? "未指定路径",
+    const steps = [
+      "门诊评估",
+      "术前检查",
+      "会诊",
+      "宣教",
+      "治疗",
+      "观察",
+      "随访",
+      "复查",
+    ];
+    const enrollment: PathwayEnrollment = {
+      id: "",
+      pathway: String(body?.pathwayName ?? "未指定路径"),
       step: 1,
-      totalSteps: 8,
+      totalSteps: steps.length,
       status: "on-track",
       enteredAt: new Date().toISOString().slice(0, 10),
       variance: null,
-      steps: [
-        "门诊评估",
-        "术前检查",
-        "会诊",
-        "宣教",
-        "治疗",
-        "观察",
-        "随访",
-        "复查",
-      ],
+      steps,
     };
+    // [v3.0.6.34-1] 入组写 canonical 患者记录 (按姓名匹配); 无匹配患者时写本地演示数组
+    try {
+      const patient = list<Record<string, unknown>>("patients").find(
+        (p) => String(p.name) === String(body?.patientName ?? ""),
+      );
+      if (patient) {
+        const next: PathwayEnrollment = {
+          ...enrollment,
+          id: `PP-${String(patient.id)}`,
+        };
+        update<Record<string, unknown> & { id: string }>(
+          "patients",
+          String(patient.id),
+          { [PATHWAY_FIELD]: next },
+        );
+        return HttpResponse.json(
+          ok({
+            ...next,
+            patient: String(patient.name ?? ""),
+          }),
+          { status: 201 },
+        );
+      }
+    } catch {
+      /* store 未就绪: 回退本地演示 */
+    }
+    const item: PathwayPatientRow = {
+      ...enrollment,
+      id: `PP-${Date.now()}`,
+      patient: String(body?.patientName ?? "新患者"),
+    };
+    localPathwayRows.push(item);
     return HttpResponse.json(ok(item), { status: 201 });
   }),
 

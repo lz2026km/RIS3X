@@ -16,12 +16,8 @@
     "ready": "可一键通过",
     "inProgress": "进行中",
     "overdue": "超时",
-    "requiredMissing": "必填未过",
-    "avgPassRate": "平均通过率",
     "batchApprove": "批量一键通过",
     "batchReject": "批量一键驳回",
-    "oneClickApprove": "一键通过",
-    "oneClickReject": "一键驳回",
     "items": {
       "patientName": "患者姓名一致性",
       "patientAge": "患者年龄/性别",

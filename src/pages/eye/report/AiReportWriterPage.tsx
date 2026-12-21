@@ -64,6 +64,16 @@ interface AISuggestion {
   rating?: number;
 }
 
+/** ASR 热词表: 页面展示字段 (后端返回结构较宽) */
+interface AsrVocabView {
+  cn?: string;
+  en?: string;
+  terms?: string[];
+  condition?: string | null;
+}
+
+type RewriteStyle = "concise" | "detailed" | "academic";
+
 // [G005 W7] 初始演示 AI 报告 — 保证页面打开即有数据 (非空白), 按钮可直接操作
 const DEMO_AI_TEXT = `【检查所见】
 右眼视盘边界清晰，色淡红，杯盘比约 0.3。视网膜平伏，黄斑中心凹反光未见明显异常。后极部未见明显出血、渗出。
@@ -107,11 +117,9 @@ export const AiReportWriterPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [extraction, setExtraction] = useState<ExtractionResult | null>(null);
-  const [vocab, setVocab] = useState<any>(null);
+  const [vocab, setVocab] = useState<AsrVocabView | null>(null);
   const [history, setHistory] = useState<AISuggestion[]>(DEMO_HISTORY);
-  const [rewriteStyle, setRewriteStyle] = useState<
-    "concise" | "detailed" | "academic"
-  >("detailed");
+  const [rewriteStyle, setRewriteStyle] = useState<RewriteStyle>("detailed");
   const [rewriteInstruction, setRewriteInstruction] = useState("");
   const [recording, setRecording] = useState(false);
   const [sttProgress, setSttProgress] = useState(0);
@@ -162,8 +170,10 @@ export const AiReportWriterPage: React.FC = () => {
           t("w9d.aiReportWriter.generated", { count: data.data.wordCount }),
         );
       }
-    } catch (e: any) {
-      message.error(t("w9d.aiReportWriter.continueFailed", { msg: e.message }));
+    } catch (e) {
+      message.error(
+        t("w9d.aiReportWriter.continueFailed", { msg: (e as Error).message }),
+      );
     } finally {
       setBusy(false);
     }
@@ -186,8 +196,10 @@ export const AiReportWriterPage: React.FC = () => {
         setAiText(data.data.rewritten);
         message.success(t("aiReportWriter.rewritten"));
       }
-    } catch (e: any) {
-      message.error(t("w9d.aiReportWriter.rewriteFailed", { msg: e.message }));
+    } catch (e) {
+      message.error(
+        t("w9d.aiReportWriter.rewriteFailed", { msg: (e as Error).message }),
+      );
     } finally {
       setBusy(false);
     }
@@ -221,8 +233,10 @@ export const AiReportWriterPage: React.FC = () => {
         });
         message.success(t("aiReportWriter.nlpDone"));
       }
-    } catch (e: any) {
-      message.error(t("w9d.aiReportWriter.extractFailed", { msg: e.message }));
+    } catch (e) {
+      message.error(
+        t("w9d.aiReportWriter.extractFailed", { msg: (e as Error).message }),
+      );
     } finally {
       setExtracting(false);
     }
@@ -609,7 +623,7 @@ export const AiReportWriterPage: React.FC = () => {
               />
               <Select
                 value={rewriteStyle}
-                onChange={setRewriteStyle as any}
+                onChange={(v: RewriteStyle) => setRewriteStyle(v)}
                 style={{ width: 100 }}
                 options={[
                   { value: "concise", label: t("aiReportWriter.styleConcise") },
@@ -816,7 +830,7 @@ export const AiReportWriterPage: React.FC = () => {
             {vocab?.cn || t("aiReportWriter.vocabLibrary")}
             {vocab && (
               <Tag color="cyan">
-                {vocab.terms.length} {t("aiReportWriter.items")}
+                {vocab.terms!.length} {t("aiReportWriter.items")}
               </Tag>
             )}
           </Space>
@@ -835,7 +849,7 @@ export const AiReportWriterPage: React.FC = () => {
               style={{ marginBottom: "var(--space-3, 12px)" }}
             />
             <div>
-              {vocab.terms.map((term: string, i: number) => (
+              {vocab.terms!.map((term: string, i: number) => (
                 <Tag.CheckableTag
                   key={i}
                   checked={false}

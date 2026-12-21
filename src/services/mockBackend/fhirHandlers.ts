@@ -5,7 +5,7 @@
 //   (空则回落 EXAM_REPORT_PRE / PATIENT_MASTER); Observation/DiagnosticReport/ImagingStudy
 //   subject.reference = Patient/{id} 全部可解析; + 5 条 Subscription (webhook) + $export 任务历史
 import { http, HttpResponse, delay } from "msw";
-import { list, create, update, remove } from "./store";
+import { list, create, update, remove, clear } from "./store";
 import { v4 as uuidv4 } from "uuid";
 import {
   PATIENT_MASTER,
@@ -853,9 +853,14 @@ function capabilityStatement() {
     },
     { type: "Bundle", interaction: [{ code: "read" }] },
   ];
-  const interaction = Array.from(
-    new Set(resource.flatMap((r) => r.interaction.map((i) => i.code))),
-  ).map((code) => ({ code }));
+  const interaction = [
+    // [v3.0.6.34-1] POST /fhir/r4 同时提供 batch 与 transaction, 据实声明
+    { code: "batch" },
+    { code: "transaction" },
+    ...Array.from(
+      new Set(resource.flatMap((r) => r.interaction.map((i) => i.code))),
+    ).map((code) => ({ code })),
+  ];
   return {
     resourceType: "CapabilityStatement",
     id: "g005-ris-fhir-r4",
@@ -887,16 +892,13 @@ function capabilityStatement() {
       },
     ],
     supportedResourceTypes: SUPPORTED_TYPES,
+    // [v3.0.6.34-1] transaction 已实现 (演示端为补偿式回滚), 从缺口清单移除;
+    // 其余未实现项保持如实声明。
     gaps: [
-      { code: "transaction", reason: "批量事务未实现" },
       { code: "conditional-delete", reason: "条件删除未实现" },
       {
         code: "Practitioner 资源",
         reason: "未实现 (前端资源类型下拉中不应出现该选项)",
-      },
-      {
-        code: "Bundle 写事务",
-        reason: "支持 batch 写入, 不支持 transaction (需要整体回滚)",
       },
     ],
   };
@@ -1163,6 +1165,141 @@ function applyJsonPatch<T>(target: T, operations: JsonPatchEntry[]): T {
     }
   });
   return document as T;
+}
+
+// ── [v3.0.6.34-1] Bundle (batch / transaction) 条目调度 ──
+interface MockBundleEntry {
+  resource?: FhirResource;
+  request?: { method?: string; url?: string };
+}
+
+interface MockBundleEntryResult {
+  resource: unknown;
+  response: { status: string; location?: string };
+}
+
+/**
+ * 条目 URL 解析 (与后端 FhirService.parseBundleEntryUrl 同规则):
+ * 相对路径 (Patient / Patient/1) 直接使用; 绝对 URL 去掉 base path;
+ * 查询串不参与写操作路由。
+ */
+function parseBundleEntryUrl(raw: string): { type: string; id?: string } {
+  let url = raw.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+    try {
+      const segments = new URL(url).pathname.split("/").filter(Boolean);
+      const typeIndex = segments.findIndex((s) => /^[A-Z]/.test(s));
+      url = (
+        typeIndex >= 0 ? segments.slice(typeIndex) : segments.slice(-2)
+      ).join("/");
+    } catch {
+      /* 保留原值, 下面按相对路径处理 */
+    }
+  }
+  url = url.replace(/^\/+/, "");
+  const queryIndex = url.indexOf("?");
+  if (queryIndex >= 0) url = url.slice(0, queryIndex);
+  const [type, id, ...rest] = url.split("/").filter(Boolean);
+  if (!type) throw new Error("Bundle entry request.url 为空");
+  if (rest.length > 0) throw new Error(`不支持的条目路径: ${raw}`);
+  return { type, id };
+}
+
+/** 执行单条 Bundle entry (batch / transaction 共用; 失败抛错由调用方决定语义) */
+function dispatchMockBundleEntry(
+  entry: MockBundleEntry,
+): MockBundleEntryResult {
+  const method = String(entry.request?.method ?? "").toUpperCase();
+  const { type, id } = parseBundleEntryUrl(String(entry.request?.url ?? ""));
+  if (type === "Patient" && method === "POST" && !id) {
+    const resource: FhirResource = {
+      resourceType: "Patient",
+      ...(entry.resource ?? {}),
+      id: entry.resource?.id ?? uuidv4(),
+    };
+    create("fhirPatients" as MockCollection, resource);
+    return {
+      resource,
+      response: { status: "201 Created", location: `Patient/${resource.id}` },
+    };
+  }
+  if (type === "Patient" && method === "PUT" && id) {
+    const existing = list<FhirResource>("fhirPatients" as MockCollection).find(
+      (p) => p.id === id,
+    );
+    const updated: FhirResource = {
+      ...(existing ?? {}),
+      ...(entry.resource ?? {}),
+      resourceType: "Patient",
+      id,
+    };
+    if (existing) update("fhirPatients" as MockCollection, id, updated);
+    else create("fhirPatients" as MockCollection, updated);
+    return {
+      resource: updated,
+      response: { status: "200 OK", location: `Patient/${id}` },
+    };
+  }
+  if (type === "Patient" && method === "DELETE" && id) {
+    remove("fhirPatients" as MockCollection, id);
+    return {
+      resource: {
+        resourceType: "OperationOutcome",
+        issue: [{ severity: "information", code: "deleted" }],
+      },
+      response: { status: "200 OK", location: `Patient/${id}` },
+    };
+  }
+  if (type === "DiagnosticReport" && method === "POST" && !id) {
+    const resource: FhirResource = {
+      resourceType: "DiagnosticReport",
+      ...(entry.resource ?? {}),
+      id: entry.resource?.id ?? uuidv4(),
+    };
+    create("fhirReports" as MockCollection, resource);
+    return {
+      resource,
+      response: {
+        status: "201 Created",
+        location: `DiagnosticReport/${resource.id}`,
+      },
+    };
+  }
+  throw new Error(`不支持 Bundle 条目: ${method} ${type}/${id ?? ""}`);
+}
+
+// [v3.0.6.34-1] transaction 的补偿式回滚 (compensating rollback):
+//   演示端 store 是内存集合 (可选 IndexedDB 持久化), 没有数据库事务。
+//   做法是执行前对可能被写到的集合做深拷贝快照, 任一条失败时先 clear 再逐条
+//   恢复快照, 等价于"整体回滚"; 成功后丢弃快照。
+//   注意: 这是补偿而非真正的隔离事务, 回滚前中间状态对并发请求可见。
+const TRANSACTION_COLLECTIONS = ["fhirPatients", "fhirReports"] as const;
+
+function snapshotFhirCollections(): Map<string, FhirResource[]> {
+  const snapshot = new Map<string, FhirResource[]>();
+  for (const key of TRANSACTION_COLLECTIONS) {
+    try {
+      snapshot.set(key, cloneJson(list<FhirResource>(key as MockCollection)));
+    } catch {
+      snapshot.set(key, []);
+    }
+  }
+  return snapshot;
+}
+
+function restoreFhirCollections(snapshot: Map<string, FhirResource[]>): void {
+  for (const [key, items] of snapshot) {
+    try {
+      clear(key as MockCollection);
+    } catch {
+      continue;
+    }
+    for (const item of items) {
+      try {
+        create(key as MockCollection, cloneJson(item));
+      } catch {}
+    }
+  }
 }
 
 export const fhirHandlers = [
@@ -1536,16 +1673,16 @@ export const fhirHandlers = [
   }),
 
   // ── [v3.0.6.30-1] FHIR batch Bundle (POST /fhir/r4) ──
-  // 与后端 fhir.controller/fhir.service 对齐: batch 条目独立执行, 失败只影响该条。
+  // ── [v3.0.6.34-1] + transaction (原子; 演示端为补偿式回滚) ──
+  // 与后端 fhir.controller/fhir.service 对齐:
+  //   batch       条目独立执行, 失败只影响该条;
+  //   transaction 所有条目要么都生效, 要么全部恢复原状, 失败返回 OperationOutcome (4xx)。
   http.post(API, async ({ request }) => {
     await delay(delayMs());
     const bundle = (await request.json().catch(() => ({}))) as {
       resourceType?: string;
       type?: string;
-      entry?: Array<{
-        resource?: FhirResource;
-        request?: { method?: string; url?: string };
-      }>;
+      entry?: MockBundleEntry[];
     };
     if (bundle.resourceType !== "Bundle") {
       return HttpResponse.json(
@@ -1556,78 +1693,79 @@ export const fhirHandlers = [
         { status: 400 },
       );
     }
-    if (bundle.type !== "batch") {
-      return HttpResponse.json(
-        {
-          success: false,
-          error: {
-            code: "NOT_SUPPORTED",
-            message: "仅支持 batch (transaction 需要整体回滚)",
-          },
-        },
-        { status: 400 },
-      );
-    }
-    const entry = (bundle.entry ?? []).map((e) => {
-      const method = String(e.request?.method ?? "").toUpperCase();
-      const [type, id] = String(e.request?.url ?? "").split("/");
-      try {
-        if (type === "Patient" && method === "POST") {
-          const resource: FhirResource = {
-            resourceType: "Patient",
-            ...(e.resource ?? {}),
-            id: e.resource?.id ?? uuidv4(),
-          };
-          create("fhirPatients" as MockCollection, resource);
-          return { resource, response: { status: "201 Created" } };
-        }
-        if (type === "Patient" && method === "PUT" && id) {
-          const existing =
-            list<FhirResource>("fhirPatients" as MockCollection).find(
-              (p) => p.id === id,
-            ) ?? ({ id, resourceType: "Patient" } as FhirResource);
-          const updated: FhirResource = {
-            ...existing,
-            ...(e.resource ?? {}),
-            id,
-          };
-          update("fhirPatients" as MockCollection, id, updated);
-          return { resource: updated, response: { status: "200 OK" } };
-        }
-        if (type === "Patient" && method === "DELETE" && id) {
-          remove("fhirPatients" as MockCollection, id);
+    const entries = bundle.entry ?? [];
+
+    if (bundle.type === "batch") {
+      // batch: 条目独立执行, 失败只影响该条 (非原子)
+      const entry = entries.map((e) => {
+        try {
+          return dispatchMockBundleEntry(e);
+        } catch (err) {
           return {
             resource: {
-              id: uuidv4(),
               resourceType: "OperationOutcome",
-              issue: [{ severity: "information", code: "deleted" }],
+              issue: [
+                {
+                  severity: "error",
+                  code: "processing",
+                  diagnostics: err instanceof Error ? err.message : String(err),
+                },
+              ],
             },
-            response: { status: "200 OK" },
+            response: { status: "422 Unprocessable Entity" },
           };
         }
-        throw new Error(`不支持批处理条目: ${method} ${type}/${id ?? ""}`);
+      });
+      return HttpResponse.json({
+        resourceType: "Bundle",
+        type: "batch-response",
+        entry,
+      });
+    }
+
+    if (bundle.type === "transaction") {
+      // 补偿式回滚: 先快照, 失败恢复 (见 snapshotFhirCollections 注释)
+      const snapshot = snapshotFhirCollections();
+      const entry: MockBundleEntryResult[] = [];
+      try {
+        for (let index = 0; index < entries.length; index++) {
+          try {
+            entry.push(dispatchMockBundleEntry(entries[index]!));
+          } catch (err) {
+            throw new Error(
+              `Bundle.entry[${index}] 执行失败, 事务已回滚: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
+          }
+        }
       } catch (err) {
-        return {
-          resource: {
-            id: uuidv4(),
-            resourceType: "OperationOutcome",
-            issue: [
-              {
-                severity: "error",
-                code: "processing",
-                diagnostics: err instanceof Error ? err.message : String(err),
-              },
-            ],
-          },
-          response: { status: "422 Unprocessable Entity" },
-        };
+        restoreFhirCollections(snapshot);
+        return HttpResponse.json(
+          operationOutcome(
+            "processing",
+            err instanceof Error ? err.message : String(err),
+          ),
+          { status: 400 },
+        );
       }
-    });
-    return HttpResponse.json({
-      resourceType: "Bundle",
-      type: "batch-response",
-      entry,
-    });
+      return HttpResponse.json({
+        resourceType: "Bundle",
+        type: "transaction-response",
+        entry,
+      });
+    }
+
+    return HttpResponse.json(
+      {
+        success: false,
+        error: {
+          code: "NOT_SUPPORTED",
+          message: `Bundle.type=${String(bundle.type)} 不支持: 仅支持 batch / transaction`,
+        },
+      },
+      { status: 400 },
+    );
   }),
 
   // ── 通用资源创建 (POST /fhir/r4/{type}) —— fhirApi.createResource / 报告推送到 FHIR 端点 ──

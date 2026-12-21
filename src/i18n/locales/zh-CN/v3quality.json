@@ -6,13 +6,10 @@
   "dashboard": "实时仪表盘",
   "overview": "总览",
   "trend": "趋势",
-  "defectAnalysis": "缺陷分析",
   "ranking": "排名",
-  "reportSections": "报告章节",
   "grade": "等级",
   "export": "导出",
   "exportPdf": "导出 PDF",
-  "exportWord": "导出 Word",
   "exportExcel": "导出 Excel",
   "fixRate": "修复率",
   "autoRate": "自动评估率",
@@ -25,8 +22,6 @@
   "onTimeRate": "按时率",
   "generatedAt": "生成时间",
   "monthlyReports": "月报",
-  "quarterlyReports": "季报",
-  "annualReports": "年报",
   "year": "年",
   "month": "月",
   "refresh": "刷新",
@@ -38,6 +33,5 @@
   "doctorRanking": "医生排名",
   "topDefects": "Top 缺陷",
   "scheduledReport": "定时报表",
-  "autoGenerate": "自动生成",
-  "reportConfig": "报表配置"
+  "autoGenerate": "自动生成"
 }

@@ -40,11 +40,79 @@ import {
   Plus,
 } from "lucide-react";
 
+/** 后端统一响应包装 ({ success, data, error }) */
+interface ApiEnvelope<T> {
+  success?: boolean;
+  data?: T;
+  error?: { message?: string };
+}
+
+/** 正畸附件 */
+interface AlignerAttachment {
+  toothNo?: number | string;
+  type?: string;
+}
+
+/** 邻面去釉 (IPR) 记录 */
+interface AlignerIpr {
+  toothNo?: number;
+  amount?: number;
+}
+
+/** 隐形矫治计划 (dentalApi.listAlignerPlans / getAlignerPlan) */
+interface AlignerPlan {
+  id: string;
+  patientName?: string;
+  status?: string;
+  diagnosis?: string;
+  currentStage: number;
+  totalStages: number;
+  wearDaysPerStage?: number;
+  doctor?: string;
+  attachments?: AlignerAttachment[];
+  ipr?: AlignerIpr[];
+}
+
+/** 单颗牙移动量 */
+interface ToothMovement {
+  toothNo: number;
+  dx: number;
+  dy: number;
+  rotation: number;
+}
+
+/** 矫治阶段 (dentalApi.getAlignerStages) */
+interface AlignerStage {
+  stage: number;
+  toothMovements?: ToothMovement[];
+}
+
+/** 矫治进度 (dentalApi.getAlignerProgress) */
+interface AlignerProgress {
+  currentStage: number;
+  totalStages: number;
+  patientCompliance: number;
+  trackingQuality?: string;
+  lastStageWornDays?: number;
+  nextStageDate?: string;
+  refinementSuggested?: boolean;
+  refinementCount?: number;
+}
+
+/** 新建计划表单值 */
+interface CreatePlanValues {
+  patientName: string;
+  diagnosis?: string;
+  totalStages?: number;
+  wearDaysPerStage?: number;
+  doctor?: string;
+}
+
 export const DentalAlignerPage: React.FC = () => {
-  const [plans, setPlans] = useState<any[]>([]);
-  const [current, setCurrent] = useState<any>(null);
-  const [stages, setStages] = useState<any[]>([]);
-  const [progress, setProgress] = useState<any>(null);
+  const [plans, setPlans] = useState<AlignerPlan[]>([]);
+  const [current, setCurrent] = useState<AlignerPlan | null>(null);
+  const [stages, setStages] = useState<AlignerStage[]>([]);
+  const [progress, setProgress] = useState<AlignerProgress | null>(null);
   const [currentStage, setCurrentStage] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<"list" | "detail">("list");
@@ -58,7 +126,8 @@ export const DentalAlignerPage: React.FC = () => {
     dentalApi
       .listAlignerPlans()
       .then((d) => {
-        if (d.success) setPlans(d.data || []);
+        const res = d as ApiEnvelope<AlignerPlan[]>;
+        if (res.success) setPlans(res.data || []);
         else setLoadError(t("w9.states.error"));
       })
       .catch((err) => {
@@ -67,20 +136,24 @@ export const DentalAlignerPage: React.FC = () => {
       });
   }, [reloadTick]);
 
-  const handleSelect = async (p: any) => {
+  const handleSelect = async (p: AlignerPlan) => {
     setCurrent(p);
     setCurrentStage(p.currentStage || 0);
     setMode("detail");
     try {
       // [G005 W3-B] 详情刷新: GET /dental/ortho/aligner-plans/:id (getAlignerPlan)
-      const detail = await dentalApi.getAlignerPlan(p.id);
+      const detail = (await dentalApi.getAlignerPlan(
+        p.id,
+      )) as ApiEnvelope<AlignerPlan>;
       if (detail.success && detail.data) setCurrent({ ...p, ...detail.data });
       const [sr, pr] = await Promise.all([
         dentalApi.getAlignerStages(p.id),
         dentalApi.getAlignerProgress(p.id),
       ]);
-      if (sr.success) setStages(sr.data || []);
-      if (pr.success) setProgress(pr.data);
+      const stagesRes = sr as ApiEnvelope<AlignerStage[]>;
+      const progressRes = pr as ApiEnvelope<AlignerProgress>;
+      if (stagesRes.success) setStages(stagesRes.data || []);
+      if (progressRes.success) setProgress(progressRes.data ?? null);
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
@@ -92,20 +165,21 @@ export const DentalAlignerPage: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const handleCreatePlan = async () => {
     try {
-      const values = await createForm.validateFields();
+      const values = (await createForm.validateFields()) as CreatePlanValues;
       setCreating(true);
-      const res = await dentalApi.createAlignerPlan({
+      const res = (await dentalApi.createAlignerPlan({
         ...values,
         status: "pending",
         currentStage: 0,
         totalStages: values.totalStages ?? 14,
         wearDaysPerStage: values.wearDaysPerStage ?? 7,
-      });
+      })) as ApiEnvelope<AlignerPlan>;
       if (res.success && res.data) {
+        const created = res.data;
         message.success(t("dentalAligner.planCreated"));
         setCreateModal(false);
         createForm.resetFields();
-        setPlans((prev) => [res.data, ...prev]);
+        setPlans((prev) => [created, ...prev]);
       } else {
         message.error(res.error?.message ?? t("dentalAligner.createFailed"));
       }
@@ -120,10 +194,14 @@ export const DentalAlignerPage: React.FC = () => {
   const handleGenerateStages = async () => {
     if (!current) return;
     try {
-      const res = await dentalApi.generateAlignerStages(current.id);
+      const res = (await dentalApi.generateAlignerStages(
+        current.id,
+      )) as ApiEnvelope<unknown>;
       if (res.success) {
         message.success(t("dentalAligner.stagesGenerated"));
-        const sr = await dentalApi.getAlignerStages(current.id);
+        const sr = (await dentalApi.getAlignerStages(
+          current.id,
+        )) as ApiEnvelope<AlignerStage[]>;
         if (sr.success) setStages(sr.data || []);
       } else {
         message.error(res.error?.message ?? t("dentalAligner.generateFailed"));
@@ -137,14 +215,16 @@ export const DentalAlignerPage: React.FC = () => {
   const handleUpdateProgress = async () => {
     if (!current) return;
     try {
-      const res = await dentalApi.updateAlignerProgress(current.id, {
+      const res = (await dentalApi.updateAlignerProgress(current.id, {
         currentStage: currentStage + 1,
         patientCompliance: 0.9,
-      });
+      })) as ApiEnvelope<unknown>;
       if (res.success) {
         message.success(t("dentalAligner.progressUpdated"));
-        const pr = await dentalApi.getAlignerProgress(current.id);
-        if (pr.success) setProgress(pr.data);
+        const pr = (await dentalApi.getAlignerProgress(
+          current.id,
+        )) as ApiEnvelope<AlignerProgress>;
+        if (pr.success) setProgress(pr.data ?? null);
       } else {
         message.error(res.error?.message ?? t("dentalAligner.updateFailed"));
       }
@@ -153,7 +233,7 @@ export const DentalAlignerPage: React.FC = () => {
     }
   };
 
-  const stageData = stages.find((s: any) => s.stage === currentStage);
+  const stageData = stages.find((s) => s.stage === currentStage);
   const movements = useMemo(() => stageData?.toothMovements || [], [stageData]);
 
   // Simple Canvas animation for tooth position visualization
@@ -207,7 +287,7 @@ export const DentalAlignerPage: React.FC = () => {
         { x: 30, y: -5 },
         { x: 45, y: -15 },
       ];
-      movements.forEach((m: any, i: number) => {
+      movements.forEach((m, i) => {
         if (i >= toothPositions.length) return;
         const base = toothPositions[i]!;
         const tx = base.x + m.dx * 3;
@@ -292,24 +372,24 @@ export const DentalAlignerPage: React.FC = () => {
           />
           <StatCard
             title={t("dentalAligner.inTreatment")}
-            value={plans.filter((p: any) => p.status === "in-progress").length}
+            value={plans.filter((p) => p.status === "in-progress").length}
             icon={<Activity size={16} />}
             color="primary"
           />
           <StatCard
             title={t("dentalAligner.completed")}
-            value={plans.filter((p: any) => p.status === "completed").length}
+            value={plans.filter((p) => p.status === "completed").length}
             icon={<CheckCircle2 size={16} />}
             color="success"
           />
           <StatCard
             title={t("dentalAligner.notStarted")}
-            value={plans.filter((p: any) => p.status === "pending").length}
+            value={plans.filter((p) => p.status === "pending").length}
             color="warning"
           />
         </StatCardGrid>
         <Row gutter={[12, 12]}>
-          {plans.map((p: any) => (
+          {plans.map((p) => (
             <Col span={8} key={p.id}>
               <Card
                 size="small"
@@ -536,7 +616,7 @@ export const DentalAlignerPage: React.FC = () => {
             </Row>
             {movements.length > 0 && (
               <div style={{ marginTop: "var(--space-2, 8px)" }}>
-                {movements.slice(0, 8).map((m: any) => (
+                {movements.slice(0, 8).map((m) => (
                   <Tag key={m.toothNo} color="blue" style={{ marginBottom: 2 }}>
                     #{m.toothNo}: dx={m.dx.toFixed(1)} dy={m.dy.toFixed(1)} rot=
                     {m.rotation.toFixed(1)}°
@@ -628,7 +708,7 @@ export const DentalAlignerPage: React.FC = () => {
                   count: current?.attachments?.length || 0,
                 })}
               </b>
-              {current?.attachments?.map((a: any, i: number) => (
+              {current?.attachments?.map((a, i) => (
                 <Tag key={i} color="purple" style={{ margin: 2 }}>
                   #{a.toothNo} {a.type}
                 </Tag>
@@ -636,7 +716,7 @@ export const DentalAlignerPage: React.FC = () => {
             </div>
             <div style={{ marginTop: 6, fontSize: 12 }}>
               <b>{t("dentalAligner.ipr")}</b>
-              {current?.ipr?.map((i: any, idx: number) => (
+              {current?.ipr?.map((i, idx) => (
                 <Tag key={idx} color="orange" style={{ margin: 2 }}>
                   #{i.toothNo} {i.amount}mm
                 </Tag>
@@ -653,7 +733,9 @@ export const DentalAlignerPage: React.FC = () => {
                 block
                 icon={<CheckCircle2 size={14} />}
                 onClick={async () => {
-                  const r = await dentalApi.approveAlignerPlan(current.id);
+                  const r = (await dentalApi.approveAlignerPlan(
+                    current!.id,
+                  )) as ApiEnvelope<unknown>;
                   if (r.success)
                     message.success(t("dentalAligner.planApproved"));
                 }}
@@ -664,11 +746,11 @@ export const DentalAlignerPage: React.FC = () => {
                 block
                 icon={<Save size={14} />}
                 onClick={async () => {
-                  const r = await dentalApi.orderAlignerLab(current.id, {
+                  const r = (await dentalApi.orderAlignerLab(current!.id, {
                     lab: "AlignTech",
                     quantity: 6,
                     shippingMethod: "express",
-                  });
+                  })) as ApiEnvelope<unknown>;
                   if (r.success)
                     message.success(t("dentalAligner.submittedToLab"));
                 }}
@@ -698,15 +780,13 @@ export const DentalAlignerPage: React.FC = () => {
             orientation="vertical"
             size="small"
             current={currentStage}
-            items={stages
-              .slice(0, Math.min(8, stages.length))
-              .map((_: any, i: number) => ({
-                title: t("dentalAligner.stageTitle", { num: i + 1 }),
-                description:
-                  i <= currentStage
-                    ? t("dentalAligner.worn")
-                    : t("dentalAligner.notWorn"),
-              }))}
+            items={stages.slice(0, Math.min(8, stages.length)).map((_, i) => ({
+              title: t("dentalAligner.stageTitle", { num: i + 1 }),
+              description:
+                i <= currentStage
+                  ? t("dentalAligner.worn")
+                  : t("dentalAligner.notWorn"),
+            }))}
             style={{ marginTop: "var(--space-2, 8px)" }}
           />
         </Col>

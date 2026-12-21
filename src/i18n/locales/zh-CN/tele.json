@@ -11,22 +11,12 @@
   "startConference": "开始会诊",
   "activeConference": "会诊中",
   "backToSetup": "返回设置",
-  "remoteViewer": "远程查看器",
   "screenShare": "屏幕共享",
-  "audioCall": "语音通话",
   "chat": "聊天",
   "inviteLink": "邀请链接",
   "connected": "已连接",
   "disconnected": "未连接",
   "reconnecting": "重新连接中...",
-  "peerOnline": "对方在线",
-  "muteAudio": "静音",
-  "unmuteAudio": "取消静音",
-  "shareScreen": "共享屏幕",
-  "stopShare": "停止共享",
   "participants": "参与人数",
-  "messagePlaceholder": "输入消息...",
-  "sendMessage": "发送",
-  "copyInviteLink": "复制邀请链接",
-  "inviteCopied": "链接已复制"
+  "sendMessage": "发送"
 }

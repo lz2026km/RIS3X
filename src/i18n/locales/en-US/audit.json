@@ -3,6 +3,5 @@
   "verify": "Verify Integrity",
   "verifyOk": "Audit chain is valid",
   "verifyFail": "Audit chain broken",
-  "export": "Export",
-  "highOnly": "High-risk only"
+  "export": "Export"
 }

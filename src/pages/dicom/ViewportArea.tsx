@@ -16,6 +16,7 @@ import {
   Gauge,
 } from "lucide-react";
 import { initialRadiologyExams } from "../../data/initialData";
+import type { RadiologyExam } from "../../types";
 import { DicomCanvas, MIPCanvas, VRCanvas } from "./DicomViewerSubComponents";
 import AnnotationOverlay from "./AnnotationOverlay";
 import type {
@@ -30,6 +31,7 @@ import type {
   DicomImage,
   Measurement,
   Annotation,
+  WindowPreset,
 } from "./DicomViewerTypes";
 import {
   ANNOTATION_COLORS,
@@ -43,6 +45,7 @@ import {
   getPresetsForModality,
   CT_DEFAULT_WW,
   CT_DEFAULT_WL,
+  type SimpleWindowPreset,
 } from "../../utils/modalityPresets";
 import {
   GSOF_MODE_LABELS,
@@ -673,14 +676,33 @@ const s = {
   },
 };
 
+/** 窗宽窗位预设: WindowPreset (wc) 或 SimpleWindowPreset (wl) 两种形状 */
+export type PresetClickItem = WindowPreset | SimpleWindowPreset;
+
+/** 对比差异高亮区域 (影像坐标 + 尺寸) */
+export interface DiffRegion {
+  id: string;
+  type: "increase" | "decrease" | "new";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 交互测量扩展: 测量结果上可选的显示属性 */
+export type InteractiveMeasurement = Measurement & {
+  color?: string;
+  visible?: boolean;
+};
+
 interface Props {
-  exam: any;
+  exam: RadiologyExam;
   seriesList: Series[];
   activeSeriesIdx: number;
   activeSeries: Series;
   images: DicomImage[];
   imageIndex: number;
-  currentImage: any;
+  currentImage: DicomImage;
   showGrid: boolean;
   isFullscreen: boolean;
   zoom: number;
@@ -704,11 +726,11 @@ interface Props {
   vrOpacity: number;
   layout: LayoutMode;
   isCompareMode: boolean;
-  compareExam: any;
+  compareExam: { examDate?: string } | null;
   compareImageIndex: number;
   syncScroll: boolean;
   showDiffHighlight: boolean;
-  diffRegions: any[];
+  diffRegions: DiffRegion[];
   selectedHistoryExams: string[];
   activeTool: Tool;
   showWlPopup: boolean;
@@ -716,7 +738,7 @@ interface Props {
   showMeasurementsOverlay: boolean;
   measureSubMenu: MeasureSubMenu;
   isDrawingMeasure: boolean;
-  interactiveMeasures: Measurement[];
+  interactiveMeasures: InteractiveMeasurement[];
   drawingPoints: { x: number; y: number }[];
   // [G005 v3.0.6.11-99 Wave 4B] 测量族增强: 画布取点 + 多边形完成
   handleMeasurePoint: (x: number, y: number) => void;
@@ -762,7 +784,7 @@ interface Props {
   setActiveAnnotationColor: (c: string) => void;
   setActiveAnnotationFontSize: (s: number) => void;
   setPseudoColorMode: (m: PseudoColorMode) => void;
-  handlePresetClick: (p: any, idx: number) => void;
+  handlePresetClick: (p: PresetClickItem, idx: number) => void;
   handleLayoutChange: (l: LayoutMode) => void;
   handleSeriesSelect: (idx: number) => void;
   handleExamChange: (value: string) => void;
@@ -1574,8 +1596,7 @@ export default function ViewportArea(props: Props) {
                   {interactiveMeasures.map((measure) => {
                     if (measure.points.length < 1) return null;
                     const points = measure.points;
-                    const color =
-                      (measure as any).color || "var(--color-success-500)";
+                    const color = measure.color || "var(--color-success-500)";
                     if (measure.type === "line" && points.length >= 2) {
                       const p1 = points[0]!,
                         p2 = points[1]!;

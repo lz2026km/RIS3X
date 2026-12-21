@@ -91,8 +91,9 @@ const CONDITIONAL: Partial<Record<FhirResourceType, ConditionalSupport>> = {
 };
 
 /** 该服务**未实现**的常见交互, 用于生成诚实的缺口说明 */
+// [v3.0.6.34-1] Bundle transaction 已实现 (POST /fhir/r4, 单个数据库事务原子提交),
+//   从缺口清单移除; 其余未实现项保持如实声明。
 const NOT_IMPLEMENTED = {
-  transaction: "批量事务未实现",
   "conditional-delete": "条件删除未实现",
 } as const;
 
@@ -143,6 +144,13 @@ export class FhirCapabilityService {
       ),
     );
 
+    // [v3.0.6.34-1] 系统级交互: POST /fhir/r4 同时提供 batch 与 transaction, 据实声明。
+    const systemInteractions = [
+      { code: "batch" },
+      { code: "transaction" },
+      ...interactions.map((code) => ({ code })),
+    ];
+
     return {
       resourceType: "CapabilityStatement",
       id: "g005-ris-fhir-r4",
@@ -161,7 +169,7 @@ export class FhirCapabilityService {
         {
           mode: "server",
           documentation:
-            "支持 search-type / read / create / update / patch / delete (按资源类型差异化, 见各资源 not-supported 扩展); Patient 支持 conditional-create (If-None-Exist) 与 conditional-update",
+            "支持 search-type / read / create / update / patch / delete (按资源类型差异化, 见各资源 not-supported 扩展); Patient 支持 conditional-create (If-None-Exist) 与 conditional-update; POST /fhir/r4 支持 Bundle batch 与 transaction (transaction 在单个数据库事务中原子提交, 失败整体回滚)",
           security: {
             cors: true,
             // [G005 v3.0.6.16-0] SMART on FHIR **确实已实现** (见 smart-auth.controller.ts:
@@ -183,7 +191,7 @@ export class FhirCapabilityService {
             description: `SMART on FHIR 授权端点: ${baseUrl}/fhir/r4/auth/authorize (token: ${baseUrl}/fhir/r4/auth/token, 配置: ${baseUrl}/fhir/r4/.well-known/smart-configuration)`,
           },
           resource: resources,
-          interaction: interactions.map((code) => ({ code })),
+          interaction: systemInteractions,
           operation: [
             { name: "export", definition: `GET ${baseUrl}/fhir/r4/$export` },
             {
@@ -206,10 +214,6 @@ export class FhirCapabilityService {
       {
         code: "Practitioner 资源",
         reason: "未实现 (前端资源类型下拉中不应出现该选项)",
-      },
-      {
-        code: "Bundle 写事务",
-        reason: "支持 batch 写入, 不支持 transaction (需要整体回滚)",
       },
     ];
   }

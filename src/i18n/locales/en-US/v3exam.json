@@ -1,41 +1,23 @@
 {
   "queuePosition": "Queue Position",
   "queueWait": "Est. Wait",
-  "queueAhead": "Ahead",
-  "queueMinute": "min",
-  "checkInMethod": "Check-in Method",
-  "checkInCounter": "Counter",
-  "checkInSelf": "Self",
-  "checkInMobile": "Mobile",
   "contrast": "Contrast",
   "contrastType": "Type",
   "contrastDose": "Dose (ml)",
-  "contrastRoute": "Route",
-  "contrastOral": "Oral",
-  "contrastIV": "IV",
   "contrastAllergy": "Allergy Test",
   "scanRange": "Scan Range",
   "scanPosition": "Position",
-  "positionSupine": "Supine",
-  "positionProne": "Prone",
-  "positionLateral": "Lateral",
-  "positionDecubitus": "Decubitus",
   "kvp": "kVp",
   "mas": "mAs",
   "sliceThickness": "Slice (mm)",
   "increment": "Increment",
-  "reconKernel": "Recon Kernel",
   "iterations": "Iterations",
   "dose": "Dose",
-  "doseCTDI": "CTDIvol (mGy)",
-  "doseDLP": "DLP (mGy·cm)",
-  "machineHours": "Machine Time (min)",
   "doseTrack": {
     "title": "Dose Tracking",
     "subtitle": "Patient Radiation Dose Monitoring · Device Dose Statistics · Overdose Alerts",
     "exportPatient": "Export Patient Data",
     "exportDevice": "Export Device Data",
-    "exportCSV": "Export CSV",
     "searchPlaceholder": "Search patient/exam...",
     "allStatus": "All Status",
     "statusPending": "Pending",
@@ -78,7 +60,6 @@
       "examCount": "Exams",
       "utilization": "Utilization",
       "avgCTDI": "Avg CTDI",
-      "ctdiRange": "CTDIvol Range",
       "history": "History",
       "qcReport": "QC Report",
       "statusNormal": "Running",
@@ -98,16 +79,11 @@
       "actions": "Actions",
       "details": "Details",
       "noSelection": "Click a patient record on the left to view dose profile",
-      "thisDose": "This Dose",
       "threshold": "Regulatory Threshold",
       "ratio": "Ratio",
-      "thresholdRatio": "Threshold Ratio",
       "doseSafety": "Dose Safety",
       "overLimit": "Over",
-      "inControl": "In Control",
-      "cumulativeExams": "Cumulative Exams",
-      "cumulativeDLP": "Cumulative DLP",
-      "refValue": "Ref. Value"
+      "cumulativeDLP": "Cumulative DLP"
     },
     "alert": {
       "pending": "Pending Alerts",
@@ -121,7 +97,6 @@
       "overdue": "Overdue",
       "notes": "Notes",
       "exceed": "Exceed",
-      "measuredDose": "Measured Dose",
       "device": "Device"
     },
     "breast": {
@@ -129,44 +104,23 @@
       "avgAGD": "Avg AGD",
       "recalled": "Recalled",
       "exceedCount": "Exceed Count",
-      "agdTracking": "Mammography AGD Dose Tracking",
-      "agdRef": "Avg Glandular Dose (AGD) Ref: 6 mGy (EU Standard)",
-      "agdValue": "AGD Value",
-      "refLine": "Ref Line (6mGy)",
       "normal": "Normal",
       "exceeded": "Exceeded",
       "records": "Breast Dose Records",
-      "noRecall": "No Recall Needed",
-      "pendingRecall": "Pending Retake",
       "completed": "Completed"
     },
     "pediatric": {
       "examTotal": "Pediatric Exams Total",
-      "age0to5": "0-5 yrs",
-      "age5to10": "5-10 yrs",
-      "age10to15": "10-15 yrs",
       "avgReduction": "Avg Reduction Factor",
-      "relativeToAdult": "vs Adult",
-      "toddler": "Toddler",
       "child": "Child",
-      "teen": "Teen",
       "ageGroup": "Age Group",
       "gender": "Gender",
-      "doseFactor": "Dose Factor",
-      "protocolRef": "Pediatric CT Dose Reduction Reference",
       "records": "Pediatric CT Exam Records",
-      "ageOver15": "Over 15 yrs",
-      "vsAdult": "Adult Dose × {factor}",
-      "adultVsPediatric": "Adult vs Pediatric Dose (CT Head)",
-      "keyPoints": "Pediatric Dose Management Key Points",
-      "keyPointsText1": "Pediatric patients are more sensitive to radiation. Age-appropriate dose reduction factors should be selected.",
-      "keyPointsText2": "The system automatically calculates pediatric dose reduction values relative to adult doses for optimal radiation protection.",
-      "keyPointsText3": "Both AAPM and EU guidelines recommend age-specific dose management for pediatric CT exams."
+      "keyPoints": "Pediatric Dose Management Key Points"
     },
     "dicom": {
       "title": "DICOM SR RDSR Parse",
       "desc": "Import structured dose reports and extract key parameters",
-      "importBtn": "Import DICOM SR",
       "importSuccess": "DICOM SR imported successfully, parsed {count} dose records",
       "results": "RDSR Parse Results",
       "patient": "Patient",
@@ -183,28 +137,18 @@
     },
     "cumulative": {
       "title": "Patient Cumulative Dose Timeline - {name} ({id})",
-      "annualThreshold": "Annual Threshold",
-      "currentTotal": "Current Cumulative DLP",
       "totalExams": "Total Exams",
-      "avgPerExam": "Avg Per Exam",
       "status": "Status",
       "safe": "Safe",
-      "nearThreshold": "Near Threshold",
-      "thresholdWarn": "This patient's cumulative dose is approaching the annual threshold (5000 mGy·cm). Consider evaluating the necessity of future exams.",
-      "thresholdSafe": "This patient's cumulative dose is within safe range"
+      "nearThreshold": "Near Threshold"
     },
     "drl": {
       "overallCompliance": "DRL Overall Compliance",
       "exceedCount": "DRL Exceed Count",
-      "monitoredTypes": "Monitored Types",
       "totalExams": "Total Exams"
     },
     "staff": {
-      "monitoredCount": "Monitored Staff",
-      "maxAnnual": "Max Annual Dose",
-      "avgCompliance": "Avg Compliance Rate",
       "highRisk": "High Risk",
-      "monthlyComparison": "Monthly Staff Dose Comparison",
       "records": "Personal Dose Monitoring Records",
       "name": "Name",
       "dept": "Dept",
@@ -213,39 +157,25 @@
       "annualDose": "Annual (mSv)",
       "annualLimit": "Annual Limit (mSv)",
       "complianceRate": "Compliance Rate",
-      "status": "Status",
-      "highRiskLabel": "High Risk",
-      "normalLabel": "Normal",
-      "attentionLine": "Attention Line"
+      "status": "Status"
     },
     "spc": {
-      "xBarTitle": "X-bar Control Chart (CTDIvol Mean)",
       "rTitle": "R Control Chart (Range)",
       "meanShift": "Mean Shift",
       "processCp": "Process Cp",
-      "outOfControlPoints": "Out-of-Control Points",
-      "processStatus": "Process Status",
-      "inControl": "In Control",
       "outOfControl": "Out of Control",
-      "spcAlert": "SPC Out-of-Control Alert",
-      "spcAlertDesc": "Detected {count} data points exceeding control limits. Check device calibration and scan parameters, then reassess process capability after dose optimization.",
       "mean": "Mean",
       "range": "Range"
     },
     "aapm": {
       "title": "AAPM/EU CT Dose Reference Comparison",
       "subtitle": "Hospital CT Dose vs International Reference (Unit: CTDIvol mGy)",
-      "aapmLabel": "AAPM Reference",
-      "euLabel": "EU Reference",
-      "hospitalLabel": "Hospital Avg",
-      "compareTable": "CT Dose Reference Comparison Table",
       "examType": "Exam Type",
       "aapmRef": "AAPM Ref",
       "euRef": "EU Ref",
       "hospitalAvg": "Hospital Avg",
       "exceedRate": "Exceed Rate",
-      "alert": "Exceed Alert",
-      "alertText": "Chest CT and Abdomen CT hospital averages exceed AAPM reference values. Dose optimization analysis is recommended. Consider reviewing scan parameters and reducing dose settings."
+      "alert": "Exceed Alert"
     },
     "trend": {
       "title": "Monthly CT Dose Avg Trend",
@@ -255,19 +185,10 @@
       "abdomenCT": "Abdomen CT",
       "chestRef": "AAPM Chest Ref",
       "doseReduction": "CT Dose Reduction",
-      "dlpTrend": "DLP Trend",
-      "chestReduction": "Chest CT Reduction",
-      "chestStatus": "Chest CT Status",
       "compliant": "Compliant",
-      "upgradeTitle": "New Equipment Dose Comparison",
-      "upgradeSubtitle": "2025 Q1 vs 2026 Q1 Equipment Upgrade Assessment",
-      "doseReductionPct": "Dose Reduced {pct}%",
-      "beforeUpgrade": "Before Upgrade (2025-Q1)",
-      "afterUpgrade": "After Upgrade (2026-Q1)",
       "ct1Avg": "CT-1 Avg DLP",
       "ct2Avg": "CT-2 Avg DLP",
-      "hospitalAvg": "Hospital Avg DLP",
-      "upgradeSummary": "After equipment upgrade, CT-1 dose reduced 21.7%, CT-2 dose reduced 22.7%, hospital avg dose reduced 22.8%, meeting optimization targets"
+      "hospitalAvg": "Hospital Avg DLP"
     },
     "deviceDap": {
       "title": "Device DAP Comparison",
@@ -275,23 +196,18 @@
       "todayDAP": "Today DAP",
       "avgDAP": "Avg DAP",
       "threshold": "Threshold",
-      "ratio": "Ratio",
-      "thresholdInfo": "Threshold: CT DLP < 1000mGy·cm | DR DAP < 300mGy·m² | DSA DAP < 3000mGy·m² | MG AGD < 6mGy"
+      "ratio": "Ratio"
     },
     "ctdiTrend": {
       "title": "CTDIvol Trend Monitor",
       "subtitle": "7-day CTDIvol Trend & Threshold",
       "threshold": "Threshold",
       "ct1Avg": "CT-1 Avg",
-      "ct2Avg": "CT-2 Avg",
-      "vsLastWeek": "vs Last Week",
-      "daysOverThreshold": "Days Over Threshold"
+      "ct2Avg": "CT-2 Avg"
     },
     "deviceHistory": {
       "title": "{device} History Trend",
       "subtitle": "7-day Dose Trend Analysis",
-      "avgDLP7d": "7-day Avg DLP",
-      "avgCTDI7d": "7-day Avg CTDI",
       "totalExams7d": "Total Exams"
     },
     "profileCard": {
@@ -310,17 +226,13 @@
       "weight": "Weight (kg)",
       "kvp": "kVp",
       "mas": "mAs",
-      "doseFactor": "Dose Factor",
       "protocol": "Recommended Protocol",
       "formula": "Adult Dose × {factor}",
-      "adultVsPediatric": "Adult vs Pediatric Dose (CT Head)",
       "adult": "Adult (>15 yrs)"
     },
     "reference": {
       "title": "Dose Reference",
       "content": "CT Head DLP ref ~700-800 mGy·cm; Chest CT ~400-600 mGy·cm; Coronary CTA ~800-1200 mGy·cm; DSA Coronary ~2000-4000 mGy·m²; Mammography ~3-6 mGy. Per GBZ 130-2020, exams exceeding guidance levels should undergo patient dose optimization analysis. Thresholds are based on national standards. AAPM ref values from AAPM recommendations; EU ref values from EU Commission guidelines."
     }
-  },
-  "aptTitle": "Appointment Calendar",
-  "wfTitle": "Exam Workflow Board"
+  }
 }

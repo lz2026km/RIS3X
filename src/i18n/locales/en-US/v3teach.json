@@ -1,8 +1,6 @@
 {
   "lecture": "Lecture Recording",
-  "lectureList": "Lecture List",
   "newLecture": "New Recording",
-  "editLecture": "Edit Recording",
   "title": "Title",
   "titlePlaceholder": "Enter recording title",
   "duration": "Duration",
@@ -17,9 +15,6 @@
   "resume": "Resume",
   "stop": "Stop",
   "recording": "Recording",
-  "recordScreen": "Record Screen",
-  "recordMic": "Record Microphone",
-  "recordMouse": "Record Mouse Trail",
   "selectPatient": "Select Patient",
   "selectExam": "Select Exam",
   "selectReport": "Select Report",
@@ -32,9 +27,5 @@
   "close": "Close",
   "confirm": "Confirm",
   "loading": "Loading...",
-  "errorLoad": "Failed to load",
-  "errorSave": "Failed to save",
-  "successSave": "Saved successfully",
-  "successDelete": "Deleted successfully",
   "search": "Search recordings..."
 }

@@ -24,11 +24,31 @@ import { DataTable } from "../components/common/DataTable";
 import { StatusTag } from "../components/common/StatusTag";
 import { StatCard } from "../components/common";
 import type { ColumnsType } from "antd/es/table";
-import { patientPortalApi } from "../services/api/patientPortalApi";
+import {
+  patientPortalApi,
+  type PortalEducationDto,
+  type PortalReportDto,
+} from "../services/api/patientPortalApi";
 import { shareApi } from "../services/api/shareApi";
 import { jsPDF } from "jspdf";
 import { t } from "../i18n/appI18n";
 import { PageContainer } from "../components/common";
+
+// [v3.0.6.34] 宣教/报告详情行: DTO 之外后端还返回的展示字段
+interface EducationItem extends PortalEducationDto {
+  id?: string;
+  title?: string;
+  summary?: string;
+  content?: string;
+  category?: string;
+  contentType?: string;
+  updatedAt?: string;
+}
+
+interface ReportDetailView extends Partial<PortalReportDto> {
+  patientName?: string;
+  error?: string;
+}
 
 // ============================================================
 // 主组件
@@ -54,9 +74,13 @@ export default function PatientReportPortalPage() {
   const [shareCreating, setShareCreating] = useState(false);
 
   // [G005 Wave1B] 宣教材料卡 (listEducation/getEducation) + 报告详情 (getReport)
-  const [educationItems, setEducationItems] = useState<any[]>([]);
-  const [educationDetail, setEducationDetail] = useState<any>(null);
-  const [reportDetail, setReportDetail] = useState<any>(null);
+  const [educationItems, setEducationItems] = useState<EducationItem[]>([]);
+  const [educationDetail, setEducationDetail] = useState<EducationItem | null>(
+    null,
+  );
+  const [reportDetail, setReportDetail] = useState<ReportDetailView | null>(
+    null,
+  );
   const [reportDetailLoading, setReportDetailLoading] = useState(false);
 
   useEffect(() => {
@@ -76,7 +100,7 @@ export default function PatientReportPortalPage() {
     };
   }, []);
 
-  const handleViewEducation = async (item: any) => {
+  const handleViewEducation = async (item: EducationItem) => {
     setEducationDetail(item);
     try {
       const res = await patientPortalApi.getEducation(item.id ?? item.key);
@@ -213,7 +237,9 @@ export default function PatientReportPortalPage() {
           patientPortalApi.getTechMobile(),
         ]);
         if (cancelled) return;
-        const len = (r: PromiseSettledResult<any>) =>
+        const len = (
+          r: PromiseSettledResult<{ data?: { data?: unknown[] } }>,
+        ) =>
           r.status === "fulfilled" && Array.isArray(r.value.data?.data)
             ? r.value.data.data.length
             : 0;
@@ -474,9 +500,9 @@ export default function PatientReportPortalPage() {
                 } else {
                   message.warning(t("patientPortal.offlinePreview"));
                 }
-              } catch (e: any) {
+              } catch (e) {
                 message.warning(
-                  `${t("patientPortal.offlinePreview")}: ${e?.message || String(e)}`,
+                  `${t("patientPortal.offlinePreview")}: ${e instanceof Error ? e.message : String(e)}`,
                 );
               }
             }}
@@ -904,7 +930,7 @@ export default function PatientReportPortalPage() {
               gap: "var(--space-2, 8px)",
             }}
           >
-            {educationItems.slice(0, 8).map((item: any) => (
+            {educationItems.slice(0, 8).map((item) => (
               <button
                 key={item.id ?? item.key}
                 onClick={() => void handleViewEducation(item)}
@@ -1271,7 +1297,10 @@ export default function PatientReportPortalPage() {
 // 手机模型组件
 // ============================================================
 // 由真实报告字段生成 PDF (Canvas 渲染中文 → jsPDF 嵌入), 不含任何硬编码临床文本
-const buildReportPdf = (report: any, fallbackName: string): Blob | null => {
+const buildReportPdf = (
+  report: ReportDetailView | null,
+  fallbackName: string,
+): Blob | null => {
   const sections = [
     { label: t("patientPortal.detailFindings"), value: report?.findings },
     { label: t("patientPortal.detailImpression"), value: report?.impression },
@@ -1395,7 +1424,7 @@ const PhoneMockup: React.FC<{
   fetchReport?: boolean;
 }> = ({ access, fetchReport = true }) => {
   const [tab, setTab] = useState<"home" | "report" | "image" | "me">("home");
-  const [reportData, setReportData] = useState<any>(null);
+  const [reportData, setReportData] = useState<PortalReportDto | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
 
   // 报告内容一律来自真实接口 (GET /patient-portal/reports/:id), 不使用硬编码临床文本
@@ -1423,7 +1452,7 @@ const PhoneMockup: React.FC<{
     };
   }, [access.reportId, fetchReport]);
 
-  const loadReport = async (): Promise<any | null> => {
+  const loadReport = async (): Promise<PortalReportDto | null> => {
     if (reportData) return reportData;
     try {
       const res = await patientPortalApi.getReport(access.reportId);
@@ -1896,7 +1925,7 @@ const PhoneMockup: React.FC<{
           ).map((t) => (
             <button
               key={t.key}
-              onClick={() => setTab(t.key as any)}
+              onClick={() => setTab(t.key)}
               style={{
                 flex: 1,
                 padding: "6px 4px",
@@ -1926,7 +1955,7 @@ const PhoneMockup: React.FC<{
 // KPI
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: React.ComponentType<{ size?: number }>;
   label: string;
   value: number | string;
   color: string;
@@ -1960,7 +1989,7 @@ const KpiCard: React.FC<{
 // 信息
 // ============================================================
 const InfoCell: React.FC<{
-  icon: any;
+  icon: React.ComponentType<{ size?: number }>;
   label: string;
   value: number | string;
   color: string;

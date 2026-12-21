@@ -71,13 +71,62 @@ const STATUS_LABELS_DICT: Record<string, string> = {
   draft: "eyeCaseLibrary.statusDraft",
 };
 
+/** 教学病例 (/eye/edu/cases) */
+interface EduCase {
+  id: string;
+  reportId: string;
+  patientName?: string;
+  patientId?: string;
+  modality: string;
+  status: string;
+  chiefComplaint?: string;
+  diagnosis?: string;
+  impression?: string;
+  bodyPart?: string;
+  studyDate?: string;
+}
+
+/** 标注项目 (/eye/edu/annotation-projects) */
+interface AnnotationProjectSummary {
+  projectId: string;
+  name: string;
+  completed: number;
+  total: number;
+  status: string;
+}
+
+/** 队列筛选结果 (/eye/edu/cohort) */
+interface EduCohort {
+  cohortId: string;
+  totalCases: number;
+}
+
+/** 队列统计 (/eye/edu/stats) */
+interface EduStats {
+  demographics: { male: number; female: number; meanAge: number };
+  diseaseDistribution: Record<string, number>;
+}
+
+/** DICOM-SR 导出结果 (/eye/edu/export-sr) */
+interface EduSrExportResult {
+  sopInstanceUID: string;
+  format: string;
+  contentSequence?: unknown[];
+}
+
+/** 脱敏结果 (/eye/edu/deidentify) */
+interface EduDeidentifyResult {
+  deidentifiedId: string;
+  actions: string[];
+}
+
 export const CaseLibraryPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("cases");
   // 教学病例
-  const [cases, setCases] = useState<any[]>([]);
+  const [cases, setCases] = useState<EduCase[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [diseaseFilter, setDiseaseFilter] = useState<string>("");
-  const [selectedCase, setSelectedCase] = useState<any>(null);
+  const [selectedCase, setSelectedCase] = useState<EduCase | null>(null);
   const [newAnnotation, setNewAnnotation] = useState({
     type: "roi",
     label: "",
@@ -85,11 +134,13 @@ export const CaseLibraryPage: React.FC = () => {
   });
 
   // 标注项目
-  const [projects, setProjects] = useState<any[]>([]);
-  const [cohort, setCohort] = useState<any>(null);
-  const [stats, setStats] = useState<any>(null);
-  const [deidentifiedResult, setDeidentifiedResult] = useState<any>(null);
-  const [srExportResult, setSrExportResult] = useState<any>(null);
+  const [projects, setProjects] = useState<AnnotationProjectSummary[]>([]);
+  const [cohort, setCohort] = useState<EduCohort | null>(null);
+  const [stats, setStats] = useState<EduStats | null>(null);
+  const [deidentifiedResult, setDeidentifiedResult] =
+    useState<EduDeidentifyResult | null>(null);
+  const [srExportResult, setSrExportResult] =
+    useState<EduSrExportResult | null>(null);
 
   // 新增病例
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -121,11 +172,12 @@ export const CaseLibraryPage: React.FC = () => {
     try {
       const res = await eyeApi.getEduCases({ pageSize: 20 });
       if (res.success && Array.isArray(res.data)) {
-        setCases(res.data);
+        setCases(res.data as EduCase[]);
         return;
       }
-      if (Array.isArray((res.data as any)?.data)) {
-        setCases((res.data as any).data);
+      const payload = res.data as { data?: EduCase[] };
+      if (Array.isArray(payload?.data)) {
+        setCases(payload.data);
         return;
       }
       throw new Error("getEduCases 形状不符");
@@ -199,7 +251,8 @@ export const CaseLibraryPage: React.FC = () => {
       try {
         await loadCases();
         const pres = await eyeApi.listEduAnnotationProjects();
-        if (pres.success && Array.isArray(pres.data)) setProjects(pres.data);
+        if (pres.success && Array.isArray(pres.data))
+          setProjects(pres.data as AnnotationProjectSummary[]);
       } catch (e) {
         setBackendDown(true);
         setLoadError(t("w9.states.error"));
@@ -212,7 +265,7 @@ export const CaseLibraryPage: React.FC = () => {
   const handleCaseDetail = async (caseId: string) => {
     try {
       const res = await eyeApi.getEduCase(caseId);
-      if (res.success) setSelectedCase(res.data);
+      if (res.success) setSelectedCase(res.data as EduCase);
       else setBackendDown(true);
     } catch (e) {
       setBackendDown(true);
@@ -254,7 +307,7 @@ export const CaseLibraryPage: React.FC = () => {
         format: "sr-tid1500",
       });
       if (res.success) {
-        setSrExportResult(res.data);
+        setSrExportResult(res.data as EduSrExportResult);
         message.success(t("eyeCaseLibrary.srExported"));
       } else setBackendDown(true);
     } catch (e) {
@@ -272,7 +325,7 @@ export const CaseLibraryPage: React.FC = () => {
         level: "basic",
       });
       if (res.success) {
-        setDeidentifiedResult(res.data);
+        setDeidentifiedResult(res.data as EduDeidentifyResult);
         message.success(t("eyeCaseLibrary.deidDone"));
       } else setBackendDown(true);
     } catch (e) {
@@ -295,11 +348,11 @@ export const CaseLibraryPage: React.FC = () => {
         },
       });
       if (res.success) {
-        const cohortData = res.data as any;
+        const cohortData = res.data as EduCohort;
         setCohort(cohortData);
         // 立即获取统计
         const sres = await eyeApi.eduStats({ cohortId: cohortData.cohortId });
-        if (sres.success) setStats(sres.data);
+        if (sres.success) setStats(sres.data as EduStats);
         message.success(
           t("eyeCaseLibrary.cohortMsg", {
             id: cohortData.cohortId,
@@ -324,7 +377,7 @@ export const CaseLibraryPage: React.FC = () => {
       const res = await eyeApi.createEduAnnotationProject(newProject);
       if (res.success) {
         message.success(t("eyeCaseLibrary.projectCreated"));
-        setProjects((prev) => [res.data, ...prev]);
+        setProjects((prev) => [res.data as AnnotationProjectSummary, ...prev]);
         setShowProjectModal(false);
         setNewProject({ name: "", total: 100, completed: 0 });
       } else {
@@ -480,7 +533,7 @@ export const CaseLibraryPage: React.FC = () => {
                                 {t("eyeCaseLibrary.diseaseDistribution")}
                               </div>
                               {Object.entries(stats.diseaseDistribution).map(
-                                ([k, v]: any) => (
+                                ([k, v]) => (
                                   <div
                                     key={k}
                                     style={{

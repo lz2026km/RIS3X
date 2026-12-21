@@ -40,6 +40,15 @@ export interface TechScheduleItem {
   updatedAt: string;
 }
 
+/** POST /tech-schedules 请求体 (必填字段由 handler 校验) */
+interface TechScheduleCreateBody {
+  date: string;
+  technicianId: string;
+  shift: TechShift;
+  roomId?: string | null;
+  notes?: string;
+}
+
 const SHIFT_LABELS: Record<TechShift, string> = {
   DAY: "白班",
   NIGHT: "夜班",
@@ -378,7 +387,9 @@ export const techScheduleHandlers = [
 
   http.post(`${API_BASE}/tech-schedules`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as TechScheduleCreateBody | null;
     if (
       !body ||
       !/^\d{4}-\d{2}-\d{2}$/.test(String(body.date ?? "")) ||
@@ -420,7 +431,13 @@ export const techScheduleHandlers = [
 
   http.patch(`${API_BASE}/tech-schedules/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request.json().catch(() => null)) as {
+      date?: string;
+      shift?: TechShift;
+      technicianId?: string;
+      roomId?: string | null;
+      notes?: string | null;
+    } | null;
     const hit = schedules.find((s) => s.id === params.id);
     if (!hit) return fail(`排班 ${params.id} 不存在`, 404);
     if (body) {
@@ -463,7 +480,11 @@ export const techScheduleHandlers = [
     `${API_BASE}/tech-schedules/:id/swap`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => null)) as any;
+      const body = (await request.json().catch(() => null)) as {
+        targetId?: string;
+        targetTechId?: string;
+        reason?: string;
+      } | null;
       const source = schedules.find((s) => s.id === params.id);
       if (!source) return fail(`排班 ${params.id} 不存在`, 404);
       let target = body?.targetId
@@ -497,7 +518,9 @@ export const techScheduleHandlers = [
     `${API_BASE}/tech-schedules/:id/leave`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => null)) as any;
+      const body = (await request.json().catch(() => null)) as {
+        reason?: string;
+      } | null;
       if (!body || !String(body.reason ?? "").trim())
         return fail("reason 必填", 400);
       const hit = schedules.find((s) => s.id === params.id);
@@ -512,7 +535,11 @@ export const techScheduleHandlers = [
 
   http.post(`${API_BASE}/tech-schedules/batch-create`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request.json().catch(() => null)) as {
+      startDate: string;
+      endDate: string;
+      shiftPattern?: string[];
+    } | null;
     if (
       !body ||
       !/^\d{4}-\d{2}-\d{2}$/.test(String(body.startDate ?? "")) ||
@@ -538,7 +565,7 @@ export const techScheduleHandlers = [
     const cursor = new Date(start);
     while (cursor.getTime() <= end.getTime()) {
       const date = cursor.toISOString().slice(0, 10);
-      body.shiftPattern.forEach((shift: TechShift, p: number) => {
+      (body.shiftPattern as TechShift[]).forEach((shift, p: number) => {
         const tech = TECH_ROSTER[(idx + p * 2) % TECH_ROSTER.length]!;
         if (
           schedules.some((s) => s.date === date && s.technicianId === tech.id)

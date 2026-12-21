@@ -4,7 +4,11 @@
 //   - 兜底: store 内存集合 (exams / reports / criticalEvents / qualityScores)
 import { http, HttpResponse, delay } from "msw";
 import { list } from "./store";
-import { computeReportTat, summarizeTat } from "../tat/tatCalculator";
+import {
+  computeReportTat,
+  summarizeTat,
+  type TimestampInput,
+} from "../tat/tatCalculator";
 
 // [v3.0.6.21-2] 3MB 演示 KPI 历史不再静态打入首屏, 首次 OLAP 查询时才加载
 type KpiHistory = typeof import("../../data/kpiHistory").KPI_HISTORY;
@@ -283,6 +287,31 @@ export interface AggregationResult {
   source: "kpiHistory" | "collection-fallback";
 }
 
+/** store 集合中的松散记录: 字段随集合而异, 已知字段在使用处收窄 */
+type StoreRecord = Record<string, unknown>;
+
+/** store 报告记录的已知字段 (TAT 计算 + 超时判定), 其余字段忽略 */
+interface ReportStoreRecord {
+  examStartedAt?: TimestampInput;
+  startedAt?: TimestampInput;
+  examAt?: TimestampInput;
+  examCompletedAt?: TimestampInput;
+  completedAt?: TimestampInput;
+  completedTime?: TimestampInput;
+  reportAt?: TimestampInput;
+  createdAt?: TimestampInput;
+  createdTime?: TimestampInput;
+  signedAt?: TimestampInput;
+  signedTime?: TimestampInput;
+  publishedAt?: TimestampInput;
+  publishedTime?: TimestampInput;
+  cancelledAt?: TimestampInput;
+  status?: string | null;
+  state?: string | null;
+  isOvertime?: boolean | number;
+  overtime?: boolean;
+}
+
 function getPeriodKey(date: string, granularity: Granularity): string {
   if (granularity === "daily") return date;
   if (granularity === "yearly") return date.substring(0, 4);
@@ -433,16 +462,18 @@ export function aggregateFromCollections(
   const dimensions = opts.dimensions || ["date"];
   const granularity: Granularity = opts.granularity || "monthly";
 
-  const exams = (sources?.exams ?? list<any>("exams")) as any[];
-  const reports = (sources?.reports ?? list<any>("reports")) as any[];
+  const exams = (sources?.exams ?? list<StoreRecord>("exams")) as StoreRecord[];
+  const reports = (sources?.reports ??
+    list<ReportStoreRecord>("reports")) as ReportStoreRecord[];
   const criticals = (sources?.criticals ??
-    list<any>("criticalEvents")) as any[];
-  const quality = (sources?.quality ?? list<any>("qualityScores")) as any[];
+    list<StoreRecord>("criticalEvents")) as StoreRecord[];
+  const quality = (sources?.quality ??
+    list<StoreRecord>("qualityScores")) as StoreRecord[];
 
   // [v3.0.6.32-1 D] TAT: 检查开始 → 报告签发。
   // 未签发 / 已取消 / 异常时间戳由计算器统一排除, 避免把草稿当已签发计入均值。
   const tatSummary = summarizeTat(
-    reports.map((r: any) =>
+    reports.map((r) =>
       computeReportTat({
         examStartedAt: r?.examStartedAt ?? r?.startedAt ?? r?.examAt,
         examCompletedAt:
@@ -473,11 +504,11 @@ export function aggregateFromCollections(
     0,
   );
   const overtimeCount = reports.filter(
-    (r: any) =>
+    (r) =>
       r?.isOvertime === true || r?.overtime === true || r?.isOvertime === 1,
   ).length;
   const qualityScores = quality
-    .map((q: any) => Number(q?.score ?? q?.qualityScore ?? q?.qcScore))
+    .map((q) => Number(q?.score ?? q?.qualityScore ?? q?.qcScore))
     .filter((v: number) => Number.isFinite(v));
   const qualityAvg =
     qualityScores.length > 0

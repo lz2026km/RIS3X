@@ -28,6 +28,29 @@ export interface ExportApprovalRecord {
   updatedAt: string;
 }
 
+/** store 中的导出审批记录: 新写入为 ExportApprovalRecord, 兼容遗留 invoiceId / 小写 status */
+interface ExportApprovalStoreRecord {
+  id: string;
+  invoiceId?: string;
+  resource?: string;
+  resourceId?: string;
+  reason?: string;
+  status?: string;
+  requesterId?: string;
+  requesterName?: string;
+  approverId?: string;
+  rejectReason?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** POST /reject 请求体 */
+interface ExportApprovalRequestBody {
+  resource?: string;
+  resourceId?: string;
+  reason?: string;
+}
+
 function currentUser(): { id: string; name: string } {
   try {
     const raw = window.localStorage.getItem("ris_current_user");
@@ -46,7 +69,7 @@ function currentUser(): { id: string; name: string } {
 
 function seedIfEmpty(): void {
   try {
-    if (list<any>("exportApprovals").length > 0) return;
+    if (list<ExportApprovalStoreRecord>("exportApprovals").length > 0) return;
   } catch {}
   const now = Date.now();
   const seeds: ExportApprovalRecord[] = [
@@ -94,13 +117,15 @@ function seedIfEmpty(): void {
   });
 }
 
-function toRecord(item: any): ExportApprovalRecord {
+function toRecord(item: ExportApprovalStoreRecord): ExportApprovalRecord {
   return {
     id: item.id ?? item.invoiceId ?? "",
     resource: item.resource ?? "REPORT",
     resourceId: item.resourceId ?? item.invoiceId ?? "",
     reason: item.reason ?? "",
-    status: (item.status ?? "PENDING").toUpperCase(),
+    status: (
+      item.status ?? "PENDING"
+    ).toUpperCase() as ExportApprovalRecord["status"],
     requesterId: item.requesterId ?? "U001",
     requesterName: item.requesterName,
     approverId: item.approverId,
@@ -124,7 +149,8 @@ export const exportApprovalHandlers = [
       1,
       parseInt(url.searchParams.get("pageSize") || "20") || 20,
     );
-    let items = (list<any>("exportApprovals") as any[]).map(toRecord);
+    let items =
+      list<ExportApprovalStoreRecord>("exportApprovals").map(toRecord);
     if (status)
       items = items.filter((i) => i.status === String(status).toUpperCase());
     items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -138,7 +164,7 @@ export const exportApprovalHandlers = [
   }),
   http.post(API, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as ExportApprovalRequestBody;
     const user = currentUser();
     const record: ExportApprovalRecord = {
       id: uuidv4(),
@@ -160,7 +186,7 @@ export const exportApprovalHandlers = [
   http.get(`${API}/:id/download`, async ({ params, request }) => {
     await delay(delayMs());
     const id = String(params.id);
-    const existing = get<any>("exportApprovals", id);
+    const existing = get<ExportApprovalStoreRecord>("exportApprovals", id);
     if (!existing)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND", message: "请求不存在" } },
@@ -200,7 +226,7 @@ export const exportApprovalHandlers = [
   http.post(`${API}/:id/approve`, async ({ params }) => {
     await delay(delayMs());
     const id = String(params.id);
-    const existing = get<any>("exportApprovals", id);
+    const existing = get<ExportApprovalStoreRecord>("exportApprovals", id);
     if (!existing)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND", message: "请求不存在" } },
@@ -216,21 +242,21 @@ export const exportApprovalHandlers = [
       );
     }
     const user = currentUser();
-    const updated = update<any>("exportApprovals", id, {
+    const updated = update<ExportApprovalStoreRecord>("exportApprovals", id, {
       status: "APPROVED",
       approverId: user.id,
       updatedAt: new Date().toISOString(),
     });
     return HttpResponse.json(
-      { success: true, data: toRecord(updated) },
+      { success: true, data: toRecord(updated!) },
       { status: 201 },
     );
   }),
   http.post(`${API}/:id/reject`, async ({ request, params }) => {
     await delay(delayMs());
     const id = String(params.id);
-    const body = (await request.json()) as any;
-    const existing = get<any>("exportApprovals", id);
+    const body = (await request.json()) as ExportApprovalRequestBody;
+    const existing = get<ExportApprovalStoreRecord>("exportApprovals", id);
     if (!existing)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND", message: "请求不存在" } },
@@ -246,14 +272,14 @@ export const exportApprovalHandlers = [
       );
     }
     const user = currentUser();
-    const updated = update<any>("exportApprovals", id, {
+    const updated = update<ExportApprovalStoreRecord>("exportApprovals", id, {
       status: "REJECTED",
       approverId: user.id,
       rejectReason: String(body?.reason ?? ""),
       updatedAt: new Date().toISOString(),
     });
     return HttpResponse.json(
-      { success: true, data: toRecord(updated) },
+      { success: true, data: toRecord(updated!) },
       { status: 201 },
     );
   }),

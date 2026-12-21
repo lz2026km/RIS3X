@@ -1006,6 +1006,7 @@ const DicomPrintPage: React.FC = () => {
             {/* 患者姓名 */}
             <div style={{ marginBottom: "var(--space-4, 16px)" }}>
               <label
+                htmlFor="dp-patient-name"
                 style={{
                   display: "block",
                   marginBottom: 6,
@@ -1016,6 +1017,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelPatientName")}
               </label>
               <input
+                id="dp-patient-name"
                 type="text"
                 placeholder={t("dicomPrint.patientNamePlaceholder")}
                 value={form.patientName}
@@ -1038,6 +1040,7 @@ const DicomPrintPage: React.FC = () => {
             {/* 检查UID */}
             <div style={{ marginBottom: "var(--space-4, 16px)" }}>
               <label
+                htmlFor="dp-study-uid"
                 style={{
                   display: "block",
                   marginBottom: 6,
@@ -1048,6 +1051,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelStudyUid")}
               </label>
               <input
+                id="dp-study-uid"
                 type="text"
                 placeholder={t("dicomPrint.studyUidPlaceholder")}
                 value={form.studyUid}
@@ -1079,6 +1083,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelPrinter")}
               </label>
               <AppSelectField
+                aria-label={t("dicomPrint.labelPrinter")}
                 value={form.printer}
                 onChange={(v) =>
                   setForm({
@@ -1117,6 +1122,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelLayout")}
               </label>
               <AppSelectField
+                aria-label={t("dicomPrint.labelLayout")}
                 value={form.layout}
                 onChange={(v) =>
                   setForm({
@@ -1156,6 +1162,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelMedium")}
               </label>
               <AppSelectField
+                aria-label={t("dicomPrint.labelMedium")}
                 value={form.medium}
                 onChange={(v) =>
                   setForm({
@@ -1183,6 +1190,7 @@ const DicomPrintPage: React.FC = () => {
             {/* 复制份数 */}
             <div style={{ marginBottom: "var(--space-4, 16px)" }}>
               <label
+                htmlFor="dp-copies"
                 style={{
                   display: "block",
                   marginBottom: 6,
@@ -1193,6 +1201,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelCopies")}
               </label>
               <input
+                id="dp-copies"
                 type="number"
                 min={1}
                 max={9}
@@ -1222,6 +1231,7 @@ const DicomPrintPage: React.FC = () => {
             {/* 胶片数量 */}
             <div style={{ marginBottom: "var(--space-5, 20px)" }}>
               <label
+                htmlFor="dp-film-count"
                 style={{
                   display: "block",
                   marginBottom: 6,
@@ -1232,6 +1242,7 @@ const DicomPrintPage: React.FC = () => {
                 {t("dicomPrint.labelFilmCount")}
               </label>
               <input
+                id="dp-film-count"
                 type="number"
                 min={1}
                 max={20}

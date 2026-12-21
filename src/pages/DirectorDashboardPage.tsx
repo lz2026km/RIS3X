@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 // [W3-B] 主任驾驶舱 — 接入 statsApi / biApi 真实数据 (loading/error + 演示数据回退)
-import { statsApi } from "../services/api/statsApi";
-import { biApi } from "../services/api/biApi";
+import { statsApi, type WorkloadDto } from "../services/api/statsApi";
+import { biApi, type TrendPointDto } from "../services/api/biApi";
+import type { ApiResponse } from "../services/api/types";
 // [v3.0.6.8-28] 主数据池 + 生成器
 import { DOCTOR_MASTER, DEVICE_MASTER } from "../data/master";
 import {
@@ -278,6 +279,13 @@ interface LiveDirectorData {
   todayStats: StatCardData[];
 }
 
+/** statsApi.getWorkload 行 + 后端可能附带的扩展字段 */
+interface WorkloadRow extends WorkloadDto {
+  totalReports?: number;
+  avgQCScore?: number;
+  title?: string;
+}
+
 // 静态演示统计卡 (API 不可用时回退)
 const staticTodayStats: StatCardData[] = [
   {
@@ -364,16 +372,18 @@ const DirectorDashboardPage: React.FC = () => {
           biApi.getDeviceOee(14),
           statsApi.getByModality(),
         ]);
-      const ok = (r: PromiseSettledResult<any>): boolean =>
+      const ok = <T,>(r: PromiseSettledResult<ApiResponse<T>>): boolean =>
         r.status === "fulfilled" &&
         r.value?.success === true &&
         r.value.data != null;
-      const val = (r: PromiseSettledResult<any>): any =>
+      const val = <T,>(r: PromiseSettledResult<ApiResponse<T>>): T | null =>
         r.status === "fulfilled" ? r.value?.data : null;
       const daily = ok(dailyR) ? val(dailyR) : null;
-      const trend = ok(trendR) && Array.isArray(val(trendR)) ? val(trendR) : [];
+      const trendRaw = val(trendR);
+      const trend = ok(trendR) && Array.isArray(trendRaw) ? trendRaw : [];
+      const workloadRaw = val(workloadR);
       const workload =
-        ok(workloadR) && Array.isArray(val(workloadR)) ? val(workloadR) : [];
+        ok(workloadR) && Array.isArray(workloadRaw) ? workloadRaw : [];
       const kpiEnv = ok(kpiR) ? val(kpiR) : null;
       const slaEnv = ok(slaR) ? val(slaR) : null;
       const oeeEnv = ok(oeeR) ? val(oeeR) : null;
@@ -412,7 +422,7 @@ const DirectorDashboardPage: React.FC = () => {
       // 医生排名: stats.workload (score → 综合评分)
       const liveDoctors: LiveDirectorDoctor[] = workload
         .slice(0, 10)
-        .map((w: any) => {
+        .map((w: WorkloadRow) => {
           const reportCount = Number(w.reportCount ?? w.totalReports ?? 0);
           const examCount = Number(w.examCount ?? reportCount);
           const score = Math.min(
@@ -434,7 +444,7 @@ const DirectorDashboardPage: React.FC = () => {
         });
 
       // 设备: biApi.device-oee (availability→使用率, performance→满员率)
-      const liveDevices: LiveDirectorDevice[] = oeeDevices.map((d: any) => ({
+      const liveDevices: LiveDirectorDevice[] = oeeDevices.map((d) => ({
         id: String(d.deviceId ?? ""),
         name: String(d.deviceName ?? ""),
         type: String(d.modality ?? ""),
@@ -445,7 +455,7 @@ const DirectorDashboardPage: React.FC = () => {
 
       // 每日收入: stats.trend × 400元/例 (估算)
       const liveDailyRevenue: LiveDirectorRevenue[] = trend.map(
-        (tr: any, i: number) => ({
+        (tr: TrendPointDto, i: number) => ({
           day: i + 1,
           revenue: Number(tr.examCount ?? 0) * 400,
         }),
@@ -493,7 +503,7 @@ const DirectorDashboardPage: React.FC = () => {
         oeeDevices.length > 0
           ? Math.round(
               oeeDevices.reduce(
-                (s: number, d: any) => s + Number(d.avgOee ?? 0),
+                (s: number, d) => s + Number(d.avgOee ?? 0),
                 0,
               ) / oeeDevices.length,
             )
@@ -1078,7 +1088,7 @@ const DirectorDashboardPage: React.FC = () => {
             <ProgressRing
               percent={Math.round(
                 devices.reduce(
-                  (s: number, d: any) => s + Number(d.utilization ?? 0),
+                  (s: number, d) => s + Number(d.utilization ?? 0),
                   0,
                 ) / devices.length,
               )}

@@ -60,8 +60,9 @@ export const UpdatePatientSchema = z.object({
     .optional(),
 });
 
-// [v3.0.6.30-1] FHIR Bundle (batch): 每条 entry 带 request.method/url 与可选 resource。
-export const BatchBundleSchema = z.object({
+// [v3.0.6.30-1] FHIR Bundle (batch) / [v3.0.6.34-1] transaction:
+// 每条 entry 带 request.method/url 与可选 resource。
+export const BundleSchema = z.object({
   resourceType: z.literal("Bundle"),
   type: z.string().min(1),
   entry: z

@@ -1,6 +1,5 @@
 {
   "name": "姓名",
-  "id": "患者 ID",
   "gender": "性别",
   "male": "男",
   "female": "女",
@@ -20,6 +19,5 @@
   "physicalExam": "体检",
   "createTime": "建档时间",
   "updateTime": "更新时间",
-  "history": "历史检查",
-  "pastReports": "历史报告"
+  "history": "历史检查"
 }

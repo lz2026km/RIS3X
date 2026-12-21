@@ -8,7 +8,5 @@
   "deviceInUse": "设备使用中",
   "deviceIdle": "设备空闲",
   "weeklyTrend": "本周趋势",
-  "monthlyTrend": "本月趋势",
-  "workloadByDoctor": "医生工作量",
-  "workloadByModality": "按设备统计"
+  "monthlyTrend": "本月趋势"
 }

@@ -41,9 +41,12 @@ import type {
   RightTab,
   Tool,
   CompareLayout,
+  HistoryExam,
+  MipDirection,
 } from "./DicomViewerTypes";
 import { PRIMARY } from "./DicomViewerTypes";
 import { AppSelectField } from "../../components/common/AppSelectField";
+import type { RadiologyExam } from "../../types";
 
 const s = {
   rightPanel: {
@@ -471,8 +474,62 @@ const s = {
   diffSummaryDot: { width: 6, height: 6, borderRadius: "50%", flexShrink: 0 },
 };
 
+/** 对比检查摘要 (父级阅片页 compareExam 状态) */
+export interface CompareExamSummary {
+  id?: string;
+  examDate?: string;
+  examTime?: string;
+  examItemName?: string;
+  modality?: string;
+  reportDoctor?: string;
+  finding?: string;
+  conclusion?: string;
+}
+
+/** 对比差异条目 (getCompareDiffInfo 返回值) */
+export interface CompareDiffItem {
+  label: string;
+  oldVal: string;
+  newVal: string;
+  type: "increase" | "decrease" | "new" | "nochange";
+}
+
+/** 跨院区检查 (externalSearchResults 条目) */
+export interface ExternalExam {
+  id: string;
+  institutionId?: string;
+  patientId?: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  examDate: string;
+  examTime?: string;
+  examItemName: string;
+  modality: string;
+  bodyPart: string;
+  deviceName?: string;
+  accessionNumber?: string;
+  reportDoctor?: string;
+  finding?: string;
+  conclusion?: string;
+  status: string;
+}
+
+/** 跨院区 PACS 机构 (EXTERNAL_INSTITUTIONS 条目) */
+export interface ExternalInstitution {
+  id: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  pacsType?: string;
+  status: string;
+}
+
+/** 阅片检查对象: 复用 RadiologyExam, status 兼容后端返回的更多状态文案 */
+export type ViewerExam = Omit<RadiologyExam, "status"> & { status: string };
+
 interface Props {
-  exam: any;
+  exam: ViewerExam;
   rightTab: RightTab;
   setRightTab: Dispatch<SetStateAction<RightTab>>;
   activeSeries: Series;
@@ -488,7 +545,7 @@ interface Props {
   invert: boolean;
   viewMode: string;
   mipDirection: string;
-  setMipDirection: (d: any) => void;
+  setMipDirection: (d: MipDirection) => void;
   mipFrame: number;
   setMipFrame: (v: number) => void;
   images: DicomImage[];
@@ -511,41 +568,41 @@ interface Props {
   clearAllMeasures: () => void;
   getMeasureTypeLabel: (type: string) => string;
   measurements: {
-    length: any[];
-    angle: any[];
-    ct: any[];
-    area: any[];
-    lines?: any[];
-    angles?: any[];
-    ellipses?: any[];
-    rectangles?: any[];
-    circles?: any[];
+    length: Measurement[];
+    angle: Measurement[];
+    ct: Measurement[];
+    area: Measurement[];
+    lines?: Measurement[];
+    angles?: Measurement[];
+    ellipses?: Measurement[];
+    rectangles?: Measurement[];
+    circles?: Measurement[];
   };
   reportStatus: string;
   selectedHistoryExams: string[];
   setSelectedHistoryExams: (ids: string[]) => void;
-  filteredHistoryExams: any[];
+  filteredHistoryExams: HistoryExam[];
   historySearchText: string;
   setHistorySearchText: (t: string) => void;
   toggleHistoryExam: (id: string) => void;
   enterCompareMode: () => void;
   isCompareMode: boolean;
-  compareExam: any;
+  compareExam: CompareExamSummary | null;
   syncScroll: boolean;
   setSyncScroll: (v: boolean) => void;
   showDiffHighlight: boolean;
   setShowDiffHighlight: (v: boolean) => void;
   exitCompareMode: () => void;
-  getCompareDiffInfo: () => any[] | null;
+  getCompareDiffInfo: () => CompareDiffItem[] | null;
   externalInstitution: string;
   setExternalInstitution: (v: string) => void;
   externalSearchType: "patientId" | "patientName";
   setExternalSearchType: Dispatch<SetStateAction<"patientId" | "patientName">>;
   externalSearchText: string;
   setExternalSearchText: (v: string) => void;
-  externalSearchResults: any[];
-  selectedExternalExam: any;
-  setSelectedExternalExam: (v: any) => void;
+  externalSearchResults: ExternalExam[];
+  selectedExternalExam: ExternalExam | null;
+  setSelectedExternalExam: (v: ExternalExam | null) => void;
   handleExternalSearch: () => void;
   handleArchiveRequest: () => void;
   isExternalCompareMode: boolean;
@@ -555,7 +612,7 @@ interface Props {
   setExternalCompareLayout: Dispatch<SetStateAction<CompareLayout>>;
   activeMprIdx: number;
   setActiveMprIdx: (v: number) => void;
-  EXTERNAL_INSTITUTIONS: any[];
+  EXTERNAL_INSTITUTIONS: ExternalInstitution[];
   studyUid?: string;
   seriesUid?: string;
   sopUid?: string;
@@ -1688,7 +1745,7 @@ export default function SidebarPanel(props: Props) {
                   <div>{t("dcm.noHistory")}</div>
                 </div>
               ) : (
-                filteredHistoryExams.map((historyExam: any) => {
+                filteredHistoryExams.map((historyExam) => {
                   const isSelected = selectedHistoryExams.includes(
                     historyExam.id,
                   );
@@ -1895,7 +1952,7 @@ export default function SidebarPanel(props: Props) {
                       <AlertTriangle size={12} />
                       {t("dcm.diffSummary")}
                     </div>
-                    {getCompareDiffInfo()?.map((diff: any, idx: number) => (
+                    {getCompareDiffInfo()?.map((diff, idx: number) => (
                       <div key={idx} style={s.diffSummaryItem}>
                         <div
                           style={{
@@ -2036,8 +2093,8 @@ export default function SidebarPanel(props: Props) {
                   }}
                   placeholder={`-- ${t("dcm.selectInst")} --`}
                   options={EXTERNAL_INSTITUTIONS.filter(
-                    (inst: any) => inst.status === "online",
-                  ).map((inst: any) => ({ value: inst.id, label: inst.name }))}
+                    (inst) => inst.status === "online",
+                  ).map((inst) => ({ value: inst.id, label: inst.name }))}
                   style={{ ...s.select, width: "100%", minWidth: "unset" }}
                 />
               </div>
@@ -2117,7 +2174,7 @@ export default function SidebarPanel(props: Props) {
                   {t("w9d.sidebar.searchResults")} (
                   {externalSearchResults.length})
                 </div>
-                {externalSearchResults.map((extExam: any) => (
+                {externalSearchResults.map((extExam) => (
                   <div
                     key={extExam.id}
                     role="button"

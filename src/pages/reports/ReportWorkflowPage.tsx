@@ -2,6 +2,7 @@
 // 报告全流程操? submit ?review ?sign ?publish + cosign + diff + auditTrail
 // 对标: Nuance PowerScribe 360 / 3M CodeAssist / 国内一?RIS
 import { reportApi } from "@/services/api/reportApi";
+import type { ReportDto } from "@/types/dto";
 import { userApi, type UserDto } from "@/services/api/userApi";
 import { useAuth } from "@/hooks/useAuth";
 import { ErrorBanner } from "@/components/feedback";
@@ -49,6 +50,14 @@ const { TextArea } = Input;
 // [v3.0.6.11-73] P0 21 态对齐: 后端真实枚举 (backend/prisma enum ReportState)
 const REPORT_STATES = Object.keys(REPORT_STATUS_MAP);
 const STATE_LABELS: Record<string, string> = REPORT_STATUS_MAP;
+
+/** 版本 diff / 审计追踪的接口载荷类型 (复用 reportApi 返回 DTO) */
+type ReportDiffData = NonNullable<
+  Awaited<ReturnType<typeof reportApi.diff>>["data"]
+>;
+type ReportAuditTrailData = NonNullable<
+  Awaited<ReturnType<typeof reportApi.auditTrail>>["data"]
+>;
 const STATE_COLORS: Record<string, string> = {
   PENDING_ASSIGNMENT: "default",
   ASSIGNED: "default",
@@ -77,7 +86,7 @@ export const ReportWorkflowPage: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("workflow");
   // 报告列表
-  const [reports, setReports] = useState<any[]>([]);
+  const [reports, setReports] = useState<ReportDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState({ status: "", keyword: "" });
@@ -86,10 +95,10 @@ export const ReportWorkflowPage: React.FC = () => {
   const [doctorsLoading, setDoctorsLoading] = useState(false);
 
   // 当前选中报告
-  const [selectedReport, setSelectedReport] = useState<any>(null);
+  const [selectedReport, setSelectedReport] = useState<ReportDto | null>(null);
   const [actionModal, setActionModal] = useState<{
     type: string;
-    report: any;
+    report: ReportDto;
   } | null>(null);
   const [actionReason, setActionReason] = useState("");
   const [actionQuality, setActionQuality] = useState(85);
@@ -116,8 +125,10 @@ export const ReportWorkflowPage: React.FC = () => {
   }, []);
 
   // 详情数据
-  const [diffData, setDiffData] = useState<any>(null);
-  const [auditTrail, setAuditTrail] = useState<any>(null);
+  const [diffData, setDiffData] = useState<ReportDiffData | null>(null);
+  const [auditTrail, setAuditTrail] = useState<ReportAuditTrailData | null>(
+    null,
+  );
 
   // 加载报告列表
   const loadReports = async () => {
@@ -141,7 +152,7 @@ export const ReportWorkflowPage: React.FC = () => {
   }, []);
 
   // 选中报告 ?加载 diff + auditTrail
-  const handleSelect = async (r: any) => {
+  const handleSelect = async (r: ReportDto) => {
     setSelectedReport(r);
     if (r.id) {
       try {
@@ -208,7 +219,7 @@ export const ReportWorkflowPage: React.FC = () => {
     return true;
   });
 
-  const stateStats = REPORT_STATES.reduce((acc: any, s) => {
+  const stateStats = REPORT_STATES.reduce<Record<string, number>>((acc, s) => {
     acc[s] = reports.filter((r) => r.status === s).length;
     return acc;
   }, {});
@@ -530,7 +541,7 @@ export const ReportWorkflowPage: React.FC = () => {
                         children: auditTrail?.events ? (
                           <Card size="small">
                             <Timeline
-                              items={auditTrail.events.map((e: any) => ({
+                              items={auditTrail.events.map((e) => ({
                                 color:
                                   STATE_COLORS[e.toState] === "green"
                                     ? "green"

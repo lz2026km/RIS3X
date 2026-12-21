@@ -4,6 +4,12 @@
 //       /triage/re-triage | /triage/nurse
 // 必须注册在 handlers 数组最前 (避免被既有 /patients/:id 等参数路由拦截)。
 import { http, HttpResponse, delay } from "msw";
+// [v3.0.6.34-1] 患者数据统一: 登记页读 canonical 'patients', 本地 SEED_PATIENTS 仅兜底
+import {
+  findMany as storeFindMany,
+  get as storeGet,
+  list as storeList,
+} from "./store";
 
 const API = "/api/v1";
 
@@ -197,6 +203,124 @@ const SEED_PATIENTS: Patient[] = [
   },
 ];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// [v3.0.6.34-1] 患者数据统一 (SEED_PATIENTS → canonical 'patients')
+//   读路径: canonical 'patients' 优先, 本地 SEED_PATIENTS 仅作缺省兜底
+//           (canonical 无匹配时演示仍可用); 写路径 (临床档案 PATCH) 见
+//           clinicalProfiles, 属于登记会话的演示态, 不回写患者主数据。
+//   canonical 患者字段口径为 PatientMaster / POST /patients, 与登记视图不同,
+//   由 toRegistrationPatient 做只读映射。
+// ─────────────────────────────────────────────────────────────────────────────
+type CanonicalRecord = Record<string, unknown>;
+
+function canonicalGender(raw: unknown): Patient["gender"] {
+  const g = String(raw ?? "").toUpperCase();
+  if (g === "男" || g === "MALE" || g === "M") return "MALE";
+  if (g === "女" || g === "FEMALE" || g === "F") return "FEMALE";
+  return "OTHER";
+}
+
+/** canonical 患者 → 登记视图 (只读映射, 缺失字段按 id 确定性派生演示值) */
+function toRegistrationPatient(p: CanonicalRecord): Patient {
+  const patientId = String(p.id ?? "");
+  const h = hash(patientId);
+  const gender = canonicalGender(p.gender);
+  const birthYear = Number(String(p.birthDate ?? "").slice(0, 4));
+  const age =
+    Number(p.age) ||
+    (Number.isFinite(birthYear) && birthYear > 1900
+      ? new Date().getFullYear() - birthYear
+      : 0);
+  return {
+    patientId,
+    name: String(p.name ?? "未知患者"),
+    gender,
+    birthDate: String(p.birthDate ?? ""),
+    age,
+    idType: "ID_CARD",
+    documentNo: String(p.idCard ?? p.documentNo ?? ""),
+    empiId: String(
+      p.empiId ?? `EMPI-${patientId.replace(/\D/g, "").padStart(6, "0")}`,
+    ),
+    insuranceNo: typeof p.insuranceNo === "string" ? p.insuranceNo : undefined,
+    phone: p.phone ? String(p.phone) : undefined,
+    isolationFlag: "NONE",
+    structuredAllergyCodes: [],
+    pregnancyStatus:
+      gender === "FEMALE"
+        ? age > 55
+          ? "NOT_APPLICABLE"
+          : "UNKNOWN"
+        : "NOT_APPLICABLE",
+    renalFunction: {
+      egfr: 55 + (h % 60),
+      creatinine: 70 + (h % 60),
+      egfrSource: h % 2 === 0 ? "LIS" : "MANUAL",
+    },
+    vitals: {
+      systolicBp: 108 + (h % 70),
+      diastolicBp: 66 + (h % 30),
+      heartRate: 58 + (h % 50),
+      temperature: 36 + (h % 15) / 10,
+      spo2: 93 + (h % 8),
+      respiratoryRate: 14 + (h % 10),
+    },
+  };
+}
+
+function matchesScanCode(p: Patient, code: string): boolean {
+  const lower = code.toLowerCase();
+  return (
+    p.patientId.toLowerCase() === lower ||
+    p.empiId.toLowerCase() === lower ||
+    p.documentNo.toLowerCase() === lower ||
+    (p.insuranceNo ?? "").toLowerCase() === lower ||
+    (p.phone ?? "") === code ||
+    p.name.includes(code)
+  );
+}
+
+/** canonical 优先检索; 无命中时回退本地演示种子 (source 标注真实来源) */
+function scanPatients(code: string): {
+  hits: Patient[];
+  source: "db" | "seed";
+} {
+  const lower = code.toLowerCase();
+  try {
+    const rows = storeFindMany<CanonicalRecord>(
+      "patients",
+      (p) =>
+        String(p.id ?? "").toLowerCase() === lower ||
+        String(p.idCard ?? "").toLowerCase() === lower ||
+        String(p.phone ?? "") === code ||
+        String(p.name ?? "").includes(code),
+    );
+    if (rows.length > 0) {
+      return {
+        hits: rows.slice(0, 20).map(toRegistrationPatient),
+        source: "db",
+      };
+    }
+  } catch {
+    /* store 未就绪: 回退种子 */
+  }
+  return {
+    hits: SEED_PATIENTS.filter((p) => matchesScanCode(p, code)),
+    source: "seed",
+  };
+}
+
+/** canonical 患者姓名优先, 本地种子兜底 */
+function patientNameOf(patientId: string): string | undefined {
+  try {
+    const row = storeGet<CanonicalRecord>("patients", patientId);
+    if (row?.name) return String(row.name);
+  } catch {
+    /* store 未就绪 */
+  }
+  return SEED_PATIENTS.find((p) => p.patientId === patientId)?.name;
+}
+
 const DEFAULT_PREP = [
   {
     key: "identity",
@@ -295,12 +419,47 @@ function encounterState(appointmentId: string): EncounterState {
   return next;
 }
 
+// [v3.0.6.34-1] 本次可登记检查统一: 优先从 canonical 'exams' 按患者派生
+//   (通过 POST /exams 或主流程新建的检查可直接登记), 无则回退 DEMO_ENCOUNTERS 演示种子。
+function canonicalEncounters(patientId: string): DemoEncounterSeed[] {
+  try {
+    return storeList<CanonicalRecord>("exams")
+      .filter((e) => String(e.patientId ?? "") === patientId)
+      .slice(0, 10)
+      .map((e, i) => {
+        const id = String(e.id ?? e.reportId ?? `EXM-${i + 1}`);
+        return {
+          appointmentId: `APT-${id}`,
+          examId: id,
+          accessionNumber: String(e.accessionNumber ?? e.accessionNo ?? id),
+          modality: String(e.modality ?? "CT"),
+          bodyPart: String(e.bodyPart ?? ""),
+          scheduledAt: String(
+            e.scheduledAt ??
+              e.examAt ??
+              e.createdAt ??
+              new Date().toISOString(),
+          ),
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
 function encountersFor(patientId: string) {
-  return (DEMO_ENCOUNTERS[patientId] ?? []).map((e) => ({
+  const canonical = canonicalEncounters(patientId);
+  const source =
+    canonical.length > 0 ? canonical : (DEMO_ENCOUNTERS[patientId] ?? []);
+  return source.map((e) => ({
     ...e,
     patientId,
     ...encounterState(e.appointmentId),
   }));
+}
+
+function encounterSource(patientId: string): "db" | "seed" {
+  return canonicalEncounters(patientId).length > 0 ? "db" : "seed";
 }
 
 const clinicalProfiles = new Map<string, any>();
@@ -310,7 +469,15 @@ const charges = new Map<string, any>();
 let consentSeq = 0;
 
 function seedProfile(patientId: string) {
-  const p = SEED_PATIENTS.find((x) => x.patientId === patientId);
+  // [v3.0.6.34-1] canonical 'patients' 优先, 本地种子兜底; 都没有时按 id 确定性派生
+  let p: Patient | undefined;
+  try {
+    const row = storeGet<CanonicalRecord>("patients", patientId);
+    if (row) p = toRegistrationPatient(row);
+  } catch {
+    /* store 未就绪 */
+  }
+  if (!p) p = SEED_PATIENTS.find((x) => x.patientId === patientId);
   const h = hash(patientId);
   if (p) {
     return {
@@ -568,16 +735,7 @@ export const w6RegHandlers = [
         { status: 400 },
       );
     }
-    const lower = code.toLowerCase();
-    const candidates = SEED_PATIENTS.filter(
-      (p) =>
-        p.patientId.toLowerCase() === lower ||
-        p.empiId.toLowerCase() === lower ||
-        p.documentNo.toLowerCase() === lower ||
-        (p.insuranceNo ?? "").toLowerCase() === lower ||
-        (p.phone ?? "") === code ||
-        p.name.includes(code),
-    );
+    const { hits: candidates, source } = scanPatients(code);
     return HttpResponse.json({
       success: true,
       data: {
@@ -585,7 +743,7 @@ export const w6RegHandlers = [
         type,
         matched: candidates[0] ?? null,
         candidates,
-        source: "seed",
+        source,
         scannedAt: new Date().toISOString(),
       },
     });
@@ -620,7 +778,7 @@ export const w6RegHandlers = [
           scheduledAt: e.scheduledAt,
           state: e.examState,
         })),
-        source: "seed",
+        source: encounterSource(patientId),
       },
     });
   }),
@@ -668,7 +826,7 @@ export const w6RegHandlers = [
     const data = {
       alreadyRegistered: !changed,
       patientId,
-      patientName: SEED_PATIENTS.find((p) => p.patientId === patientId)?.name,
+      patientName: patientNameOf(patientId),
       appointmentId: target.appointmentId,
       appointmentState: state.appointmentState,
       examId: target.examId,

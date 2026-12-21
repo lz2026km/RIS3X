@@ -6,8 +6,37 @@
 import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list } from "./store";
+import type {
+  NationalReportDto,
+  DataReportDto,
+  InsuranceAuditDto,
+  EnterpriseSearchResult,
+} from "../api/datareportApi";
 
 const API = "/api/v1/data-report";
+
+/** 企业搜索用到的患者记录字段 */
+interface PatientSearchRecord {
+  id: string;
+  name?: string;
+  phone?: string;
+  gender?: string;
+  age?: number | string;
+  registeredAt?: string;
+}
+
+/** 企业搜索用到的检查记录字段 */
+interface ExamSearchRecord {
+  id?: string;
+  reportId?: string;
+  patientName?: string;
+  examItem?: string;
+  modality?: string;
+  bodyPart?: string;
+  findings?: string;
+  impression?: string;
+  examAt?: string;
+}
 
 const delayMs = (min = 50, max = 150) =>
   Math.floor(
@@ -18,7 +47,7 @@ const delayMs = (min = 50, max = 150) =>
 
 // ===== [W2-B] 种子数据 (与 datareportApi DTO 形状对齐) =====
 
-let nationalReports: any[] = [
+let nationalReports: NationalReportDto[] = [
   {
     id: "NR001",
     reportMonth: "2026-05",
@@ -109,7 +138,7 @@ let nationalReports: any[] = [
   },
 ];
 
-let dataReports: any[] = [
+let dataReports: DataReportDto[] = [
   {
     id: "QR001",
     reportType: "报告质量",
@@ -154,7 +183,7 @@ let dataReports: any[] = [
   },
 ];
 
-const insuranceAudits: any[] = [
+const insuranceAudits: InsuranceAuditDto[] = [
   // [W2-B-3] AUD001 等: InsuranceAuditPage 待审核演示记录 (详情 Modal 直调 /insurance-audits/:id)
   {
     id: "AUD001",
@@ -456,7 +485,7 @@ export const dataReportHandlers = [
   }),
   http.post(`${API}/national-reports`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<NationalReportDto>;
     const reportMonth = String(
       body?.reportMonth ?? new Date().toISOString().slice(0, 7),
     );
@@ -507,7 +536,7 @@ export const dataReportHandlers = [
   }),
   http.post(`${API}/data-reports`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<DataReportDto>;
     const newItem = {
       id: `QR${Date.now().toString(36).toUpperCase()}`,
       reportType: String(body?.reportType ?? "报告质量"),
@@ -564,15 +593,15 @@ export const dataReportHandlers = [
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
     if (!q)
       return HttpResponse.json({ success: true, data: [], meta: { total: 0 } });
-    let patients: any[] = [];
-    let exams: any[] = [];
+    let patients: PatientSearchRecord[] = [];
+    let exams: ExamSearchRecord[] = [];
     try {
-      patients = list<any>("patients") || [];
+      patients = list<PatientSearchRecord>("patients") || [];
     } catch {}
     try {
-      exams = list<any>("exams") || [];
+      exams = list<ExamSearchRecord>("exams") || [];
     } catch {}
-    const out: any[] = [];
+    const out: EnterpriseSearchResult[] = [];
     for (const p of patients.slice(0, 150)) {
       const hay = `${p.id} ${p.name} ${p.phone || ""}`.toLowerCase();
       if (!hay.includes(q)) continue;

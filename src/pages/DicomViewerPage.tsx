@@ -58,8 +58,14 @@ import {
 } from "../utils/modalityPresets";
 import type { GsofMode } from "../utils/gsdf";
 import ToolbarSection from "./dicom/ToolbarSection";
-import ViewportArea from "./dicom/ViewportArea";
-import SidebarPanel from "./dicom/SidebarPanel";
+import ViewportArea, {
+  type DiffRegion,
+  type PresetClickItem,
+} from "./dicom/ViewportArea";
+import SidebarPanel, {
+  type CompareExamSummary,
+  type ExternalExam,
+} from "./dicom/SidebarPanel";
 import { HangingProtocolPanel } from "../components/dicom/HangingProtocolPanel";
 import { AppSelectField } from "../components/common/AppSelectField";
 
@@ -136,6 +142,33 @@ function readUid(source: unknown, keys: string[]): string {
   return "";
 }
 
+declare global {
+  interface Window {
+    mockAppendAnnotation?: (ann: Annotation) => void;
+  }
+}
+
+/** examApi.list 行在历史检查映射中用到的字段 (DTO 之外的兼容扩展字段均可选) */
+interface HistoryExamRow {
+  id?: string;
+  examId?: string;
+  examDate?: string;
+  examTime?: string;
+  scheduledAt?: string;
+  examItemName?: string;
+  examItem?: string;
+  modality?: string;
+  bodyPart?: string;
+  deviceName?: string;
+  status?: string;
+  reportDate?: string;
+  reportDoctor?: string;
+  finding?: string;
+  examFindings?: string;
+  conclusion?: string;
+  diagnosis?: string;
+}
+
 export default function DicomViewerPage() {
   const [selectedExamIdx, setSelectedExamIdx] = useState(0);
   const [exams, setExams] = useState(initialRadiologyExams);
@@ -164,7 +197,8 @@ export default function DicomViewerPage() {
     };
   }, []);
 
-  const exam = exams[selectedExamIdx];
+  // exams 初始为非空的 initialRadiologyExams, selectedExamIdx 始终指向有效项
+  const exam = exams[selectedExamIdx]!;
   // [W3-C] 历史检查: 接 examApi.list({patientId}) 真实历史, 不再空数组
   const [historyExams, setHistoryExams] = useState<HistoryExam[]>([]);
 
@@ -180,7 +214,7 @@ export default function DicomViewerPage() {
         if (cancelled) return;
         // [W4] api.getList 已归一化为 { items, total }
         const list = res.data?.items ?? [];
-        const mapped: HistoryExam[] = (list as Array<Record<string, any>>)
+        const mapped: HistoryExam[] = (list as HistoryExamRow[])
           .filter((e) => String(e.id ?? e.examId ?? "") !== String(exam.id))
           .map((e) => ({
             id: String(e.id ?? e.examId ?? ""),
@@ -498,10 +532,10 @@ export default function DicomViewerPage() {
   const [showMeasurementsOverlay, setShowMeasurementsOverlay] = useState(true);
 
   const [measurements] = useState({
-    length: [] as any[],
-    angle: [] as any[],
-    ct: [] as any[],
-    area: [] as any[],
+    length: [] as Measurement[],
+    angle: [] as Measurement[],
+    ct: [] as Measurement[],
+    area: [] as Measurement[],
   });
 
   const [reportStatus] = useState<string>("待书写");
@@ -512,7 +546,9 @@ export default function DicomViewerPage() {
   const [historySearchText, setHistorySearchText] = useState("");
   const [compareImageIndex] = useState(0);
   const [isCompareMode, setIsCompareMode] = useState(false);
-  const [compareExam, setCompareExam] = useState<any>(null);
+  const [compareExam, setCompareExam] = useState<CompareExamSummary | null>(
+    null,
+  );
   const [syncScroll, setSyncScroll] = useState(true);
   const [showDiffHighlight, setShowDiffHighlight] = useState(false);
 
@@ -521,8 +557,11 @@ export default function DicomViewerPage() {
     "patientId" | "patientName"
   >("patientId");
   const [externalSearchText, setExternalSearchText] = useState("");
-  const [externalSearchResults, setExternalSearchResults] = useState<any[]>([]);
-  const [selectedExternalExam, setSelectedExternalExam] = useState<any>(null);
+  const [externalSearchResults, setExternalSearchResults] = useState<
+    ExternalExam[]
+  >([]);
+  const [selectedExternalExam, setSelectedExternalExam] =
+    useState<ExternalExam | null>(null);
   const [isExternalCompareMode, setIsExternalCompareMode] = useState(false);
   const [externalCompareLayout, setExternalCompareLayout] =
     useState<CompareLayout>("leftRight");
@@ -1025,9 +1064,9 @@ export default function DicomViewerPage() {
     }
   };
 
-  const handlePresetClick = (preset: WindowPreset, idx: number) => {
+  const handlePresetClick = (preset: PresetClickItem, idx: number) => {
     setWw(preset.ww);
-    setWl(preset.wc);
+    setWl((preset as WindowPreset).wc);
     setActivePresetIdx(activePresetIdx === idx ? null : idx);
   };
 
@@ -1218,9 +1257,9 @@ export default function DicomViewerPage() {
         e.modality.includes(historySearchText)
       : true,
   );
-  const diffRegions: any[] = [];
+  const diffRegions: DiffRegion[] = [];
 
-  (window as any).mockAppendAnnotation = mockAppendAnnotation;
+  window.mockAppendAnnotation = mockAppendAnnotation;
 
   return (
     <>
@@ -1241,7 +1280,8 @@ export default function DicomViewerPage() {
             onApply={(p) => {
               if (p.views?.[0]?.initialWw) setWw(p.views[0].initialWw!);
               if (p.views?.[0]?.initialWl) setWl(p.views[0].initialWl!);
-              if (p.views?.[0]?.layout) setLayout(p.views[0].layout as any);
+              if (p.views?.[0]?.layout)
+                setLayout(p.views[0].layout as LayoutMode);
             }}
             modality={exam.modality}
             bodyPart={exam.bodyPart}

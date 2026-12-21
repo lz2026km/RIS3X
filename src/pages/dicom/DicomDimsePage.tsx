@@ -46,6 +46,7 @@ import {
   type TransferStats,
 } from "../../services/api/dicomApi";
 import { api } from "../../services/api/client";
+import type { TableColumnsType } from "antd";
 import { usePagination } from "../../hooks/usePagination";
 import {
   DataTable,
@@ -87,7 +88,7 @@ const MPPS_STATUS_LABEL: Record<string, string> = {
   DISCONTINUED: t("dicomDimse.statusDiscontinued"),
 };
 
-const ECHO_COLUMNS: any[] = [
+const ECHO_COLUMNS: TableColumnsType<DimseDevice> = [
   { title: t("dicomDimse.colAeTitle"), dataIndex: "aeTitle", key: "aeTitle" },
   { title: t("dicomDimse.colIp"), dataIndex: "ip", key: "ip" },
   { title: t("dicomDimse.colPort"), dataIndex: "port", key: "port" },
@@ -278,7 +279,7 @@ const MPPS_COLUMNS = [
   },
 ];
 
-const TLS_NODE_COLUMNS = [
+const TLS_NODE_COLUMNS: TableColumnsType<TlsNode> = [
   { title: t("dicomDimse.colAeTitle"), dataIndex: "aeTitle", key: "aeTitle" },
   { title: t("dicomDimse.colIp"), dataIndex: "ip", key: "ip" },
   { title: t("dicomDimse.colPort"), dataIndex: "port", key: "port" },
@@ -290,7 +291,7 @@ const TLS_NODE_COLUMNS = [
   {
     title: t("dicomDimse.colTls"),
     key: "tls",
-    render: (_: unknown, r: any) => (
+    render: (_: unknown, r: TlsNode) => (
       <Tag color={r._tlsEnabled ? "green" : "default"}>
         {r._tlsEnabled
           ? t("dicomDimse.tlsEnabled")
@@ -301,7 +302,7 @@ const TLS_NODE_COLUMNS = [
   {
     title: t("dicomDimse.colAction"),
     key: "action",
-    render: (_: unknown, r: any) => (
+    render: (_: unknown, r: TlsNode) => (
       <Switch
         size="small"
         checked={r._tlsEnabled}
@@ -360,6 +361,71 @@ interface DimseDevice {
   status: string | null;
   lastCheckedAt: string | null;
   _echoing: boolean;
+}
+
+/** TLS 节点行: 设备 + 节点级 TLS 开关状态 */
+interface TlsNode extends DimseDevice {
+  _tlsEnabled: boolean;
+  _tlsSaving: boolean;
+  _onToggleTls: (checked: boolean) => void;
+}
+
+/** C-FIND (MWL) 结果行 */
+interface MwlResult {
+  patientName?: string;
+  patientId?: string;
+  accessionNumber?: string;
+  modality?: string;
+  studyDate?: string;
+  status?: string;
+}
+
+/** C-STORE 结果行 */
+interface StoreResult {
+  fileName?: string;
+  sopInstanceUid?: string;
+  storagePath?: string;
+  status: string;
+  sizeBytes: number;
+}
+
+/** C-MOVE 结果行 */
+interface MoveResult {
+  studyUid: string;
+  destAe: string;
+  transferredCount: number;
+  status: "SUCCESS" | "FAIL";
+}
+
+/** DIMSE 操作响应载荷 (后端 / MSW 双形状兼容) */
+interface DimsePayload {
+  statusCode?: number;
+  pingMs?: number;
+  message?: string;
+  numberOfCompletedSubOperations?: number;
+  transferredCount?: number;
+}
+
+/** MPPS 发送表单值 */
+interface MppsFormValues {
+  studyUid: string;
+  status: "IN_PROGRESS" | "COMPLETED" | "DISCONTINUED";
+}
+
+/** C-FIND (MWL) 查询表单值 */
+interface MwlQueryValues {
+  patientName?: string;
+  patientId?: string;
+  accessionNumber?: string;
+  modality?: string;
+}
+
+/** C-MOVE 表单值 */
+interface MoveFormValues {
+  studyUid: string;
+  destAe: string;
+  destHost?: string;
+  destPort?: number;
 }
 
 interface ScpStatus {
@@ -424,12 +490,12 @@ const POLL_INTERVAL_MS = 30_000;
 export const DicomDimsePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("echo");
   const [devices, setDevices] = useState<DimseDevice[]>(INITIAL_DEVICES);
-  const [mwlResults, setMwlResults] = useState<any[]>([]);
+  const [mwlResults, setMwlResults] = useState<MwlResult[]>([]);
   const [mwlLoading, setMwlLoading] = useState(false);
   const [mwlForm] = Form.useForm();
-  const [storeResults, setStoreResults] = useState<any[]>([]);
+  const [storeResults, setStoreResults] = useState<StoreResult[]>([]);
   const [moveForm] = Form.useForm();
-  const [moveResults, setMoveResults] = useState<any[]>([]);
+  const [moveResults, setMoveResults] = useState<MoveResult[]>([]);
   const [moveLoading, setMoveLoading] = useState(false);
   const [deviceModal, setDeviceModal] = useState(false);
   const [deviceForm] = Form.useForm();
@@ -450,7 +516,7 @@ export const DicomDimsePage: React.FC = () => {
   const [tlsSaving, setTlsSaving] = useState(false);
   const [tlsCertFile, setTlsCertFile] = useState<string>();
   const [tlsCaCertFile, setTlsCaCertFile] = useState<string>();
-  const [tlsNodes, setTlsNodes] = useState<any[]>([]);
+  const [tlsNodes, setTlsNodes] = useState<TlsNode[]>([]);
   // [G005 v3.0.6.11-86 Wave 4B (G-05)] MPPS 进度状态
   const [mppsForm] = Form.useForm();
   const [mppsRecords, setMppsRecords] = useState<MppsRecord[]>([]);
@@ -502,16 +568,15 @@ export const DicomDimsePage: React.FC = () => {
           calledAeTitle: device.aeTitle,
         });
         const payload = (res.data as { data?: unknown })?.data ?? res.data;
-        const ok = res.success && (payload as any)?.statusCode === 0;
+        const echoPayload = payload as DimsePayload | null;
+        const ok = res.success && echoPayload?.statusCode === 0;
         setDevices((prev) =>
           prev.map((d) =>
             d.aeTitle === device.aeTitle
               ? {
                   ...d,
                   status: ok ? "SUCCESS" : null,
-                  pingMs: ok
-                    ? ((payload as any)?.pingMs ?? d.pingMs)
-                    : d.pingMs,
+                  pingMs: ok ? (echoPayload?.pingMs ?? d.pingMs) : d.pingMs,
                   lastCheckedAt: new Date().toISOString(),
                 }
               : d,
@@ -679,7 +744,7 @@ export const DicomDimsePage: React.FC = () => {
     setTlsSaving(false);
   };
 
-  const handleMppsSend = async (values: any) => {
+  const handleMppsSend = async (values: MppsFormValues) => {
     setMppsSending(true);
     const res = await dicomDimseApi.sendMpps({
       studyUid: values.studyUid,
@@ -884,7 +949,8 @@ export const DicomDimsePage: React.FC = () => {
     const elapsed = Math.round(performance.now() - start);
     const now = new Date().toISOString();
     const payload = (res.data as { data?: unknown })?.data ?? res.data;
-    const statusCode = (payload as { statusCode?: number })?.statusCode;
+    const echoPayload = payload as DimsePayload | null;
+    const statusCode = echoPayload?.statusCode;
     const echoOk = res.success && statusCode === 0;
     if (echoOk) {
       setDevices((prev) =>
@@ -892,7 +958,7 @@ export const DicomDimsePage: React.FC = () => {
           d.aeTitle === device.aeTitle
             ? {
                 ...d,
-                pingMs: (payload as any)?.pingMs ?? elapsed,
+                pingMs: echoPayload?.pingMs ?? elapsed,
                 status: "SUCCESS",
                 lastCheckedAt: now,
                 _echoing: false,
@@ -915,14 +981,12 @@ export const DicomDimsePage: React.FC = () => {
         ),
       );
       message.error(
-        (payload as { message?: string })?.message ??
-          res.error?.message ??
-          t("dicomDimse.opFailed"),
+        echoPayload?.message ?? res.error?.message ?? t("dicomDimse.opFailed"),
       );
     }
   };
 
-  const handleMwlQuery = async (values: any) => {
+  const handleMwlQuery = async (values: MwlQueryValues) => {
     setMwlLoading(true);
     const res = await dicomDimseApi.cFind({
       patientName: values.patientName,
@@ -936,7 +1000,7 @@ export const DicomDimsePage: React.FC = () => {
       (res.data as { data?: unknown })?.data ??
       res.data;
     if (res.success && items !== undefined && items !== null) {
-      setMwlResults(Array.isArray(items) ? items : []);
+      setMwlResults(Array.isArray(items) ? (items as MwlResult[]) : []);
     } else {
       message.error(res.error?.message || t("dicomDimse.mwlQueryFailed"));
     }
@@ -1067,7 +1131,7 @@ export const DicomDimsePage: React.FC = () => {
             storeItems.length,
         );
 
-  const handleMove = async (values: any) => {
+  const handleMove = async (values: MoveFormValues) => {
     setMoveLoading(true);
     const res = await dicomDimseApi.cMove({
       studyInstanceUid: values.studyUid,
@@ -1077,7 +1141,8 @@ export const DicomDimsePage: React.FC = () => {
     });
     // [G005 P1] 双形状兼容: 后端 numberOfCompletedSubOperations / MSW transferredCount
     const payload = (res.data as { data?: unknown })?.data ?? res.data;
-    const statusCode = (payload as { statusCode?: number })?.statusCode;
+    const movePayload = payload as DimsePayload | null;
+    const statusCode = movePayload?.statusCode;
     const moveOk = res.success && (statusCode === 0 || statusCode === 0xb000);
     if (moveOk) {
       setMoveResults((prev) => [
@@ -1086,16 +1151,13 @@ export const DicomDimsePage: React.FC = () => {
           studyUid: values.studyUid,
           destAe: values.destAe,
           transferredCount:
-            (payload as any)?.numberOfCompletedSubOperations ??
-            (payload as any)?.transferredCount ??
+            movePayload?.numberOfCompletedSubOperations ??
+            movePayload?.transferredCount ??
             0,
           status: "SUCCESS",
         },
       ]);
-      message.success(
-        (payload as { message?: string })?.message ??
-          t("dicomDimse.cmoveCompleted"),
-      );
+      message.success(movePayload?.message ?? t("dicomDimse.cmoveCompleted"));
     } else {
       setMoveResults((prev) => [
         ...prev,
@@ -1107,7 +1169,7 @@ export const DicomDimsePage: React.FC = () => {
         },
       ]);
       message.error(
-        (payload as { message?: string })?.message ??
+        movePayload?.message ??
           res.error?.message ??
           t("dicomDimse.cmoveFailed"),
       );
@@ -1189,7 +1251,7 @@ export const DicomDimsePage: React.FC = () => {
               {
                 title: t("dicomDimse.colAction"),
                 key: "action",
-                render: (_: any, record: DimseDevice) => (
+                render: (_: unknown, record: DimseDevice) => (
                   <Button
                     type="primary"
                     size="small"

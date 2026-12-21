@@ -20,10 +20,42 @@ import { replayDeviceEvent } from "../../utils/deviceStateAdapter";
 // [W1-B] 剂量追踪接 deviceMgmtApi.getDoseTracking/recordDose (POST /device-mgmt/dose-tracking)
 import {
   deviceMgmtApi,
+  type DeviceFault,
+  type DeviceMgmtItem,
   type DoseRecord,
+  type EquipmentLifecycle,
+  type UpdateDeviceMgmtDto,
 } from "../../services/api/deviceMgmtApi";
-import { oeeApi } from "../../services/api/oeeApi";
+import { oeeApi, type OeeDeviceMetric } from "../../services/api/oeeApi";
 import { t } from "../../i18n/appI18n";
+
+// [v3.0.6.34] API 边界类型: 后端在既有实体上附带返回的字段 + 列表包壳归一
+interface LifecycleRow extends EquipmentLifecycle {
+  oee?: number | string;
+}
+
+interface FaultRow extends DeviceFault {
+  name?: string;
+}
+
+interface DeviceRow extends DeviceMgmtItem {
+  status?: string;
+}
+
+interface DoseRow extends Partial<DoseRecord> {
+  detail?: Partial<DoseRecord>;
+  createdAt?: string;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** 兼容后端返回裸数组或 { items: [...] } 包壳 */
+const unwrapItems = <T,>(raw: unknown): T[] => {
+  if (Array.isArray(raw)) return raw as T[];
+  if (isRecord(raw) && Array.isArray(raw.items)) return raw.items as T[];
+  return [];
+};
 
 interface Device {
   id: string;
@@ -238,13 +270,10 @@ export default function DeviceOpsPage() {
     setDoseError("");
     try {
       const res = await deviceMgmtApi.getDoseTracking();
-      const raw = res.data as unknown;
-      const items: any[] = Array.isArray(raw)
-        ? raw
-        : ((raw as any)?.items ?? []);
+      const items = unwrapItems<DoseRow>(res.data);
       setDoseRecords(
         items.length > 0
-          ? items.map((r: any) => ({
+          ? items.map((r) => ({
               id: String(r.id ?? ""),
               patientId: String(r.detail?.patientId ?? r.patientId ?? ""),
               deviceId: String(r.detail?.deviceId ?? r.deviceId ?? ""),
@@ -332,7 +361,9 @@ export default function DeviceOpsPage() {
       OFFLINE: "offline",
     };
     try {
-      const res = await deviceMgmtApi.updateDevice(id, { state: state as any });
+      const res = await deviceMgmtApi.updateDevice(id, {
+        state: state as UpdateDeviceMgmtDto["state"],
+      });
       if (res.success) {
         setDevices((prev) =>
           prev.map((d) =>
@@ -368,20 +399,16 @@ export default function DeviceOpsPage() {
         lifeR.status === "fulfilled" && lifeR.value.success
           ? lifeR.value.data
           : null;
-      const life: any[] = Array.isArray(lifeRaw)
-        ? lifeRaw
-        : ((lifeRaw as any)?.items ?? []);
+      const life = unwrapItems<LifecycleRow>(lifeRaw);
       const oee =
         oeeR.status === "fulfilled" && oeeR.value.success
-          ? ((oeeR.value.data as any[]) ?? [])
+          ? (oeeR.value.data ?? [])
           : [];
       const faultsRaw =
         faultsR.status === "fulfilled" && faultsR.value.success
           ? faultsR.value.data
           : null;
-      const faultList: any[] = Array.isArray(faultsRaw)
-        ? faultsRaw
-        : ((faultsRaw as any)?.items ?? []);
+      const faultList = unwrapItems<FaultRow>(faultsRaw);
       const plans =
         plansR.status === "fulfilled" && plansR.value.success
           ? (plansR.value.data?.items ?? [])
@@ -391,9 +418,7 @@ export default function DeviceOpsPage() {
         devicesR.status === "fulfilled" && devicesR.value.success
           ? devicesR.value.data
           : null;
-      const devList: any[] = Array.isArray(devRaw)
-        ? devRaw
-        : ((devRaw as any)?.items ?? []);
+      const devList = unwrapItems<DeviceRow>(devRaw);
 
       const anyReal =
         life.length > 0 ||
@@ -408,23 +433,23 @@ export default function DeviceOpsPage() {
       }
       setDataSource("api");
 
-      const statusOf = (s: string): Device["status"] => {
+      const statusOf = (s?: string): Device["status"] => {
         if (s === "MAINTENANCE") return "maintenance";
         if (s === "RETIRED" || s === "BROKEN" || s === "OFFLINE")
           return "offline";
         return "online";
       };
-      const oeeById = new Map<string, any>();
-      oee.forEach((o: any) => oeeById.set(String(o.id), o));
-      const lifeById = new Map<string, any>();
-      life.forEach((l: any) => lifeById.set(String(l.id), l));
+      const oeeById = new Map<string, OeeDeviceMetric>();
+      oee.forEach((o) => oeeById.set(String(o.id), o));
+      const lifeById = new Map<string, LifecycleRow>();
+      life.forEach((l) => lifeById.set(String(l.id), l));
 
       const merged: Device[] = [];
       const seen = new Set<string>();
-      life.forEach((l: any) => {
+      life.forEach((l) => {
         const o =
           oeeById.get(String(l.id)) ||
-          Array.from(oeeById.values()).find((x: any) =>
+          Array.from(oeeById.values()).find((x) =>
             String(x.name).includes(String(l.name).slice(0, 3)),
           );
         merged.push({
@@ -446,7 +471,7 @@ export default function DeviceOpsPage() {
         });
         seen.add(l.id);
       });
-      oee.forEach((o: any) => {
+      oee.forEach((o) => {
         if (seen.has(String(o.id))) return;
         merged.push({
           id: o.id,
@@ -462,12 +487,12 @@ export default function DeviceOpsPage() {
         });
       });
       // [G005 Wave1B] 设备注册表补充: listDevices (state: IDLE/IN_USE/MAINTENANCE/BROKEN/OFFLINE)
-      const devStatusOf = (s: string): Device["status"] => {
+      const devStatusOf = (s?: string): Device["status"] => {
         if (s === "MAINTENANCE") return "maintenance";
         if (s === "BROKEN" || s === "OFFLINE") return "offline";
         return "online";
       };
-      devList.forEach((d: any) => {
+      devList.forEach((d) => {
         const id = String(d.id);
         if (seen.has(id)) return;
         merged.push({
@@ -505,7 +530,7 @@ export default function DeviceOpsPage() {
           return m?.name || deviceId;
         };
         setFaults(
-          faultList.map((f: any) => ({
+          faultList.map((f) => ({
             device: nameOf(f.deviceId),
             issue: f.description || f.name || t("w9e.deviceOps.unknownFault"),
             severity: ["CRITICAL", "HIGH"].includes(String(f.severity))
@@ -522,7 +547,7 @@ export default function DeviceOpsPage() {
 
       if (plans.length > 0) {
         setMaintLog(
-          plans.map((p: any) => ({
+          plans.map((p) => ({
             device: p.deviceName || p.deviceId || "—",
             action:
               [p.type, p.content].filter(Boolean).join(" · ") ||

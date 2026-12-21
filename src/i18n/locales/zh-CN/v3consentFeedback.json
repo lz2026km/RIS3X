@@ -22,10 +22,8 @@
     "status": "状态",
     "statusPending": "待签署",
     "statusSigned": "已签署",
-    "statusRefused": "已拒绝",
     "statusExpired": "已过期",
     "verify": "同意校验",
-    "verifySigned": "已签署同意书",
     "verifyMissing": "未签署同意书",
     "patientIdRequired": "请输入患者ID"
   },

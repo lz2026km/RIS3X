@@ -60,7 +60,7 @@ const MWL_ITEMS = [
   },
 ];
 
-const delayForDevice = (aeTitle: string) => {
+const delayForDevice = (aeTitle: string | undefined) => {
   const seed = (aeTitle ?? "")
     .split("")
     .reduce((s, c) => s + c.charCodeAt(0), 0);
@@ -68,7 +68,100 @@ const delayForDevice = (aeTitle: string) => {
 };
 
 // [G005 v3.0.6.11-86 Wave 4B (G-03/G-05)] TLS 配置 + 节点开关 + MPPS 内存态 (与 backend dicom-dimse.service 对齐)
-let mockTlsConfig: any = {
+interface TlsConfig {
+  enabled: boolean;
+  certificate?: string;
+  caCert?: string;
+  port: number;
+  verifyPeer: boolean;
+}
+
+interface MppsStep {
+  stepId: string;
+  description: string;
+  stationAeTitle: string;
+  performedAt: string;
+}
+
+interface MppsRecord {
+  studyUid: string;
+  status: string;
+  startedAt: string;
+  completedAt?: string;
+  performedSteps: MppsStep[];
+  updatedAt: string;
+  source: string;
+  patientName?: string;
+  patientId?: string;
+  modality?: string;
+}
+
+interface MppsUpdateBody {
+  studyUid: string;
+  status?: string;
+  performedSteps?: MppsStep[];
+}
+
+interface TransferRecord {
+  id: string;
+  studyUid: string;
+  targetAe: string;
+  status: string;
+  progress: number;
+  totalInstances: number;
+  completedInstances: number;
+  priority: string;
+  createdAt: string;
+  updatedAt: string;
+  source: string;
+  error: string | undefined;
+  examId: string | undefined;
+  accessionNumber: string | undefined;
+}
+
+interface TransferCreateBody {
+  studyUid?: string;
+  targetAe?: string;
+  priority?: string;
+  examId?: string;
+  accessionNumber?: string;
+}
+
+/** store 中 exams 集合的松散记录: 只声明本文件用到的关联字段 */
+interface ExamLinkRecord {
+  id?: string;
+  reportId?: string;
+  examId?: string;
+  accessionNumber?: string;
+}
+
+interface StorageCommitmentRecord {
+  transactionUid: string;
+  studyUids: string[];
+  status: string;
+  requestedAt: string;
+  updatedAt: string;
+  remoteAe: string | undefined;
+  source: string;
+  failureReason: string | undefined;
+  referencedCount: number;
+  eventReportReceivedAt?: string;
+}
+
+interface StorageCommitmentRequestBody {
+  studyUids?: string[];
+  transactionUid?: string;
+  aeTitle?: string;
+}
+
+interface StorageCommitmentEventBody {
+  transactionUid?: string;
+  success?: boolean;
+  failureReason?: string;
+  referencedSopSequence?: unknown[];
+}
+
+let mockTlsConfig: TlsConfig = {
   enabled: false,
   certificate: "",
   caCert: "",
@@ -76,12 +169,12 @@ let mockTlsConfig: any = {
   verifyPeer: false,
 };
 const mockNodeTls = new Map<string, boolean>();
-const mockMpps = new Map<string, any>();
+const mockMpps = new Map<string, MppsRecord>();
 
 // [G005 demo] 模块加载幂等 seed: 空 Map 时注入确定性 MPPS 记录, 避免首次进入 MPPS tab 为空
 function seedMpps(): void {
   if (mockMpps.size > 0) return;
-  const records: any[] = [
+  const records: MppsRecord[] = [
     {
       studyUid: "1.2.840.114350.1.1.20260801.101",
       status: "IN_PROGRESS",
@@ -210,7 +303,9 @@ seedMpps();
 // [G005 v3.0.6.11-90 Wave 4A (PACS P0-1)] C-STORE 传输队列内存态 (与 backend seed 对齐)
 // [G005 v3.0.6.11-96 Wave 2B (D)] 传输记录支持 examId/accessionNumber (worklist 联动)
 let transferSeq = 0;
-const makeTransfer = (partial: Partial<any> = {}): any => {
+const makeTransfer = (
+  partial: Partial<TransferRecord> = {},
+): TransferRecord => {
   const now = new Date().toISOString();
   const total = partial.totalInstances ?? 12;
   const progress = partial.progress ?? 0;
@@ -234,10 +329,10 @@ const makeTransfer = (partial: Partial<any> = {}): any => {
   };
 };
 // [v3.0.6.16-7] Storage Commitment 演示态: 空列表起步; 无对端时状态如实为 PENDING/UNKNOWN
-const mockStorageCommitments: any[] = [];
+const mockStorageCommitments: StorageCommitmentRecord[] = [];
 let mockScSeq = 0;
 
-const mockTransfers: any[] = [
+const mockTransfers: TransferRecord[] = [
   makeTransfer({
     studyUid: "1.2.840.114350.1.1.20260801.001",
     targetAe: "CT_SCANNER_01",
@@ -299,7 +394,10 @@ const transferStats = () => {
 
 export const dicomDimseHandlers = [
   http.post(`${API}/echo`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      calledAeTitle?: string;
+      callingAeTitle?: string;
+    };
     await delay(
       delayMs(
         delayForDevice(body?.calledAeTitle),
@@ -320,11 +418,16 @@ export const dicomDimseHandlers = [
   }),
 
   http.post(`${API}/find`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      patientName?: string;
+      patientId?: string;
+      accessionNumber?: string;
+      modality?: string;
+    };
     await delay(delayMs(100, 300));
     let items = MWL_ITEMS;
     if (body?.patientName)
-      items = items.filter((i) => i.patientName.includes(body.patientName));
+      items = items.filter((i) => i.patientName.includes(body.patientName!));
     if (body?.patientId)
       items = items.filter((i) => i.patientId === body.patientId);
     if (body?.accessionNumber)
@@ -353,7 +456,10 @@ export const dicomDimseHandlers = [
   }),
 
   http.post(`${API}/move`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      destinationAe?: string;
+      studyInstanceUid?: string;
+    };
     await delay(delayMs(150, 400));
     return HttpResponse.json({
       success: true,
@@ -369,7 +475,12 @@ export const dicomDimseHandlers = [
   }),
 
   http.post(`${API}/upload`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      sopInstanceUid?: string;
+      fileName?: string;
+      fileSize?: number;
+      destination?: string;
+    };
     await delay(delayMs(150, 400));
     return HttpResponse.json({
       success: true,
@@ -391,7 +502,7 @@ export const dicomDimseHandlers = [
   }),
 
   http.put(`${API}/tls-config`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as Partial<TlsConfig>;
     await delay(delayMs(60, 180));
     mockTlsConfig = {
       ...mockTlsConfig,
@@ -419,7 +530,9 @@ export const dicomDimseHandlers = [
   }),
 
   http.put(`${API}/nodes/:id/tls`, async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      enabled?: boolean;
+    };
     await delay(delayMs(60, 180));
     const id = String(params.id);
     mockNodeTls.set(id, body?.enabled === true);
@@ -431,7 +544,7 @@ export const dicomDimseHandlers = [
 
   // [G005 v3.0.6.11-86 Wave 4B (G-05)] MPPS 进度
   http.post(`${API}/mpps`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as MppsUpdateBody;
     await delay(delayMs(60, 180));
     const now = new Date().toISOString();
     const existing = mockMpps.get(body?.studyUid);
@@ -474,7 +587,7 @@ export const dicomDimseHandlers = [
   }),
 
   http.post(`${API}/transfers`, async ({ request }) => {
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as TransferCreateBody;
     await delay(delayMs(60, 180));
     if (!body?.studyUid || !body?.targetAe) {
       return HttpResponse.json(
@@ -493,14 +606,14 @@ export const dicomDimseHandlers = [
     const linked = (() => {
       if (body.examId) {
         return (
-          list<any>("exams").find(
-            (e: any) =>
+          list<ExamLinkRecord>("exams").find(
+            (e) =>
               String(e.id ?? e.reportId ?? e.examId) === String(body.examId),
           ) ?? { reportId: String(body.examId) }
         );
       }
-      return list<any>("exams").find(
-        (e: any) =>
+      return list<ExamLinkRecord>("exams").find(
+        (e) =>
           String(e.id ?? e.reportId ?? e.examId) === String(body.studyUid) ||
           String(e.accessionNumber ?? "") === String(body.studyUid),
       );
@@ -666,7 +779,9 @@ export const dicomDimseHandlers = [
 
   http.post(`${API}/storage-commitment/request`, async ({ request }) => {
     await delay(delayMs(60, 180));
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as StorageCommitmentRequestBody;
     const studyUids: string[] = Array.isArray(body?.studyUids)
       ? body.studyUids.filter(Boolean)
       : [];
@@ -700,7 +815,9 @@ export const dicomDimseHandlers = [
 
   http.post(`${API}/storage-commitment/event-report`, async ({ request }) => {
     await delay(delayMs(60, 180));
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as StorageCommitmentEventBody;
     const rec = mockStorageCommitments.find(
       (r) => r.transactionUid === body?.transactionUid,
     );

@@ -9,6 +9,10 @@ import { handlers } from "../mockBackend/handlers";
 
 const server = setupServer(...handlers);
 
+// 测试内唯一标识, 避免同一 store 中多次运行互相污染
+const unique = (prefix: string) =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -351,8 +355,8 @@ describe("MSW Handlers - 56 端点", () => {
     });
   });
 
-  // [v3.0.6.30-1] FHIR batch Bundle (与后端 POST /fhir/r4 对齐)
-  describe("FHIR batch Bundle", () => {
+  // [v3.0.6.30-1] FHIR batch Bundle / [v3.0.6.34-1] transaction (与后端 POST /fhir/r4 对齐)
+  describe("FHIR Bundle (batch / transaction)", () => {
     const post = (body: unknown) =>
       fetch("http://localhost:5173/api/v1/fhir/r4", {
         method: "POST",
@@ -385,8 +389,95 @@ describe("MSW Handlers - 56 端点", () => {
       expect(data.entry[1].resource.resourceType).toBe("OperationOutcome");
     });
 
-    it("transaction 明确拒绝", async () => {
-      const res = await post({ resourceType: "Bundle", type: "transaction" });
+    // [v3.0.6.34-1] transaction 已实现 (原子; 演示端为补偿式回滚)
+    it("transaction: 成功时全部条目生效并返回 transaction-response", async () => {
+      const marker = unique("TX-OK");
+      const res = await post({
+        resourceType: "Bundle",
+        type: "transaction",
+        entry: [
+          {
+            resource: {
+              resourceType: "Patient",
+              identifier: [{ system: "http://ris.local/mrn", value: marker }],
+              name: [{ family: "事务成功", given: ["一"] }],
+            },
+            request: { method: "POST", url: "Patient" },
+          },
+          {
+            resource: {
+              resourceType: "DiagnosticReport",
+              id: `DR-${marker}`,
+              status: "final",
+            },
+            request: { method: "POST", url: "DiagnosticReport" },
+          },
+        ],
+      });
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.type).toBe("transaction-response");
+      expect(data.entry).toHaveLength(2);
+      expect(data.entry[0].response.status).toBe("201 Created");
+      expect(data.entry[0].response.location).toMatch(/^Patient\//);
+      expect(data.entry[1].response.location).toBe(
+        `DiagnosticReport/DR-${marker}`,
+      );
+
+      // 两条都真实写入 store
+      const search = await (
+        await fetch(
+          `http://localhost:5173/api/v1/fhir/r4/Patient?identifier=${encodeURIComponent(marker)}`,
+        )
+      ).json();
+      expect(search.data.total).toBe(1);
+      const dr = await fetch(
+        `http://localhost:5173/api/v1/fhir/r4/DiagnosticReport/DR-${marker}`,
+      );
+      expect(dr.status).toBe(200);
+    });
+
+    it("transaction: 一条失败时整体回滚 (补偿式)", async () => {
+      const marker = unique("TX-ROLLBACK");
+      const before = await (
+        await fetch("http://localhost:5173/api/v1/fhir/r4/Patient")
+      ).json();
+
+      const res = await post({
+        resourceType: "Bundle",
+        type: "transaction",
+        entry: [
+          {
+            resource: {
+              resourceType: "Patient",
+              identifier: [{ system: "http://ris.local/mrn", value: marker }],
+              name: [{ family: "应回滚", given: [] }],
+            },
+            request: { method: "POST", url: "Patient" },
+          },
+          { request: { method: "GET", url: "Unknown/1" } },
+        ],
+      });
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(data.resourceType).toBe("OperationOutcome");
+      expect(data.issue[0].diagnostics).toContain("Bundle.entry[1]");
+
+      // 第 1 条没有留下痕迹: 按 identifier 查不到, 总数也不变
+      const search = await (
+        await fetch(
+          `http://localhost:5173/api/v1/fhir/r4/Patient?identifier=${encodeURIComponent(marker)}`,
+        )
+      ).json();
+      expect(search.data.total).toBe(0);
+      const after = await (
+        await fetch("http://localhost:5173/api/v1/fhir/r4/Patient")
+      ).json();
+      expect(after.data.total).toBe(before.data.total);
+    });
+
+    it("不支持的 Bundle.type 明确拒绝", async () => {
+      const res = await post({ resourceType: "Bundle", type: "collection" });
       expect(res.status).toBe(400);
     });
 

@@ -166,25 +166,38 @@ const THRESHOLD_CONFIG_FALLBACK = {
   updatedBy: "D001",
 };
 
-// [v3.0.6.12-B3] 顶层统一包装: 任何 store 异常都降级到 fallback, 不破坏路由响应
-function safeListDimensions(): Array<{
-  id: string;
+/** 评分维度: store 种子带 id, 硬编码 fallback 无 id */
+interface ScoringDimension {
+  id?: string;
   key: string;
   category: string;
   name: string;
   weight: number;
-}> {
+}
+
+/** 评分 KPI 快照 (store 'current' 或 fallback) */
+interface QualityKpiSnapshot {
+  id?: string;
+  totalEvaluated: number;
+  avgTotal: number;
+  publishableRate: number;
+  bonusEligibleRate: number;
+  gradeDistribution: Record<string, number>;
+  trend30d?: Array<{
+    date: string;
+    avgScore: number;
+    evaluated: number;
+    gradeA: number;
+  }>;
+}
+
+// [v3.0.6.12-B3] 顶层统一包装: 任何 store 异常都降级到 fallback, 不破坏路由响应
+function safeListDimensions(): ScoringDimension[] {
   try {
-    const items = list<{
-      id: string;
-      key: string;
-      category: string;
-      name: string;
-      weight: number;
-    }>("quality_dimensions");
-    return items.length > 0 ? items : (SCORING_DIMENSIONS_FALLBACK as any);
+    const items = list<ScoringDimension>("quality_dimensions");
+    return items.length > 0 ? items : SCORING_DIMENSIONS_FALLBACK;
   } catch {
-    return SCORING_DIMENSIONS_FALLBACK as any;
+    return SCORING_DIMENSIONS_FALLBACK;
   }
 }
 
@@ -201,9 +214,11 @@ export const qualityScoringHandlers = [
     `${API_BASE}/quality/scoring/dimensions/:key`,
     async ({ params }) => {
       await delay(80);
-      let dim: any = null;
+      let dim: ScoringDimension | null = null;
       try {
-        dim = get<any>("quality_dimensions", String(params.key)) ?? null;
+        dim =
+          get<ScoringDimension>("quality_dimensions", String(params.key)) ??
+          null;
       } catch {}
       if (!dim)
         dim =
@@ -285,9 +300,9 @@ export const qualityScoringHandlers = [
   http.get(`${API_BASE}/quality/scoring/scores/:id`, async ({ params }) => {
     await delay(120);
     const id = String(params.id);
-    let stored: any = null;
+    let stored: unknown = null;
     try {
-      stored = get<any>("quality_scores", id);
+      stored = get("quality_scores", id);
     } catch {}
     if (stored) return success(stored);
     // [v3.0.6.12-B3] 兜底: 兼容 GET 一个不存在的旧 id (例如 E2E 用 'mock-1' 之类) 时不报 404
@@ -314,9 +329,9 @@ export const qualityScoringHandlers = [
   // [G005 demo] trend30d 为空时回退 30 点 seed (store seed 或 fallback 均已填充, 此处为双保险)
   http.get(`${API_BASE}/quality/scoring/kpi`, async () => {
     await delay(150);
-    let data: any = null;
+    let data: QualityKpiSnapshot | null = null;
     try {
-      data = get<any>("quality_kpi", "current");
+      data = get<QualityKpiSnapshot>("quality_kpi", "current") ?? null;
     } catch {}
     const base = data ?? KPI_FALLBACK;
     const trend30d =
@@ -330,9 +345,13 @@ export const qualityScoringHandlers = [
   // [v3.0.6.12-B3] 读 store quality_threshold_config
   http.get(`${API_BASE}/quality/scoring/threshold-config`, async () => {
     await delay(100);
-    let data: any = null;
+    let data: typeof THRESHOLD_CONFIG_FALLBACK | null = null;
     try {
-      data = get<any>("quality_threshold_config", "default");
+      data =
+        get<typeof THRESHOLD_CONFIG_FALLBACK>(
+          "quality_threshold_config",
+          "default",
+        ) ?? null;
     } catch {}
     return success(data ?? THRESHOLD_CONFIG_FALLBACK);
   }),

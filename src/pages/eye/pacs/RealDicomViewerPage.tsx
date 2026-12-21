@@ -35,6 +35,14 @@ import {
   Crosshair,
 } from "lucide-react";
 import { eyeApi } from "@/services/api/eyeApi";
+import type {
+  EyePixelArtifact,
+  EyePixelColormap,
+  EyePixelHistogram,
+  EyePixelInstance,
+  EyePixelMpr,
+  EyePixelSharpness,
+} from "@/services/api/eyeApi";
 import {
   LoadingBanner,
   ErrorBanner,
@@ -59,10 +67,21 @@ import type { AnnotationTool } from "@/hooks/useCornerstone";
 // 避免 setStack 触发 "No image loader found for scheme 'frame'" 未处理拒绝 → 视口空白。
 let frameSchemeRegistered = false;
 
+/** Cornerstone genericMetadataProvider 的最小结构 (仅用到 add) */
+interface GenericMetadataProvider {
+  add: (imageId: string, payload: { metadata: unknown; type: string }) => void;
+}
+
+/** frame- scheme image loader 签名 (返回结构由 buildSyntheticFrameImage 推断) */
+type FrameImageLoader = (
+  imageId: string,
+  options?: Record<string, unknown>,
+) => { promise: Promise<unknown> };
+
 function buildSyntheticFrameImage(
   imageId: string,
-  genericMetadataProvider: any,
-): any {
+  genericMetadataProvider: GenericMetadataProvider | undefined,
+) {
   const SIZE = 512;
   const match = /frame[:-](\d+)/.exec(imageId);
   const frame = match ? Number.parseInt(match[1]!, 10) : 1;
@@ -141,11 +160,24 @@ function buildSyntheticFrameImage(
 async function registerFrameSchemeLoader(): Promise<void> {
   if (frameSchemeRegistered) return;
   await initCornerstone3D();
-  const csCore = (await import("@cornerstonejs/core")) as any;
+  const csCore = await import("@cornerstonejs/core");
+  const core = csCore as {
+    imageLoader?: unknown;
+    registerImageLoader?: (scheme: string, loader: FrameImageLoader) => void;
+    utilities?: { genericMetadataProvider?: GenericMetadataProvider };
+  };
+  const imageLoader = core.imageLoader as
+    | {
+        registerImageLoader?: (
+          scheme: string,
+          loader: FrameImageLoader,
+        ) => void;
+      }
+    | undefined;
   const registerImageLoader =
-    csCore?.registerImageLoader ?? csCore?.imageLoader?.registerImageLoader;
+    core.registerImageLoader ?? imageLoader?.registerImageLoader;
   if (typeof registerImageLoader !== "function") return;
-  const genericMetadataProvider = csCore?.utilities?.genericMetadataProvider;
+  const genericMetadataProvider = core.utilities?.genericMetadataProvider;
   registerImageLoader("frame", (imageId: string) => ({
     promise: Promise.resolve(
       buildSyntheticFrameImage(imageId, genericMetadataProvider),
@@ -200,17 +232,17 @@ export const RealDicomViewerPage: React.FC = () => {
   useDicomMetadata(imageIds[currentIndex]);
 
   // [v3.0.6.8-43] PR 10 真实像素渲染
-  const [pixelInfo, setPixelInfo] = useState<any>(null);
+  const [pixelInfo, setPixelInfo] = useState<EyePixelInstance | null>(null);
   const [pixelLoading, setPixelLoading] = useState(true);
   const [pixelError, setPixelError] = useState<string | null>(null);
-  const [histogram, setHistogram] = useState<any>(null);
-  const [colormap, setColormap] = useState<any>(null);
-  const [sharpness, setSharpness] = useState<any>(null);
+  const [histogram, setHistogram] = useState<EyePixelHistogram | null>(null);
+  const [colormap, setColormap] = useState<EyePixelColormap | null>(null);
+  const [sharpness, setSharpness] = useState<EyePixelSharpness | null>(null);
   const [mprAxis, setMprAxis] = useState<"axial" | "sagittal" | "coronal">(
     "axial",
   );
-  const [mprInfo, setMprInfo] = useState<any>(null);
-  const [artifacts, setArtifacts] = useState<any>(null);
+  const [mprInfo, setMprInfo] = useState<EyePixelMpr | null>(null);
+  const [artifacts, setArtifacts] = useState<EyePixelArtifact | null>(null);
   const [showHistogram, setShowHistogram] = useState(false);
   const [showColormap, setShowColormap] = useState(false);
   const [showSharpness, setShowSharpness] = useState(false);
@@ -223,7 +255,10 @@ export const RealDicomViewerPage: React.FC = () => {
   const [zoom, setZoom] = useState<number>(1);
 
   // [G005 Wave10A] 本地直方图回退 (确定性 FNV 哈希 → 混合高斯 256 bins, 与后端同规则)
-  const computeLocalHistogram = (instanceId: string, modality: string): any => {
+  const computeLocalHistogram = (
+    instanceId: string,
+    modality: string,
+  ): EyePixelHistogram & { source: string } => {
     const hash = (s: string): number => {
       let h = 2166136261;
       for (let i = 0; i < s.length; i += 1) {
@@ -257,7 +292,7 @@ export const RealDicomViewerPage: React.FC = () => {
       );
       return { intensity: i, count: y };
     });
-    const counts = bins.map((b: any) => b.count);
+    const counts = bins.map((b) => b.count);
     const total = counts.reduce((s: number, c: number) => s + c, 0);
     const meanV =
       counts.reduce((s: number, c: number, i: number) => s + c * i, 0) / total;
@@ -390,8 +425,8 @@ export const RealDicomViewerPage: React.FC = () => {
         message.success(t("realDicom.histogramLoaded"));
         return;
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
     // [G005 Wave10A] 失败回退: 本地计算直方图 (确定性, 与后端同规则)
     const local = computeLocalHistogram(imageIds[currentIndex]!, modality);
@@ -408,8 +443,8 @@ export const RealDicomViewerPage: React.FC = () => {
         setColormap(res.data);
         setShowColormap(true);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
   };
 
@@ -423,8 +458,8 @@ export const RealDicomViewerPage: React.FC = () => {
         setSharpness(res.data);
         setShowSharpness(true);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
   };
 
@@ -441,8 +476,8 @@ export const RealDicomViewerPage: React.FC = () => {
         setShowMpr(true);
         message.success(t("w9d.eyePixel.mprDone", { axis: mprAxis }));
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
   };
 
@@ -456,8 +491,8 @@ export const RealDicomViewerPage: React.FC = () => {
         setArtifacts(res.data);
         setShowArtifacts(true);
       }
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     }
   };
 
@@ -664,7 +699,7 @@ export const RealDicomViewerPage: React.FC = () => {
         >
           {/* [v3.0.6.8-43] PR 10 Canvas 真实像素渲染 (替代占位? */}
           <div
-            ref={elementRef as any}
+            ref={elementRef}
             id={viewportId}
             style={{
               width: "100%",
@@ -868,8 +903,8 @@ export const RealDicomViewerPage: React.FC = () => {
             }}
           >
             {histogram.bins
-              .filter((_: any, i: number) => i % 4 === 0)
-              .map((b: any, i: number) => (
+              .filter((_, i: number) => i % 4 === 0)
+              .map((b, i: number) => (
                 <div
                   key={i}
                   style={{
@@ -936,8 +971,8 @@ export const RealDicomViewerPage: React.FC = () => {
                   }}
                 >
                   {colormap.lut
-                    .filter((_: any, i: number) => i % 8 === 0)
-                    .map((c: any, i: number) => (
+                    .filter((_, i: number) => i % 8 === 0)
+                    .map((c, i: number) => (
                       <div
                         key={i}
                         style={{
@@ -1081,7 +1116,7 @@ export const RealDicomViewerPage: React.FC = () => {
               {t("realDicom.passed")}:{" "}
               {artifacts.passed ? t("realDicom.yes") : t("realDicom.no")}
             </div>
-            {artifacts.artifacts?.map((a: any, i: number) => (
+            {artifacts.artifacts?.map((a, i: number) => (
               <div key={i}>
                 • {a.type} {t("realDicom.severity")}{" "}
                 {(a.severity * 100).toFixed(0)}%

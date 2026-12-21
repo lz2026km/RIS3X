@@ -36,7 +36,6 @@
   "2x1": "2×1",
   "MPR": "多平面重建",
   "MIP": "最大密度投影",
-  "VR": "体绘制",
   "axial": "轴位",
   "sagittal": "矢状",
   "coronal": "冠状",
@@ -45,7 +44,6 @@
   "coolBlue": "冷蓝",
   "grayscale": "灰度",
   "pet": "PET",
-  "softTissueColor": "软组织色",
   "frame": "帧",
   "series": "序列",
   "study": "检查",
@@ -53,7 +51,5 @@
   "instanceNumber": "实例号",
   "sliceThickness": "层厚",
   "patientInfo": "患者信息",
-  "imageInfo": "图像信息",
-  "upload": "上传 DICOM",
-  "dragHere": "拖拽 DICOM 文件到这里"
+  "upload": "上传 DICOM"
 }

@@ -12,6 +12,21 @@ const delayMs = (min = 60, max = 180) =>
       min,
   );
 
+/** store 患者记录中签到用到的字段 */
+interface KioskPatientRecord {
+  id: string;
+  name?: string;
+  idCard?: string;
+  examItem?: string;
+}
+
+/** check-in 请求体 */
+interface KioskCheckInBody {
+  patientId?: string;
+  patientName?: string;
+  examItemId?: string;
+}
+
 // 兜底患者数据（store 无 idCard 时使用）
 const FALLBACK_PATIENTS = [
   {
@@ -42,15 +57,15 @@ export const kioskHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const last4 = (url.searchParams.get("last4") || "").trim();
-    let items: any[] = [];
+    let items: KioskPatientRecord[] = [];
     try {
-      items = list<any>("patients");
+      items = list<KioskPatientRecord>("patients");
     } catch {
       /* noop */
     }
     const candidates = items
-      .filter((p: any) => p.idCard && p.idCard.endsWith(last4))
-      .map((p: any) => ({
+      .filter((p) => p.idCard && p.idCard.endsWith(last4))
+      .map((p) => ({
         patientId: p.id,
         patientName: p.name,
         idCardLast4: last4,
@@ -81,7 +96,7 @@ export const kioskHandlers = [
   // 报到：生成排队号
   http.post(`${API}/check-in`, async ({ request }) => {
     await delay(delayMs(100, 250));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as KioskCheckInBody;
     const seq =
       100 +
       Math.floor(

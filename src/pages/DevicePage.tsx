@@ -51,6 +51,11 @@ import {
 } from "recharts";
 import { initialModalityDevices, initialExamRooms } from "../data/initialData";
 import { deviceApi, deviceMgmtApi } from "../services/api";
+import type {
+  DeviceFault,
+  EquipmentLifecycle,
+  MaintenancePlan,
+} from "../services/api/deviceMgmtApi";
 // [fix] C-ECHO 接入真实后端端点 POST /dicom-dimse/echo (backend/src/dicom-dimse/dicom-dimse.controller.ts)
 import { dicomDimseApi } from "../services/api/dicomApi";
 import { t } from "../i18n/appI18n";
@@ -1176,6 +1181,16 @@ const FAULT_DESC_I18N: Record<string, string> = {
 const i18nByMap = (map: Record<string, string>, value: string): string =>
   map[value] ? t(map[value]) : value;
 
+// [v3.0.6.34] API 边界归一: 兼容后端返回裸数组或 { items: [...] } 包壳
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const unwrapItems = <T,>(raw: unknown): T[] => {
+  if (Array.isArray(raw)) return raw as T[];
+  if (isRecord(raw) && Array.isArray(raw.items)) return raw.items as T[];
+  return [];
+};
+
 // 使用时段热力图数据
 const HEATMAP_DATA = Array.from({ length: 7 }, (_, dayIdx) => {
   const dayNames = [
@@ -1202,6 +1217,8 @@ const HEATMAP_DATA = Array.from({ length: 7 }, (_, dayIdx) => {
 // ============================================================
 // AE Title 配置面板
 // ============================================================
+type AeConfig = (typeof AE_TITLE_CONFIGS)[number];
+
 function AETitleConfigPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ aeTitle: "", ip: "", port: 104 });
@@ -1209,12 +1226,13 @@ function AETitleConfigPanel() {
     Record<string, "idle" | "testing" | "success" | "fail">
   >({});
   // [G005 Wave2A P1] AE 配置受控保存 → 本地 state + localStorage (无后端端点, 标注"本地")
-  const [aeConfigs, setAeConfigs] = useState<any[]>(() => {
+  const [aeConfigs, setAeConfigs] = useState<AeConfig[]>(() => {
     try {
       const raw = localStorage.getItem("g005_ae_title_configs");
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0)
+          return parsed as AeConfig[];
       }
     } catch {
       /* ignore */
@@ -1229,7 +1247,7 @@ function AETitleConfigPanel() {
 
   // [G005 Wave2A P1] 保存 → 更新本地列表 + localStorage 持久化
   const handleSave = (id: string) => {
-    const updated = aeConfigs.map((ae: any) =>
+    const updated = aeConfigs.map((ae) =>
       ae.id === id ? { ...ae, ...editForm } : ae,
     );
     setAeConfigs(updated);
@@ -1264,8 +1282,8 @@ function AETitleConfigPanel() {
         const d = new Date();
         const pad = (n: number) => String(n).padStart(2, "0");
         const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-        setAeConfigs((prev: any[]) => {
-          const next = prev.map((a: any) =>
+        setAeConfigs((prev) => {
+          const next = prev.map((a) =>
             a.id === ae.id ? { ...a, lastCecho: stamp } : a,
           );
           try {
@@ -1575,14 +1593,12 @@ function AETitleConfigPanel() {
             {[
               {
                 label: t("devicePage.aeOnline"),
-                value: aeConfigs.filter((a: any) => a.status === "online")
-                  .length,
+                value: aeConfigs.filter((a) => a.status === "online").length,
                 color: C.success,
               },
               {
                 label: t("devicePage.aeOffline"),
-                value: aeConfigs.filter((a: any) => a.status === "offline")
-                  .length,
+                value: aeConfigs.filter((a) => a.status === "offline").length,
                 color: C.danger,
               },
               {
@@ -1701,7 +1717,9 @@ function QATestPlannerPanel() {
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveQATab(tab.id as any)}
+            onClick={() =>
+              setActiveQATab(tab.id as "plans" | "calendar" | "compliance")
+            }
             style={{
               display: "flex",
               alignItems: "center",
@@ -2198,8 +2216,18 @@ export default function DevicePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [deviceFaults, setDeviceFaults] = useState<any[]>([]);
-  const [equipmentLifecycle, setEquipmentLifecycle] = useState<any[]>([]);
+  // [v3.0.6.34] device-mgmt 表格行: 实体字段 + 后端附带的兼容字段
+  interface DeviceFaultRow extends DeviceFault {
+    faultType?: string;
+    occurredAt?: string;
+  }
+  interface LifecycleRow extends EquipmentLifecycle {
+    department?: string;
+  }
+  const [deviceFaults, setDeviceFaults] = useState<DeviceFaultRow[]>([]);
+  const [equipmentLifecycle, setEquipmentLifecycle] = useState<LifecycleRow[]>(
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -2226,11 +2254,7 @@ export default function DevicePage() {
       .listDeviceFaults()
       .then((res) => {
         if (res.success && res.data)
-          setDeviceFaults(
-            Array.isArray(res.data)
-              ? res.data
-              : ((res.data as any).items ?? []),
-          );
+          setDeviceFaults(unwrapItems<DeviceFaultRow>(res.data));
       })
       .catch((err) => {
         console.error("[F04]", err);
@@ -2257,6 +2281,14 @@ export default function DevicePage() {
     estimatedCost: number | string;
     assignee: string;
   }
+  // [W4-B] 保养计划 API 行的兼容字段 (后端在实体上附带返回)
+  interface MaintenancePlanRow extends MaintenancePlan {
+    performedBy?: string;
+    actualCost?: number;
+    summary?: string;
+    result?: string;
+    nextMaintenanceDate?: string;
+  }
   const [maintenancePlans, setMaintenancePlans] =
     useState<MaintPlanRow[]>(MAINTENANCE_PLANS);
   const [duePlans, setDuePlans] = useState<MaintPlanRow[]>([]);
@@ -2264,7 +2296,7 @@ export default function DevicePage() {
   // [W2-C] 维保历史记录: 由 API 已完成计划派生 + 静态记录兜底
   const [maintHistory, setMaintHistory] = useState(MAINTENANCE_RECORDS);
 
-  const mapMaintenancePlan = (p: any): MaintPlanRow => ({
+  const mapMaintenancePlan = (p: MaintenancePlan): MaintPlanRow => ({
     id: p.id,
     deviceId: p.deviceId,
     deviceName: p.deviceName || p.deviceId,
@@ -2284,7 +2316,7 @@ export default function DevicePage() {
       ]);
       if (listRes.success) {
         setMaintenancePlans(listRes.data.items.map(mapMaintenancePlan));
-        const completed = (listRes.data.items as any[]).filter(
+        const completed = (listRes.data.items as MaintenancePlanRow[]).filter(
           (p) => p.status === "COMPLETED" || p.completedAt,
         );
         if (completed.length > 0) {
@@ -5857,7 +5889,7 @@ export default function DevicePage() {
             >
               {t("w1Controls.device.faultsTitle")}
             </div>
-            <DataTable<any>
+            <DataTable<DeviceFaultRow>
               rowKey="id"
               dataSource={deviceFaults}
               emptyText={t("w1Controls.device.faultsEmpty")}
@@ -5870,7 +5902,7 @@ export default function DevicePage() {
                 {
                   title: t("w1Controls.device.colFaultType"),
                   key: "description",
-                  render: (_: unknown, r: any) =>
+                  render: (_: unknown, r: DeviceFaultRow) =>
                     r.faultType ?? r.description ?? "-",
                 },
                 {
@@ -5899,7 +5931,7 @@ export default function DevicePage() {
                 {
                   title: t("w1Controls.device.colOccurredAt"),
                   key: "occurredAt",
-                  render: (_: unknown, r: any) =>
+                  render: (_: unknown, r: DeviceFaultRow) =>
                     (r.occurredAt ?? r.createdAt ?? "")
                       .toString()
                       .slice(0, 19)
@@ -5919,7 +5951,7 @@ export default function DevicePage() {
             >
               {t("w1Controls.device.lifecycleTitle")}
             </div>
-            <DataTable<any>
+            <DataTable<LifecycleRow>
               rowKey="id"
               dataSource={equipmentLifecycle}
               emptyText={t("w1Controls.device.lifecycleEmpty")}
@@ -5927,7 +5959,7 @@ export default function DevicePage() {
                 {
                   title: t("w1Controls.device.colDevice"),
                   key: "name",
-                  render: (_: unknown, r: any) => (
+                  render: (_: unknown, r: LifecycleRow) => (
                     <div>
                       <div style={{ fontWeight: 600 }}>
                         {r.name ?? r.code ?? r.id}
@@ -5941,7 +5973,8 @@ export default function DevicePage() {
                 {
                   title: t("w1Controls.device.colModel"),
                   key: "model",
-                  render: (_: unknown, r: any) => r.model ?? r.modality ?? "-",
+                  render: (_: unknown, r: LifecycleRow) =>
+                    r.model ?? r.modality ?? "-",
                 },
                 {
                   title: t("w1Controls.device.colStage"),

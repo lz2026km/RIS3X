@@ -37,6 +37,39 @@ interface MockExamOrder {
   updatedAt: string;
 }
 
+/** store 患者记录的已知字段 */
+interface MockPatient {
+  id: string;
+  name?: string;
+  gender?: string;
+  birthDate?: string | null;
+  idCard?: string | null;
+  phone?: string | null;
+}
+
+/** POST /exam-orders 请求体 */
+interface ExamOrderCreateBody {
+  patientId?: string;
+  accessionNumber?: string | null;
+  referringDept: string;
+  referringDoctor: string;
+  clinicalIndication: string;
+  modality: string;
+  bodyPart: string;
+  laterality?: string | null;
+  priority?: string;
+  isContrast?: boolean;
+}
+
+/** 按同一 key 写入, 保留各字段自身类型 (原动态下标赋值的类型安全版) */
+function assignField<K extends keyof MockExamOrder>(
+  target: MockExamOrder,
+  key: K,
+  value: MockExamOrder[K],
+): void {
+  target[key] = value;
+}
+
 const accessionCounters: Record<string, number> = {};
 
 const normalizeModality = (modality: string): string =>
@@ -186,7 +219,7 @@ const seedTemplates: Array<
 
 const ensureSeeded = (): MockExamOrder[] => {
   if (orders) return orders;
-  const patients = list<any>("patients");
+  const patients = list<MockPatient>("patients");
   const now = Date.now();
   orders = seedTemplates.map((tpl, i) => {
     const p = patients[i % Math.max(1, patients.length)] ?? {
@@ -227,7 +260,7 @@ const ensureSeeded = (): MockExamOrder[] => {
 };
 
 const withPatient = (order: MockExamOrder) => {
-  const p = get<any>("patients", order.patientId);
+  const p = get<MockPatient>("patients", order.patientId);
   return {
     ...order,
     patient: p
@@ -270,8 +303,8 @@ export const examOrderHandlers = [
   }),
 
   http.post(`${API_BASE}/exam-orders`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, any>;
-    const patient = get<any>("patients", String(body.patientId ?? ""));
+    const body = (await request.json()) as ExamOrderCreateBody;
+    const patient = get<MockPatient>("patients", String(body.patientId ?? ""));
     if (!patient) return fail(`患者不存在: ${body.patientId}`, 400);
     const now = new Date().toISOString();
     const order: MockExamOrder = {
@@ -311,7 +344,7 @@ export const examOrderHandlers = [
     const order = findOrder(params.id as string);
     if (!order) return fail(`ExamOrder ${params.id} not found`, 404);
     if (order.status === "CANCELLED") return fail("已取消申请单不可修改", 400);
-    const body = (await request.json()) as Record<string, any>;
+    const body = (await request.json()) as Partial<MockExamOrder>;
     const fields = [
       "referringDept",
       "referringDoctor",
@@ -323,7 +356,8 @@ export const examOrderHandlers = [
       "isContrast",
     ] as const;
     for (const key of fields) {
-      if (body[key] !== undefined) (order as any)[key] = body[key];
+      const value = body[key];
+      if (value !== undefined) assignField(order, key, value);
     }
     order.updatedAt = new Date().toISOString();
     return ok(withPatient(order));
@@ -337,10 +371,9 @@ export const examOrderHandlers = [
       if (order.status === "CANCELLED") return ok(withPatient(order));
       if (order.status === "REGISTERED")
         return fail("已登记申请单不可直接取消", 400);
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        any
-      >;
+      const body = (await request.json().catch(() => ({}))) as {
+        reason?: string | null;
+      };
       order.status = "CANCELLED";
       order.cancelledAt = new Date().toISOString();
       order.cancelledBy = "A001";
@@ -360,14 +393,17 @@ export const examOrderHandlers = [
           `申请单 ${order.id} 状态为 ${order.status}, 仅 PENDING 可预约`,
           400,
         );
-      const body = (await request.json()) as Record<string, any>;
+      const body = (await request.json()) as {
+        deviceId?: string;
+        startAt?: string;
+      };
       if (!body?.deviceId || !body?.startAt)
         return fail("deviceId/startAt 为必填", 400);
       order.accessionNumber = nextAccession(order.modality);
       order.status = "SCHEDULED";
       order.appointmentId = `APT-${Date.now()}`;
       const examId = `EX-${Date.now()}`;
-      create<any>("exams", {
+      create("exams", {
         id: examId,
         reportId: examId,
         accessionNumber: order.accessionNumber,

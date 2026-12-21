@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ConflictException,
   PreconditionFailedException,
+  HttpException,
   OnModuleInit,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -13,7 +14,7 @@ import { NotificationsGateway } from "../notifications/notifications.gateway";
 import { randomUUID, createHmac } from "crypto";
 import { setTimeout } from "timers/promises";
 import {
-  BatchBundleSchema,
+  BundleSchema,
   CreatePatientSchema,
   CreateSubscriptionSchema,
   UpdatePatientSchema,
@@ -27,11 +28,31 @@ import {
 } from "./fhir-json-patch";
 import { operationOutcome } from "./fhir-operation-outcome";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 
 type CreatePatientDto = z.infer<typeof CreatePatientSchema>;
 type UpdatePatientDto = z.infer<typeof UpdatePatientSchema>;
 type CreateSubscriptionDto = z.infer<typeof CreateSubscriptionSchema>;
-type BatchBundleDto = z.infer<typeof BatchBundleSchema>;
+type BundleDto = z.infer<typeof BundleSchema>;
+
+/**
+ * [v3.0.6.34-1] Bundle 条目执行的数据库客户端窄接口。
+ * batch 直接传 PrismaService; transaction 传 $transaction 回调里的 tx,
+ * 保证事务内不再出现 this.prisma 硬编码。
+ */
+type BundleDbClient = Prisma.TransactionClient;
+
+interface BundleNotification {
+  resourceType: string;
+  resource: Record<string, unknown>;
+}
+
+interface BundleEntryResult {
+  resource: Record<string, unknown>;
+  status: string;
+  location: string;
+  notifications: BundleNotification[];
+}
 
 @Injectable()
 export class FhirService implements OnModuleInit {
@@ -473,14 +494,21 @@ export class FhirService implements OnModuleInit {
     return data;
   }
 
-  async createPatient(body: CreatePatientDto) {
+  // ── [v3.0.6.34-1] 写操作拆成 "In(client, ...)" 核心 + 公开入口 ──
+  // 核心方法只接收数据库客户端 (PrismaService 或事务 tx), 供 batch/transaction 复用;
+  // 公开入口负责事务外的副作用 (订阅通知)。
+
+  private async createPatientIn(
+    client: BundleDbClient,
+    body: CreatePatientDto,
+  ): Promise<Record<string, unknown>> {
     const genderMap: Record<string, "MALE" | "FEMALE" | "OTHER"> = {
       male: "MALE",
       female: "FEMALE",
       other: "OTHER",
       unknown: "OTHER",
     };
-    const p = await this.prisma.patient.create({
+    const p = await client.patient.create({
       data: {
         tenantId: getCurrentTenantId(),
         name: body.name?.[0]?.family ?? "",
@@ -491,12 +519,21 @@ export class FhirService implements OnModuleInit {
       },
     });
     const resource = this.toFhirPatient(p);
-    await this.storeResource(resource);
+    await this.storeResourceIn(client, resource);
+    return resource;
+  }
+
+  async createPatient(body: CreatePatientDto) {
+    const resource = await this.createPatientIn(this.prisma, body);
     await this.notifySubscriptions("Patient", resource);
     return resource;
   }
 
-  async updatePatient(id: string, body: UpdatePatientDto) {
+  private async updatePatientIn(
+    client: BundleDbClient,
+    id: string,
+    body: UpdatePatientDto,
+  ): Promise<Record<string, unknown>> {
     const genderMap: Record<string, "MALE" | "FEMALE" | "OTHER"> = {
       male: "MALE",
       female: "FEMALE",
@@ -504,11 +541,11 @@ export class FhirService implements OnModuleInit {
       unknown: "OTHER",
     };
     const tenantId = getCurrentTenantId();
-    const existing = await this.prisma.patient.findFirst({
+    const existing = await client.patient.findFirst({
       where: { id, tenantId },
     });
     if (!existing) throw new NotFoundException(`Patient ${id} not found`);
-    const p = await this.prisma.patient.update({
+    const p = await client.patient.update({
       where: { id, tenantId },
       data: {
         name: body.name?.[0]?.family ?? existing.name,
@@ -527,8 +564,15 @@ export class FhirService implements OnModuleInit {
     return this.toFhirPatient(p);
   }
 
-  async deletePatient(id: string) {
-    await this.prisma.patient.deleteMany({
+  async updatePatient(id: string, body: UpdatePatientDto) {
+    return this.updatePatientIn(this.prisma, id, body);
+  }
+
+  private async deletePatientIn(
+    client: BundleDbClient,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    await client.patient.deleteMany({
       where: { id, tenantId: getCurrentTenantId() },
     });
     return {
@@ -537,13 +581,20 @@ export class FhirService implements OnModuleInit {
     };
   }
 
+  async deletePatient(id: string) {
+    return this.deletePatientIn(this.prisma, id);
+  }
+
   /**
    * [v3.0.6.16-7] POST /fhir/r4/DiagnosticReport —— 接收/保存 DiagnosticReport。
    *
    * 背景: 前端 FHIRDiagnosticReport「推送到 FHIR 服务器」此前打到不存在的端点
    * (旧实现直接伪造 201 Created)。此处用既有的 FhirResource 表做真实落库。
    */
-  async createDiagnosticReport(body: Record<string, unknown>) {
+  private async createDiagnosticReportIn(
+    client: BundleDbClient,
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     const id = typeof body.id === "string" && body.id ? body.id : randomUUID();
     const resource = { resourceType: "DiagnosticReport", ...body, id };
     const patientId =
@@ -552,7 +603,7 @@ export class FhirService implements OnModuleInit {
             (body.subject as { reference?: string }).reference ?? "",
           ).replace(/^Patient\//, "") || null
         : null;
-    const saved = await this.prisma.fhirResource.upsert({
+    const saved = await client.fhirResource.upsert({
       where: { id },
       create: {
         id,
@@ -566,49 +617,58 @@ export class FhirService implements OnModuleInit {
     return { ...resource, meta: { versionId: String(saved.versionId) } };
   }
 
+  async createDiagnosticReport(body: Record<string, unknown>) {
+    return this.createDiagnosticReportIn(this.prisma, body);
+  }
+
   /**
-   * [v3.0.6.30-1] FHIR batch Bundle 处理。
-   * batch 语义: 每条 entry 独立执行, 失败只影响该条 (非原子);
-   * transaction 仍不支持 (需要整体回滚), 明确返回 OperationOutcome。
+   * [v3.0.6.30-1] FHIR Bundle 处理 (batch)。
+   * [v3.0.6.34-1] 同时支持 transaction (原子):
+   *   - batch: 每条 entry 独立执行, 失败只影响该条 (非原子);
+   *   - transaction: 所有 entry 在同一个数据库事务中执行, 任一条失败整体回滚,
+   *     抛出 OperationOutcome (4xx) 而不是部分成功; 成功返回 transaction-response。
+   *   其他 Bundle.type 明确拒绝。
    */
-  async processBundle(bundle: BatchBundleDto) {
-    if (bundle.type !== "batch") {
-      throw new BadRequestException(
-        `Bundle.type=${bundle.type} 不支持: 仅实现 batch (transaction 需要整体回滚)`,
-      );
-    }
-    const entries: Array<{
-      resource?: Record<string, unknown>;
-      request: { method: string; url: string };
-    }> = bundle.entry ?? [];
+  async processBundle(bundle: BundleDto) {
+    if (bundle.type === "batch") return this.processBatch(bundle);
+    if (bundle.type === "transaction") return this.processTransaction(bundle);
+    throw new BadRequestException(
+      operationOutcome(
+        "not-supported",
+        `Bundle.type=${bundle.type} 不支持: 仅实现 batch / transaction`,
+      ),
+    );
+  }
+
+  private async processBatch(bundle: BundleDto) {
+    const entries = bundle.entry ?? [];
     const responseEntry = [];
     for (const entry of entries) {
       const method = entry.request.method.toUpperCase();
-      const url = entry.request.url.replace(/^\/+/, "");
       try {
-        const resource = await this.dispatchBundleEntry(
+        const result = await this.dispatchBundleEntry(
+          this.prisma,
           method,
-          url,
+          entry.request.url,
           entry.resource,
         );
-        const createdId =
-          method === "POST" && resource && typeof resource === "object"
-            ? (resource as { id?: string }).id
-            : undefined;
+        for (const n of result.notifications) {
+          await this.notifySubscriptions(n.resourceType, n.resource);
+        }
         responseEntry.push({
-          resource,
-          response: {
-            status: method === "POST" ? "201 Created" : "200 OK",
-            location: createdId ? `${url}/${createdId}` : url,
-          },
+          resource: result.resource,
+          response: { status: result.status, location: result.location },
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         responseEntry.push({
           resource: {
             resourceType: "OperationOutcome",
             issue: [
-              { severity: "error", code: "processing", diagnostics: message },
+              {
+                severity: "error",
+                code: "processing",
+                diagnostics: this.errorDiagnostics(error),
+              },
             ],
           },
           response: { status: "422 Unprocessable Entity" },
@@ -622,25 +682,206 @@ export class FhirService implements OnModuleInit {
     };
   }
 
+  /**
+   * [v3.0.6.34-1] FHIR transaction: 原子提交。
+   *
+   * 所有 entry 通过 PrismaService.$transaction 在同一个事务里执行, 任一条失败
+   * 即抛出异常 -> Prisma 回滚整个事务 -> 控制器返回 OperationOutcome (4xx)。
+   * 订阅通知等外部副作用必须等事务提交后再发, 不能放在事务内 (会拖住事务且无法回滚)。
+   */
+  private async processTransaction(bundle: BundleDto) {
+    const entries = bundle.entry ?? [];
+    const notifications: BundleNotification[] = [];
+    // 单个 Bundle 最多 100 条 entry, Prisma 默认 5s 交互事务超时偏紧, 显式放宽。
+    const responseEntry = await this.prisma.$transaction(
+      async (tx) => {
+        const results: Array<{
+          resource: Record<string, unknown>;
+          response: { status: string; location: string };
+        }> = [];
+        for (let index = 0; index < entries.length; index++) {
+          const entry = entries[index]!;
+          const method = entry.request.method.toUpperCase();
+          try {
+            const result = await this.dispatchBundleEntry(
+              tx,
+              method,
+              entry.request.url,
+              entry.resource,
+            );
+            notifications.push(...result.notifications);
+            results.push({
+              resource: result.resource,
+              response: { status: result.status, location: result.location },
+            });
+          } catch (error) {
+            throw this.bundleEntryException(index, entry, error);
+          }
+        }
+        return results;
+      },
+      { timeout: 30_000 },
+    );
+    for (const n of notifications) {
+      await this.notifySubscriptions(n.resourceType, n.resource);
+    }
+    return {
+      resourceType: "Bundle",
+      type: "transaction-response",
+      entry: responseEntry,
+    };
+  }
+
+  /**
+   * [v3.0.6.34-1] Bundle entry request.url 按 FHIR 规则解析:
+   *   - 相对路径 (Patient / Patient/1) 以服务端 base 为基准;
+   *   - 绝对 URL (https://host/fhir/r4/Patient/1) 去掉 base path 后按 [type]/[id] 处理;
+   *   - 查询串 (Patient?identifier=x) 不参与写操作路由。
+   */
+  private parseBundleEntryUrl(rawUrl: string): {
+    type: string;
+    id?: string;
+    url: string;
+  } {
+    let url = (rawUrl ?? "").trim();
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+      try {
+        // 绝对 URL = 服务端 base path + [type]/[id]。
+        // base path 段 (fhir/r4 等) 通常小写, FHIR 资源类型是 PascalCase,
+        // 因此从第一个大写开头的段开始截取; 找不到则保守取最后两段。
+        const segments = new URL(url).pathname.split("/").filter(Boolean);
+        const typeIndex = segments.findIndex((s) => /^[A-Z]/.test(s));
+        const rest =
+          typeIndex >= 0 ? segments.slice(typeIndex) : segments.slice(-2);
+        url = rest.join("/");
+      } catch {
+        /* 保留原值, 下面按相对路径处理 */
+      }
+    }
+    url = url.replace(/^\/+/, "");
+    const queryIndex = url.indexOf("?");
+    if (queryIndex >= 0) url = url.slice(0, queryIndex);
+    const segments = url.split("/").filter(Boolean);
+    const [type, id, ...rest] = segments;
+    if (!type) {
+      throw new BadRequestException(
+        operationOutcome("invalid", "Bundle entry request.url 为空"),
+      );
+    }
+    if (rest.length > 0) {
+      throw new BadRequestException(
+        operationOutcome(
+          "not-supported",
+          `不支持带 _history 等多级路径的 Bundle 条目: ${rawUrl}`,
+        ),
+      );
+    }
+    return { type, id, url: id ? `${type}/${id}` : type };
+  }
+
   private async dispatchBundleEntry(
+    client: BundleDbClient,
     method: string,
-    url: string,
+    rawUrl: string,
     resource?: Record<string, unknown>,
-  ): Promise<unknown> {
-    const [type, id] = url.split("/");
+  ): Promise<BundleEntryResult> {
+    const { type, id, url } = this.parseBundleEntryUrl(rawUrl);
     if (type === "Patient") {
       if (method === "POST" && !id) {
-        return this.createPatient(CreatePatientSchema.parse(resource));
+        const created = await this.createPatientIn(
+          client,
+          CreatePatientSchema.parse(resource),
+        );
+        return {
+          resource: created,
+          status: "201 Created",
+          location: `Patient/${String(created.id)}`,
+          notifications: [{ resourceType: "Patient", resource: created }],
+        };
       }
       if (method === "PUT" && id) {
-        return this.updatePatient(id, UpdatePatientSchema.parse(resource));
+        const updated = await this.updatePatientIn(
+          client,
+          id,
+          UpdatePatientSchema.parse(resource),
+        );
+        return {
+          resource: updated,
+          status: "200 OK",
+          location: `Patient/${id}`,
+          notifications: [],
+        };
       }
-      if (method === "DELETE" && id) return this.deletePatient(id);
+      if (method === "DELETE" && id) {
+        const deleted = await this.deletePatientIn(client, id);
+        return {
+          resource: deleted,
+          status: "200 OK",
+          location: `Patient/${id}`,
+          notifications: [],
+        };
+      }
     }
-    if (type === "DiagnosticReport" && method === "POST") {
-      return this.createDiagnosticReport(resource ?? {});
+    if (type === "DiagnosticReport" && method === "POST" && !id) {
+      const created = await this.createDiagnosticReportIn(
+        client,
+        resource ?? {},
+      );
+      return {
+        resource: created,
+        status: "201 Created",
+        location: `DiagnosticReport/${String(created.id)}`,
+        notifications: [],
+      };
     }
-    throw new BadRequestException(`不支持批处理条目: ${method} ${url}`);
+    throw new BadRequestException(
+      operationOutcome("not-supported", `不支持 Bundle 条目: ${method} ${url}`),
+    );
+  }
+
+  /** 事务内某条 entry 失败 -> 带回条目序号的 OperationOutcome (整体回滚) */
+  private bundleEntryException(
+    index: number,
+    entry: { request: { method: string; url: string } },
+    error: unknown,
+  ): HttpException {
+    const method = entry.request.method.toUpperCase();
+    const outcome = operationOutcome(
+      "processing",
+      `Bundle.entry[${index}] (${method} ${entry.request.url}) 执行失败, 事务已回滚: ${this.errorDiagnostics(error)}`,
+      { expression: `Bundle.entry[${index}]` },
+    );
+    const status = error instanceof HttpException ? error.getStatus() : 400;
+    if (status === 404) return new NotFoundException(outcome);
+    if (status === 409) return new ConflictException(outcome);
+    if (status === 412) return new PreconditionFailedException(outcome);
+    return new BadRequestException(outcome);
+  }
+
+  /** 从异常中提取可读 diagnostics (优先 OperationOutcome.issue) */
+  private errorDiagnostics(error: unknown): string {
+    if (error instanceof HttpException) {
+      const response = error.getResponse();
+      if (response && typeof response === "object") {
+        const obj = response as {
+          resourceType?: string;
+          issue?: Array<{
+            diagnostics?: string;
+            details?: { text?: string };
+          }>;
+          message?: unknown;
+        };
+        if (obj.resourceType === "OperationOutcome") {
+          const issue = obj.issue?.[0];
+          return issue?.diagnostics ?? issue?.details?.text ?? error.message;
+        }
+        if (typeof obj.message === "string") return obj.message;
+        if (Array.isArray(obj.message)) return obj.message.join("; ");
+      }
+      if (typeof response === "string") return response;
+      return error.message;
+    }
+    return error instanceof Error ? error.message : String(error);
   }
 
   // ── Observation ────────────────────────────────────────
@@ -999,12 +1240,12 @@ export class FhirService implements OnModuleInit {
     }
   }
 
-  private async storeResource(resource: any) {
+  private async storeResourceIn(client: BundleDbClient, resource: any) {
     const patientId =
       resource.resourceType === "Patient"
         ? resource.id
         : resource.subject?.reference?.replace("Patient/", "");
-    await this.prisma.fhirResource.upsert({
+    await client.fhirResource.upsert({
       where: { id: resource.id },
       create: {
         id: resource.id,

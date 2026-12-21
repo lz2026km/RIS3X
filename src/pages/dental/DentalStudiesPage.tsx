@@ -29,7 +29,7 @@ import {
   Trash2,
   GitCompareArrows,
 } from "lucide-react";
-import { dentalApi } from "../../services/api/dentalApi";
+import { dentalApi, type DentalStudy } from "../../services/api/dentalApi";
 import { ErrorBanner } from "../../components/feedback";
 import { MODALITY_LABELS, MODALITY_COLORS } from "../../data/dental/constants";
 import { t } from "../../i18n/appI18n";
@@ -53,21 +53,45 @@ const STATUS_LABELS: Record<string, string> = {
   archived: "dentalStudies.statusArchived",
 };
 
+/** 影像对比结果 (dentalApi.compareStudies) */
+interface StudyCompareResult {
+  idA?: string;
+  idB?: string;
+  modalityA?: string;
+  modalityB?: string;
+  samePatient?: boolean;
+  differenceScore?: number;
+  differences?: unknown[];
+  diff?: { acquiredA?: string; acquiredB?: string };
+}
+
+/** 影像登记/编辑表单值 */
+interface StudyFormValues {
+  patientId?: string;
+  patientName?: string;
+  modality?: string;
+  region?: string;
+  deviceModel?: string;
+  studyDate?: dayjs.Dayjs;
+  status?: string;
+  indications?: string;
+}
+
 export const DentalStudiesPage: React.FC = () => {
-  const [studies, setStudies] = useState<any[]>([]);
+  const [studies, setStudies] = useState<DentalStudy[]>([]);
   const [filter, setFilter] = useState({ modality: "", patientName: "" });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   // [G005 Wave1A P1] 影像登记: dentalApi.createStudy / updateStudy / deleteStudy (后端真实)
   const [regOpen, setRegOpen] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
+  const [editing, setEditing] = useState<DentalStudy | null>(null);
   const [saving, setSaving] = useState(false);
   const [regForm] = Form.useForm();
   // [G005 Wave1A P1] 影像对比: dentalApi.compareStudies (选中 2 个 → 并排表格 Modal)
   const [cmpA, setCmpA] = useState<string | undefined>();
   const [cmpB, setCmpB] = useState<string | undefined>();
   const [cmpOpen, setCmpOpen] = useState(false);
-  const [cmpResult, setCmpResult] = useState<any>(null);
+  const [cmpResult, setCmpResult] = useState<StudyCompareResult | null>(null);
   const [cmpLoading, setCmpLoading] = useState(false);
 
   const handleCompare = async () => {
@@ -79,13 +103,13 @@ export const DentalStudiesPage: React.FC = () => {
     try {
       const res = await dentalApi.compareStudies(cmpA, cmpB);
       if (res.success) {
-        setCmpResult(res.data);
+        setCmpResult(res.data as StudyCompareResult);
         setCmpOpen(true);
       } else {
         message.error(res.error?.message ?? t("dentalStudies.compareFailed"));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalStudies.compareFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalStudies.compareFailed"));
     } finally {
       setCmpLoading(false);
     }
@@ -100,7 +124,9 @@ export const DentalStudiesPage: React.FC = () => {
     setLoadError(null);
     try {
       // [W2-C] 接 dentalApi.getStudies 真实列表 (MSW dentalHandlers 演示数据)
-      const params: any = { pageSize: "50" };
+      const params: { pageSize?: number; modality?: string } = {
+        pageSize: 50,
+      };
       if (filter.modality) params.modality = filter.modality;
       const r = await dentalApi.listStudies(params);
       if (r.success) setStudies(r.data ?? []);
@@ -140,7 +166,7 @@ export const DentalStudiesPage: React.FC = () => {
     setRegOpen(true);
   };
 
-  const openEdit = (s: any) => {
+  const openEdit = (s: DentalStudy) => {
     setEditing(s);
     regForm.setFieldsValue({
       patientId: s.patientId,
@@ -158,7 +184,7 @@ export const DentalStudiesPage: React.FC = () => {
   };
 
   const handleSaveStudy = async () => {
-    let values: any = {};
+    let values: StudyFormValues = {};
     try {
       values = await regForm.validateFields();
     } catch {
@@ -166,7 +192,7 @@ export const DentalStudiesPage: React.FC = () => {
     }
     setSaving(true);
     try {
-      const payload = {
+      const payload: Record<string, unknown> = {
         patientId: values.patientId,
         patientName: values.patientName ?? "",
         modality: values.modality,
@@ -178,8 +204,11 @@ export const DentalStudiesPage: React.FC = () => {
         indications: values.indications ?? "",
       };
       const res = editing
-        ? await dentalApi.updateStudy(editing.id, payload)
-        : await dentalApi.createStudy(payload);
+        ? await dentalApi.updateStudy(
+            editing.id,
+            payload as Partial<DentalStudy>,
+          )
+        : await dentalApi.createStudy(payload as Partial<DentalStudy>);
       if (res.success) {
         message.success(
           editing ? t("dentalStudies.updated") : t("dentalStudies.registered"),
@@ -194,9 +223,9 @@ export const DentalStudiesPage: React.FC = () => {
               : t("dentalStudies.registerFailed")),
         );
       }
-    } catch (e: any) {
+    } catch (e) {
       message.error(
-        e?.message ??
+        (e as Error)?.message ??
           (editing
             ? t("dentalStudies.updateFailed")
             : t("dentalStudies.registerFailed")),
@@ -206,7 +235,7 @@ export const DentalStudiesPage: React.FC = () => {
     }
   };
 
-  const handleDeleteStudy = async (s: any) => {
+  const handleDeleteStudy = async (s: DentalStudy) => {
     try {
       const res = await dentalApi.deleteStudy(s.id);
       if (res.success) {
@@ -215,8 +244,8 @@ export const DentalStudiesPage: React.FC = () => {
       } else {
         message.error(res.error?.message ?? t("dentalStudies.deleteFailed"));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalStudies.deleteFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalStudies.deleteFailed"));
     }
   };
 
@@ -368,7 +397,7 @@ export const DentalStudiesPage: React.FC = () => {
           size="small"
           loading={loading}
           dataSource={filtered}
-          renderItem={(s: any) => (
+          renderItem={(s) => (
             <List.Item
               actions={[
                 <Button
@@ -440,8 +469,8 @@ export const DentalStudiesPage: React.FC = () => {
                       {MODALITY_LABELS[s.modality] || s.modality}
                     </Tag>
                     <span style={{ fontWeight: 600 }}>{s.patientName}</span>
-                    {s.aiAnalysis?.cariesDetected > 0 && (
-                      <Badge count={s.aiAnalysis.cariesDetected}>
+                    {(s.aiAnalysis?.cariesDetected ?? 0) > 0 && (
+                      <Badge count={s.aiAnalysis?.cariesDetected}>
                         <Tag color="red">{t("dentalStudies.caries")}</Tag>
                       </Badge>
                     )}

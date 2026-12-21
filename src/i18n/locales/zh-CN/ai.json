@@ -16,7 +16,6 @@
   "model": "模型",
   "deepseek": "DeepSeek",
   "prompt": "提示词",
-  "streamOutput": "流式输出",
   "tokenUsage": "Token 用量",
   "taskHistory": "任务历史"
 }

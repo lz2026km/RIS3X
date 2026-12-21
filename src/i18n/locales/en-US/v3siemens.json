@@ -1,27 +1,9 @@
 {
   "title": "Siemens syngo Integration",
-  "connectMode": "Connection Mode",
   "aeTitle": "AE Title",
   "host": "Host",
   "port": "Port",
-  "worklistProvider": "Worklist Provider",
-  "mwlFilter": "MWL Filter",
-  "mppsBroker": "MPPS Broker",
-  "storageCommitAck": "Storage Commit Ack",
-  "qrNode": "Q/R Node",
-  "cMoveRouting": "C-Move Routing",
-  "cGetRouting": "C-Get Routing",
   "hangingProtocol": "Hanging Protocol",
-  "syngoVia": "syngo.via Plug-in",
-  "aiChest": "Chest AI",
-  "aiMammo": "Mammography AI",
-  "aiLungNodule": "Lung Nodule AI",
   "criticalFinding": "Critical Finding",
-  "reportPush": "Report Push",
-  "reportPull": "Report Pull",
-  "fusionImaging": "Fusion Imaging",
-  "multimodality": "Multimodality",
-  "transferSyntax": "Transfer Syntax",
-  "compressMode": "Compression",
-  "connectionStatus": "Connection Status"
+  "transferSyntax": "Transfer Syntax"
 }

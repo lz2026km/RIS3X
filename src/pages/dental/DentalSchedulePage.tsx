@@ -84,13 +84,106 @@ const apptStatusLabel = (s: string): string =>
             ? t("dentalSchedule.statusNoShow")
             : s;
 
+/** 后端统一响应包装 ({ success, data, error }) */
+interface ApiEnvelope<T> {
+  success?: boolean;
+  data?: T;
+  error?: { message?: string };
+}
+
+/** 把后端松散响应收窄为具体 envelope (仅做类型收窄, 不复制 data) */
+function asEnvelope<T>(res: unknown): ApiEnvelope<T> {
+  if (res && typeof res === "object") {
+    const record = res as {
+      success?: unknown;
+      data?: unknown;
+      error?: { message?: string };
+    };
+    return {
+      success: record.success as boolean | undefined,
+      data: record.data as T,
+      error: record.error,
+    };
+  }
+  return { success: false };
+}
+
+/** 牙椅 (dentalApi.getScheduleChairs) */
+interface Chair {
+  id: string;
+  name?: string;
+  status?: string;
+}
+
+/** 排班预约 (dentalApi.getScheduleAppointments / getScheduleAppointment) */
+interface ScheduleAppointment {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  patient?: { id?: string };
+  chairId?: string;
+  chairName?: string;
+  chair?: { name?: string };
+  date?: string;
+  appointmentDate?: string;
+  time?: string;
+  dentist?: string;
+  type?: string;
+  status?: string;
+  note?: string;
+  notes?: string;
+}
+
+/** 排班统计 (dentalApi.getScheduleStats) */
+interface ScheduleStats {
+  todayAppointments?: number;
+  completed?: number;
+  inProgress?: number;
+  noShow?: number;
+  chairUtilization?: number;
+  avgWaitTime?: number;
+}
+
+/** 下拉选项 */
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** 医生行 (dentalApi.listDentists) */
+interface DentistRow {
+  id?: string;
+  name?: string;
+}
+
+/** 患者行 (dentalApi.listPatients) */
+interface PatientRow {
+  id?: string;
+  patientId?: string;
+  name?: string;
+}
+
+/** PSR 牙周记录 (dentalApi.listPsrRecords / savePsrRecord) */
+interface PsrRecord {
+  id?: string;
+  patientId?: string;
+  quadrant?: number;
+  probingDepths?: number[];
+  bleeding?: boolean[];
+  mobility?: number;
+  psrCode?: number;
+  note?: string;
+  createdAt?: string;
+  recordedAt?: string;
+}
+
 export const DentalSchedulePage: React.FC = () => {
   const [tab, setTab] = useState("schedule");
-  const [chairs, setChairs] = useState<any[]>([]);
-  const [appts, setAppts] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>(null);
-  const [patients, setPatients] = useState<any[]>([]);
-  const [dentists, setDentists] = useState<any[]>([]);
+  const [chairs, setChairs] = useState<Chair[]>([]);
+  const [appts, setAppts] = useState<ScheduleAppointment[]>([]);
+  const [stats, setStats] = useState<ScheduleStats | null>(null);
+  const [patients, setPatients] = useState<SelectOption[]>([]);
+  const [dentists, setDentists] = useState<SelectOption[]>([]);
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().slice(0, 10),
   );
@@ -110,10 +203,12 @@ export const DentalSchedulePage: React.FC = () => {
     note: "",
   });
   // [G005 Wave1B] 历史 PSR 记录: dentalApi.listPsrRecords (GET /dental/chart/:patientId/psr)
-  const [psrHistory, setPsrHistory] = useState<any[]>([]);
+  const [psrHistory, setPsrHistory] = useState<PsrRecord[]>([]);
   const [psrLoading, setPsrLoading] = useState(false);
   // [G005 W3-B] 排班单条预约详情: GET /dental/schedule/appointments/:id (getScheduleAppointment)
-  const [apptDetail, setApptDetail] = useState<any>(null);
+  const [apptDetail, setApptDetail] = useState<ScheduleAppointment | null>(
+    null,
+  );
   const [apptDetailLoading, setApptDetailLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -121,7 +216,9 @@ export const DentalSchedulePage: React.FC = () => {
   const handleShowApptDetail = async (id: string) => {
     setApptDetailLoading(true);
     try {
-      const res = await dentalApi.getScheduleAppointment(id);
+      const res = asEnvelope<ScheduleAppointment>(
+        await dentalApi.getScheduleAppointment(id),
+      );
       if (res.success && res.data) {
         setApptDetail(res.data);
       } else {
@@ -162,12 +259,17 @@ export const DentalSchedulePage: React.FC = () => {
           return { success: false, data: [] };
         }),
       ]);
-      setChairs(c.data || []);
-      setAppts(a.data || []);
-      setStats(s.data);
-      if (p.success && Array.isArray(p.data)) {
-        const opts = p.data.map((pt: any) => ({
-          value: pt.id || pt.patientId,
+      const chairsRes = asEnvelope<Chair[]>(c);
+      const apptsRes = asEnvelope<ScheduleAppointment[]>(a);
+      const statsRes = asEnvelope<ScheduleStats>(s);
+      const patientsRes = asEnvelope<PatientRow[]>(p);
+      const dentistsRes = asEnvelope<DentistRow[]>(d);
+      setChairs(chairsRes.data || []);
+      setAppts(apptsRes.data || []);
+      setStats(statsRes.data ?? null);
+      if (patientsRes.success && Array.isArray(patientsRes.data)) {
+        const opts = patientsRes.data.map((pt) => ({
+          value: (pt.id || pt.patientId) as string,
           label: `${pt.name} (${pt.id || pt.patientId})`,
         }));
         setPatients(opts);
@@ -178,15 +280,15 @@ export const DentalSchedulePage: React.FC = () => {
             : { ...prev, patientId: opts[0]?.value ?? "" },
         );
       }
-      if (d.success && Array.isArray(d.data)) {
+      if (dentistsRes.success && Array.isArray(dentistsRes.data)) {
         setDentists(
-          d.data.map((dt: any) => ({
-            value: dt.name || dt.id,
-            label: dt.name || dt.id,
+          dentistsRes.data.map((dt) => ({
+            value: (dt.name || dt.id) as string,
+            label: (dt.name || dt.id) as string,
           })),
         );
       }
-      if (!c.success && !a.success && !s.success)
+      if (!chairsRes.success && !apptsRes.success && !statsRes.success)
         setLoadError(t("w9.states.error"));
     } catch (e) {
       console.error("[F04]", e);
@@ -211,9 +313,10 @@ export const DentalSchedulePage: React.FC = () => {
     setPsrLoading(true);
     void dentalApi
       .listPsrRecords(psrRec.patientId)
-      .then((res: any) => {
+      .then((res) => {
         if (cancelled) return;
-        if (res.success && Array.isArray(res.data)) setPsrHistory(res.data);
+        const r = asEnvelope<PsrRecord[]>(res);
+        if (r.success && Array.isArray(r.data)) setPsrHistory(r.data);
       })
       .catch(() => {
         if (!cancelled) setPsrHistory([]);
@@ -245,11 +348,13 @@ export const DentalSchedulePage: React.FC = () => {
       const values = await form.validateFields();
       setSubmitting(true);
       // [v3.0.6.11-88 Round10] raw fetch → dentalApi.createScheduleAppointment (后端 POST /dental/schedule/appointments 真实存在)
-      const res = await dentalApi.createScheduleAppointment({
-        ...values,
-        date: values.date?.format?.("YYYY-MM-DD") || selectedDate,
-        status: "scheduled",
-      });
+      const res = asEnvelope<unknown>(
+        await dentalApi.createScheduleAppointment({
+          ...values,
+          date: values.date?.format?.("YYYY-MM-DD") || selectedDate,
+          status: "scheduled",
+        }),
+      );
       if (res.success) {
         message.success(t("dentalSchedule.apptCreated"));
         form.resetFields();
@@ -269,7 +374,9 @@ export const DentalSchedulePage: React.FC = () => {
   const handleUpdateStatus = async (id: string, status: string) => {
     try {
       // [G005 Wave1B] 排班状态流转: dentalApi.updateScheduleAppointmentStatus (POST /dental/schedule/appointments/:id/status)
-      const res = await dentalApi.updateScheduleAppointmentStatus(id, status);
+      const res = asEnvelope<unknown>(
+        await dentalApi.updateScheduleAppointmentStatus(id, status),
+      );
       if (res.success) {
         message.success(
           status === "in-progress"
@@ -349,7 +456,7 @@ export const DentalSchedulePage: React.FC = () => {
         />
       </div>
       <Row gutter={12} style={{ marginBottom: "var(--space-3, 12px)" }}>
-        {chairs.map((c: any) => (
+        {chairs.map((c) => (
           <Col span={4} key={c.id}>
             <Card
               size="small"
@@ -361,7 +468,7 @@ export const DentalSchedulePage: React.FC = () => {
                   selectedChair === c.id
                     ? "var(--color-primary-600)"
                     : "#d9d9d9",
-                borderLeft: `4px solid ${chairColors[c.status] || "#999"}`,
+                borderLeft: `4px solid ${chairColors[c.status ?? ""] || "#999"}`,
               }}
             >
               <Space>
@@ -370,15 +477,15 @@ export const DentalSchedulePage: React.FC = () => {
               </Space>
               <Tag
                 style={{ fontSize: 10, margin: 0 }}
-                color={chairColors[c.status]}
+                color={chairColors[c.status ?? ""]}
               >
                 {(
                   {
                     online: t("dentalSchedule.chairOnline"),
                     offline: t("dentalSchedule.chairOffline"),
                     maintenance: t("dentalSchedule.chairMaintenance"),
-                  } as any
-                )[c.status] || c.status}
+                  } as Record<string, string>
+                )[c.status ?? ""] || c.status}
               </Tag>
             </Card>
           </Col>
@@ -503,7 +610,7 @@ export const DentalSchedulePage: React.FC = () => {
                       },
                       {
                         title: t("dentalSchedule.colActions"),
-                        render: (_, r: any) => (
+                        render: (_, r) => (
                           <Space>
                             <Button
                               size="small"
@@ -684,14 +791,18 @@ export const DentalSchedulePage: React.FC = () => {
                             setPsrSaving(true);
                             try {
                               // [G005 Wave1B] 保存 PSR: dentalApi.savePsrRecord (POST /dental/chart/:patientId/psr)
-                              const res = await dentalApi.savePsrRecord(
-                                psrRec.patientId,
-                                psrRec,
+                              const res = asEnvelope<unknown>(
+                                await dentalApi.savePsrRecord(
+                                  psrRec.patientId,
+                                  psrRec,
+                                ),
                               );
                               if (res.success) {
                                 message.success(t("dentalSchedule.psrSaved"));
-                                const list = await dentalApi.listPsrRecords(
-                                  psrRec.patientId,
+                                const list = asEnvelope<PsrRecord[]>(
+                                  await dentalApi.listPsrRecords(
+                                    psrRec.patientId,
+                                  ),
                                 );
                                 if (list.success && Array.isArray(list.data))
                                   setPsrHistory(list.data);
@@ -729,7 +840,7 @@ export const DentalSchedulePage: React.FC = () => {
                           description={t("dentalSchedule.noPsr")}
                         />
                       ) : (
-                        psrHistory.map((rec: any, i: number) => (
+                        psrHistory.map((rec, i) => (
                           <Card
                             key={rec.id || i}
                             size="small"
@@ -860,7 +971,7 @@ export const DentalSchedulePage: React.FC = () => {
             ]}
           >
             <Select
-              options={chairs.map((c: any) => ({ value: c.id, label: c.name }))}
+              options={chairs.map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("dentalSchedule.selectChair")}
             />
           </Form.Item>

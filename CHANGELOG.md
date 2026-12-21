@@ -1,3 +1,33 @@
+## v3.0.6.34-1 (2026-12-22) — FHIR transaction · any 643 · 无障碍 96 页 · 字典瘦身
+
+> **背景**: 按 A→E 执行：FHIR transaction Bundle（原子）、`no-explicit-any` 第五轮、axe 守卫 88→96 页（浅/深双主题）、演示 store 剩余风险统一、locales 死键治理。
+> **验证**: 前端 tsc 0 / vitest 64 文件 993 用例 / 后端 tsc 0 / jest 382 套件 4166 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 96 页 × 浅深双主题 192/192 / E2E chromium 416/416 / 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.33-1` / 4ca96864）
+
+| 指标         | 数据                                                |
+| ------------ | --------------------------------------------------- |
+| ① 增加行数   | **+6,492 / -6,590**（236 个文件；语义 diff）        |
+| ② 增加功能   | **5 项**（A→E）                                     |
+| ③ 增加文件数 | **+2 新增 / -0 删除**                               |
+| ④ 总代码行数 | **1,116,563 行**（代码 1,063,670；演示数据 52,893） |
+
+### 说明
+
+- **A FHIR transaction Bundle**: 后端 `POST /fhir/r4` 现按 `Bundle.type` 分流；`transaction` 在 `PrismaService.$transaction` 内按序执行全部 entry，任一条失败整体回滚并返回 `OperationOutcome`（4xx），写方法统一接收 `Prisma.TransactionClient`，订阅通知等副作用延迟到提交后；`request.url` 支持相对/绝对路径并拒绝 `_history`。MSW 演示端为补偿式回滚（快照 + 失败恢复，注释写明非隔离事务）。CapabilityStatement 的 gaps 收窄为 `conditional-delete / Practitioner 资源`。后端 5 套件 47 用例、前端 45 用例通过。
+- **B no-explicit-any 第五轮**: **1,470 → 643（-827，目标 ≥470）**，79 个文件，复用真实 DTO/实体，无 any 逃逸。
+- **C axe 扩页 88→96**: 新增 8 页（用户中心 / 权限 / 临床配置 / 文件管理 / DICOM 打印 / HL7 控制台 / 移动推送 / 数据字典），96 页 × 双主题 **192/192**、豁免为空。修复：antd Tabs 溢出「更多」按钮触发 `aria-required-children`（补 role=tab）、DICOM 打印表单 4 个输入与 3 个下拉缺标签、HL7 TLS 开关无名称、常暗页/灰阶字面值的双主题 AA 兜底等；axe 扫描前关闭动画，避免采样到淡入中间态。
+- **D 演示 store 剩余风险统一**: 按 `docs/MOCK-STORE-AUDIT.md` 统一 7 处本地副本（登记页患者、路径管理、预约机房/技师、影像对比、检查室占用、患者服务、患者门户），读写改为 canonical 优先、seed 兜底；8 个统计端点改为按 canonical `exams`/`patients` 派生；新增 `storeRiskUnification.test.ts`（17 用例），文档同步更新。
+- **E locales 死键治理**: 建立保守分析：字面量键 + 模板前缀 + 拼接前缀 + 裸表达式调用的命名空间保护 + 叶子名全源码子串保护；删除高置信死键 **1,229 个/语言**（聚合字典 4,948 → 3,719）与按命名空间拆分文件 2,450 个键；完全清空的命名空间自动回滚保护。axe 守卫新增「原始 i18n 键泄漏」断言（可见文本出现 `v3report.xxx.yyy` 之类即失败），i18n 测试 30/30、Toast 组件测试均通过。
+
+### 如实登记
+
+- E 的删除基于静态启发式：动态拼键已尽量保护，但仍无法穷尽运行期拼接；已加入原始键泄漏守卫作为持续监控。
+- B 的 643 条 any 仍分布在多个文件（如 statsApi 等），非本轮范围。
+- FHIR `conditional-delete` 与 `Practitioner` 资源仍未实现，CapabilityStatement 如实声明。
+- axe 因环境进程守护重启以 6 分片执行（每片 32 用例）；WebKit 并发启动仍崩溃，抽样采用串行 15 + 其余 45。
+- ④ 为「非空行」口径的当前快照。
+
 ## v3.0.6.33-1 (2026-12-21) — 流程断点修复 · FHIR 条件交互 · any 1,470 · 无障碍 88 页
 
 > **背景**: 按 A→E 执行：流程断点与演示 store 统一、axe 守卫 80→88 页（浅/深双主题）、`no-explicit-any` 第四轮、jsx-a11y 归零、FHIR conditional-create/update 与 PATCH。

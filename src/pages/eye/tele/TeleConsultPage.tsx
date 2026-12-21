@@ -44,10 +44,68 @@ import {
 import { Inbox } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { eyeApi } from "../../../services/api/eyeApi";
+import type {
+  EyeTeleConsult,
+  EyeTeleSession,
+  EyeTeleStats,
+  EyeTeleStream,
+  EyeTeleTurnInfo,
+} from "../../../services/api/eyeApi";
 import { ErrorBanner } from "../../../components/feedback";
 import { t } from "../../../i18n/appI18n";
 import { DataTable } from "../../../components/common";
 import { PageContainer } from "../../../components/common";
+
+/** 单眼验光值 */
+interface RefractionValues {
+  sphere: number;
+  cylinder: number;
+  axis: number;
+}
+
+/** 视力记录序列 (/eye/optometry/vision-record/:patientId) 的消费结构 */
+interface VisionHistoryItem {
+  rightEye: RefractionValues;
+  leftEye: RefractionValues;
+}
+interface VisionSequence {
+  history: VisionHistoryItem[];
+}
+
+/** 验光结果 (/eye/optometry/refraction) 的消费结构 */
+interface RefractionRecord {
+  rightEye: RefractionValues;
+  leftEye: RefractionValues;
+  prescriptionType: string;
+  validUntil: string;
+}
+
+/** OK 镜设计结果 (/eye/optometry/ok-lens) 的消费结构 */
+interface OkLensDesign {
+  baseCurve: number;
+  returnZoneDepth: number;
+  landingZoneAngle: number;
+  diameter: number;
+  targetReduction: number;
+  brand: string;
+}
+interface OkLensResult {
+  design: OkLensDesign;
+  fittingNotes: string;
+}
+
+/** TURN/网络信息: 页面消费 latency/bandwidth 与 "5G" 字段 */
+type TeleTurnInfo = EyeTeleTurnInfo & {
+  "5G"?: { enabled?: boolean; edgeNodeId: string; slice: string };
+};
+
+/** 远程会诊统计: 页面额外展示平均响应时长 */
+type TeleStats = EyeTeleStats & { avgResponseMinutes?: number };
+
+/** 会话详情: 页面展示网络边缘节点信息 */
+type TeleSessionDetail = EyeTeleSession & {
+  network?: { edgeNodeId: string; slice: string; latencyP95: number };
+};
 
 export const TeleConsultPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("tele");
@@ -56,9 +114,9 @@ export const TeleConsultPage: React.FC = () => {
   const [studyId, setStudyId] = useState("STU-20260620-00001");
   const [mode, setMode] = useState<"video" | "screen" | "data">("video");
   const [participants, setParticipants] = useState<string[]>(["D001", "D002"]);
-  const [session, setSession] = useState<any>(null);
-  const [turnInfo, setTurnInfo] = useState<any>(null);
-  const [consult, setConsult] = useState<any>(null);
+  const [session, setSession] = useState<EyeTeleSession | null>(null);
+  const [turnInfo, setTurnInfo] = useState<TeleTurnInfo | null>(null);
+  const [consult, setConsult] = useState<EyeTeleConsult | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [videoOn, setVideoOn] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -83,8 +141,8 @@ export const TeleConsultPage: React.FC = () => {
   const [leCylinder, setLeCylinder] = useState(-1.0);
   const [leAxis, setLeAxis] = useState(175);
   const [prescriptionType, setPrescriptionType] = useState("眼镜");
-  const [refraction, setRefraction] = useState<any>(null);
-  const [okLens, setOkLens] = useState<any>(null);
+  const [refraction, setRefraction] = useState<RefractionRecord | null>(null);
+  const [okLens, setOkLens] = useState<OkLensResult | null>(null);
   const [targetReduction, setTargetReduction] = useState(3.0);
 
   // 视光中心 - 加载
@@ -94,7 +152,7 @@ export const TeleConsultPage: React.FC = () => {
         const res = await eyeApi.getOptometryVisionRecord(patientId);
         if (res.success) {
           // set last record to form
-          const data = res.data as any;
+          const data = res.data as VisionSequence;
           const last = data.history[0];
           if (last) {
             setReSphere(last.rightEye.sphere);
@@ -125,15 +183,19 @@ export const TeleConsultPage: React.FC = () => {
   }, []);
 
   // [G005 Wave10A] 远程会诊记录 (后端 /eye/tele/* 真实): 会话/意见/统计
-  const [teleSessions, setTeleSessions] = useState<any[]>([]);
-  const [teleConsults, setTeleConsults] = useState<any[]>([]);
-  const [teleStats, setTeleStats] = useState<any>(null);
+  const [teleSessions, setTeleSessions] = useState<EyeTeleSession[]>([]);
+  const [teleConsults, setTeleConsults] = useState<EyeTeleConsult[]>([]);
+  const [teleStats, setTeleStats] = useState<TeleStats | null>(null);
   // [v3.0.6.11-103 Wave 3A] 远程阅片: 流状态/会话详情/意见答复
-  const [teleStreams, setTeleStreams] = useState<any[]>([]);
+  const [teleStreams, setTeleStreams] = useState<EyeTeleStream[]>([]);
   const [detailSessionId, setDetailSessionId] = useState<string>("");
-  const [sessionDetail, setSessionDetail] = useState<any>(null);
+  const [sessionDetail, setSessionDetail] = useState<TeleSessionDetail | null>(
+    null,
+  );
   const [detailConsultId, setDetailConsultId] = useState<string>("");
-  const [consultDetail, setConsultDetail] = useState<any>(null);
+  const [consultDetail, setConsultDetail] = useState<EyeTeleConsult | null>(
+    null,
+  );
   const [answerText, setAnswerText] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -313,7 +375,7 @@ export const TeleConsultPage: React.FC = () => {
         prescriptionType,
       });
       if (res.success) {
-        setRefraction(res.data);
+        setRefraction(res.data as RefractionRecord);
         message.success(t("eye.tele.refractionSaved"));
       }
     } catch (e) {
@@ -332,7 +394,7 @@ export const TeleConsultPage: React.FC = () => {
         targetReduction,
       });
       if (res.success) {
-        setOkLens(res.data);
+        setOkLens(res.data as OkLensResult);
         message.success(t("eye.tele.okLensGenerated"));
       }
     } catch (e) {
@@ -472,7 +534,7 @@ export const TeleConsultPage: React.FC = () => {
                         <Col span={12}>
                           <Statistic
                             title={t("eye.tele.latencyP95")}
-                            value={turnInfo.latency.p95}
+                            value={turnInfo.latency!.p95}
                             suffix="ms"
                             styles={{ content: { color: "#52c41a" } }}
                           />
@@ -480,7 +542,7 @@ export const TeleConsultPage: React.FC = () => {
                         <Col span={12}>
                           <Statistic
                             title={t("eye.tele.uplinkBandwidth")}
-                            value={turnInfo.bandwidth.up}
+                            value={turnInfo.bandwidth!.up}
                             suffix="Mbps"
                           />
                         </Col>
@@ -564,7 +626,7 @@ export const TeleConsultPage: React.FC = () => {
                           >
                             {t("eye.tele.patientLabel")}
                             {session.patientId} | {session.mode} |{" "}
-                            {session.participants.length}{" "}
+                            {session.participants!.length}{" "}
                             {t("eye.tele.participantsUnit")}
                           </div>
                         </>
@@ -682,7 +744,7 @@ export const TeleConsultPage: React.FC = () => {
                       <Alert
                         title={t("w9d.tele.statusSla", {
                           status: consult.status,
-                          sla: consult.sla.responseTime,
+                          sla: consult.sla!.responseTime,
                         })}
                         type="info"
                         showIcon
@@ -697,7 +759,7 @@ export const TeleConsultPage: React.FC = () => {
                         {t("eye.tele.expertLabel")} {consult.specialistId}
                         <br />
                         {t("eye.tele.requestTimeLabel")}{" "}
-                        {new Date(consult.requestedAt).toLocaleString("zh-CN")}
+                        {new Date(consult.requestedAt!).toLocaleString("zh-CN")}
                       </div>
                     </Card>
                   )}
@@ -740,7 +802,7 @@ export const TeleConsultPage: React.FC = () => {
                         >
                           {t("eye.tele.historySessions")}
                         </div>
-                        {teleSessions.slice(0, 5).map((s: any) => (
+                        {teleSessions.slice(0, 5).map((s) => (
                           <div
                             key={s.sessionId}
                             style={{
@@ -769,9 +831,9 @@ export const TeleConsultPage: React.FC = () => {
                           {t("eye.tele.pendingAnswers")}
                         </div>
                         {teleConsults
-                          .filter((c: any) => c.status === "pending")
+                          .filter((c) => c.status === "pending")
                           .slice(0, 3)
-                          .map((c: any) => (
+                          .map((c) => (
                             <div
                               key={c.consultId}
                               style={{ fontSize: 12, padding: "2px 0" }}
@@ -1129,7 +1191,7 @@ export const TeleConsultPage: React.FC = () => {
                           },
                           {
                             title: t("eye.tele.colProgress"),
-                            render: (_, r: any) =>
+                            render: (_, r) =>
                               r.bytesTransferred
                                 ? `${(Number(r.bytesTransferred) / 1024 / 1024).toFixed(1)} MB`
                                 : "-",
@@ -1382,7 +1444,7 @@ export const TeleConsultPage: React.FC = () => {
                           },
                           {
                             title: "SLA",
-                            render: (_, r: any) => r.sla?.responseTime ?? "-",
+                            render: (_, r) => r.sla?.responseTime ?? "-",
                           },
                         ]}
                         scroll={{ x: "max-content" }}

@@ -1,27 +1,9 @@
 {
   "title": "Siemens syngo 集成",
-  "connectMode": "连接模式",
   "aeTitle": "AE Title",
   "host": "主机地址",
   "port": "端口",
-  "worklistProvider": "工作列表提供者",
-  "mwlFilter": "MWL 过滤条件",
-  "mppsBroker": "MPPS 中转",
-  "storageCommitAck": "存储提交确认",
-  "qrNode": "查询检索节点",
-  "cMoveRouting": "C-Move 路由",
-  "cGetRouting": "C-Get 路由",
   "hangingProtocol": "挂片协议",
-  "syngoVia": "syngo.via 插件",
-  "aiChest": "胸部 AI",
-  "aiMammo": "乳腺 AI",
-  "aiLungNodule": "肺结节 AI",
   "criticalFinding": "危急发现",
-  "reportPush": "报告推送",
-  "reportPull": "报告拉取",
-  "fusionImaging": "融合成像",
-  "multimodality": "多模态",
-  "transferSyntax": "传输语法",
-  "compressMode": "压缩模式",
-  "connectionStatus": "连接状态"
+  "transferSyntax": "传输语法"
 }

@@ -14,6 +14,5 @@
   "noSr": "No SR generated",
   "enterReportId": "Please enter report ID",
   "generateSuccess": "SR generated successfully",
-  "offlineMode": "Offline: local mock SR generated",
   "copied": "Copied"
 }

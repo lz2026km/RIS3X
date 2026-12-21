@@ -1,41 +1,23 @@
 {
   "queuePosition": "排队位置",
   "queueWait": "预计等待",
-  "queueAhead": "前方",
-  "queueMinute": "分钟",
-  "checkInMethod": "报到方式",
-  "checkInCounter": "窗口",
-  "checkInSelf": "自助",
-  "checkInMobile": "移动",
   "contrast": "对比剂",
   "contrastType": "类型",
   "contrastDose": "剂量(ml)",
-  "contrastRoute": "途径",
-  "contrastOral": "口服",
-  "contrastIV": "静脉",
   "contrastAllergy": "过敏试验",
   "scanRange": "扫描范围",
   "scanPosition": "体位",
-  "positionSupine": "仰卧",
-  "positionProne": "俯卧",
-  "positionLateral": "侧卧",
-  "positionDecubitus": "斜位",
   "kvp": "管电压(kVp)",
   "mas": "管电流(mAs)",
   "sliceThickness": "层厚(mm)",
   "increment": "重建间距",
-  "reconKernel": "重建核",
   "iterations": "迭代次数",
   "dose": "剂量",
-  "doseCTDI": "CTDIvol(mGy)",
-  "doseDLP": "DLP(mGy·cm)",
-  "machineHours": "机时(分钟)",
   "doseTrack": {
     "title": "剂量追踪",
     "subtitle": "患者辐射剂量监测 · 设备剂量统计 · 超剂量预警",
     "exportPatient": "导出患者数据",
     "exportDevice": "导出设备数据",
-    "exportCSV": "导出CSV",
     "searchPlaceholder": "搜索患者/检查...",
     "allStatus": "全部状态",
     "statusPending": "待处理",
@@ -78,7 +60,6 @@
       "examCount": "检查人数",
       "utilization": "利用率",
       "avgCTDI": "平均CTDI",
-      "ctdiRange": "CTDIvol范围",
       "history": "历史趋势",
       "qcReport": "质控报告",
       "statusNormal": "正常运行",
@@ -98,16 +79,11 @@
       "actions": "操作",
       "details": "详情",
       "noSelection": "点击左侧患者记录查看剂量档案",
-      "thisDose": "本次剂量",
       "threshold": "法规阈值",
       "ratio": "占比",
-      "thresholdRatio": "阈值比",
       "doseSafety": "剂量安全指标",
       "overLimit": "超出",
-      "inControl": "在控",
-      "cumulativeExams": "累计检查",
-      "cumulativeDLP": "累计DLP",
-      "refValue": "参考值"
+      "cumulativeDLP": "累计DLP"
     },
     "alert": {
       "pending": "待处理预警",
@@ -121,7 +97,6 @@
       "overdue": "超时未处理",
       "notes": "备注",
       "exceed": "超出",
-      "measuredDose": "实测剂量",
       "device": "设备"
     },
     "breast": {
@@ -129,44 +104,23 @@
       "avgAGD": "平均AGD",
       "recalled": "召回重拍",
       "exceedCount": "超标次数",
-      "agdTracking": "乳腺摄影AGD剂量追踪",
-      "agdRef": "平均腺体剂量(AGD)参考值: 6 mGy（欧盟标准）",
-      "agdValue": "AGD值",
-      "refLine": "参考线(6mGy)",
       "normal": "正常",
       "exceeded": "超标",
       "records": "乳腺剂量检查记录",
-      "noRecall": "无需召回",
-      "pendingRecall": "待重拍",
       "completed": "已完成"
     },
     "pediatric": {
       "examTotal": "儿童检查总量",
-      "age0to5": "0-5岁",
-      "age5to10": "5-10岁",
-      "age10to15": "10-15岁",
       "avgReduction": "平均折扣系数",
-      "relativeToAdult": "相对成人",
-      "toddler": "幼儿",
       "child": "儿童",
-      "teen": "青少年",
       "ageGroup": "年龄组",
       "gender": "性别",
-      "doseFactor": "折扣系数",
-      "protocolRef": "儿童CT剂量折扣系数参考",
       "records": "儿童CT检查记录",
-      "ageOver15": "15岁以上",
-      "vsAdult": "成人剂量×{factor}",
-      "adultVsPediatric": "成人 vs 儿童剂量对比（CT头部）",
-      "keyPoints": "儿童剂量管理要点",
-      "keyPointsText1": "儿童患者对辐射更敏感，应根据年龄组选择适当的剂量折扣系数。",
-      "keyPointsText2": "系统会自动计算儿童患者相对于成人剂量的折扣值，确保辐射防护的最优化。",
-      "keyPointsText3": "AAPM和欧盟指南均建议对儿童CT检查实施年龄特异性剂量管理。"
+      "keyPoints": "儿童剂量管理要点"
     },
     "dicom": {
       "title": "DICOM SR RDSR 解析",
       "desc": "导入结构化剂量报告并提取关键参数",
-      "importBtn": "导入DICOM SR",
       "importSuccess": "DICOM SR导入成功，已解析 {count} 条剂量记录",
       "results": "RDSR 解析结果",
       "patient": "患者",
@@ -183,28 +137,18 @@
     },
     "cumulative": {
       "title": "患者累计剂量时间线 - {name} ({id})",
-      "annualThreshold": "年度阈值",
-      "currentTotal": "当前累计DLP",
       "totalExams": "累计检查次数",
-      "avgPerExam": "次均剂量",
       "status": "状态",
       "safe": "安全",
-      "nearThreshold": "接近阈值",
-      "thresholdWarn": "该患者累计剂量接近年度阈值（5000 mGy·cm），建议关注后续检查必要性",
-      "thresholdSafe": "该患者累计剂量在安全范围内"
+      "nearThreshold": "接近阈值"
     },
     "drl": {
       "overallCompliance": "DRL整体合规率",
       "exceedCount": "DRL超标检查",
-      "monitoredTypes": "监控设备类型",
       "totalExams": "检查总量"
     },
     "staff": {
-      "monitoredCount": "监测人数",
-      "maxAnnual": "最高年剂量",
-      "avgCompliance": "平均合规率",
       "highRisk": "高风险人员",
-      "monthlyComparison": "月度人员剂量对比",
       "records": "个人剂量监测记录",
       "name": "姓名",
       "dept": "科室",
@@ -213,39 +157,25 @@
       "annualDose": "年累计(mSv)",
       "annualLimit": "年限值(mSv)",
       "complianceRate": "合规率",
-      "status": "状态",
-      "highRiskLabel": "高风险",
-      "normalLabel": "正常",
-      "attentionLine": "关注线"
+      "status": "状态"
     },
     "spc": {
-      "xBarTitle": "X-bar 控制图（CTDIvol均值）",
       "rTitle": "R 控制图（极差监控）",
       "meanShift": "均值偏移",
       "processCp": "过程能力Cp",
-      "outOfControlPoints": "失控点数",
-      "processStatus": "过程状态",
-      "inControl": "受控",
       "outOfControl": "失控",
-      "spcAlert": "SPC失控告警",
-      "spcAlertDesc": "检测到 {count} 个数据点超出控制限。建议检查设备校准状态、扫描参数设置，并在剂量优化后重新评估过程能力。",
       "mean": "均值",
       "range": "极差"
     },
     "aapm": {
       "title": "AAPM/欧盟 CT剂量参考值对比",
       "subtitle": "本院CT剂量 vs 国际参考值（单位: CTDIvol mGy）",
-      "aapmLabel": "AAPM参考值",
-      "euLabel": "欧盟参考值",
-      "hospitalLabel": "本院平均值",
-      "compareTable": "CT剂量参考值对比表",
       "examType": "检查类型",
       "aapmRef": "AAPM参考值",
       "euRef": "欧盟参考值",
       "hospitalAvg": "本院平均值",
       "exceedRate": "超标比例",
-      "alert": "超标告警",
-      "alertText": "胸部CT和腹部CT的本院平均值超过AAPM参考值，需要进行剂量优化分析。建议检查扫描参数设置，考虑降低剂量配置。"
+      "alert": "超标告警"
     },
     "trend": {
       "title": "每月CT剂量平均值趋势",
@@ -255,19 +185,10 @@
       "abdomenCT": "腹部CT",
       "chestRef": "AAPM胸部参考值",
       "doseReduction": "CT剂量优化幅度",
-      "dlpTrend": "DLP降低趋势",
-      "chestReduction": "胸部CT降幅",
-      "chestStatus": "当前胸部CT状态",
       "compliant": "达标",
-      "upgradeTitle": "新设备换装前后剂量对比",
-      "upgradeSubtitle": "2025年Q1 vs 2026年Q1 设备升级效果评估",
-      "doseReductionPct": "剂量降低 {pct}%",
-      "beforeUpgrade": "换装前 (2025-Q1)",
-      "afterUpgrade": "换装后 (2026-Q1)",
       "ct1Avg": "CT-1 平均DLP",
       "ct2Avg": "CT-2 平均DLP",
-      "hospitalAvg": "全院平均DLP",
-      "upgradeSummary": "设备换装后，CT-1剂量降低21.7%，CT-2剂量降低22.7%，全院平均剂量降低22.8%，达到预期优化目标"
+      "hospitalAvg": "全院平均DLP"
     },
     "deviceDap": {
       "title": "设备DAP对比分析",
@@ -275,23 +196,18 @@
       "todayDAP": "今日DAP",
       "avgDAP": "平均DAP",
       "threshold": "法规阈值",
-      "ratio": "占比",
-      "thresholdInfo": "法规阈值: CT DLP < 1000mGy·cm | DR DAP < 300mGy·m² | DSA DAP < 3000mGy·m² | MG AGD < 6mGy"
+      "ratio": "占比"
     },
     "ctdiTrend": {
       "title": "CTDIvol 趋势监控",
       "subtitle": "CT设备7日CTDIvol趋势及法规阈值",
       "threshold": "阈值",
       "ct1Avg": "CT-1均值",
-      "ct2Avg": "CT-2均值",
-      "vsLastWeek": "较上周",
-      "daysOverThreshold": "超阈值天数"
+      "ct2Avg": "CT-2均值"
     },
     "deviceHistory": {
       "title": "{device} 历史趋势",
       "subtitle": "近7日剂量趋势分析",
-      "avgDLP7d": "7日平均DLP",
-      "avgCTDI7d": "7日平均CTDI",
       "totalExams7d": "总检查量"
     },
     "profileCard": {
@@ -310,17 +226,13 @@
       "weight": "体重(kg)",
       "kvp": "管电压(kVp)",
       "mas": "管电流(mAs)",
-      "doseFactor": "剂量折扣系数",
       "protocol": "推荐协议",
       "formula": "成人剂量×{factor}",
-      "adultVsPediatric": "成人 vs 儿童剂量对比（CT头部）",
       "adult": "成人(>15岁)"
     },
     "reference": {
       "title": "剂量参考",
       "content": "CT头颅平扫 DLP参考值约700-800 mGy·cm；胸部CT平扫约400-600 mGy·cm；冠脉CTA约800-1200 mGy·cm； DSA冠脉造影约2000-4000 mGy·m²；乳腺钼靶约3-6 mGy。 根据《医疗照射放射防护标准》GBZ 130-2020要求，对超出指导水平的检查应进行患者剂量优化分析。法规阈值标注依据国家标准制定，超出阈值时系统自动触发预警机制。AAPM参考值基于美国医学物理师协会建议；欧盟参考值基于欧盟委员会指南。"
     }
-  },
-  "aptTitle": "检查预约日历",
-  "wfTitle": "检查工作流看板"
+  }
 }

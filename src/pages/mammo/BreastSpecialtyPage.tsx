@@ -35,6 +35,7 @@ import {
 } from "@/services/api/breastCadApi";
 import {
   screeningApi,
+  type ScreeningQueueItemDto,
   type ScreeningStatsDto,
 } from "@/services/api/screeningApi";
 import { dbtApi, type DbtStudyDto } from "@/services/api/dbtApi";
@@ -76,7 +77,32 @@ const OUTCOME_LABELS: Record<string, string> = {
   "known-malignancy": "breastSpecialty.outcomeKnownMalignancy",
 };
 
-const mockScreening = [
+// [v3.0.6.34] 页面行类型: screeningApi / dbtApi 的 DTO 映射为表格行
+interface ScreeningRow {
+  id: string;
+  patientId?: string;
+  patientName: string;
+  age?: number;
+  status?: string;
+  result?: string;
+  risk: string;
+  density: BreastDensity;
+  biRads: string | number;
+  outcome: ScreeningOutcome;
+  date: string;
+  recall: boolean;
+}
+
+interface DensityRow {
+  id: string;
+  patientId?: string;
+  patientName: string;
+  density: BreastDensity;
+  biRads: string | number;
+  date: string;
+}
+
+const mockScreening: ScreeningRow[] = [
   {
     id: "S001",
     patientName: "张秀兰",
@@ -259,7 +285,7 @@ function deriveOutcome(
   return "normal";
 }
 // [v3.0.6.21-1] 召回/结案状态优先取 screeningApi 真实 status, 仅在缺失时按 BI-RADS 派生提示
-function toScreeningRow(q: any): any {
+function toScreeningRow(q: ScreeningQueueItemDto): ScreeningRow {
   const biRads = parseRads(q.rads);
   const status = String(q.status ?? "");
   const recalled = status === "已召回" || status === "召回";
@@ -290,7 +316,7 @@ function toScreeningRow(q: any): any {
   };
 }
 // dbtApi 检查 -> 密度/BI-RADS 派生行
-function toDensityRow(s: DbtStudyDto): any {
+function toDensityRow(s: DbtStudyDto): DensityRow {
   const biRads = parseRads(s.studyDescription);
   return {
     id: s.id,
@@ -345,7 +371,8 @@ const BreastSpecialtyPage = () => {
   const [tab, setTab] = useState<
     "screening" | "density" | "workflow" | "stats" | "cad" | "dual"
   >("screening");
-  const [screeningList, setScreeningList] = useState<any[]>(mockScreening);
+  const [screeningList, setScreeningList] =
+    useState<ScreeningRow[]>(mockScreening);
   const [showNewModal, setShowNewModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newForm, setNewForm] = useState({
@@ -376,7 +403,7 @@ const BreastSpecialtyPage = () => {
 
   // [G005 Wave4A G-21] density/workflow Tab -> dbtApi (/dbt) 派生密度/流程
   const [densitySource, setDensitySource] = useState<"real" | "demo">("demo");
-  const [densityRows, setDensityRows] = useState<any[]>([]);
+  const [densityRows, setDensityRows] = useState<DensityRow[]>([]);
   const [densityLoading, setDensityLoading] = useState(true);
   const [dbtCount, setDbtCount] = useState(0);
 
@@ -602,7 +629,7 @@ const BreastSpecialtyPage = () => {
   ).length;
 
   // [v3.0.6.21-1] 召回/复查/结案状态由 screeningApi 持久化, 成功后按其响应更新行
-  const handleScreeningStatus = async (row: any, status: string) => {
+  const handleScreeningStatus = async (row: ScreeningRow, status: string) => {
     if (screeningSource !== "real") {
       message.warning(t("enhE.demoModeActionBlocked"));
       return;
@@ -623,7 +650,7 @@ const BreastSpecialtyPage = () => {
     }
   };
 
-  const screeningColumns: TableColumnsType<any> = [
+  const screeningColumns: TableColumnsType<ScreeningRow> = [
     { title: t("breastSpecialty.colId"), dataIndex: "id", key: "id" },
     {
       title: t("breastSpecialty.colPatient"),
@@ -669,7 +696,7 @@ const BreastSpecialtyPage = () => {
     {
       title: t("breastSpecialty.colActions"),
       key: "actions",
-      render: (_v: unknown, r: any) => (
+      render: (_v: unknown, r: ScreeningRow) => (
         <Space size={4}>
           <Button
             size="small"
@@ -709,7 +736,7 @@ const BreastSpecialtyPage = () => {
     },
   ];
 
-  const densityColumns: TableColumnsType<any> = [
+  const densityColumns: TableColumnsType<DensityRow> = [
     { title: t("breastSpecialty.colStudyId"), dataIndex: "id", key: "id" },
     {
       title: t("breastSpecialty.colPatient"),
@@ -740,7 +767,7 @@ const BreastSpecialtyPage = () => {
     {
       title: t("breastSpecialty.colActions"),
       key: "actions",
-      render: (_v: unknown, r: any) => (
+      render: (_v: unknown, r: DensityRow) => (
         <button
           onClick={() => gotoDbt(r.id)}
           style={{
@@ -1189,7 +1216,7 @@ const BreastSpecialtyPage = () => {
         ].map((tabItem) => (
           <button
             key={tabItem.key}
-            onClick={() => setTab(tabItem.key as any)}
+            onClick={() => setTab(tabItem.key as typeof tab)}
             style={{
               padding: "8px 16px",
               borderRadius: 8,
@@ -1281,7 +1308,7 @@ const BreastSpecialtyPage = () => {
             />
           )}
           <div style={{ maxHeight: 320, overflowY: "auto" }}>
-            <DataTable<any>
+            <DataTable<ScreeningRow>
               columns={screeningColumns}
               dataSource={filtered}
               rowKey="id"
@@ -1487,7 +1514,7 @@ const BreastSpecialtyPage = () => {
             )}
           </div>
           <div style={{ maxHeight: 280, overflowY: "auto" }}>
-            <DataTable<any>
+            <DataTable<DensityRow>
               columns={densityColumns}
               dataSource={
                 densitySource === "real" && densityRows.length > 0
@@ -1860,7 +1887,7 @@ const BreastSpecialtyPage = () => {
               )}
             </div>
             <button
-              onClick={() => setTab("stats" as any)}
+              onClick={() => setTab("stats")}
               style={{
                 padding: "6px 12px",
                 borderRadius: 6,

@@ -29,6 +29,7 @@ import {
   Palette,
 } from "lucide-react";
 import { dentalApi } from "../../services/api/dentalApi";
+import type { ApiResponse } from "../../services/api/types";
 import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
 import { StatCard, StatCardGrid, PageContainer } from "../../components/common";
@@ -69,11 +70,79 @@ const STATUS_META: Record<string, { color: string; label: string }> = {
   cemented: { color: "success", label: t("dentalCad.status.cemented") },
 };
 
+/** CAD 设计记录 (dentalApi.listCadDesigns / getCadDesign / createCadDesign) */
+interface CadDesign {
+  id: string;
+  name?: string;
+  type?: string;
+  toothNo?: number;
+  patientName?: string;
+  material?: string;
+  colorShade?: string;
+  status?: string;
+  designer?: string;
+  createdAt?: string;
+  occlusalAnatomy?: string;
+  thickness?: number;
+  cementGap?: number;
+}
+
+/**
+ * 详情/创建接口返回 { success, data } 响应包装, 页面历史契约把整个响应存进
+ * current, 故 current 取设计字段与 ApiResponse 的交集。
+ */
+type CadDesignState = CadDesign & ApiResponse<unknown>;
+
+/** CAD 材料 (dentalApi.getCadMaterials) */
+interface CadMaterial {
+  id: string;
+  name: string;
+  shades?: string[];
+}
+
+/** 比色数据 (dentalApi.getCadShades) */
+interface CadShade {
+  L: number;
+  a: number;
+  b: number;
+}
+
+/** 比色响应: 页面历史契约把整个 { success, data } 响应当比色表使用 */
+type CadShadesState = Record<string, CadShade> & ApiResponse<unknown>;
+
+/** 铣削单元 (dentalApi.getCadMillingUnits) */
+interface CadMillingUnit {
+  id: string;
+  name: string;
+}
+
+/** 设计预览结果 (dentalApi.previewCadDesign) */
+interface CadPreview {
+  triangleCount: number;
+  volume: number;
+}
+
+/** 预览响应: 页面历史契约把整个 { success, data } 响应存进 preview */
+type CadPreviewState = CadPreview & ApiResponse<unknown>;
+
+/** 解剖保存响应 (dentalApi.saveAnatomy) */
+interface CadSaveResult {
+  success?: boolean;
+  error?: { message?: string };
+}
+
+/** STL 导出结果的顶层字段 (dentalApi.exportCadStl, 历史契约) */
+interface CadStlExport {
+  url?: string;
+  format?: string;
+  size?: number;
+}
+
 export const DentalCadPage: React.FC = () => {
-  const [designs, setDesigns] = useState<any[]>([]);
-  const [current, setCurrent] = useState<any>(null);
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [shades, setShades] = useState<any>({});
+  const [designs, setDesigns] = useState<CadDesign[]>([]);
+  const [current, setCurrent] = useState<CadDesignState | null>(null);
+  const [materials, setMaterials] = useState<CadMaterial[]>([]);
+  const [shades, setShades] = useState<CadShadesState>({} as CadShadesState);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"list" | "design">("list");
   const [designParams, setDesignParams] = useState({
@@ -83,12 +152,12 @@ export const DentalCadPage: React.FC = () => {
     material: "zirconia",
     shade: "A2",
   });
-  const [preview, setPreview] = useState<any>(null);
+  const [preview, setPreview] = useState<CadPreviewState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [marginPoints, setMarginPoints] = useState<number[][]>([]);
   const [drawing, setDrawing] = useState(false);
   // [G005 Wave1A P1] 铣削单元真实列表: dentalApi.getCadMillingUnits
-  const [millingUnits, setMillingUnits] = useState<any[]>([]);
+  const [millingUnits, setMillingUnits] = useState<CadMillingUnit[]>([]);
   const [selMillUnit, setSelMillUnit] = useState("sirona-mcxl");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -97,20 +166,21 @@ export const DentalCadPage: React.FC = () => {
     setLoadError(null);
     Promise.all([
       dentalApi.listCadDesigns().then((r) => {
-        if (Array.isArray(r)) setDesigns(r);
+        if (Array.isArray(r)) setDesigns(r as CadDesign[]);
       }),
       dentalApi.getCadMaterials().then((r) => {
-        if (Array.isArray(r)) setMaterials(r);
+        if (Array.isArray(r)) setMaterials(r as CadMaterial[]);
       }),
       dentalApi.getCadShades().then((r) => {
-        if (r) setShades(r);
+        if (r) setShades(r as CadShadesState);
       }),
       dentalApi.getCadMillingUnits().then((r) => {
         if (Array.isArray(r)) {
-          setMillingUnits(r);
-          if (r.length > 0)
+          const units = r as CadMillingUnit[];
+          setMillingUnits(units);
+          if (units.length > 0)
             setSelMillUnit((prev) =>
-              r.some((u: any) => u.id === prev) ? r[0].id : prev,
+              units.some((u) => u.id === prev) ? units[0]!.id : prev,
             );
         }
       }),
@@ -124,26 +194,26 @@ export const DentalCadPage: React.FC = () => {
     setBusy(true);
     try {
       const res = await dentalApi.createCadDesign(designParams);
-      setCurrent(res);
+      setCurrent(res as CadDesignState);
       setMode("design");
       setMarginPoints([]);
       setPreview(null);
       message.success(t("dentalCad.designCreated"));
-    } catch (e: any) {
-      message.error(e.message);
+    } catch (e) {
+      message.error((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
 
   // [G005 Wave1B] 打开设计详情: dentalApi.getCadDesign (GET /dental/cad/design/:id), 失败回退列表行
-  const handleOpenDesign = async (d: any) => {
-    setCurrent(d);
+  const handleOpenDesign = async (d: CadDesign) => {
+    setCurrent(d as CadDesignState);
     setMode("design");
     try {
       const detail = await dentalApi.getCadDesign(d.id);
       if (detail && typeof detail === "object") {
-        setCurrent({ ...d, ...detail });
+        setCurrent({ ...d, ...detail } as CadDesignState);
       }
     } catch (e) {
       console.warn(
@@ -167,18 +237,18 @@ export const DentalCadPage: React.FC = () => {
     if (!current) return;
     setBusy(true);
     try {
-      const res = await dentalApi.saveAnatomy(current.id, {
+      const res = (await dentalApi.saveAnatomy(current.id, {
         occlusalAnatomy: current?.occlusalAnatomy ?? "anatomic",
         thickness: current?.thickness ?? 1.5,
         cementGap: current?.cementGap ?? 30,
         material: current?.material ?? "zirconia",
         updatedBy: "current-doctor",
-      });
+      })) as CadSaveResult | null;
       if (res && res.success === false)
         throw new Error(res.error?.message ?? t("dentalCad.saveFailed"));
       message.success(t("dentalCad.anatomySaved"));
-    } catch (e: any) {
-      message.error(e?.message ?? t("dentalCad.saveFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("dentalCad.saveFailed"));
     }
     setBusy(false);
   };
@@ -188,7 +258,7 @@ export const DentalCadPage: React.FC = () => {
     setBusy(true);
     try {
       const r = await dentalApi.previewCadDesign(current.id);
-      setPreview(r);
+      setPreview(r as CadPreviewState);
     } catch (e) {
       console.warn("[F03] Error:", (e as Error)?.message);
     }
@@ -217,7 +287,9 @@ export const DentalCadPage: React.FC = () => {
     }
     setBusy(true);
     try {
-      const r: any = await dentalApi.exportCadStl(current.id);
+      const r = (await dentalApi.exportCadStl(
+        current.id,
+      )) as CadStlExport | null;
       const payload = r?.url
         ? { designId: current.id, url: r.url, format: r.format, size: r.size }
         : {
@@ -236,8 +308,8 @@ export const DentalCadPage: React.FC = () => {
       a.click();
       URL.revokeObjectURL(url);
       message.success(t("dentalCad.stlExported"));
-    } catch (e: any) {
-      message.error(e?.message || t("dentalCad.exportFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message || t("dentalCad.exportFailed"));
     } finally {
       setBusy(false);
     }
@@ -348,11 +420,11 @@ export const DentalCadPage: React.FC = () => {
           />
           <StatCard
             title={t("dentalCad.statPendingMill")}
-            value={designs.filter((d: any) => d.status === "designed").length}
+            value={designs.filter((d) => d.status === "designed").length}
           />
           <StatCard
             title={t("dentalCad.statCemented")}
-            value={designs.filter((d: any) => d.status === "cemented").length}
+            value={designs.filter((d) => d.status === "cemented").length}
             color="success"
           />
           <StatCard
@@ -405,7 +477,7 @@ export const DentalCadPage: React.FC = () => {
                     onChange={(v) =>
                       setDesignParams({ ...designParams, material: v })
                     }
-                    options={materials.map((m: any) => ({
+                    options={materials.map((m) => ({
                       value: m.id,
                       label: m.name,
                     }))}
@@ -448,7 +520,7 @@ export const DentalCadPage: React.FC = () => {
                   gap: "var(--space-3, 12px)",
                 }}
               >
-                {designs.map((d: any) => (
+                {designs.map((d) => (
                   <Card
                     key={d.id}
                     size="small"
@@ -460,9 +532,9 @@ export const DentalCadPage: React.FC = () => {
                       style={{ justifyContent: "space-between", width: "100%" }}
                     >
                       <div>
-                        <Tag>{TYPE_LABELS[d.type] ?? d.type}</Tag>
+                        <Tag>{TYPE_LABELS[d.type ?? ""] ?? d.type}</Tag>
                         <Tag color="blue">
-                          {MATERIAL_LABELS[d.material] ?? d.material}
+                          {MATERIAL_LABELS[d.material ?? ""] ?? d.material}
                         </Tag>
                         <Tag>
                           {d.colorShade
@@ -480,7 +552,7 @@ export const DentalCadPage: React.FC = () => {
                                 ? "warning"
                                 : "default"
                         }
-                        text={STATUS_META[d.status]?.label ?? d.status}
+                        text={STATUS_META[d.status ?? ""]?.label ?? d.status}
                       />
                     </Space>
                     <div
@@ -610,7 +682,7 @@ export const DentalCadPage: React.FC = () => {
                   <Select
                     value={current?.occlusalAnatomy || "anatomic"}
                     onChange={(v) =>
-                      setCurrent((c: any) =>
+                      setCurrent((c) =>
                         c ? { ...c, occlusalAnatomy: String(v) } : c,
                       )
                     }
@@ -630,7 +702,7 @@ export const DentalCadPage: React.FC = () => {
                   <InputNumber
                     value={current?.thickness || 1.5}
                     onChange={(v) =>
-                      setCurrent((c: any) =>
+                      setCurrent((c) =>
                         c ? { ...c, thickness: Number(v ?? 1.5) } : c,
                       )
                     }
@@ -646,7 +718,7 @@ export const DentalCadPage: React.FC = () => {
                   <InputNumber
                     value={current?.cementGap || 30}
                     onChange={(v) =>
-                      setCurrent((c: any) =>
+                      setCurrent((c) =>
                         c ? { ...c, cementGap: Number(v ?? 30) } : c,
                       )
                     }
@@ -679,11 +751,9 @@ export const DentalCadPage: React.FC = () => {
                   <Select
                     value={current?.material || "zirconia"}
                     onChange={(v) =>
-                      setCurrent((c: any) =>
-                        c ? { ...c, material: String(v) } : c,
-                      )
+                      setCurrent((c) => (c ? { ...c, material: String(v) } : c))
                     }
-                    options={materials.map((m: any) => ({
+                    options={materials.map((m) => ({
                       value: m.id,
                       label: m.name,
                       brand: m.shades,
@@ -699,7 +769,7 @@ export const DentalCadPage: React.FC = () => {
                   <Select
                     value={current?.colorShade || "A2"}
                     onChange={(v) =>
-                      setCurrent((c: any) =>
+                      setCurrent((c) =>
                         c ? { ...c, colorShade: String(v) } : c,
                       )
                     }
@@ -723,8 +793,9 @@ export const DentalCadPage: React.FC = () => {
                   color: "var(--text-secondary)",
                 }}
               >
-                CIELab: L*={shades[current.colorShade].L} a*=
-                {shades[current.colorShade].a} b*={shades[current.colorShade].b}
+                CIELab: L*={shades[current.colorShade]?.L} a*=
+                {shades[current.colorShade]?.a} b*=
+                {shades[current.colorShade]?.b}
               </div>
             )}
             <Divider style={{ margin: "8px 0" }} />
@@ -743,7 +814,7 @@ export const DentalCadPage: React.FC = () => {
                   onChange={setSelMillUnit}
                   style={{ width: 150 }}
                   placeholder={t("dentalCad.millingUnit")}
-                  options={millingUnits.map((u: any) => ({
+                  options={millingUnits.map((u) => ({
                     value: u.id,
                     label: u.name,
                   }))}

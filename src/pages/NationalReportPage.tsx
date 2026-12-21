@@ -546,7 +546,7 @@ interface RegulatorTarget {
   id: string;
   name: string;
   shortName: string;
-  icon: any;
+  icon: typeof Building2;
   endpoint: string;
   format: string;
   status: "online" | "offline" | "degraded";
@@ -585,6 +585,43 @@ interface ScheduledReportConfig {
   enabled: boolean;
   lastRun: string;
   nextRun: string;
+}
+
+/** 主页面左侧导航/上报类型 Tab */
+type ReportTab =
+  | "exam"
+  | "dose"
+  | "quality"
+  | "log"
+  | "fhir"
+  | "regulator"
+  | "validation"
+  | "audit"
+  | "schedule";
+
+/** 上报详情弹窗条目 (国家剂量上报 / 数据上报 两类记录的字段并集) */
+interface ReportDetailItem {
+  reportMonth?: string;
+  modality?: string;
+  totalExams?: number;
+  totalDLP?: number;
+  avgDLP?: number;
+  avgCTDI?: number;
+  alertCount?: number;
+  highDoseCount?: number;
+  status?: string;
+  submitTime?: string;
+  confirmTime?: string;
+  confirmOrg?: string;
+  reportType?: string;
+  totalReports?: number;
+  qualifiedReports?: number;
+  excellentReports?: number;
+  qualifiedRate?: number;
+  excellentRate?: number;
+  avgScore?: number;
+  commonIssues?: string[];
+  improvementMeasures?: string[];
 }
 
 // ============ 模拟数据 ============
@@ -1371,7 +1408,7 @@ const FHIRReportPanel = () => {
     { key: "observation", label: t("nationalReport.fhirTabObservation") },
     { key: "bundle", label: t("nationalReport.fhirTabBundle") },
     { key: "export", label: t("nationalReport.fhirTabExport") },
-  ];
+  ] as const;
 
   return (
     <div
@@ -1458,7 +1495,7 @@ const FHIRReportPanel = () => {
         {fhirTabs.map((t) => (
           <button
             key={t.key}
-            onClick={() => setFhirView(t.key as any)}
+            onClick={() => setFhirView(t.key)}
             style={{
               padding: "6px 14px",
               borderRadius: 6,
@@ -3043,23 +3080,11 @@ const ScheduledReportsPanel = () => {
 
 // ============ 主组件 ============
 export default function NationalReportPage() {
-  const [activeTab, setActiveTab] = useState<
-    | "exam"
-    | "dose"
-    | "quality"
-    | "log"
-    | "fhir"
-    | "regulator"
-    | "validation"
-    | "audit"
-    | "schedule"
-  >("exam");
+  const [activeTab, setActiveTab] = useState<ReportTab>("exam");
   const [selectedMonth] = useState("2026-05");
   const [searchKeyword, setSearchKeyword] = useState("");
   const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [submitType, setSubmitType] = useState<"exam" | "dose" | "quality">(
-    "exam",
-  );
+  const [submitType, setSubmitType] = useState<ReportTab>("exam");
   const [submitSuccess, setSubmitSuccess] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [doseData, setDoseData] = useState<DoseReport[]>(doseReportData);
@@ -3076,7 +3101,7 @@ export default function NationalReportPage() {
   // [W2-B] 上报详情 (getNationalReport / getDataReport)
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailItem, setDetailItem] = useState<any>(null);
+  const [detailItem, setDetailItem] = useState<ReportDetailItem | null>(null);
   const [detailType, setDetailType] = useState<"national" | "data">("national");
 
   // [W2-B] 新建上报 (createNationalReport / createDataReport)
@@ -3268,9 +3293,11 @@ export default function NationalReportPage() {
       } else {
         setLoadError(res.error?.message ?? t("nationalReport.errCreate"));
       }
-    } catch (e: any) {
+    } catch (e) {
       setLoadError(
-        t("nationalReport.errCreateDetail", { msg: e?.message || String(e) }),
+        t("nationalReport.errCreateDetail", {
+          msg: (e as Error | undefined)?.message || String(e),
+        }),
       );
     } finally {
       setCreating(false);
@@ -3355,16 +3382,18 @@ export default function NationalReportPage() {
         }),
       );
       setTimeout(() => setSubmitSuccess(""), 3000);
-    } catch (e: any) {
+    } catch (e) {
       setLoadError(
-        t("nationalReport.errSubmit", { msg: e?.message || String(e) }),
+        t("nationalReport.errSubmit", {
+          msg: (e as Error | undefined)?.message || String(e),
+        }),
       );
     } finally {
       setSubmitLoading(false);
     }
   };
 
-  const handleExport = (type: "exam" | "dose" | "quality") => {
+  const handleExport = (type: ReportTab) => {
     if (type === "exam") {
       void exportReportRows(
         examStats.map((r) => [
@@ -3489,7 +3518,7 @@ export default function NationalReportPage() {
           </button>
           <button
             style={{ ...styles.button, ...styles.buttonOutline }}
-            onClick={() => handleExport(activeTab as any)}
+            onClick={() => handleExport(activeTab)}
           >
             <Download size={16} />
             {t("nationalReport.exportReport")}
@@ -3497,7 +3526,7 @@ export default function NationalReportPage() {
           <button
             style={{ ...styles.button, ...styles.buttonPrimary }}
             onClick={() => {
-              setSubmitType(activeTab as any);
+              setSubmitType(activeTab);
               setShowSubmitModal(true);
             }}
           >
@@ -3625,62 +3654,64 @@ export default function NationalReportPage() {
             <Filter size={14} />
           </div>
           <div style={styles.panelBody}>
-            {[
-              {
-                key: "exam",
-                label: t("nationalReport.navExam"),
-                icon: Scan,
-                count: examStats.length,
-              },
-              {
-                key: "dose",
-                label: t("nationalReport.navDose"),
-                icon: Radio,
-                count: doseData.length,
-              },
-              {
-                key: "quality",
-                label: t("nationalReport.navQuality"),
-                icon: ShieldCheck,
-                count: qualityData.length,
-              },
-              {
-                key: "log",
-                label: t("nationalReport.navLog"),
-                icon: Clock,
-                count: reportLogs.length,
-              },
-              {
-                key: "fhir",
-                label: t("nationalReport.navFhir"),
-                icon: FileJson,
-                count: 3,
-              },
-              {
-                key: "regulator",
-                label: t("nationalReport.navRegulator"),
-                icon: Globe,
-                count: regulatorTargets.length,
-              },
-              {
-                key: "validation",
-                label: t("nationalReport.navValidation"),
-                icon: CheckCircle,
-                count: validationChecks.length,
-              },
-              {
-                key: "audit",
-                label: t("nationalReport.navAudit"),
-                icon: Fingerprint,
-                count: submissionHistory.length,
-              },
-              {
-                key: "schedule",
-                label: t("nationalReport.navSchedule"),
-                icon: Calendar,
-                count: scheduledReports.length,
-              },
-            ].map((item) => (
+            {(
+              [
+                {
+                  key: "exam",
+                  label: t("nationalReport.navExam"),
+                  icon: Scan,
+                  count: examStats.length,
+                },
+                {
+                  key: "dose",
+                  label: t("nationalReport.navDose"),
+                  icon: Radio,
+                  count: doseData.length,
+                },
+                {
+                  key: "quality",
+                  label: t("nationalReport.navQuality"),
+                  icon: ShieldCheck,
+                  count: qualityData.length,
+                },
+                {
+                  key: "log",
+                  label: t("nationalReport.navLog"),
+                  icon: Clock,
+                  count: reportLogs.length,
+                },
+                {
+                  key: "fhir",
+                  label: t("nationalReport.navFhir"),
+                  icon: FileJson,
+                  count: 3,
+                },
+                {
+                  key: "regulator",
+                  label: t("nationalReport.navRegulator"),
+                  icon: Globe,
+                  count: regulatorTargets.length,
+                },
+                {
+                  key: "validation",
+                  label: t("nationalReport.navValidation"),
+                  icon: CheckCircle,
+                  count: validationChecks.length,
+                },
+                {
+                  key: "audit",
+                  label: t("nationalReport.navAudit"),
+                  icon: Fingerprint,
+                  count: submissionHistory.length,
+                },
+                {
+                  key: "schedule",
+                  label: t("nationalReport.navSchedule"),
+                  icon: Calendar,
+                  count: scheduledReports.length,
+                },
+              ] as const
+            ).map((item) => (
               <div
                 key={item.key}
                 role="button"
@@ -3689,11 +3720,11 @@ export default function NationalReportPage() {
                   ...styles.listItem,
                   ...(activeTab === item.key ? styles.listItemActive : {}),
                 }}
-                onClick={() => setActiveTab(item.key as any)}
+                onClick={() => setActiveTab(item.key)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setActiveTab(item.key as any);
+                    setActiveTab(item.key);
                   }
                 }}
               >
@@ -4569,7 +4600,7 @@ export default function NationalReportPage() {
                           <b
                             style={{
                               color:
-                                detailItem.alertCount > 0
+                                (detailItem.alertCount ?? 0) > 0
                                   ? COLORS.warning
                                   : COLORS.success,
                             }}
@@ -4680,8 +4711,8 @@ export default function NationalReportPage() {
                       </>
                     )}
                   </div>
-                  {(detailItem.commonIssues?.length > 0 ||
-                    detailItem.improvementMeasures?.length > 0) && (
+                  {((detailItem.commonIssues?.length ?? 0) > 0 ||
+                    (detailItem.improvementMeasures?.length ?? 0) > 0) && (
                     <div
                       style={{
                         marginTop: "var(--space-4, 16px)",
@@ -4691,7 +4722,7 @@ export default function NationalReportPage() {
                         fontSize: 12,
                       }}
                     >
-                      {detailItem.commonIssues?.length > 0 && (
+                      {(detailItem.commonIssues?.length ?? 0) > 0 && (
                         <div style={{ marginBottom: "var(--space-2, 8px)" }}>
                           <div
                             style={{
@@ -4709,7 +4740,7 @@ export default function NationalReportPage() {
                               gap: "var(--space-1, 4px)",
                             }}
                           >
-                            {detailItem.commonIssues.map(
+                            {detailItem.commonIssues?.map(
                               (issue: string, idx: number) => (
                                 <span
                                   key={idx}
@@ -4728,7 +4759,7 @@ export default function NationalReportPage() {
                           </div>
                         </div>
                       )}
-                      {detailItem.improvementMeasures?.length > 0 && (
+                      {(detailItem.improvementMeasures?.length ?? 0) > 0 && (
                         <div>
                           <div
                             style={{
@@ -4746,7 +4777,7 @@ export default function NationalReportPage() {
                               gap: "var(--space-1, 4px)",
                             }}
                           >
-                            {detailItem.improvementMeasures.map(
+                            {detailItem.improvementMeasures?.map(
                               (m: string, idx: number) => (
                                 <span
                                   key={idx}

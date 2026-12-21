@@ -10,6 +10,5 @@
   "resident": "Resident",
   "attending": "Attending",
   "reviewer": "Reviewer",
-  "tech": "Tech",
-  "adminRole": "Administrator"
+  "tech": "Tech"
 }

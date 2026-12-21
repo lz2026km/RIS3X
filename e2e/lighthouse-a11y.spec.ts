@@ -137,6 +137,15 @@ const CORE_ROUTES = [
   { name: "报告时效", path: "/report-timeliness" },
   { name: "收费项目", path: "/charge-items" },
   { name: "应收账龄", path: "/accounts-receivable" },
+  // [v3.0.6.34-1] Round C 新增 8 页
+  { name: "用户中心", path: "/user/center" },
+  { name: "权限管理", path: "/authority" },
+  { name: "临床配置中心", path: "/admin/config" },
+  { name: "文件管理", path: "/system/files" },
+  { name: "DICOM 打印", path: "/system/dicom-print" },
+  { name: "HL7 控制台", path: "/hl7/console" },
+  { name: "移动推送", path: "/mobile/push" },
+  { name: "数据字典", path: "/dictionary" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖
@@ -190,6 +199,17 @@ async function openPage(
     })
     .catch(() => undefined);
   await page.waitForTimeout(100);
+
+  // [v3.0.6.34-1] 原始 i18n 键泄漏守卫: 页面可见文本不应出现形如 `v3report.xxx.yyy` 的键。
+  // 用于验证 locales 死键清理没有误删运行期使用的键。
+  const bodyText = await page.locator("body").innerText();
+  const rawKey = bodyText.match(
+    /\b(?:v3report|v3exam|v3form|v3stats|v3ui|v3dicom|v3time|v3keyword|v3sign|v3security|v3error|insuranceAudit)\.[a-zA-Z][\w.]{4,}/,
+  );
+  expect(
+    rawKey?.[0] ?? null,
+    `页面出现未翻译的原始 i18n 键: ${rawKey?.[0]}`,
+  ).toBeNull();
 }
 
 async function seedA11ySession(

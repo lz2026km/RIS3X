@@ -5,12 +5,38 @@
  * - 保留摘要 (summary) 只读展示
  */
 import { PageContainer, PageHeader } from "@/components/common";
-import { listModules, getConfig, getBootError, type ModuleKey } from "@/config/clinicalConfig/bootstrap";
+import {
+  listModules,
+  getConfig,
+  getBootError,
+  type ModuleKey,
+} from "@/config/clinicalConfig/bootstrap";
 import { clinicalConfigApi } from "@/services/api/systemApi";
-import { Card, Tabs, Tag, Space, Typography, Empty, Statistic, Row, Col, Alert, Button, Input, Spin, message } from 'antd';
-import { Sliders, Database, Save, RotateCcw, CloudDownload } from "lucide-react";
+import {
+  Card,
+  Tabs,
+  Tag,
+  Space,
+  Typography,
+  Empty,
+  Statistic,
+  Row,
+  Col,
+  Alert,
+  Button,
+  Input,
+  Spin,
+  message,
+} from "antd";
+import {
+  Sliders,
+  Database,
+  Save,
+  RotateCcw,
+  CloudDownload,
+} from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
-import { Inbox } from 'lucide-react'
+import { Inbox } from "lucide-react";
 import { t } from "../../i18n/appI18n";
 
 const { Text } = Typography;
@@ -22,57 +48,115 @@ function summarize(key: ModuleKey, data: any): { count: number; sample: any } {
     case "gradingScales": {
       const scales = data.scales ?? [];
       const meta = data.metadata ?? [];
-      return { count: scales.length + meta.length, sample: { scales: scales.length, metadata: meta.length } };
+      return {
+        count: scales.length + meta.length,
+        sample: { scales: scales.length, metadata: meta.length },
+      };
     }
     case "aiModels": {
       const models = data.models ?? [];
       const diagnoses = data.diagnoses ?? [];
-      return { count: models.length + diagnoses.length, sample: { models: models.length, diagnoses: diagnoses.length } };
+      return {
+        count: models.length + diagnoses.length,
+        sample: { models: models.length, diagnoses: diagnoses.length },
+      };
     }
     case "imagingDevices": {
       const devices = data.devices ?? [];
       const byModality: Record<string, number> = {};
-      devices.forEach((d: any) => { byModality[d.modality] = (byModality[d.modality] || 0) + 1; });
+      devices.forEach((d: any) => {
+        byModality[d.modality] = (byModality[d.modality] || 0) + 1;
+      });
       return { count: devices.length, sample: byModality };
     }
     case "kpiThresholds": {
       const metrics = data.metrics ?? [];
-      return { count: metrics.length, sample: { categories: [...new Set(metrics.map((m: any) => m.category))] } };
+      return {
+        count: metrics.length,
+        sample: {
+          categories: [...new Set(metrics.map((m: any) => m.category))],
+        },
+      };
     }
     case "reportTemplates": {
       const templates = data.templates ?? [];
-      return { count: templates.length, sample: { by_modality: templates.map((t: any) => `${t.modality}:${t.sections.length}s`) } };
+      return {
+        count: templates.length,
+        sample: {
+          by_modality: templates.map(
+            (t: any) => `${t.modality}:${t.sections.length}s`,
+          ),
+        },
+      };
     }
     case "findingsLexicon": {
       const entries = data.entries ?? [];
       const byCat: Record<string, number> = {};
-      entries.forEach((e: any) => { byCat[e.category] = (byCat[e.category] || 0) + 1; });
+      entries.forEach((e: any) => {
+        byCat[e.category] = (byCat[e.category] || 0) + 1;
+      });
       return { count: entries.length, sample: byCat };
     }
     case "iolFormulas": {
       const formulas = data.formulas ?? [];
       const bands = data.alBands ?? [];
-      return { count: formulas.length + bands.length, sample: { formulas: formulas.length, alBands: bands.length, wangKochThreshold: data.wangKochThreshold } };
+      return {
+        count: formulas.length + bands.length,
+        sample: {
+          formulas: formulas.length,
+          alBands: bands.length,
+          wangKochThreshold: data.wangKochThreshold,
+        },
+      };
     }
-    default: { return { count: 0, sample: null }; }
+    default: {
+      return { count: 0, sample: null };
+    }
   }
 }
 
 const ClinicalConfigCenter: React.FC = () => {
   const modules = listModules();
-  const [activeKey, setActiveKey] = useState<ModuleKey>(modules[0]?.id as ModuleKey);
+  const [activeKey, setActiveKey] = useState<ModuleKey>(
+    modules[0]?.id as ModuleKey,
+  );
   const bootError = getBootError();
   // undefined = 加载中; null = 后端无配置且 seed 失败
-  const [serverConfig, setServerConfig] = useState<Record<string, unknown> | null | undefined>(undefined);
+  const [serverConfig, setServerConfig] = useState<
+    Record<string, unknown> | null | undefined
+  >(undefined);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
+  // [v3.0.6.34-1] antd 在 tab 溢出时把「更多」按钮放进 role=tablist (仅带 aria-controls,
+  // 无 tab 角色), 触发 axe aria-required-children。该按钮本质是隐藏 tab 的入口,
+  // 补 role=tab 使其成为 tablist 的合法子项 (仍保留 aria-haspopup=listbox)。
+  useEffect(() => {
+    const fix = () => {
+      document
+        .querySelectorAll<HTMLElement>(".ant-tabs-nav-more")
+        .forEach((btn) => {
+          if (!btn.hasAttribute("role")) btn.setAttribute("role", "tab");
+        });
+    };
+    fix();
+    const timer = window.setTimeout(fix, 100);
+    return () => window.clearTimeout(timer);
+  }, [activeKey]);
+
   // 本地 in-memory cache (启动 bootstrap 已加载)
   const localCache = useMemo(() => {
-    try { return getConfig() as unknown as Record<string, unknown>; } catch { return null; }
+    try {
+      return getConfig() as unknown as Record<string, unknown>;
+    } catch {
+      return null;
+    }
   }, []);
 
-  const merged = useMemo(() => ({ ...(localCache ?? {}), ...(serverConfig ?? {}) }), [localCache, serverConfig]);
+  const merged = useMemo(
+    () => ({ ...(localCache ?? {}), ...(serverConfig ?? {}) }),
+    [localCache, serverConfig],
+  );
   const serverSynced = serverConfig !== undefined && serverConfig !== null;
 
   useEffect(() => {
@@ -80,7 +164,11 @@ const ClinicalConfigCenter: React.FC = () => {
     (async () => {
       const res = await clinicalConfigApi.get();
       if (cancelled) return;
-      if (res.success && res.data?.modules && typeof res.data.modules === "object") {
+      if (
+        res.success &&
+        res.data?.modules &&
+        typeof res.data.modules === "object"
+      ) {
         setServerConfig(res.data.modules);
         return;
       }
@@ -88,18 +176,27 @@ const ClinicalConfigCenter: React.FC = () => {
         // [W3-B] 后端无配置: 前端先 POST 本地默认值 seed, 保证后续 GET 有值
         const seed = await clinicalConfigApi.saveAll(localCache);
         if (cancelled) return;
-        if (seed.success && seed.data?.modules && typeof seed.data.modules === "object") {
+        if (
+          seed.success &&
+          seed.data?.modules &&
+          typeof seed.data.modules === "object"
+        ) {
           setServerConfig(seed.data.modules);
         } else {
           setServerConfig(localCache);
-          message.warning(seed.error?.message ?? t("clinicalConfig.localDefaultWarning"));
+          message.warning(
+            seed.error?.message ?? t("clinicalConfig.localDefaultWarning"),
+          );
         }
         return;
       }
       setServerConfig(null);
-      if (!res.success) message.error(res.error?.message ?? t("clinicalConfig.loadFailed"));
+      if (!res.success)
+        message.error(res.error?.message ?? t("clinicalConfig.loadFailed"));
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [localCache]);
 
   // 切换 tab 时初始化 draft (仅一次)
@@ -107,7 +204,9 @@ const ClinicalConfigCenter: React.FC = () => {
     const data = merged[activeKey];
     if (data === undefined) return;
     setDrafts((prev) =>
-      prev[activeKey] === undefined ? { ...prev, [activeKey]: JSON.stringify(data, null, 2) } : prev,
+      prev[activeKey] === undefined
+        ? { ...prev, [activeKey]: JSON.stringify(data, null, 2) }
+        : prev,
     );
   }, [activeKey, merged]);
 
@@ -118,7 +217,9 @@ const ClinicalConfigCenter: React.FC = () => {
     try {
       parsed = JSON.parse(draft);
     } catch (e) {
-      message.error("JSON 格式错误, 无法保存: " + ((e as Error)?.message ?? String(e)));
+      message.error(
+        "JSON 格式错误, 无法保存: " + ((e as Error)?.message ?? String(e)),
+      );
       return;
     }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -143,7 +244,12 @@ const ClinicalConfigCenter: React.FC = () => {
 
   if (bootError) {
     return (
-      <PageContainer background="slate" maxWidth="full" padding={16} testId="clinical-config-center">
+      <PageContainer
+        background="slate"
+        maxWidth="full"
+        padding={16}
+        testId="clinical-config-center"
+      >
         <PageHeader
           title={t("clinicalConfig.title")}
           icon={<Sliders size={24} color="#ff4d4f" />}
@@ -168,7 +274,19 @@ const ClinicalConfigCenter: React.FC = () => {
       key: m.id,
       label: (
         <Space>
-          <Tag color={m.category === "clinical" ? "blue" : m.category === "device" ? "purple" : m.category === "operational" ? "green" : m.category === "reporting" ? "orange" : "default"}>
+          <Tag
+            color={
+              m.category === "clinical"
+                ? "blue"
+                : m.category === "device"
+                  ? "purple"
+                  : m.category === "operational"
+                    ? "green"
+                    : m.category === "reporting"
+                      ? "orange"
+                      : "default"
+            }
+          >
             {m.category}
           </Tag>
           {m.label}
@@ -179,13 +297,23 @@ const ClinicalConfigCenter: React.FC = () => {
           <Space orientation="vertical" size={16} style={{ width: "100%" }}>
             <Row gutter={16}>
               <Col span={8}>
-                <Statistic title={t("clinicalConfig.stat.itemCount")} value={count} suffix={t("clinicalConfig.stat.itemSuffix")} />
+                <Statistic
+                  title={t("clinicalConfig.stat.itemCount")}
+                  value={count}
+                  suffix={t("clinicalConfig.stat.itemSuffix")}
+                />
               </Col>
               <Col span={8}>
-                <Statistic title={t("clinicalConfig.stat.schemaVersion")} value={m.schemaVersion} />
+                <Statistic
+                  title={t("clinicalConfig.stat.schemaVersion")}
+                  value={m.schemaVersion}
+                />
               </Col>
               <Col span={8}>
-                <Statistic title={t("clinicalConfig.stat.category")} value={m.category} />
+                <Statistic
+                  title={t("clinicalConfig.stat.category")}
+                  value={m.category}
+                />
               </Col>
             </Row>
 
@@ -193,34 +321,69 @@ const ClinicalConfigCenter: React.FC = () => {
               type="info"
               showIcon
               title={m.description}
-              description={<Text code style={{ fontSize: 12 }}>{m.defaultPath}</Text>}
+              description={
+                <Text code style={{ fontSize: 12 }}>
+                  {m.defaultPath}
+                </Text>
+              }
             />
 
             {serverConfig === undefined ? (
-              <Spin tip={t("clinicalConfig.loadingConfig")} style={{ display: "block", padding: 'var(--space-6, 24px)' }}>
-                <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("clinicalConfig.loading")} />
+              <Spin
+                tip={t("clinicalConfig.loadingConfig")}
+                style={{ display: "block", padding: "var(--space-6, 24px)" }}
+              >
+                <Empty
+                  image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                  description={t("clinicalConfig.loading")}
+                />
               </Spin>
             ) : (
               <>
                 {data === null ? (
-                  <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("clinicalConfig.moduleNotLoaded")} />
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("clinicalConfig.moduleNotLoaded")}
+                  />
                 ) : sample !== null && sample !== undefined ? (
-                  <Card type="inner" size="small" title={t("clinicalConfig.summarySample")}>
-                    <pre style={{ background: "var(--bg-primary, #f8fafc)", padding: 'var(--space-3, 12px)', borderRadius: 4, overflow: "auto", maxHeight: 240 }}>
+                  <Card
+                    type="inner"
+                    size="small"
+                    title={t("clinicalConfig.summarySample")}
+                  >
+                    <pre
+                      style={{
+                        background: "var(--bg-primary, #f8fafc)",
+                        padding: "var(--space-3, 12px)",
+                        borderRadius: 4,
+                        overflow: "auto",
+                        maxHeight: 240,
+                      }}
+                    >
                       {JSON.stringify(sample, null, 2)}
                     </pre>
                   </Card>
-                ) : <Empty image={<Inbox size={48} style={{opacity:0.4}}/>} description={t("clinicalConfig.noData")} />}
+                ) : (
+                  <Empty
+                    image={<Inbox size={48} style={{ opacity: 0.4 }} />}
+                    description={t("clinicalConfig.noData")}
+                  />
+                )}
 
-                <Card type="inner"
+                <Card
+                  type="inner"
                   size="small"
                   title={
                     <Space>
                       <span>{t("clinicalConfig.fullJsonEditable")}</span>
                       {serverSynced ? (
-                        <Tag color="green" icon={<CloudDownload size={12} />}>{t("clinicalConfig.savedToBackend")}</Tag>
+                        <Tag color="green" icon={<CloudDownload size={12} />}>
+                          {t("clinicalConfig.savedToBackend")}
+                        </Tag>
                       ) : (
-                        <Tag color="orange">{t("clinicalConfig.localDefaultUnsaved")}</Tag>
+                        <Tag color="orange">
+                          {t("clinicalConfig.localDefaultUnsaved")}
+                        </Tag>
                       )}
                     </Space>
                   }
@@ -247,7 +410,9 @@ const ClinicalConfigCenter: React.FC = () => {
                 >
                   <Input.TextArea
                     value={draft}
-                    onChange={(e) => setDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))
+                    }
                     rows={14}
                     style={{ fontFamily: "monospace", fontSize: 12 }}
                     aria-label={`${m.label} JSON 编辑`}
@@ -262,7 +427,12 @@ const ClinicalConfigCenter: React.FC = () => {
   });
 
   return (
-    <PageContainer background="slate" maxWidth="full" padding={16} testId="clinical-config-center">
+    <PageContainer
+      background="slate"
+      maxWidth="full"
+      padding={16}
+      testId="clinical-config-center"
+    >
       <PageHeader
         title={t("clinicalConfig.title")}
         icon={<Sliders size={24} color="var(--color-primary-600)" />}
@@ -271,8 +441,13 @@ const ClinicalConfigCenter: React.FC = () => {
           <Space>
             {serverConfig === undefined ? <Spin size="small" /> : null}
             <Tag color={serverSynced ? "green" : "orange"}>
-              <Database size={12} style={{ marginRight: 'var(--space-1, 4px)' }} />
-              {serverSynced ? t("clinicalConfig.backendPersisted") : t("clinicalConfig.localDefault")}
+              <Database
+                size={12}
+                style={{ marginRight: "var(--space-1, 4px)" }}
+              />
+              {serverSynced
+                ? t("clinicalConfig.backendPersisted")
+                : t("clinicalConfig.localDefault")}
             </Tag>
             <Tag color="blue">
               {t("clinicalConfig.moduleCount", { count: modules.length })}
@@ -285,9 +460,13 @@ const ClinicalConfigCenter: React.FC = () => {
         showIcon
         title={t("clinicalConfig.stage3Title")}
         description={t("clinicalConfig.stage3Desc")}
-        style={{ marginBottom: 'var(--space-3, 12px)' }}
+        style={{ marginBottom: "var(--space-3, 12px)" }}
       />
-      <Tabs activeKey={activeKey} onChange={(k) => setActiveKey(k as ModuleKey)} items={items} />
+      <Tabs
+        activeKey={activeKey}
+        onChange={(k) => setActiveKey(k as ModuleKey)}
+        items={items}
+      />
     </PageContainer>
   );
 };

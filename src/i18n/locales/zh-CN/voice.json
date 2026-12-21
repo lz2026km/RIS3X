@@ -6,7 +6,6 @@
   "settings": "设置",
   "duration": "时长",
   "wordCount": "字数",
-  "vocabulary": "医学词库",
   "autoPunctuation": "自动标点",
   "language": "语种",
   "realApi": "真实 Web Speech API",

@@ -31,6 +31,7 @@ import {
   PenTool,
 } from "lucide-react";
 import { reportApi } from "@/services/api/reportApi";
+import type { ReportDto } from "@/types/dto";
 import { cosignApi } from "@/services/api/reviewApi";
 import {
   DataTable,
@@ -42,8 +43,13 @@ import { t } from "../../i18n/appI18n";
 
 const { TextArea } = Input;
 
+/** 审核列表行: ReportDto + 审核接口附加字段 */
+interface ReviewReportRow extends ReportDto {
+  createdAt?: string;
+}
+
 // [W4] api.getList 已归一化为 { items, total }
-function toList(data: any): any[] {
+function toList(data: { items?: ReportDto[] } | null): ReviewReportRow[] {
   return data?.items ?? [];
 }
 
@@ -51,23 +57,23 @@ export const ReviewCheckPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("initial");
 
   // 初核 (INITIAL_REVIEW)
-  const [initialItems, setInitialItems] = useState<any[]>([]);
+  const [initialItems, setInitialItems] = useState<ReviewReportRow[]>([]);
   const [initialFilter, setInitialFilter] = useState({ status: "" });
   const [initialActionModal, setInitialActionModal] = useState<{
     type: string;
-    item: any;
+    item: ReviewReportRow;
   } | null>(null);
   const [actionReason, setActionReason] = useState("");
 
   // 终核 (FINAL_REVIEW)
-  const [finalItems, setFinalItems] = useState<any[]>([]);
+  const [finalItems, setFinalItems] = useState<ReviewReportRow[]>([]);
   const [finalActionModal, setFinalActionModal] = useState<{
     type: string;
-    item: any;
+    item: ReviewReportRow;
   } | null>(null);
 
   // 复审 (CO_SIGN_REVIEW)
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<ReviewReportRow[]>([]);
   const [cosignPending, setCosignPending] = useState(0);
 
   // 分页
@@ -204,7 +210,7 @@ export const ReviewCheckPage: React.FC = () => {
   };
 
   const filteredInitial = initialItems.filter(
-    (i: any) =>
+    (i) =>
       !initialFilter.status ||
       String(i.state ?? i.status) === initialFilter.status,
   );

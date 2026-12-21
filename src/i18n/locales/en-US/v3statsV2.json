@@ -20,7 +20,5 @@
   "monthly": "Monthly",
   "weekly": "Weekly",
   "daily": "Daily",
-  "last7days": "Last 7 Days",
-  "last30days": "Last 30 Days",
-  "lastQuarter": "Last Quarter"
+  "last7days": "Last 7 Days"
 }

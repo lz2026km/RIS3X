@@ -6,13 +6,10 @@
   "dashboard": "Live Dashboard",
   "overview": "Overview",
   "trend": "Trend",
-  "defectAnalysis": "Defect Analysis",
   "ranking": "Ranking",
-  "reportSections": "Report Sections",
   "grade": "Grade",
   "export": "Export",
   "exportPdf": "Export PDF",
-  "exportWord": "Export Word",
   "exportExcel": "Export Excel",
   "fixRate": "Fix Rate",
   "autoRate": "Auto Eval Rate",
@@ -25,8 +22,6 @@
   "onTimeRate": "On-time Rate",
   "generatedAt": "Generated At",
   "monthlyReports": "Monthly Reports",
-  "quarterlyReports": "Quarterly Reports",
-  "annualReports": "Annual Reports",
   "year": "Year",
   "month": "Month",
   "refresh": "Refresh",
@@ -38,6 +33,5 @@
   "doctorRanking": "Doctor Ranking",
   "topDefects": "Top Defects",
   "scheduledReport": "Scheduled Report",
-  "autoGenerate": "Auto Generate",
-  "reportConfig": "Report Config"
+  "autoGenerate": "Auto Generate"
 }

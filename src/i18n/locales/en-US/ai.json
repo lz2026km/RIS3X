@@ -16,7 +16,6 @@
   "model": "Model",
   "deepseek": "DeepSeek",
   "prompt": "Prompt",
-  "streamOutput": "Stream",
   "tokenUsage": "Token Usage",
   "taskHistory": "Task History"
 }

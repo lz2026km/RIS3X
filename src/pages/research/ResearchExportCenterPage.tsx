@@ -314,11 +314,11 @@ export default function ResearchExportCenterPage() {
         fontWeight: activeTab === key ? 600 : 400,
         color:
           activeTab === key
-            ? "var(--color-primary-300)"
+            ? "var(--text-primary)"
             : "var(--text-secondary, #475569)",
         borderBottom:
           activeTab === key
-            ? "2px solid var(--color-primary-300)"
+            ? "2px solid var(--color-primary-500)"
             : "2px solid transparent",
       }}
     >

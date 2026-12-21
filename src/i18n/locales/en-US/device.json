@@ -8,6 +8,5 @@
   "utilizationRate": "Utilization",
   "lastMaintenance": "Last Maintenance",
   "nextMaintenance": "Next Maintenance",
-  "maintenanceNotes": "Notes",
   "isActive": "Active"
 }

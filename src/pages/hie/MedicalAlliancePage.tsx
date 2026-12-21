@@ -21,7 +21,12 @@ import {
   message,
 } from "antd";
 import { DataTable } from "../../components/common";
-import { regionalApi } from "../../services/api/regionalApi";
+import {
+  regionalApi,
+  type MedicalAllianceDto,
+  type RegionalSiteDto,
+  type RegionalSiteSyncEventDto,
+} from "../../services/api/regionalApi";
 import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
 import { sequentialId } from "../../utils/deterministicSeed";
@@ -62,6 +67,33 @@ function generateId(): string {
   return sequentialId("alliance");
 }
 
+// [v3.0.6.34] 运行看板站点行: API (RegionalSiteDto) 与演示回退共用的字段
+interface AllianceSite {
+  id: string;
+  name: string;
+  code: string;
+  status: string;
+  studies: number;
+  patients: number;
+  users: number;
+  storage: number;
+  lastSync: string;
+  latencyMs: number;
+  uptimePct: number;
+  version: string;
+  primary: boolean;
+}
+
+// [v3.0.6.34] 成员接口在 MedicalAllianceDto 之外附带返回的字段
+interface AllianceMemberApiRow extends MedicalAllianceDto {
+  code?: string;
+  region?: string;
+  contactPerson?: string;
+  contactPhone?: string;
+  joinedAt?: string;
+  resourceContribution?: string[];
+}
+
 const MedicalAlliancePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     "members" | "referrals" | "dashboard" | "ops"
@@ -96,7 +128,7 @@ const MedicalAlliancePage: React.FC = () => {
   //   F3. 共享检查统计
   //   F4. SLA 达成率卡
   // ============================================================
-  const [sites, setSites] = useState<any[]>([]);
+  const [sites, setSites] = useState<AllianceSite[]>([]);
   const [sitesReal, setSitesReal] = useState(false);
   const [sitesLoading, setSitesLoading] = useState(true);
   const [opsRefreshKey, setOpsRefreshKey] = useState(0);
@@ -141,7 +173,9 @@ const MedicalAlliancePage: React.FC = () => {
           res.success &&
           Array.isArray(res.data?.data ?? res.data)
         ) {
-          const list = Array.isArray(res.data) ? res.data : res.data!.data;
+          const list: RegionalSiteDto[] = Array.isArray(res.data)
+            ? res.data
+            : res.data!.data;
           if (list.length > 0) {
             setSites(list);
             setSitesReal(true);
@@ -167,7 +201,7 @@ const MedicalAlliancePage: React.FC = () => {
   const siteSummary = useMemo(() => {
     const byStatus: Record<string, number> = {};
     let syncLag = 0;
-    sites.forEach((s: any) => {
+    sites.forEach((s) => {
       byStatus[s.status] = (byStatus[s.status] || 0) + 1;
       const lag = Date.now() - new Date(s.lastSync ?? Date.now()).getTime();
       if (s.status !== "offline" && lag > 3600000 * 6) syncLag += 1;
@@ -175,18 +209,18 @@ const MedicalAlliancePage: React.FC = () => {
     const avgUptime =
       sites.length > 0
         ? Math.round(
-            sites.reduce((sum, s: any) => sum + Number(s.uptimePct ?? 0), 0) /
+            sites.reduce((sum, s) => sum + Number(s.uptimePct ?? 0), 0) /
               sites.length,
           )
         : 0;
     const totalStudies = sites.reduce(
-      (sum, s: any) => sum + Number(s.studies ?? 0),
+      (sum, s) => sum + Number(s.studies ?? 0),
       0,
     );
     const avgLatency =
       sites.length > 0
         ? Math.round(
-            sites.reduce((sum, s: any) => sum + Number(s.latencyMs ?? 0), 0) /
+            sites.reduce((sum, s) => sum + Number(s.latencyMs ?? 0), 0) /
               sites.length,
           )
         : 0;
@@ -225,7 +259,7 @@ const MedicalAlliancePage: React.FC = () => {
       sites.length > 0
         ? Math.round(
             (sites.filter(
-              (s: any) => s.status === "active" || s.status === "syncing",
+              (s) => s.status === "active" || s.status === "syncing",
             ).length /
               sites.length) *
               100,
@@ -271,7 +305,7 @@ const MedicalAlliancePage: React.FC = () => {
   const sharedTotal = sharedStats.reduce((s, d) => s + d.count, 0);
 
   // F5. 同步事件流 (regionalApi.listSiteSyncEvents, 失败回退派生)
-  const [syncEvents, setSyncEvents] = useState<any[]>([]);
+  const [syncEvents, setSyncEvents] = useState<RegionalSiteSyncEventDto[]>([]);
   const [syncEventsReal, setSyncEventsReal] = useState(false);
 
   useEffect(() => {
@@ -284,7 +318,9 @@ const MedicalAlliancePage: React.FC = () => {
           res.success &&
           Array.isArray(res.data?.data ?? res.data)
         ) {
-          const list = Array.isArray(res.data) ? res.data : res.data!.data;
+          const list: RegionalSiteSyncEventDto[] = Array.isArray(res.data)
+            ? res.data
+            : res.data!.data;
           if (list.length > 0) {
             setSyncEvents(list);
             setSyncEventsReal(true);
@@ -303,13 +339,18 @@ const MedicalAlliancePage: React.FC = () => {
               "study_pulled",
               "user_sync",
               "config_sync",
-            ];
-            const statuses = ["success", "success", "success", "failed"];
+            ] as const;
+            const statuses = [
+              "success",
+              "success",
+              "success",
+              "failed",
+            ] as const;
             return {
               id: `EV-${i + 1}`,
               siteId: `SITE-${(i % 6) + 1}`,
-              type: types[i % 4],
-              status: statuses[i % 4],
+              type: types[i % 4] ?? "study_pushed",
+              status: statuses[i % 4] ?? "success",
               count: 10 + ((i * 37) % 240),
               bytes: 40 + ((i * 53) % 900),
               duration: 2 + ((i * 7) % 40),
@@ -364,8 +405,9 @@ const MedicalAlliancePage: React.FC = () => {
         return;
       }
       const rows = res.data;
-      const metaSource = (res as unknown as { meta?: { source?: string } }).meta
-        ?.source;
+      const metaRecord: Record<string, unknown> = res.meta ?? {};
+      const metaSource =
+        typeof metaRecord.source === "string" ? metaRecord.source : undefined;
       setReferralSource(
         metaSource === "seed" || rows.some((r) => r.source === "seed")
           ? "seed"
@@ -406,7 +448,7 @@ const MedicalAlliancePage: React.FC = () => {
         const res = await regionalApi.listMedicalAlliance();
         if (!cancelled && res.success && Array.isArray(res.data)) {
           setAllianceMembers(
-            res.data.map((m: any) => ({
+            (res.data as AllianceMemberApiRow[]).map((m) => ({
               id: m.id || generateId(),
               name: m.name || "",
               code: m.code || "",
@@ -415,7 +457,7 @@ const MedicalAlliancePage: React.FC = () => {
               region: m.region || "",
               contactPerson: m.contactPerson || "",
               contactPhone: m.contactPhone || "",
-              status: m.status || "active",
+              status: (m.status || "active") as AllianceMember["status"],
               joinedAt: m.joinedAt || "",
               resourceContribution: m.resourceContribution || [],
             })),
@@ -1193,7 +1235,7 @@ const MedicalAlliancePage: React.FC = () => {
               marginBottom: "var(--space-5, 20px)",
             }}
           >
-            {sites.map((s: any) => {
+            {sites.map((s) => {
               const statusMap: Record<
                 string,
                 { label: string; color: string; bg: string }
@@ -1543,7 +1585,7 @@ const MedicalAlliancePage: React.FC = () => {
               <div
                 style={{ display: "flex", flexDirection: "column", gap: 10 }}
               >
-                {sharedStats.map((d: any) => (
+                {sharedStats.map((d) => (
                   <div
                     key={d.modality}
                     style={{
@@ -2009,7 +2051,7 @@ const MedicalAlliancePage: React.FC = () => {
                 style={{ marginLeft: "auto", fontSize: 11, color: "#6b7280" }}
               >
                 {t("medicalAlliance.failedCount", {
-                  failed: syncEvents.filter((e: any) => e.status === "failed")
+                  failed: syncEvents.filter((e) => e.status === "failed")
                     .length,
                   total: syncEvents.length,
                 })}
@@ -2024,7 +2066,7 @@ const MedicalAlliancePage: React.FC = () => {
                 overflowY: "auto",
               }}
             >
-              {syncEvents.slice(0, 14).map((e: any) => {
+              {syncEvents.slice(0, 14).map((e) => {
                 const typeMap: Record<string, string> = {
                   study_pushed: t("medicalAlliance.studyPushed"),
                   study_pulled: t("medicalAlliance.studyPulled"),
@@ -2157,7 +2199,7 @@ const MedicalAlliancePage: React.FC = () => {
                 gap: 10,
               }}
             >
-              {sites.map((s: any) => {
+              {sites.map((s) => {
                 const uptime = Number(s.uptimePct ?? 0);
                 const lagHours = s.lastSync
                   ? Math.floor(

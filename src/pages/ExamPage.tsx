@@ -1411,7 +1411,7 @@ export default function ExamPage() {
       message.warning(t("examPage.mergeNeedTwo"));
       return;
     }
-    setMergeTargetId(sel[0].id);
+    setMergeTargetId(sel[0]!.id);
     setMergeResult("");
     setShowMergeModal(true);
   };

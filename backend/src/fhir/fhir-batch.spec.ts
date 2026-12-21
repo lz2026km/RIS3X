@@ -72,10 +72,12 @@ describe("FhirService.processBundle", () => {
     expect(res.entry[2]?.response?.status).toBe("200 OK");
   });
 
-  it("transaction 不支持时抛出明确错误", async () => {
+  // [v3.0.6.34-1] transaction 已实现 (见 fhir-transaction.spec.ts);
+  // 其他 Bundle.type 仍明确拒绝。
+  it("collection 等不支持的 Bundle.type 抛出明确错误", async () => {
     const { svc } = makeService();
     await expect(
-      svc.processBundle({ resourceType: "Bundle", type: "transaction" }),
+      svc.processBundle({ resourceType: "Bundle", type: "collection" }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

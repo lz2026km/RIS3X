@@ -45,6 +45,38 @@ interface SearchReport extends ReportDto {
   doctorName: string;
 }
 
+/** 本地保存的检索条件 (收藏夹 / 检索历史) */
+interface SavedSearchCriteria {
+  query?: string;
+  modality?: string;
+  bodyPart?: string;
+  doctor?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: string;
+  savedAt?: string;
+  label?: string;
+}
+
+/** 报告收藏项 (report-search:report-favs) */
+interface ReportFavorite {
+  reportId: string;
+  patientName?: string;
+  modality?: string;
+  findings?: string;
+  impression?: string;
+  savedAt?: string;
+}
+
+/** 搜索联想项 */
+interface SearchSuggestion {
+  type: "term" | "phrase";
+  icon: typeof Brain;
+  label: string;
+  desc: string;
+  color: string;
+}
+
 const STATUS_META: Record<string, string> = {
   草稿: "#94a3b8",
   已提交: "var(--color-primary-500)",
@@ -116,7 +148,7 @@ export default function ReportSearchPage() {
   const [statusMulti, setStatusMulti] = useState<string[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
-  const [favorites, setFavorites] = useState<any[]>(() => {
+  const [favorites, setFavorites] = useState<SavedSearchCriteria[]>(() => {
     try {
       return JSON.parse(
         localStorage.getItem("report-search:favorites") || "[]",
@@ -125,13 +157,17 @@ export default function ReportSearchPage() {
       return [];
     }
   });
-  const [searchHistory, setSearchHistory] = useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem("report-search:history") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const [searchHistory, setSearchHistory] = useState<SavedSearchCriteria[]>(
+    () => {
+      try {
+        return JSON.parse(
+          localStorage.getItem("report-search:history") || "[]",
+        );
+      } catch {
+        return [];
+      }
+    },
+  );
 
   // 检索历史: 每次成功检索自动记录 (去重, 保留 30 条)
   const recordHistory = useCallback(
@@ -219,7 +255,7 @@ export default function ReportSearchPage() {
   }, [results]);
 
   // [G005 v3.0.6.11-99 Wave 10E-1] 报告收藏列表 (report-search:report-favs)
-  const [reportFavs, setReportFavs] = useState<any[]>(() => {
+  const [reportFavs, setReportFavs] = useState<ReportFavorite[]>(() => {
     try {
       return JSON.parse(
         localStorage.getItem("report-search:report-favs") || "[]",
@@ -445,7 +481,7 @@ export default function ReportSearchPage() {
   );
 
   const applyCriteria = useCallback(
-    (criteria: any) => {
+    (criteria: SavedSearchCriteria) => {
       setQuery(criteria.query || "");
       if (criteria.modality) setModality(criteria.modality);
       if (criteria.bodyPart) setBodyPart(criteria.bodyPart);
@@ -523,7 +559,7 @@ export default function ReportSearchPage() {
   const suggestions = (() => {
     if (!query || query.length < 1) return [];
     const q = query.toLowerCase();
-    const list: any[] = [];
+    const list: SearchSuggestion[] = [];
     FEATURED_TERMS.forEach((term) => {
       if (
         term.term.includes(query) ||
@@ -790,10 +826,10 @@ export default function ReportSearchPage() {
             onClick={() => {
               try {
                 const key = "report-search:report-favs";
-                const favs = JSON.parse(localStorage.getItem(key) || "[]");
-                if (
-                  favs.some((f: any) => f.reportId === (r.reportId || r.id))
-                ) {
+                const favs: ReportFavorite[] = JSON.parse(
+                  localStorage.getItem(key) || "[]",
+                );
+                if (favs.some((f) => f.reportId === (r.reportId || r.id))) {
                   message.info(t("reportSearch.alreadyFavorited"));
                   return;
                 }
@@ -1582,7 +1618,7 @@ export default function ReportSearchPage() {
                       <span
                         style={{ color: "var(--text-secondary)", fontSize: 11 }}
                       >
-                        {new Date(f.savedAt).toLocaleDateString("zh-CN")}
+                        {new Date(f.savedAt ?? "").toLocaleDateString("zh-CN")}
                       </span>
                       <button
                         onClick={() => removeFavorite(i)}
@@ -1728,7 +1764,7 @@ export default function ReportSearchPage() {
                       <span
                         style={{ color: "var(--text-secondary)", fontSize: 11 }}
                       >
-                        {new Date(h.savedAt).toLocaleTimeString("zh-CN", {
+                        {new Date(h.savedAt ?? "").toLocaleTimeString("zh-CN", {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
@@ -2433,7 +2469,13 @@ export default function ReportSearchPage() {
 // ============================================================
 // 辅助组件
 // ============================================================
-function StatBox({ label, value, color }: any) {
+interface StatBoxProps {
+  label: string;
+  value: string | number;
+  color: string;
+}
+
+function StatBox({ label, value, color }: StatBoxProps) {
   return (
     <div
       style={{
@@ -2458,7 +2500,19 @@ function StatBox({ label, value, color }: any) {
   );
 }
 
-function FilterSelect({ label, value, onChange, options }: any) {
+interface FilterSelectOption {
+  v: string;
+  l: string;
+}
+
+interface FilterSelectProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: FilterSelectOption[];
+}
+
+function FilterSelect({ label, value, onChange, options }: FilterSelectProps) {
   return (
     <div>
       <label
@@ -2482,7 +2536,7 @@ function FilterSelect({ label, value, onChange, options }: any) {
           borderRadius: 4,
           background: "var(--bg-card)",
         }}
-        options={options.map((o: any) => ({ value: o.v, label: o.l }))}
+        options={options.map((o) => ({ value: o.v, label: o.l }))}
       />
     </div>
   );

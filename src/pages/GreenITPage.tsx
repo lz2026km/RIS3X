@@ -40,8 +40,8 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { statsApi } from "../services/api/statsApi";
-import { deviceApi } from "../services/api/deviceApi";
+import { statsApi, type DailyStatsDto } from "../services/api/statsApi";
+import { deviceApi, type DeviceDto } from "../services/api/deviceApi";
 import { ChartContainer } from "../components/charts";
 import { PageHeader } from "../components/common/PageHeader";
 import { StatCard as CommonStatCard } from "../components/common/StatCard";
@@ -53,22 +53,36 @@ import { PageContainer } from "../components/common";
 // ============================================================
 // [W2-B] 共享数据 Hook: statsApi.getDaily/getTrend/getByModality + deviceApi.list
 // ============================================================
+// [v3.0.6.34] statsApi 趋势/模态行仍是宽松 JSON, 这里收敛为页面真实读取的字段
+interface GreenTrendPoint {
+  date?: string;
+  day?: string;
+  examCount?: number;
+  reportCount?: number;
+}
+type GreenTrendRow = GreenTrendPoint & { date: string };
+
+type ModalityStatValue = number | { total?: number; count?: number } | null;
+
+interface GreenModalityCount {
+  modality: string;
+  count: number;
+}
+
 interface GreenStats {
-  daily: any;
-  trend: any[];
-  byModality: Array<{ modality: string; count: number }>;
-  devices: any[];
+  daily: DailyStatsDto | null;
+  trend: GreenTrendRow[];
+  byModality: GreenModalityCount[];
+  devices: DeviceDto[];
   loading: boolean;
   source: "api" | "static";
 }
 
 function useGreenStats(): GreenStats {
-  const [daily, setDaily] = useState<any>(null);
-  const [trend, setTrend] = useState<any[]>([]);
-  const [byModality, setByModality] = useState<
-    Array<{ modality: string; count: number }>
-  >([]);
-  const [devices, setDevices] = useState<any[]>([]);
+  const [daily, setDaily] = useState<DailyStatsDto | null>(null);
+  const [trend, setTrend] = useState<GreenTrendRow[]>([]);
+  const [byModality, setByModality] = useState<GreenModalityCount[]>([]);
+  const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState<"api" | "static">("api");
 
@@ -94,22 +108,27 @@ function useGreenStats(): GreenStats {
           trendRes.data.length > 0
         ) {
           setTrend(
-            trendRes.data.map((d: any, i: number) => ({
+            trendRes.data.map((d: GreenTrendPoint, i: number) => ({
               ...d,
               date: d.date || d.day || `D${i + 1}`,
             })),
           );
         }
         if (modRes.success) {
-          const raw = modRes.data as any;
+          const raw: unknown = modRes.data;
           if (Array.isArray(raw)) {
-            setByModality(raw);
+            setByModality(raw as GreenModalityCount[]);
           } else if (raw && typeof raw === "object") {
             setByModality(
-              Object.entries(raw).map(([modality, v]: [string, any]) => ({
-                modality,
-                count: v?.total ?? v?.count ?? (typeof v === "number" ? v : 0),
-              })),
+              Object.entries(raw).map(
+                ([modality, v]: [string, ModalityStatValue]) => ({
+                  modality,
+                  count:
+                    (typeof v === "object" && v !== null
+                      ? (v.total ?? v.count)
+                      : undefined) ?? (typeof v === "number" ? v : 0),
+                }),
+              ),
             );
           }
         }
@@ -134,7 +153,7 @@ function useGreenStats(): GreenStats {
 }
 
 /** 无纸化率 (报告量/检查量) 估算 */
-function paperlessRateOf(d: any): number {
+function paperlessRateOf(d: GreenTrendPoint | null | undefined): number {
   if (!d) return 0;
   const exam = Number(d.examCount ?? 0);
   const report = Number(d.reportCount ?? 0);
@@ -3547,9 +3566,9 @@ const ISO14001Compliance = () => {
 // [Phase 2] 实时运行统计（statsApi 真实数据）
 // ============================================================
 function RunStatsTab() {
-  const [stats, setStats] = useState<any>(null);
-  const [trend, setTrend] = useState<any[]>([]);
-  const [byModality, setByModality] = useState<any[]>([]);
+  const [stats, setStats] = useState<DailyStatsDto | null>(null);
+  const [trend, setTrend] = useState<GreenTrendRow[]>([]);
+  const [byModality, setByModality] = useState<GreenModalityCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -3569,22 +3588,27 @@ function RunStatsTab() {
         else setError(t("greenIt.runStatsLoadFailed"));
         if (trendRes.success && Array.isArray(trendRes.data)) {
           setTrend(
-            trendRes.data.map((d: any, i: number) => ({
+            trendRes.data.map((d: GreenTrendPoint, i: number) => ({
               ...d,
               date: d.date || d.day || `D${i + 1}`,
             })),
           );
         }
         if (modalityRes.success) {
-          const raw = modalityRes.data as any;
+          const raw: unknown = modalityRes.data;
           if (Array.isArray(raw)) {
-            setByModality(raw);
+            setByModality(raw as GreenModalityCount[]);
           } else if (raw && typeof raw === "object") {
             setByModality(
-              Object.entries(raw).map(([modality, v]: [string, any]) => ({
-                modality,
-                count: v?.total ?? v?.count ?? (typeof v === "number" ? v : 0),
-              })),
+              Object.entries(raw).map(
+                ([modality, v]: [string, ModalityStatValue]) => ({
+                  modality,
+                  count:
+                    (typeof v === "object" && v !== null
+                      ? (v.total ?? v.count)
+                      : undefined) ?? (typeof v === "number" ? v : 0),
+                }),
+              ),
             );
           }
         }

@@ -10,14 +10,73 @@ import { DataTable } from "../../components/common/DataTable";
 import { FilterBar } from "../../components/common/FilterBar";
 import { t } from "../../i18n/appI18n";
 
+/** CDS 剂量监测记录 (页面展示用) */
+interface DoseRecord {
+  id: string;
+  patientName: string;
+  examType: string;
+  modality: string;
+  dlp: number;
+  kerma: number;
+  threshold: number;
+  status: string;
+  recordedAt?: string;
+}
+
+/** CDS 剂量阈值 (页面展示用) */
+interface DoseThreshold {
+  id: string;
+  modality: string;
+  dlpLimit: number;
+  unit: string;
+  level: string;
+}
+
+interface DoseMonitoringData {
+  records: DoseRecord[];
+  thresholds: DoseThreshold[];
+}
+
+/** 后端 auditLog 条目 (cds.service getDoseMonitoring 真实形状) */
+interface DoseAuditLog {
+  id: string;
+  detail?: unknown;
+  patientName?: string;
+  examType?: string;
+  modality?: string;
+  dlp?: number;
+  kerma?: number;
+  threshold?: number;
+  status?: string;
+  result?: string;
+  createdAt?: string;
+  timestamp?: string;
+}
+
+/** auditLog.detail 的 JSON 负载 (字段按真实使用收窄) */
+interface DoseDetailPayload {
+  patientName?: string;
+  patient?: string;
+  examType?: string;
+  bodyPart?: string;
+  modality?: string;
+  dlp?: number;
+  kerma?: number;
+  doseValue?: number;
+  dose?: { dlp?: number; kerma?: number };
+  threshold?: number;
+  drl?: { dlpDrl?: number };
+  dlpDrl?: number;
+  status?: string;
+  result?: string;
+}
+
 function normalize(res: {
   success: boolean;
   data: CdsDoseMonitoringDto | null;
-}): CdsDoseMonitoringDto {
+}): DoseMonitoringData {
   if (res.success && res.data) {
-    const d = res.data as CdsDoseMonitoringDto & {
-      data?: CdsDoseMonitoringDto | any[];
-    };
+    const d = res.data as CdsDoseMonitoringDto & { data?: unknown };
     // 形状 1: { records, thresholds } (MSW)
     if (Array.isArray(d.records)) return d;
     // 形状 2: { data: { records, thresholds } }
@@ -30,9 +89,12 @@ function normalize(res: {
     }
     // 形状 3: { data: [auditLog...] } (后端真实形状, auditLog.detail 为 JSON 负载) → 条目映射为记录
     if (Array.isArray(d.data) && d.data.length > 0) {
-      const items = d.data as any[];
-      const records = items.map((a: any) => {
-        const p = a.detail && typeof a.detail === "object" ? a.detail : {};
+      const items = d.data as DoseAuditLog[];
+      const records: DoseRecord[] = items.map((a) => {
+        const p: DoseDetailPayload =
+          a.detail && typeof a.detail === "object"
+            ? (a.detail as DoseDetailPayload)
+            : {};
         return {
           id: a.id,
           patientName: p.patientName ?? a.patientName ?? p.patient ?? "-",
@@ -98,7 +160,7 @@ const DEFAULT_DLP_LIMITS: Record<string, number> = {
 };
 
 export default function CdsDoseMonitoringPage() {
-  const [data, setData] = useState<CdsDoseMonitoringDto>({
+  const [data, setData] = useState<DoseMonitoringData>({
     records: [],
     thresholds: [],
   });
@@ -113,7 +175,7 @@ export default function CdsDoseMonitoringPage() {
 
   const filteredRecords = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return data.records.filter((r: any) => {
+    return data.records.filter((r) => {
       const matchKw =
         !kw ||
         [r.patientName, r.examType, r.modality].some((v) =>
@@ -142,7 +204,7 @@ export default function CdsDoseMonitoringPage() {
 
   const recordModalityOptions = useMemo(
     () =>
-      Array.from(new Set(data.records.map((r: any) => r.modality)))
+      Array.from(new Set(data.records.map((r) => r.modality)))
         .filter(Boolean)
         .map((v) => ({ value: String(v), label: String(v) })),
     [data.records],
@@ -174,13 +236,11 @@ export default function CdsDoseMonitoringPage() {
     fetchData();
   }, [fetchData]);
 
-  const exceeded = data.records.filter((r: any) => r.status === "exceeded");
+  const exceeded = data.records.filter((r) => r.status === "exceeded");
   const avgDlp = data.records.length
     ? (
-        data.records.reduce(
-          (s: number, r: any) => s + (Number(r.dlp) || 0),
-          0,
-        ) / data.records.length
+        data.records.reduce((s: number, r) => s + (Number(r.dlp) || 0), 0) /
+        data.records.length
       ).toFixed(1)
     : "0";
 
@@ -188,7 +248,7 @@ export default function CdsDoseMonitoringPage() {
     {
       title: t("cdsDose.col.patientExam"),
       key: "patientExam",
-      render: (_: unknown, r: any) => (
+      render: (_: unknown, r: DoseRecord) => (
         <div>
           <span>{r.patientName || t("cdsDose.unknownPatient")}</span>
           <span
@@ -217,7 +277,7 @@ export default function CdsDoseMonitoringPage() {
       title: "DLP",
       dataIndex: "dlp",
       key: "dlp",
-      render: (v: number, r: any) => (
+      render: (v: number, r: DoseRecord) => (
         <span
           style={{
             fontSize: 12,
@@ -536,7 +596,9 @@ export default function CdsDoseMonitoringPage() {
         >
           <DataTable
             dataSource={filteredRecords}
-            rowKey={(r: any) => r.id || `${r.patientName}-${r.recordedAt}`}
+            rowKey={(r: DoseRecord) =>
+              r.id || `${r.patientName}-${r.recordedAt}`
+            }
             columns={recordColumns}
             loading={loading}
             pagination={{ pageSize: 10, showSizeChanger: false }}
@@ -572,7 +634,7 @@ export default function CdsDoseMonitoringPage() {
         >
           <DataTable
             dataSource={data.thresholds}
-            rowKey={(r: any) => r.id}
+            rowKey={(r: DoseThreshold) => r.id}
             columns={thresholdColumns}
             pagination={{ pageSize: 10, showSizeChanger: false }}
             emptyText={t("cdsDose.emptyThresholds")}

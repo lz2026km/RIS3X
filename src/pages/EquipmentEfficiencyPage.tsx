@@ -13,13 +13,17 @@ import {
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
-import { oeeApi } from "../services/api/oeeApi";
+import {
+  oeeApi,
+  type OeeDeviceMetric,
+  type OeeStats,
+} from "../services/api/oeeApi";
 import { DataTable } from "../components/common";
 import { FilterBar } from "../components/common/FilterBar";
 import { Typography } from "antd";
-import { biApi } from "../services/api/biApi";
+import { biApi, type DeviceOeeDto } from "../services/api/biApi";
 import { statsApi } from "../services/api/statsApi";
-import { deviceMgmtApi } from "../services/api/deviceMgmtApi";
+import { deviceMgmtApi, type DeviceFault } from "../services/api/deviceMgmtApi";
 // [v3.0.6.8-28] 主数据池 + 生成器
 import { DEVICE_MASTER } from "../data/master";
 import { DAILY_KPI_PRE } from "../data/_generators";
@@ -115,6 +119,15 @@ interface FailureStats {
   major: number;
   scrapped: number;
 }
+
+/** statsApi.getTopDevices 返回行 (后端松散 JSON, 字段按真实使用收窄) */
+interface TopDeviceRow {
+  deviceId?: string;
+  count?: number;
+}
+
+/** deviceMgmtApi 故障记录 + 后端可能附带的设备名 */
+type DeviceFaultRow = DeviceFault & { deviceName?: string };
 
 // ============================================================
 // 模拟数据
@@ -1270,6 +1283,15 @@ const severityToType = (sev: string): FailureRecord["type"] => {
   return "定期保养";
 };
 
+/** 列表接口兼容 { items } 分页包 (部分后端返回 { items: [...] }) */
+const unwrapListItems = <T,>(raw: unknown): T[] => {
+  if (raw && typeof raw === "object" && "items" in raw) {
+    const items = (raw as { items?: unknown }).items;
+    if (Array.isArray(items)) return items as T[];
+  }
+  return [];
+};
+
 // ============================================================
 // 主页面组件
 // ============================================================
@@ -1282,11 +1304,11 @@ export default function EquipmentEfficiencyPage() {
   // [W3-B] 实时数据 (oeeApi / biApi / statsApi / deviceMgmtApi)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [oeeDevices, setOeeDevices] = useState<any[]>([]);
-  const [oeeStats, setOeeStats] = useState<any>(null);
-  const [biDevices, setBiDevices] = useState<any[]>([]);
-  const [topDevices, setTopDevices] = useState<any[]>([]);
-  const [faults, setFaults] = useState<any[]>([]);
+  const [oeeDevices, setOeeDevices] = useState<OeeDeviceMetric[]>([]);
+  const [oeeStats, setOeeStats] = useState<OeeStats | null>(null);
+  const [biDevices, setBiDevices] = useState<DeviceOeeDto[]>([]);
+  const [topDevices, setTopDevices] = useState<TopDeviceRow[]>([]);
+  const [faults, setFaults] = useState<DeviceFaultRow[]>([]);
   // [v3.0.6.16-6] 设备负荷排行筛选: 关键词 + 设备类型
   const [rankKeyword, setRankKeyword] = useState("");
   const [rankFilterValues, setRankFilterValues] = useState<
@@ -1331,15 +1353,7 @@ export default function EquipmentEfficiencyPage() {
       setOeeStats(sv);
       setBiDevices(Array.isArray(bv?.data?.devices) ? bv.data.devices : []);
       setTopDevices(Array.isArray(tv) ? tv : []);
-      setFaults(
-        Array.isArray(fv)
-          ? fv
-          : Array.isArray(
-                (fv as unknown as { items?: unknown[] } | null)?.items,
-              )
-            ? (fv as unknown as { items: unknown[] }).items
-            : [],
-      );
+      setFaults(Array.isArray(fv) ? fv : unwrapListItems<DeviceFaultRow>(fv));
     } catch (e) {
       setError(
         (e instanceof Error ? e.message : "加载失败") + " — 已回退演示数据",
@@ -1385,14 +1399,14 @@ export default function EquipmentEfficiencyPage() {
   const UTILIZATION_TREND = useMemo<TrendRow[]>(() => {
     if (!biDevices.length)
       return STATIC_UTILIZATION_TREND as unknown as TrendRow[];
-    const bucket: Record<string, any[]> = {};
+    const bucket: Record<string, DeviceOeeDto[]> = {};
     for (const d of biDevices) {
       const mod = String(d.modality ?? "");
       (bucket[mod] ??= []).push(d);
     }
     const pick = (mod: string, i: number) =>
       bucket[mod]?.[i] ?? bucket[mod]?.[0];
-    const series: Record<string, any> = {
+    const series: Record<string, DeviceOeeDto | undefined> = {
       CT1: pick("CT", 0),
       CT2: pick("CT", 1),
       MRI1: pick("MR", 0),
@@ -1400,19 +1414,22 @@ export default function EquipmentEfficiencyPage() {
       DR: pick("DR", 0),
     };
     const dates = [
-      ...new Set(
-        biDevices.flatMap((d) => (d.trend ?? []).map((t: any) => t.date)),
-      ),
+      ...new Set(biDevices.flatMap((d) => (d.trend ?? []).map((t) => t.date))),
     ].sort();
     if (!dates.length) return STATIC_UTILIZATION_TREND as unknown as TrendRow[];
     return dates.map((date) => {
-      const row: any = { date: String(date).slice(5) };
-      for (const key of Object.keys(series)) {
-        const dev = series[key];
-        const pt = dev?.trend?.find((t: any) => t.date === date);
-        row[key] = Math.round(Number(pt?.availability ?? 0)) || 70;
-      }
-      return row as TrendRow;
+      const point = (dev?: DeviceOeeDto) => {
+        const pt = dev?.trend?.find((t) => t.date === date);
+        return Math.round(Number(pt?.availability ?? 0)) || 70;
+      };
+      return {
+        date: String(date).slice(5),
+        CT1: point(series.CT1),
+        CT2: point(series.CT2),
+        MRI1: point(series.MRI1),
+        DSA: point(series.DSA),
+        DR: point(series.DR),
+      };
     });
   }, [biDevices]);
 

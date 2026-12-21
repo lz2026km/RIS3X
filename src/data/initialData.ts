@@ -5,7 +5,8 @@ import { formatDate } from "./simulationStore";
 import { resolvePatientId } from "./master/idAlias";
 import { makeRng } from "./_generators/deterministicSeed";
 import { INITIAL_DATA } from "./initialData.generated";
-const data = INITIAL_DATA as Record<string, any>;
+import type { RadiologyExam as CanonicalRadiologyExam } from "../types";
+const data = INITIAL_DATA as Record<string, unknown>;
 
 const rng = makeRng("initialData");
 
@@ -298,13 +299,17 @@ export interface Consultation {
   consultedDoctorId: string;
   consultedDoctorName: string;
   consultedDepartment: string;
-  consultationType: "疑难病例" | "MDT" | "远程会诊" | "二次意见";
+  consultationType: string; // 疑难病例 | MDT | 远程会诊 | 二次意见 (后端返回字符串)
   status: string;
   requestTime: string;
   responseTime: string;
   requestReason: string;
   responseContent: string;
   isRemote: boolean;
+  // 列表/编辑弹窗读取的扩展字段 (后端详情可能附带)
+  bodyPart?: string;
+  priority?: string;
+  type: string;
 }
 
 export interface ReportTemplate {
@@ -696,7 +701,7 @@ function generateAppointmentRecords(): AppointmentRecord[] {
       idCard,
       examItemId: examItem.id,
       examItemName: examItem.name,
-      modality: examItem.modality as any,
+      modality: examItem.modality as AppointmentRecord["modality"],
       bodyPart: examItem.bodyPart,
       examDate,
       examTime,
@@ -708,9 +713,9 @@ function generateAppointmentRecords(): AppointmentRecord[] {
       referringDoctorName: doctor,
       clinicalDiagnosis: randomElement(CLINICAL_DIAGNOSES),
       notes: rng() > 0.7 ? "需空腹" : rng() > 0.5 ? "需家属陪同" : "",
-      status: status as any,
-      priority: priority as any,
-      registrationType: regType as any,
+      status: status as AppointmentRecord["status"],
+      priority: priority as AppointmentRecord["priority"],
+      registrationType: regType as AppointmentRecord["registrationType"],
       createdAt,
     });
   }
@@ -721,8 +726,22 @@ function generateAppointmentRecords(): AppointmentRecord[] {
 export const APPOINTMENT_RECORDS = generateAppointmentRecords();
 
 // ==================== 100条患者数据 ====================
+/** 患者基础档案 (演示数据 PatientRecord) */
+interface PatientRecord {
+  id: string;
+  name: string;
+  gender: "男" | "女";
+  age: number;
+  phone: string;
+  idCard: string;
+  address: string;
+  patientType: string;
+  primaryDiagnosis: string;
+  allergyHistory: string;
+}
+
 function generatePatientRecords() {
-  const patients: any[] = [];
+  const patients: PatientRecord[] = [];
 
   for (let i = 1; i <= 100; i++) {
     const firstName = randomElement(FIRST_NAMES);
@@ -1464,36 +1483,46 @@ export const DEVICE_MAINTENANCE_CONTRACTS: DeviceMaintenanceContract[] = [
 
 // ==================== v0.17 恢复数据 (v0.23.1修复) ====================
 
-// 对外保持宽松类型 (any[]) 以兼容既有调用方, 内部数据按 RadiologyExam 校验
-export const initialRadiologyExams: any[] = data.initialRadiologyExams;
+// 对外保持宽松类型以兼容既有调用方:
+// - 同时兼容 src/types 的 RadiologyExam 实体与本文件 RadiologyExam 基线
+// - 未知扩展字段按 unknown 处理
+export type InitialRadiologyExam = RadiologyExam &
+  CanonicalRadiologyExam &
+  Record<string, unknown>;
+
+export const initialRadiologyExams: InitialRadiologyExam[] =
+  data.initialRadiologyExams as InitialRadiologyExam[];
 
 // ---------- 检查执行记录 ----------
 
 export const initialExamExecutions: ExamExecution[] =
-  data.initialExamExecutions;
+  data.initialExamExecutions as ExamExecution[];
 
 // ---------- 叫号队列 ----------
 
-export const initialQueueCalls: QueueCallItem[] = data.initialQueueCalls;
+export const initialQueueCalls: QueueCallItem[] =
+  data.initialQueueCalls as QueueCallItem[];
 
 // ---------- 危急值 ----------
 
 export const initialCriticalValues: CriticalValue[] =
-  data.initialCriticalValues;
+  data.initialCriticalValues as CriticalValue[];
 
 // ---------- 会诊 ----------
 
-// 对外保持宽松类型 (any[]) 以兼容既有调用方, 内部数据按 Consultation 校验
-export const initialConsultations: any[] = data.initialConsultations;
+// 对外保持宽松类型以兼容既有调用方, 内部数据按 Consultation 校验
+export const initialConsultations: Consultation[] =
+  data.initialConsultations as Consultation[];
 
 // ---------- 报告模板 ----------
 
 export const initialReportTemplates: ReportTemplate[] =
-  data.initialReportTemplates;
+  data.initialReportTemplates as ReportTemplate[];
 
 // ---------- 报告词库 ----------
 
-export const initialTermLibrary: TermLibrary[] = data.initialTermLibrary;
+export const initialTermLibrary: TermLibrary[] =
+  data.initialTermLibrary as TermLibrary[];
 
 // ---------- 用户数据 ----------
 
@@ -1547,7 +1576,8 @@ export const initialPatients = data.initialPatients as {
 
 // ---------- 日统计数据 ----------
 
-export const initialDailyStats: DailyStatistics[] = data.initialDailyStats;
+export const initialDailyStats: DailyStatistics[] =
+  data.initialDailyStats as DailyStatistics[];
 
 export const initialStatisticsData = data.initialStatisticsData as {
   today: {
@@ -1717,7 +1747,7 @@ export const VOUCHER_DATA = generateVoucherData();
 
 // ---------- 检查室 ----------
 
-export const initialExamRooms: ExamRoom[] = data.initialExamRooms;
+export const initialExamRooms: ExamRoom[] = data.initialExamRooms as ExamRoom[];
 // ==================== PIX/eMPI 患者主索引数据 ====================
 
 /**
@@ -2428,7 +2458,7 @@ export interface DRGRule {
 }
 
 // DRG记录数据 (50条病例)
-export const DRG_RECORDS: DRGRecord[] = data.DRG_RECORDS;
+export const DRG_RECORDS: DRGRecord[] = data.DRG_RECORDS as DRGRecord[];
 
 // DRG规则数据 (100+条规则)
-export const DRG_RULES: DRGRule[] = data.DRG_RULES;
+export const DRG_RULES: DRGRule[] = data.DRG_RULES as DRGRule[];

@@ -26,6 +26,8 @@ import { api } from "../../services/api/client";
 import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
 import { DataTable } from "../../components/common";
+import type { TableColumnsType } from "antd";
+import type { Dayjs } from "dayjs";
 
 const { RangePicker } = DatePicker;
 
@@ -34,7 +36,62 @@ const DIMSE_STATUS_LABEL: Record<string, string> = {
   FAIL: t("w9e.dimse.statusFail"),
 };
 
-const ECHO_COLUMNS: any[] = [
+/** C-ECHO 设备行 */
+interface MockDevice {
+  aeTitle: string;
+  ip: string;
+  port: number;
+  modality: string;
+  pingMs: number | null;
+  status: string | null;
+  _echoing: boolean;
+}
+
+/** C-FIND (MWL) 结果行 */
+interface MwlResult {
+  patientName?: string;
+  patientId?: string;
+  accessionNumber?: string;
+  modality?: string;
+  studyDate?: string;
+  status?: string;
+}
+
+/** C-STORE 结果行 */
+interface StoreResult {
+  fileName?: string;
+  sopInstanceUid?: string;
+  storagePath?: string;
+  status: string;
+  sizeBytes: number;
+}
+
+/** C-MOVE 结果行 */
+interface MoveResult {
+  studyUid: string;
+  destAe: string;
+  transferredCount: number;
+  status: "SUCCESS" | "FAIL";
+}
+
+/** MWL 查询表单值 */
+interface MwlQueryValues {
+  patientName?: string;
+  patientId?: string;
+  accessionNumber?: string;
+  modality?: string;
+  dateRange?: [Dayjs, Dayjs];
+}
+
+/** C-MOVE 表单值 */
+interface MoveFormValues {
+  studyUid: string;
+  destAe: string;
+  destHost?: string;
+  destPort?: number;
+}
+
+const ECHO_COLUMNS: TableColumnsType<MockDevice> = [
   { title: t("dimse.colAeTitle"), dataIndex: "aeTitle", key: "aeTitle" },
   { title: t("dimse.colIp"), dataIndex: "ip", key: "ip" },
   { title: t("dimse.colPort"), dataIndex: "port", key: "port" },
@@ -136,7 +193,7 @@ const C_MOVE_COLUMNS = [
   },
 ];
 
-const MOCK_DEVICES = [
+const MOCK_DEVICES: MockDevice[] = [
   {
     aeTitle: "CT_SCANNER_01",
     ip: "192.168.1.101",
@@ -169,13 +226,13 @@ const MOCK_DEVICES = [
 export const DimsePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState("echo");
   const [devices, setDevices] = useState(MOCK_DEVICES);
-  const [mwlResults, setMwlResults] = useState<any[]>([]);
+  const [mwlResults, setMwlResults] = useState<MwlResult[]>([]);
   const [mwlLoading, setMwlLoading] = useState(false);
   const [mwlForm] = Form.useForm();
-  const [storeResults, setStoreResults] = useState<any[]>([]);
+  const [storeResults, setStoreResults] = useState<StoreResult[]>([]);
   const [storeLoading, setStoreLoading] = useState(false);
   const [moveForm] = Form.useForm();
-  const [moveResults, setMoveResults] = useState<any[]>([]);
+  const [moveResults, setMoveResults] = useState<MoveResult[]>([]);
   const [moveLoading, setMoveLoading] = useState(false);
   // [W3-C] 受控分页: MWL 结果表
   const mwlPagination = usePagination(mwlResults, 10);
@@ -183,7 +240,7 @@ export const DimsePage: React.FC = () => {
   const storePagination = usePagination(storeResults, 10);
   const movePagination = usePagination(moveResults, 10);
 
-  const handleEcho = async (device: any) => {
+  const handleEcho = async (device: MockDevice) => {
     setDevices((prev) =>
       prev.map((d) =>
         d.aeTitle === device.aeTitle ? { ...d, _echoing: true } : d,
@@ -219,9 +276,9 @@ export const DimsePage: React.FC = () => {
     }
   };
 
-  const handleMwlQuery = async (values: any) => {
+  const handleMwlQuery = async (values: MwlQueryValues) => {
     setMwlLoading(true);
-    const params: any = {};
+    const params: Record<string, string> = {};
     if (values.patientName) params.patientName = values.patientName;
     if (values.patientId) params.patientId = values.patientId;
     if (values.accessionNumber) params.accessionNumber = values.accessionNumber;
@@ -230,7 +287,7 @@ export const DimsePage: React.FC = () => {
       params.startDate = values.dateRange[0].format("YYYY-MM-DD");
       params.endDate = values.dateRange[1].format("YYYY-MM-DD");
     }
-    const res = await api.post<any[]>("/dicom-dimse/find", params);
+    const res = await api.post<MwlResult[]>("/dicom-dimse/find", params);
     if (res.success) {
       setMwlResults(res.data!);
     } else {
@@ -243,7 +300,7 @@ export const DimsePage: React.FC = () => {
     setStoreLoading(true);
     const formData = new FormData();
     formData.append("file", file);
-    const res = await api.post<any>("/dicom-dimse/store", formData);
+    const res = await api.post<StoreResult>("/dicom-dimse/store", formData);
     if (res.success) {
       setStoreResults((prev) => [...prev, { ...res.data, status: "SUCCESS" }]);
       message.success(t("dimse.storeSuccess"));
@@ -263,7 +320,7 @@ export const DimsePage: React.FC = () => {
     setStoreLoading(false);
   };
 
-  const handleMove = async (values: any) => {
+  const handleMove = async (values: MoveFormValues) => {
     setMoveLoading(true);
     const res = await api.post<{ transferredCount: number }>(
       "/dicom-dimse/move",
@@ -323,7 +380,7 @@ export const DimsePage: React.FC = () => {
               {
                 title: t("dimse.colAction"),
                 key: "action",
-                render: (_: any, record: any) => (
+                render: (_: unknown, record: MockDevice) => (
                   <Button
                     type="primary"
                     size="small"

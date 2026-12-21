@@ -53,6 +53,21 @@ const CATEGORY_LABELS: Record<string, string> = {
   Pediatric: "儿科",
 };
 
+/** 模板字段区段 */
+interface EmrTemplateSection {
+  title: string;
+  required: boolean;
+}
+
+/** EMR 模板行 (演示数据 / templatesApi 映射后统一形状) */
+interface EmrTemplateRow {
+  id: string;
+  name: string;
+  category: string;
+  sections: EmrTemplateSection[];
+  usageCount: number;
+}
+
 const EMR_TEMPLATES = [
   {
     id: "tpl-1",
@@ -98,10 +113,10 @@ export const EmrTemplatesPage: React.FC = () => {
   const [tab, setTab] = useState("templates");
   const [searchCode, setSearchCode] = useState("");
   const [icdResults, setIcdResults] = useState(ICD11_DISEASES);
-  const [templates, setTemplates] = useState(EMR_TEMPLATES);
+  const [templates, setTemplates] = useState<EmrTemplateRow[]>(EMR_TEMPLATES);
   const [templateModal, setTemplateModal] = useState<{
     type: "create" | "edit";
-    data: any;
+    data: Partial<EmrTemplateRow>;
   } | null>(null);
   const [form] = Form.useForm();
   const [diagnoses, setDiagnoses] = useState<typeof ICD11_DISEASES>([]);
@@ -167,13 +182,13 @@ export const EmrTemplatesPage: React.FC = () => {
   }, [searchCode]);
 
   // 打开编辑模板 Modal 并回填
-  const openTemplateModal = (type: "create" | "edit", tpl?: any) => {
+  const openTemplateModal = (type: "create" | "edit", tpl?: EmrTemplateRow) => {
     setTemplateModal({ type, data: tpl || {} });
     if (type === "edit" && tpl) {
       form.setFieldsValue({
         name: tpl.name,
         category: tpl.category,
-        sections: tpl.sections.map((s: any) => s.title).join(","),
+        sections: tpl.sections.map((s) => s.title).join(","),
       });
     } else {
       form.setFieldsValue({ name: "", category: "Dental", sections: "" });
@@ -194,15 +209,17 @@ export const EmrTemplatesPage: React.FC = () => {
     const fallbackTitles: string[] = Array.isArray(
       templateModal?.data?.sections,
     )
-      ? templateModal.data.sections.map((s: any) => s.title)
+      ? templateModal.data.sections.map((s) => s.title)
       : ["主诉", "诊断"];
     const titles = parsedTitles.length > 0 ? parsedTitles : fallbackTitles;
     const category = values.category || "Dental";
-    const isEdit = templateModal?.type === "edit" && !!templateModal.data?.id;
+    const editId =
+      templateModal?.type === "edit" ? templateModal.data.id : undefined;
+    const isEdit = !!editId;
     setSavingTemplate(true);
     try {
-      const res = isEdit
-        ? await templatesApi.update(templateModal!.data.id, {
+      const res = editId
+        ? await templatesApi.update(editId, {
             name: values.name.trim(),
             category,
             body: titles.join("\n"),
@@ -229,7 +246,7 @@ export const EmrTemplatesPage: React.FC = () => {
   };
 
   // [v3.0.6.16-6] 复制模板改为调用真实后端 (此前只改本地 state + 弹绿勾)
-  const handleDuplicate = async (tpl: any) => {
+  const handleDuplicate = async (tpl: EmrTemplateRow) => {
     try {
       const res = await templatesApi.clone(tpl.id);
       if (!res.success) {
@@ -237,13 +254,14 @@ export const EmrTemplatesPage: React.FC = () => {
         return;
       }
       const created = (res as { data?: { id?: string; name?: string } }).data;
-      if (created?.id) {
+      const createdId = created?.id;
+      if (createdId) {
         setTemplates((prev) => [
           ...prev,
           {
             ...tpl,
-            id: created.id,
-            name: created.name ?? `${tpl.name} (副本)`,
+            id: createdId,
+            name: created?.name ?? `${tpl.name} (副本)`,
             usageCount: 0,
           },
         ]);
@@ -269,7 +287,7 @@ export const EmrTemplatesPage: React.FC = () => {
   };
 
   // 添加到诊断（本地诊断列表）
-  const handleAddDiagnosis = (r: any) => {
+  const handleAddDiagnosis = (r: (typeof ICD11_DISEASES)[number]) => {
     if (diagnoses.some((d) => d.code === r.code)) {
       message.info("该诊断已在列表中");
       return;
@@ -279,7 +297,7 @@ export const EmrTemplatesPage: React.FC = () => {
   };
 
   const dentalTplCount = templates.filter(
-    (tpl: any) => tpl.category === "Dental",
+    (tpl) => tpl.category === "Dental",
   ).length;
 
   return (
@@ -359,7 +377,7 @@ export const EmrTemplatesPage: React.FC = () => {
               >
                 <List
                   dataSource={templates}
-                  renderItem={(tpl: any) => (
+                  renderItem={(tpl) => (
                     <List.Item
                       actions={[
                         <Button
@@ -394,7 +412,7 @@ export const EmrTemplatesPage: React.FC = () => {
                         }
                         description={
                           <span style={{ fontSize: 12, color: "#666" }}>
-                            {tpl.sections.map((s: any) => (
+                            {tpl.sections.map((s) => (
                               <Tag
                                 key={s.title}
                                 color={s.required ? "red" : "default"}

@@ -1,8 +1,6 @@
 {
   "lecture": "示教录制",
-  "lectureList": "示教列表",
   "newLecture": "新建录制",
-  "editLecture": "编辑录制",
   "title": "标题",
   "titlePlaceholder": "输入录制标题",
   "duration": "时长",
@@ -17,9 +15,6 @@
   "resume": "继续",
   "stop": "停止",
   "recording": "录制中",
-  "recordScreen": "录制屏幕",
-  "recordMic": "录制麦克风",
-  "recordMouse": "录制鼠标轨迹",
   "selectPatient": "选择患者",
   "selectExam": "选择检查",
   "selectReport": "选择报告",
@@ -32,9 +27,5 @@
   "close": "关闭",
   "confirm": "确认",
   "loading": "加载中...",
-  "errorLoad": "加载失败",
-  "errorSave": "保存失败",
-  "successSave": "保存成功",
-  "successDelete": "删除成功",
   "search": "搜索录制..."
 }

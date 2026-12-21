@@ -10,6 +10,5 @@
   "resident": "住院医师",
   "attending": "主治医师",
   "reviewer": "审核医生",
-  "tech": "技师",
-  "adminRole": "管理员"
+  "tech": "技师"
 }

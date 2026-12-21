@@ -1,29 +1,41 @@
 import React, { useState, useEffect } from "react";
-import { Card, Row, Col, Tag, Space, Statistic, Spin, Button } from 'antd';
-import { Activity, Target, Droplets, RefreshCw, Download } from 'lucide-react';
+import { Card, Row, Col, Tag, Space, Statistic, Spin, Button } from "antd";
+import { Activity, Target, Droplets, RefreshCw, Download } from "lucide-react";
 import EyeLateralityBadge from "@/components/eye/EyeLateralityBadge";
 import AiDiagnosisCard from "@/components/eye/AiDiagnosisCard";
 import { eyeApi } from "@/services/api/eyeApi";
+import type { EyeStudy } from "@/services/api/eyeApi";
+import type { AiDiagnosis, EyeMeasurement } from "@/types/eye";
 import { ErrorBanner } from "@/components/feedback";
 import { t } from "../../../i18n/appI18n";
 
-const modalityLabel = (m?: string) => t(`w9d.modality.${m ?? 'oct_a'}`);
+const modalityLabel = (m?: string) => t(`w9d.modality.${m ?? "oct_a"}`);
+
+/** 检查行: EyeStudy + 页面展示的 studyDate */
+type OctaStudy = EyeStudy & { studyDate?: string };
 
 const OctAngiographyPage: React.FC = () => {
-  const [study, setStudy] = useState<any>(null);
-  const [measurements, setMeasurements] = useState<any[]>([]);
-  const [aiDiag, setAiDiag] = useState<any[]>([]);
+  const [study, setStudy] = useState<OctaStudy | null>(null);
+  const [measurements, setMeasurements] = useState<EyeMeasurement[]>([]);
+  const [aiDiag, setAiDiag] = useState<AiDiagnosis[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const handleExport = () => {
-    const payload = { study, measurements, aiDiag, exportedAt: new Date().toISOString() };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const payload = {
+      study,
+      measurements,
+      aiDiag,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${t('w9d.octa.exportName')}_${study?.id ?? "export"}.json`;
+    a.download = `${t("w9d.octa.exportName")}_${study?.id ?? "export"}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -35,45 +47,90 @@ const OctAngiographyPage: React.FC = () => {
       setLoadError(null);
       try {
         const [studiesRes, measRes, aiRes] = await Promise.all([
-          eyeApi.getStudies({ modality: 'oct_a' }),
+          eyeApi.getStudies({ modality: "oct_a" }),
           eyeApi.getMeasurements().catch(() => ({ success: false, data: [] })),
           eyeApi.listInferences().catch(() => ({ success: false, data: [] })),
         ]);
-        if (!cancelled && studiesRes.success && Array.isArray(studiesRes.data) && studiesRes.data.length > 0) {
+        if (
+          !cancelled &&
+          studiesRes.success &&
+          Array.isArray(studiesRes.data) &&
+          studiesRes.data.length > 0
+        ) {
           const s = studiesRes.data[0];
           setStudy(s);
           if (measRes.success && Array.isArray(measRes.data)) {
-            setMeasurements(measRes.data.filter((m: any) => m.studyId === s.id));
+            setMeasurements(
+              (measRes.data as EyeMeasurement[]).filter(
+                (m) => m.studyId === s.id,
+              ),
+            );
           }
           if (aiRes.success && Array.isArray(aiRes.data)) {
-            setAiDiag(aiRes.data.filter((d: any) => d.studyId === s.id));
+            setAiDiag(
+              (aiRes.data as AiDiagnosis[]).filter((d) => d.studyId === s.id),
+            );
           }
         } else if (!cancelled && !studiesRes.success) {
-          setLoadError(t('w9.states.error'));
+          setLoadError(t("w9.states.error"));
         }
-      } catch { setLoadError(t('w9.states.error')); }
+      } catch {
+        setLoadError(t("w9.states.error"));
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [reloadTick]);
-  if (loading) return <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center' }}><Spin tip={t('w9d.viewerPro.loading')} /></div>;
-  if (!study) return (
-    <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center' }}>
-      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
-      {t('w9d.octa.empty')}
-    </div>
-  );
+  if (loading)
+    return (
+      <div style={{ padding: "var(--space-4, 16px)", textAlign: "center" }}>
+        <Spin tip={t("w9d.viewerPro.loading")} />
+      </div>
+    );
+  if (!study)
+    return (
+      <div style={{ padding: "var(--space-4, 16px)", textAlign: "center" }}>
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        {t("w9d.octa.empty")}
+      </div>
+    );
   return (
     <div
       style={{
-        padding: 'var(--space-4, 16px)',
+        padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
         minHeight: "calc(100vh - 56px)",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 'var(--space-2, 8px)', marginBottom: 'var(--space-3, 12px)' }}>
-        <Button icon={<RefreshCw size={16} />} onClick={() => setReloadTick((n) => n + 1)}>{t('w1tables.viewer.refresh')}</Button>
-        <Button type="primary" icon={<Download size={16} />} onClick={handleExport}>{t('w1tables.viewer.export')}</Button>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-3, 12px)",
+        }}
+      >
+        <Button
+          icon={<RefreshCw size={16} />}
+          onClick={() => setReloadTick((n) => n + 1)}
+        >
+          {t("w1tables.viewer.refresh")}
+        </Button>
+        <Button
+          type="primary"
+          icon={<Download size={16} />}
+          onClick={handleExport}
+        >
+          {t("w1tables.viewer.export")}
+        </Button>
       </div>
       <Row gutter={12}>
         <Col span={16}>
@@ -82,7 +139,7 @@ const OctAngiographyPage: React.FC = () => {
             title={
               <Space>
                 <Activity size={16} />
-                <span>{t('w9d.octa.title')}</span>
+                <span>{t("w9d.octa.title")}</span>
                 <EyeLateralityBadge eyeSide="OD" />
                 <Tag color="cyan">Optovue RTVue XR AngioVue</Tag>
               </Space>
@@ -110,13 +167,15 @@ const OctAngiographyPage: React.FC = () => {
                     }}
                   >
                     <Droplets size={24} />
-                    <span style={{ marginTop: 'var(--space-1, 4px)' }}>{layer}</span>
+                    <span style={{ marginTop: "var(--space-1, 4px)" }}>
+                      {layer}
+                    </span>
                   </div>
                   <div
                     style={{
                       fontSize: 12,
                       textAlign: "center",
-                      marginTop: 'var(--space-1, 4px)',
+                      marginTop: "var(--space-1, 4px)",
                       color: "var(--text-secondary)",
                     }}
                   >
@@ -126,7 +185,11 @@ const OctAngiographyPage: React.FC = () => {
               ))}
             </Row>
           </Card>
-          <Card size="small" title={t('w9d.octa.quantTitle')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("w9d.octa.quantTitle")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <Row gutter={16}>
               {measurements.slice(0, 6).map((m) => (
                 <Col span={8} key={m.id}>
@@ -134,17 +197,25 @@ const OctAngiographyPage: React.FC = () => {
                     title={m.type}
                     value={m.value}
                     suffix={m.unit}
-                    styles={{ content: { 
-                      fontSize: 18,
-                      color:
-                        m.interpretation === "abnormal" ? "var(--color-error-500)" : "#0f172a",
-                     } }}
+                    styles={{
+                      content: {
+                        fontSize: 18,
+                        color:
+                          m.interpretation === "abnormal"
+                            ? "var(--color-error-500)"
+                            : "#0f172a",
+                      },
+                    }}
                   />
                 </Col>
               ))}
             </Row>
           </Card>
-          <Card size="small" title={t('w9d.octa.cnvTitle')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("w9d.octa.cnvTitle")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <div
               style={{
                 background: "#0f172a",
@@ -160,7 +231,12 @@ const OctAngiographyPage: React.FC = () => {
               <Target size={36} />
               <span>CNV 彩色血流叠加图 (面积 1.85mm², 血流面积 1.22mm²)</span>
               <div
-                style={{ display: "flex", gap: 'var(--space-3, 12px)', marginTop: 'var(--space-2, 8px)', fontSize: 12 }}
+                style={{
+                  display: "flex",
+                  gap: "var(--space-3, 12px)",
+                  marginTop: "var(--space-2, 8px)",
+                  fontSize: 12,
+                }}
               >
                 <span>
                   <Tag color="red">CNV 区域</Tag> 面积 1.85mm²
@@ -176,13 +252,18 @@ const OctAngiographyPage: React.FC = () => {
           </Card>
         </Col>
         <Col span={8}>
-          <Card size="small" title={`${t('w9d.octa.patient')} ${study?.patientName}`}>
+          <Card
+            size="small"
+            title={`${t("w9d.octa.patient")} ${study?.patientName}`}
+          >
             <div style={{ fontSize: 12, lineHeight: 2 }}>
-              {t('w9d.ffa.diagnosis')} <Tag color="orange">湿性AMD</Tag>
+              {t("w9d.ffa.diagnosis")} <Tag color="orange">湿性AMD</Tag>
               <br />
-              {t('w9d.octa.examType')} {modalityLabel(study?.modality || "oct_a")}
+              {t("w9d.octa.examType")}{" "}
+              {modalityLabel(study?.modality || "oct_a")}
               <br />
-              {t('w9d.octa.date')} {study ? new Date(study.studyDate).toLocaleString() : "-"}
+              {t("w9d.octa.date")}{" "}
+              {study ? new Date(study.studyDate!).toLocaleString() : "-"}
             </div>
           </Card>
           {aiDiag.map((d) => (

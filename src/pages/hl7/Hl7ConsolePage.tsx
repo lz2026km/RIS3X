@@ -47,14 +47,23 @@ import {
   type MllpStatus,
 } from "../../services/api/integrationApi";
 import { invalidateApiCache } from "../../services/api/client";
-import { DataTable, PageContainer, StatCard, StatCardGrid } from "../../components/common";
+import {
+  DataTable,
+  PageContainer,
+  StatCard,
+  StatCardGrid,
+} from "../../components/common";
 import { usePagination } from "../../hooks/usePagination";
 import { t } from "../../i18n/appI18n";
 
 type ComposerType = "ORU" | "ORM" | "DFT";
 
 // ── 消息模板 (与 backend hl7.service 构建器字段对齐, 便于段解析回填) ──
-const nowHl7 = () => new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+const nowHl7 = () =>
+  new Date()
+    .toISOString()
+    .replace(/[-:T.Z]/g, "")
+    .slice(0, 14);
 
 const TEMPLATE: Record<ComposerType, string> = {
   ORU: [
@@ -122,8 +131,10 @@ function parseOruPayload(raw: string, ts: string): Hl7Report {
   const pid = pickSeg(segs, "PID");
   const obr = pickSeg(segs, "OBR");
   const obxList = segs.filter((s) => (s[0] ?? "").toUpperCase() === "OBX");
-  const findingsObx = obxList.find((o) => (o[3] ?? "").startsWith("18782-3")) ?? obxList[0];
-  const conclusionObx = obxList.find((o) => (o[3] ?? "").startsWith("19005-8")) ?? obxList[1];
+  const findingsObx =
+    obxList.find((o) => (o[3] ?? "").startsWith("18782-3")) ?? obxList[0];
+  const conclusionObx =
+    obxList.find((o) => (o[3] ?? "").startsWith("19005-8")) ?? obxList[1];
   const obr7 = obr?.[7] ?? "";
   const author = obr?.[16] ?? "";
   const today = new Date().toISOString().slice(0, 10);
@@ -202,8 +213,10 @@ function normalizeOverview(d: unknown): OverviewNorm | null {
           .slice(0, 8)
       : [];
     const ackBreakdown = Array.isArray(o.ackStatusBreakdown)
-      ? (o.ackStatusBreakdown as Array<Record<string, unknown>>)
-          .map((x) => ({ ackStatus: String(x.ackStatus ?? ""), count: Number(x.count ?? 0) }))
+      ? (o.ackStatusBreakdown as Array<Record<string, unknown>>).map((x) => ({
+          ackStatus: String(x.ackStatus ?? ""),
+          count: Number(x.count ?? 0),
+        }))
       : [];
     return {
       total: Number(o.totalMessages ?? 0),
@@ -268,7 +281,8 @@ export const Hl7ConsolePage: React.FC = () => {
         setTlsOn(Boolean(statusRes.data.tlsEnabled));
       }
       if (overviewRes.success) setOverview(normalizeOverview(overviewRes.data));
-      if (archiveRes.success && Array.isArray(archiveRes.data)) setArchive(archiveRes.data);
+      if (archiveRes.success && Array.isArray(archiveRes.data))
+        setArchive(archiveRes.data);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("hl7Console.loadFailed"));
@@ -285,7 +299,13 @@ export const Hl7ConsolePage: React.FC = () => {
   const logPagination = usePagination(logRows, 10);
 
   const pushLocalLog = useCallback(
-    (entry: { messageType: string; controlId: string; status: "SUCCESS" | "FAILED"; payload: string; at?: string }) => {
+    (entry: {
+      messageType: string;
+      controlId: string;
+      status: "SUCCESS" | "FAILED";
+      payload: string;
+      at?: string;
+    }) => {
       setLocalLog((prev) => [
         {
           id: -(prev.length + 1),
@@ -317,19 +337,30 @@ export const Hl7ConsolePage: React.FC = () => {
       const outcome = await (async () => {
         if (msgType === "ORU") {
           const payload = parseOruPayload(raw, ts);
-          return { fallbackId: `G005-${payload.reportId}-${ts}`, res: await hl7Api.buildOru(payload) };
+          return {
+            fallbackId: `G005-${payload.reportId}-${ts}`,
+            res: await hl7Api.buildOru(payload),
+          };
         }
         if (msgType === "ORM") {
           const payload = parseOrmPayload(raw, ts);
-          return { fallbackId: `ORM-G005-${payload.accessionNumber}-${ts}`, res: await hl7Api.buildOrm(payload) };
+          return {
+            fallbackId: `ORM-G005-${payload.accessionNumber}-${ts}`,
+            res: await hl7Api.buildOrm(payload),
+          };
         }
         const payload = parseDftPayload(raw, ts);
-        return { fallbackId: `DFT-G005-${payload.invoiceNumber}-${ts}`, res: await hl7Api.buildDft(payload) };
+        return {
+          fallbackId: `DFT-G005-${payload.invoiceNumber}-${ts}`,
+          res: await hl7Api.buildDft(payload),
+        };
       })();
       const { res, fallbackId } = outcome;
       if (res.success && res.data) {
         const data = res.data;
-        message.success(t("hl7Console.sent", { type: msgType, controlId: data.controlId }));
+        message.success(
+          t("hl7Console.sent", { type: msgType, controlId: data.controlId }),
+        );
         setLastResult({
           type: msgType,
           controlId: data.controlId,
@@ -365,9 +396,15 @@ export const Hl7ConsolePage: React.FC = () => {
   const handleMllpToggle = async () => {
     setOperating(true);
     try {
-      const res = status?.running ? await hl7Api.stopMllp() : await hl7Api.startMllp();
+      const res = status?.running
+        ? await hl7Api.stopMllp()
+        : await hl7Api.startMllp();
       if (res.success) {
-        message.success(status?.running ? t("hl7Console.mllp.stopOk") : t("hl7Console.mllp.startOk"));
+        message.success(
+          status?.running
+            ? t("hl7Console.mllp.stopOk")
+            : t("hl7Console.mllp.startOk"),
+        );
         await invalidateApiCache("/hl7/mllp/status");
         void fetchData();
       } else {
@@ -430,7 +467,11 @@ export const Hl7ConsolePage: React.FC = () => {
   return (
     <PageContainer testId="hl7-console-page" padding={24}>
       {/* 页头 */}
-      <Card size="small" className="shadow-sm" style={{ marginBottom: "var(--space-4, 16px)" }}>
+      <Card
+        size="small"
+        className="shadow-sm"
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+      >
         <div
           style={{
             display: "flex",
@@ -443,16 +484,30 @@ export const Hl7ConsolePage: React.FC = () => {
           <Space>
             <Plug size={18} color="#7c3aed" />
             <div>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>{t("hl7Console.title")}</div>
-              <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>{t("hl7Console.subtitle")}</div>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>
+                {t("hl7Console.title")}
+              </div>
+              <div
+                style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}
+              >
+                {t("hl7Console.subtitle")}
+              </div>
             </div>
           </Space>
           <Space wrap>
             <Badge
               status={status?.running ? "processing" : "default"}
-              text={status?.running ? t("hl7Console.mllp.running") : t("hl7Console.mllp.stopped")}
+              text={
+                status?.running
+                  ? t("hl7Console.mllp.running")
+                  : t("hl7Console.mllp.stopped")
+              }
             />
-            <Button size="small" icon={<RefreshCw size={12} />} onClick={() => void fetchData()}>
+            <Button
+              size="small"
+              icon={<RefreshCw size={12} />}
+              onClick={() => void fetchData()}
+            >
               {t("hl7Console.refresh")}
             </Button>
           </Space>
@@ -475,11 +530,19 @@ export const Hl7ConsolePage: React.FC = () => {
       )}
 
       {/* KPI */}
-      <StatCardGrid style={{ marginBottom: "var(--space-4, 16px)" }} minWidth={200} gap={16}>
+      <StatCardGrid
+        style={{ marginBottom: "var(--space-4, 16px)" }}
+        minWidth={200}
+        gap={16}
+      >
         <StatCard
           testId="hl7-console-kpi-mllp"
           title={t("hl7Console.stat.mllp")}
-          value={status?.running ? t("hl7Console.mllp.running") : t("hl7Console.mllp.stopped")}
+          value={
+            status?.running
+              ? t("hl7Console.mllp.running")
+              : t("hl7Console.mllp.stopped")
+          }
           sub={t("hl7Console.stat.mllpSub", { port: status?.port ?? 2575 })}
           color={status?.running ? "success" : "error"}
           loading={loading}
@@ -498,7 +561,9 @@ export const Hl7ConsolePage: React.FC = () => {
           testId="hl7-console-kpi-error-rate"
           title={t("hl7Console.stat.errorRate")}
           value={`${errorRate.toFixed(1)}%`}
-          sub={t("hl7Console.stat.errorRateSub", { failed: overview?.failed ?? 0 })}
+          sub={t("hl7Console.stat.errorRateSub", {
+            failed: overview?.failed ?? 0,
+          })}
           color={errorRate > 5 ? "error" : "success"}
           loading={loading}
           icon={<Activity size={18} />}
@@ -539,15 +604,25 @@ export const Hl7ConsolePage: React.FC = () => {
             }
             style={{ marginBottom: "var(--space-3, 12px)" }}
           >
-            <div style={{ fontSize: 12, color: "var(--text-muted, #64748b)", marginBottom: 'var(--space-2, 8px)' }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-muted, #64748b)",
+                marginBottom: "var(--space-2, 8px)",
+              }}
+            >
               {t("hl7Console.composer.hint")}
             </div>
             <Input.TextArea
               data-testid="hl7-console-composer-input"
+              aria-label={t("hl7Console.composer.ph")}
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
               rows={12}
-              style={{ fontFamily: "var(--font-mono, Consolas, monospace)", fontSize: 12 }}
+              style={{
+                fontFamily: "var(--font-mono, Consolas, monospace)",
+                fontSize: 12,
+              }}
               placeholder={t("hl7Console.composer.ph")}
             />
             <div
@@ -557,14 +632,16 @@ export const Hl7ConsolePage: React.FC = () => {
                 alignItems: "center",
                 marginTop: 10,
                 flexWrap: "wrap",
-                gap: 'var(--space-2, 8px)',
+                gap: "var(--space-2, 8px)",
               }}
             >
               <Space size={4} wrap>
                 <Button size="small" onClick={() => setRaw(TEMPLATE[msgType])}>
                   {t("hl7Console.composer.resetTemplate")}
                 </Button>
-                <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+                <span
+                  style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+                >
                   {t("hl7Console.composer.charCount", { count: raw.length })}
                 </span>
               </Space>
@@ -575,7 +652,9 @@ export const Hl7ConsolePage: React.FC = () => {
                 loading={sending}
                 onClick={() => void handleSend()}
               >
-                {sending ? t("hl7Console.composer.sending") : t("hl7Console.composer.send")}
+                {sending
+                  ? t("hl7Console.composer.sending")
+                  : t("hl7Console.composer.send")}
               </Button>
             </div>
 
@@ -622,9 +701,23 @@ export const Hl7ConsolePage: React.FC = () => {
           >
             {overview ? (
               <div data-testid="hl7-console-stats">
-                <StatCardGrid minWidth={140} gap={8} style={{ marginBottom: 10 }}>
-                  <StatCard size="sm" variant="compact" title={t("hl7Console.stats.total")} value={overview.total} />
-                  <StatCard size="sm" variant="compact" title={t("hl7Console.stats.today")} value={overview.today} />
+                <StatCardGrid
+                  minWidth={140}
+                  gap={8}
+                  style={{ marginBottom: 10 }}
+                >
+                  <StatCard
+                    size="sm"
+                    variant="compact"
+                    title={t("hl7Console.stats.total")}
+                    value={overview.total}
+                  />
+                  <StatCard
+                    size="sm"
+                    variant="compact"
+                    title={t("hl7Console.stats.today")}
+                    value={overview.today}
+                  />
                   <StatCard
                     size="sm"
                     variant="compact"
@@ -632,9 +725,19 @@ export const Hl7ConsolePage: React.FC = () => {
                     value={`${overview.successRate.toFixed(1)}%`}
                     color={overview.successRate >= 95 ? "success" : "warning"}
                   />
-                  <StatCard size="sm" variant="compact" title={t("hl7Console.stats.failed")} value={overview.failed} color={overview.failed > 0 ? "error" : "primary"} />
+                  <StatCard
+                    size="sm"
+                    variant="compact"
+                    title={t("hl7Console.stats.failed")}
+                    value={overview.failed}
+                    color={overview.failed > 0 ? "error" : "primary"}
+                  />
                 </StatCardGrid>
-                <Space size={4} wrap style={{ marginBottom: 'var(--space-2, 8px)' }}>
+                <Space
+                  size={4}
+                  wrap
+                  style={{ marginBottom: "var(--space-2, 8px)" }}
+                >
                   <Tag color="green">
                     {t("hl7Console.stats.inbound")}: {overview.inbound}
                   </Tag>
@@ -644,17 +747,35 @@ export const Hl7ConsolePage: React.FC = () => {
                   {overview.ackBreakdown.map((a) => (
                     <Tag
                       key={a.ackStatus}
-                      color={a.ackStatus === "SUCCESS" ? "success" : a.ackStatus === "FAILED" ? "error" : "warning"}
+                      color={
+                        a.ackStatus === "SUCCESS"
+                          ? "success"
+                          : a.ackStatus === "FAILED"
+                            ? "error"
+                            : "warning"
+                      }
                     >
                       ACK {a.ackStatus}: {a.count}
                     </Tag>
                   ))}
                 </Space>
                 {overview.byType.length > 0 && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <div
+                    style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                  >
                     {overview.byType.map((bt) => (
-                      <div key={bt.messageType} style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
-                        <Tag color="blue" style={{ width: 96, textAlign: "center" }}>
+                      <div
+                        key={bt.messageType}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "var(--space-2, 8px)",
+                        }}
+                      >
+                        <Tag
+                          color="blue"
+                          style={{ width: 96, textAlign: "center" }}
+                        >
                           {bt.messageType}
                         </Tag>
                         <div
@@ -675,7 +796,13 @@ export const Hl7ConsolePage: React.FC = () => {
                             }}
                           />
                         </div>
-                        <span style={{ fontSize: 12, width: 72, textAlign: "right" }}>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            width: 72,
+                            textAlign: "right",
+                          }}
+                        >
                           {bt.count} · {bt.percent}%
                         </span>
                       </div>
@@ -684,7 +811,11 @@ export const Hl7ConsolePage: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>{t("hl7Console.stats.empty")}</div>
+              <div
+                style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+              >
+                {t("hl7Console.stats.empty")}
+              </div>
             )}
           </Card>
         </Col>
@@ -701,11 +832,25 @@ export const Hl7ConsolePage: React.FC = () => {
             }
             extra={
               status?.running ? (
-                <Button size="small" danger icon={<Square size={12} />} loading={operating} onClick={() => void handleMllpToggle()}>
+                <Button
+                  size="small"
+                  danger
+                  aria-label={t("hl7Console.mllp.stop")}
+                  icon={<Square size={12} />}
+                  loading={operating}
+                  onClick={() => void handleMllpToggle()}
+                >
                   {t("hl7Console.mllp.stop")}
                 </Button>
               ) : (
-                <Button size="small" type="primary" icon={<Play size={12} />} loading={operating} onClick={() => void handleMllpToggle()}>
+                <Button
+                  size="small"
+                  type="primary"
+                  aria-label={t("hl7Console.mllp.start")}
+                  icon={<Play size={12} />}
+                  loading={operating}
+                  onClick={() => void handleMllpToggle()}
+                >
                   {t("hl7Console.mllp.start")}
                 </Button>
               )
@@ -713,21 +858,60 @@ export const Hl7ConsolePage: React.FC = () => {
             style={{ marginBottom: "var(--space-3, 12px)" }}
           >
             <Space direction="vertical" size={10} style={{ width: "100%" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 'var(--space-2, 8px)' }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "var(--space-2, 8px)",
+                }}
+              >
                 <span style={{ fontSize: 13, fontWeight: 600 }}>
-                  <Badge status={status?.running ? "processing" : "default"} text={status?.running ? t("hl7Console.mllp.running") : t("hl7Console.mllp.stopped")} />
+                  <Badge
+                    status={status?.running ? "processing" : "default"}
+                    text={
+                      status?.running
+                        ? t("hl7Console.mllp.running")
+                        : t("hl7Console.mllp.stopped")
+                    }
+                  />
                 </span>
                 <Space size={8}>
-                  <span style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}>{t("hl7Console.mllp.tls")}</span>
-                  <Switch size="small" checked={tlsOn} onChange={(v) => void handleTlsToggle(v)} />
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-secondary, #475569)",
+                    }}
+                  >
+                    {t("hl7Console.mllp.tls")}
+                  </span>
+                  <Switch
+                    size="small"
+                    aria-label={t("hl7Console.mllp.tls")}
+                    checked={tlsOn}
+                    onChange={(v) => void handleTlsToggle(v)}
+                  />
                 </Space>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 'var(--space-2, 8px)' }}>
-                <span style={{ fontSize: 12, color: "var(--text-secondary, #475569)", width: 64 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2, 8px)",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: "var(--text-secondary, #475569)",
+                    width: 64,
+                  }}
+                >
                   {t("hl7Console.mllp.port")}
                 </span>
                 <InputNumber
+                  aria-label={t("hl7Console.mllp.port")}
                   size="small"
                   min={1}
                   max={65535}
@@ -735,13 +919,32 @@ export const Hl7ConsolePage: React.FC = () => {
                   disabled
                   style={{ width: 140 }}
                 />
-                <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>{t("hl7Console.mllp.portHint")}</span>
+                <span
+                  style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}
+                >
+                  {t("hl7Console.mllp.portHint")}
+                </span>
               </div>
 
               <StatCardGrid minWidth={110} gap={8}>
-                <StatCard size="sm" variant="compact" title={t("hl7Console.mllp.connections")} value={status?.totalConnections ?? 0} />
-                <StatCard size="sm" variant="compact" title={t("hl7Console.mllp.messages")} value={status?.totalMessages ?? 0} />
-                <StatCard size="sm" variant="compact" title={t("hl7Console.mllp.uptime")} value={uptimeText} />
+                <StatCard
+                  size="sm"
+                  variant="compact"
+                  title={t("hl7Console.mllp.connections")}
+                  value={status?.totalConnections ?? 0}
+                />
+                <StatCard
+                  size="sm"
+                  variant="compact"
+                  title={t("hl7Console.mllp.messages")}
+                  value={status?.totalMessages ?? 0}
+                />
+                <StatCard
+                  size="sm"
+                  variant="compact"
+                  title={t("hl7Console.mllp.uptime")}
+                  value={uptimeText}
+                />
               </StatCardGrid>
             </Space>
           </Card>
@@ -759,18 +962,28 @@ export const Hl7ConsolePage: React.FC = () => {
             <Space.Compact style={{ width: "100%", marginBottom: 10 }}>
               <Input
                 data-testid="hl7-console-whitelist-input"
+                aria-label={t("hl7Console.whitelist.ph")}
                 size="small"
                 placeholder={t("hl7Console.whitelist.ph")}
                 value={whitelistInput}
                 onChange={(e) => setWhitelistInput(e.target.value)}
                 onPressEnter={() => void handleAddWhitelist()}
               />
-              <Button size="small" type="primary" icon={<Plus size={12} />} onClick={() => void handleAddWhitelist()}>
+              <Button
+                size="small"
+                type="primary"
+                icon={<Plus size={12} />}
+                onClick={() => void handleAddWhitelist()}
+              >
                 {t("hl7Console.whitelist.add")}
               </Button>
             </Space.Compact>
             {whitelist.length === 0 ? (
-              <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>{t("hl7Console.whitelist.empty")}</div>
+              <div
+                style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
+              >
+                {t("hl7Console.whitelist.empty")}
+              </div>
             ) : (
               <Space size={[4, 8]} wrap>
                 {whitelist.map((cidr) => (
@@ -782,7 +995,11 @@ export const Hl7ConsolePage: React.FC = () => {
                       e.preventDefault();
                       void handleRemoveWhitelist(cidr);
                     }}
-                    style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                    }}
                   >
                     {cidr}
                   </Tag>
@@ -805,7 +1022,11 @@ export const Hl7ConsolePage: React.FC = () => {
           </Space>
         }
         extra={
-          <Button size="small" icon={<RefreshCw size={12} />} onClick={() => void fetchData()}>
+          <Button
+            size="small"
+            icon={<RefreshCw size={12} />}
+            onClick={() => void fetchData()}
+          >
             {t("hl7Console.refresh")}
           </Button>
         }
@@ -835,7 +1056,15 @@ export const Hl7ConsolePage: React.FC = () => {
               dataIndex: "direction",
               width: 90,
               render: (v: string) => (
-                <Tag color={v === "INBOUND" ? "green" : v === "ACK" ? "orange" : "purple"}>
+                <Tag
+                  color={
+                    v === "INBOUND"
+                      ? "green"
+                      : v === "ACK"
+                        ? "orange"
+                        : "purple"
+                  }
+                >
                   {v === "INBOUND"
                     ? t("hl7Console.dir.inbound")
                     : v === "ACK"
@@ -849,7 +1078,17 @@ export const Hl7ConsolePage: React.FC = () => {
               dataIndex: "ackStatus",
               width: 90,
               render: (v: string) => (
-                <Tag color={v === "SUCCESS" ? "success" : v === "FAILED" ? "error" : "warning"}>{v}</Tag>
+                <Tag
+                  color={
+                    v === "SUCCESS"
+                      ? "success"
+                      : v === "FAILED"
+                        ? "error"
+                        : "warning"
+                  }
+                >
+                  {v}
+                </Tag>
               ),
             },
             {
@@ -865,7 +1104,12 @@ export const Hl7ConsolePage: React.FC = () => {
               ellipsis: true,
               render: (v: string) => (
                 <Tooltip title={v}>
-                  <span style={{ fontSize: 11, fontFamily: "var(--font-mono, Consolas, monospace)" }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontFamily: "var(--font-mono, Consolas, monospace)",
+                    }}
+                  >
                     {(v ?? "").replace(/\r/g, " ⏎ ").slice(0, 120)}
                   </span>
                 </Tooltip>
@@ -875,7 +1119,13 @@ export const Hl7ConsolePage: React.FC = () => {
         />
       </Card>
 
-      <div style={{ marginTop: 'var(--space-3, 12px)', fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
+      <div
+        style={{
+          marginTop: "var(--space-3, 12px)",
+          fontSize: 12,
+          color: "var(--text-muted, #94a3b8)",
+        }}
+      >
         <Space size={6} wrap>
           <Tag color="purple">POST /hl7/oru · /hl7/orm · /hl7/dft</Tag>
           <Tag color="cyan">GET /hl7/mllp/status · POST start/stop</Tag>

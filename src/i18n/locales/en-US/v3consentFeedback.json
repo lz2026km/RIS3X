@@ -22,10 +22,8 @@
     "status": "Status",
     "statusPending": "Pending",
     "statusSigned": "Signed",
-    "statusRefused": "Refused",
     "statusExpired": "Expired",
     "verify": "Verify",
-    "verifySigned": "Consent signed",
     "verifyMissing": "Consent missing",
     "patientIdRequired": "Please enter patient ID"
   },

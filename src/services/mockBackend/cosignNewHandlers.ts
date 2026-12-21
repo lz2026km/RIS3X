@@ -15,14 +15,23 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
+/** store 集合中的松散记录: 字段随集合而异, 已知字段在使用处收窄 */
+type StoreRecord = Record<string, unknown>;
+
+/** 会诊签核动作请求体: id 可选, 其余字段原样回存 */
+interface CosignActionBody {
+  id?: string;
+  [key: string]: unknown;
+}
+
 export const cosignNewHandlers = [
   http.get(`${API}/pending`, async ({ request }) => {
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("cosignTasks");
+      items = list<StoreRecord>("cosignTasks");
     } catch {}
     if (!items.length)
       items = [
@@ -43,9 +52,9 @@ export const cosignNewHandlers = [
   }),
   http.get(`${API}/pending/:id`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: StoreRecord | null | undefined = null;
     try {
-      item = get<any>("cosignTasks", params.id as string);
+      item = get<StoreRecord>("cosignTasks", params.id as string);
     } catch {}
     if (!item)
       return HttpResponse.json(
@@ -56,7 +65,7 @@ export const cosignNewHandlers = [
   }),
   http.post(`${API}/pending/:id/approve`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as CosignActionBody;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -69,7 +78,7 @@ export const cosignNewHandlers = [
   }),
   http.post(`${API}/pending/:id/reject`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as CosignActionBody;
     const newItem = {
       id: body.id || uuidv4(),
       ...body,
@@ -84,9 +93,9 @@ export const cosignNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("cosignTasks");
+      items = list<StoreRecord>("cosignTasks");
     } catch {}
     if (!items.length)
       items = [
@@ -109,9 +118,9 @@ export const cosignNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("rules");
+      items = list<StoreRecord>("rules");
     } catch {}
     if (!items.length)
       items = [{ id: "CR001", name: "疑难报告", trigger: "DIFFICULT" }];
@@ -126,12 +135,12 @@ export const cosignNewHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any = [];
+    let items: StoreRecord[] | Record<string, number> = [];
     try {
-      items = list<any>("cosignTasks");
+      items = list<StoreRecord>("cosignTasks");
     } catch {}
     if (!items.length) items = { total: 156, pending: 12, avgHours: 4.5 };
-    const result = applyQuery(items, opts);
+    const result = applyQuery(items as StoreRecord[], opts);
     return HttpResponse.json({
       success: true,
       data: result.data,

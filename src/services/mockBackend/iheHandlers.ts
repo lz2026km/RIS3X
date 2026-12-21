@@ -25,7 +25,34 @@ const DEFAULT_DOMAIN = {
   pdqSupplierEndpoint: "https://pdq.g005.local:8443",
 };
 
-let pamLog: any[] = [
+/** PAM 消息体 (HL7 ADT) */
+interface PamMessage {
+  messageType?: string;
+  patientId?: string;
+  assigningAuthority?: string;
+  visitNumber?: string;
+}
+
+/** PAM 消息日志条目 */
+interface PamLogEntry {
+  ts: string;
+  message: PamMessage;
+  ack: string;
+  messageId: string;
+}
+
+/** 就诊记录 (PAM) */
+interface VisitRecord {
+  patientId: string;
+  visitNumber: string;
+  status: string;
+  classCode: string;
+  assignedLocation: { type: string; room: string; bed?: string };
+  admitDateTime: string;
+  updatedAt: string;
+}
+
+let pamLog: PamLogEntry[] = [
   {
     ts: new Date(Date.now() - 3600_000).toISOString(),
     message: {
@@ -50,7 +77,7 @@ let pamLog: any[] = [
   },
 ];
 
-let visits: any[] = [
+let visits: VisitRecord[] = [
   {
     patientId: "P000001",
     visitNumber: "VN-001",
@@ -159,7 +186,7 @@ export const iheHandlers = [
 
   http.put(`${API}/affinity-domain`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<typeof DEFAULT_DOMAIN>;
     return HttpResponse.json({
       success: true,
       data: { ...DEFAULT_DOMAIN, ...body },
@@ -174,7 +201,10 @@ export const iheHandlers = [
   // ── PIX (ITI-8 / ITI-9 / ITI-10) ──
   http.post(`${API}/pix/feed`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      patientId?: string;
+      assigningAuthority?: string;
+    };
     const messageId = sequentialId("PIX");
     const errors: string[] = [];
     if (!body?.patientId) errors.push("缺少 patientId");
@@ -192,7 +222,11 @@ export const iheHandlers = [
 
   http.post(`${API}/pix/query`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      targetDomains?: string[];
+      sourceDomain?: string;
+      patientId?: string;
+    };
     const targetDomains = body?.targetDomains ?? ["G005"];
     const sourceKey = `${body?.sourceDomain ?? "G005"}^${body?.patientId ?? ""}`;
     const record = seedPix.find(
@@ -219,7 +253,7 @@ export const iheHandlers = [
 
   http.post(`${API}/pix/update-notification`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { patientId?: string };
     return HttpResponse.json({
       success: true,
       data: {
@@ -260,7 +294,10 @@ export const iheHandlers = [
   // ── PDQ (ITI-21 / ITI-22) ──
   http.post(`${API}/pdq/query`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      patientId?: string;
+      familyName?: string;
+    };
     let results = seedPix;
     if (body?.patientId)
       results = results.filter(
@@ -295,7 +332,7 @@ export const iheHandlers = [
   // ── PAM (ITI-30 / ITI-31) ──
   http.post(`${API}/pam/message`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as PamMessage;
     const messageId = sequentialId("PAM");
     const timestamp = new Date().toISOString();
     const errors: string[] = [];
@@ -329,7 +366,7 @@ export const iheHandlers = [
         : "IN_PROGRESS";
     visits = [
       {
-        patientId: body.patientId,
+        patientId: body.patientId as string,
         visitNumber,
         status,
         classCode: "I",
@@ -469,7 +506,10 @@ export const iheHandlers = [
 
   http.post(`${API}/mock/cross-reference`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as {
+      localId?: string;
+      remoteDomain?: string;
+    };
     return HttpResponse.json({
       success: true,
       data: {

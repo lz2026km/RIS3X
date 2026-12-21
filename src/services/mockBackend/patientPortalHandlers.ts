@@ -74,6 +74,7 @@ const PORTAL_CLINICAL_DATA_SEED: any[] = [
 ];
 
 // ===== [W2-B] 医护联系方式种子 (getDoctorMobile / getNurseMobile / getTechMobile) =====
+// [v3.0.6.34-1] 医生联系方式读 canonical 'doctors' (canonical 优先), 此列表仅兜底
 const PORTAL_DOCTORS_SEED: any[] = [
   {
     id: "D001",
@@ -425,6 +426,107 @@ const PORTAL_REPORTS_SEED: any[] = [
   },
 ];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// [v3.0.6.34-1] 患者门户数据统一
+//   PORTAL_DOCTORS_SEED → canonical 'doctors'; PORTAL_REPORTS_SEED → canonical 'exams'
+//   读路径 canonical 优先, 上面的本地种子仅在 canonical 无数据时兜底。
+//   门户为只读展示 (预约/反馈另有演示域), 不回写患者/检查主数据。
+// ─────────────────────────────────────────────────────────────────────────────
+function hashNum(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** canonical 医生 → 门户联系方式 (DoctorMaster 无电话字段, 由 id 确定性派生演示号码) */
+function canonicalDoctors(): any[] {
+  try {
+    return list<Record<string, unknown>>("doctors")
+      .filter((d) => {
+        const title = String(d.title ?? "");
+        return title !== "技师" && title !== "护士" && title !== "护师";
+      })
+      .slice(0, 20)
+      .map((d) => ({
+        id: String(d.id ?? ""),
+        name: String(d.name ?? ""),
+        role: "DOCTOR",
+        title: String(d.title ?? ""),
+        department: String(d.department ?? "放射科"),
+        phone: `138${String(10000000 + (hashNum(String(d.id)) % 90000000))}`,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function doctorPool(): any[] {
+  const canonical = canonicalDoctors();
+  return canonical.length > 0 ? canonical : PORTAL_DOCTORS_SEED;
+}
+
+function isReportRow(r: Record<string, unknown>): boolean {
+  return (
+    r.reportId !== undefined ||
+    r.findings !== undefined ||
+    r.impression !== undefined ||
+    r.signedAt !== undefined ||
+    r.status !== undefined
+  );
+}
+
+function toPortalReport(r: Record<string, unknown>): any {
+  const id = String(r.id ?? r.reportId ?? "");
+  return {
+    id,
+    patientId: String(r.patientId ?? ""),
+    examId: String(r.examId ?? id),
+    state: String(r.state ?? r.status ?? "UNKNOWN").toUpperCase(),
+    modality: r.modality,
+    bodyPart: r.bodyPart,
+    examDate: r.examAt ?? r.scheduledAt ?? r.createdAt,
+    signedAt: r.signedAt ?? r.reviewedAt,
+    findings: r.findings,
+    diagnosis: r.diagnosis ?? r.impression,
+    impression: r.impression,
+    recommendations: r.recommendations,
+    conclusion: r.conclusion ?? r.impression,
+    isCritical: r.isCritical ?? r.hasCriticalValue ?? false,
+  };
+}
+
+/** canonical 报告行 (exams), 按检查时间倒序取演示规模 20 条 */
+function canonicalPortalReports(patientId?: string): any[] {
+  try {
+    return list<Record<string, unknown>>("exams")
+      .filter(
+        (r) =>
+          (!patientId || String(r.patientId ?? "") === patientId) &&
+          isReportRow(r),
+      )
+      .sort((a, b) =>
+        String(b.examAt ?? b.reportAt ?? b.createdAt ?? "").localeCompare(
+          String(a.examAt ?? a.reportAt ?? a.createdAt ?? ""),
+        ),
+      )
+      .slice(0, 20)
+      .map(toPortalReport);
+  } catch {
+    return [];
+  }
+}
+
+function reportPool(patientId?: string): any[] {
+  const canonical = canonicalPortalReports(patientId);
+  if (canonical.length > 0) return canonical;
+  return patientId
+    ? PORTAL_REPORTS_SEED.filter((r) => r.patientId === patientId)
+    : PORTAL_REPORTS_SEED;
+}
+
 const PORTAL_STUDY_SEED = (studyUid: string) => ({
   studyInstanceUid: studyUid,
   studyDate: "2026-07-20T10:00:00+08:00",
@@ -681,8 +783,8 @@ export const patientPortalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const patientId = url.searchParams.get("patientId");
-    let items: any[] = PORTAL_REPORTS_SEED;
-    if (patientId) items = items.filter((r) => r.patientId === patientId);
+    // [v3.0.6.34-1] canonical 'exams' 报告行优先, 本地种子兜底
+    const items = reportPool(patientId ?? undefined);
     return HttpResponse.json({
       success: true,
       data: items,
@@ -694,7 +796,15 @@ export const patientPortalHandlers = [
   http.get(`${API}/reports/:id`, async ({ params }) => {
     await delay(delayMs());
     const id = params.id as string;
-    const report = PORTAL_REPORTS_SEED.find((r) => r.id === id);
+    // [v3.0.6.34-1] canonical 'exams' 优先, 本地种子兜底
+    let report: any = null;
+    try {
+      const row = get<Record<string, unknown>>("exams", id);
+      if (row && isReportRow(row)) report = toPortalReport(row);
+    } catch {
+      /* store 未就绪 */
+    }
+    if (!report) report = PORTAL_REPORTS_SEED.find((r) => r.id === id);
     if (!report)
       return HttpResponse.json(
         { success: false, error: { code: "NOT_FOUND" } },
@@ -763,7 +873,8 @@ export const patientPortalHandlers = [
   // ===== [W2-B] 医护联系方式 (医生/护士/技师) =====
   http.get(`${API}/mobile/doctors`, async () => {
     await delay(delayMs());
-    return HttpResponse.json({ success: true, data: PORTAL_DOCTORS_SEED });
+    // [v3.0.6.34-1] canonical 'doctors' 优先
+    return HttpResponse.json({ success: true, data: doctorPool() });
   }),
   http.get(`${API}/mobile/nurses`, async () => {
     await delay(delayMs());

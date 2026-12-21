@@ -36,7 +36,6 @@
   "2x1": "2×1",
   "MPR": "MPR",
   "MIP": "MIP",
-  "VR": "VR",
   "axial": "Axial",
   "sagittal": "Sagittal",
   "coronal": "Coronal",
@@ -45,7 +44,6 @@
   "coolBlue": "Cool Blue",
   "grayscale": "Grayscale",
   "pet": "PET",
-  "softTissueColor": "Soft Tissue Color",
   "frame": "Frame",
   "series": "Series",
   "study": "Study",
@@ -53,7 +51,5 @@
   "instanceNumber": "Instance #",
   "sliceThickness": "Slice Thickness",
   "patientInfo": "Patient Info",
-  "imageInfo": "Image Info",
-  "upload": "Upload DICOM",
-  "dragHere": "Drag DICOM files here"
+  "upload": "Upload DICOM"
 }

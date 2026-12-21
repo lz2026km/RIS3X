@@ -8,7 +8,5 @@
   "deviceInUse": "Devices In Use",
   "deviceIdle": "Devices Idle",
   "weeklyTrend": "Weekly Trend",
-  "monthlyTrend": "Monthly Trend",
-  "workloadByDoctor": "By Doctor",
-  "workloadByModality": "By Modality"
+  "monthlyTrend": "Monthly Trend"
 }

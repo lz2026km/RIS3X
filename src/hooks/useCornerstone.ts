@@ -115,6 +115,20 @@ interface ToolClassLike {
   name?: string;
 }
 
+/** Cornerstone metaData provider 读到的 DICOM 图像元数据 */
+export interface DicomMetadata {
+  imageId?: string;
+  rows?: number;
+  columns?: number;
+  bitsAllocated?: number;
+  windowCenter?: number;
+  windowWidth?: number;
+  sliceThickness?: number;
+  pixelSpacing?: number[];
+  seriesDescription?: string;
+  modality?: string;
+}
+
 // ------------------------------------------------------------
 // 全局单例状态
 // ------------------------------------------------------------
@@ -782,7 +796,7 @@ export function useDicomStack(imageIds: string[]) {
   const [stack, setStack] = useState<{
     imageIds: string[];
     currentIndex: number;
-    metadata: any[];
+    metadata: DicomMetadata[];
   }>({
     imageIds,
     currentIndex: 0,
@@ -804,7 +818,7 @@ export function useDicomStack(imageIds: string[]) {
 // [v3.0.6.11-50] F06: 优先从 Cornerstone metaData provider 读取真实 DICOM tags
 async function readRealDicomMetadata(
   imageId: string,
-): Promise<Record<string, unknown> | null> {
+): Promise<DicomMetadata | null> {
   try {
     const csCore =
       (await import("@cornerstonejs/core")) as unknown as CoreModule;
@@ -844,7 +858,7 @@ async function readRealDicomMetadata(
 }
 
 export function useDicomMetadata(imageId: string | undefined) {
-  const [meta, setMeta] = useState<any>(null);
+  const [meta, setMeta] = useState<DicomMetadata | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     if (!imageId) {
@@ -882,10 +896,39 @@ export function useDicomMetadata(imageId: string | undefined) {
   return { meta, loading };
 }
 
+/** DICOM-SR 测量输入 (类型/单位/数值) */
+export interface DicomSrMeasurementInput {
+  type: string;
+  unit: string;
+  value: number;
+}
+
+/** DICOM-SR TID 1500 内容项 (简化版) */
+export interface DicomSrContentItem {
+  relationshipType: string;
+  referencedContentItemIdentifier: number;
+  valueType: string;
+  conceptNameCodeSequence: {
+    codeValue: string;
+    codeMeaning: string;
+    codingSchemeDesignator: string;
+  };
+  measuredValueSequence: {
+    measurementUnitsCodeSequence: {
+      codeValue: string;
+      codeMeaning: string;
+      codingSchemeDesignator: string;
+    };
+    numericValue: number;
+  };
+}
+
 // [v3.0.6.8-34] DICOM-SR TID 1500 导出 (简化版)
-export function exportMeasurementsToDicomSR(measurements: any[]): {
+export function exportMeasurementsToDicomSR(
+  measurements: DicomSrMeasurementInput[],
+): {
   sopInstanceUID: string;
-  contentSequence: any[];
+  contentSequence: DicomSrContentItem[];
 } {
   const sopInstanceUID = `1.2.826.0.1.3680043.8.498.${dicomUidSuffix()}`;
   const contentSequence = measurements.map((m, idx) => ({
@@ -947,9 +990,9 @@ export function calculateDistance(
 }
 
 export function calculateAngle(
-  p1: any,
-  p2: any,
-  p3: any,
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  p3: { x: number; y: number },
 ): { value: number; unit: string } {
   const a = Math.atan2(p1.y - p2.y, p1.x - p2.x);
   const b = Math.atan2(p3.y - p2.y, p3.x - p2.x);

@@ -20,7 +20,5 @@
   "monthly": "月度",
   "weekly": "周度",
   "daily": "日度",
-  "last7days": "近7天",
-  "last30days": "近30天",
-  "lastQuarter": "近一季度"
+  "last7days": "近7天"
 }

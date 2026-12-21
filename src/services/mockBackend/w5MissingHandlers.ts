@@ -159,6 +159,114 @@ function removeCanonicalOrSeed(
 }
 
 // ───────────────────────────────────────────────────────────────────────────
+// [v3.0.6.34-1] 统计端点统一: 以下 overview/分布/趋势端点按 canonical
+//   'exams' / 'patients' 派生; canonical 为空时回退本地 seed。
+//   响应字段与演示展示规模 (趋势窗口天数、分桶、前 N 名) 保持不变;
+//   canonical 缺少数值字段时 (时长/房间名等) 回退演示常量并在注释说明。
+// ───────────────────────────────────────────────────────────────────────────
+function examStatRows(seed: StoreRow[]): StoreRow[] {
+  const canonical = canonicalRows("exams" as MockCollection);
+  return canonical.length > 0 ? canonical : seed;
+}
+
+function patientStatRows(seed: StoreRow[]): StoreRow[] {
+  const canonical = canonicalRows("patients" as MockCollection);
+  return canonical.length > 0 ? canonical : seed;
+}
+
+/** 检查/报告行统一字段读取 (canonical exams 混合报告行与检查行) */
+function rowState(r: StoreRow): string {
+  return String(r.state ?? r.status ?? "UNKNOWN");
+}
+function rowModality(r: StoreRow): string {
+  return String(r.modality ?? "");
+}
+function rowDate(r: StoreRow): string {
+  return String(
+    r.examAt ??
+      r.scheduledAt ??
+      r.createdAt ??
+      r.reportAt ??
+      r.createdTime ??
+      "",
+  );
+}
+function rowDateOnly(r: StoreRow): string {
+  return rowDate(r).slice(0, 10);
+}
+function rowDeviceId(r: StoreRow): string {
+  return String(r.deviceId ?? "");
+}
+function rowReportDoctor(r: StoreRow): string {
+  return String(r.reportDoctorId ?? r.doctorId ?? r.reviewDoctorId ?? "");
+}
+function isReportLike(r: StoreRow): boolean {
+  return (
+    r.reportId !== undefined ||
+    r.findings !== undefined ||
+    r.impression !== undefined ||
+    r.signedAt !== undefined ||
+    r.reportAt !== undefined
+  );
+}
+const COMPLETED_STATES = new Set([
+  "COMPLETED",
+  "PUBLISHED",
+  "SIGNED",
+  "REVIEWED",
+  "COSIGNED",
+  "completed",
+  "published",
+  "signed",
+  "reviewed",
+  "cosigned",
+]);
+function isCompletedState(state: string): boolean {
+  return COMPLETED_STATES.has(state);
+}
+function stateHas(state: string, needle: string): boolean {
+  return state.toLowerCase().includes(needle);
+}
+
+/** 平均耗时 (分钟): 两端时间戳都存在且合理时取均值, 否则 null 供调用方回退 */
+function avgMinutesOf(
+  rows: StoreRow[],
+  fromKey: string,
+  toKey: string,
+): number | null {
+  let sum = 0;
+  let n = 0;
+  for (const r of rows) {
+    const a = Date.parse(String(r[fromKey] ?? ""));
+    const b = Date.parse(String(r[toKey] ?? ""));
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+    const minutes = (b - a) / 60000;
+    if (minutes > 0 && minutes <= 24 * 60) {
+      sum += minutes;
+      n++;
+    }
+  }
+  return n > 0 ? Math.round((sum / n) * 10) / 10 : null;
+}
+
+function examAvgDuration(rows: StoreRow[], fallback = 18): number {
+  return (
+    avgMinutesOf(rows, "scheduledAt", "completedAt") ??
+    avgMinutesOf(rows, "examAt", "reportAt") ??
+    fallback
+  );
+}
+
+function deviceRoomName(deviceId: string): string {
+  const d = canonicalFind("devices" as MockCollection, deviceId);
+  return String(d?.room ?? d?.name ?? deviceId);
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+// ───────────────────────────────────────────────────────────────────────────
 // 共享 seed
 // ───────────────────────────────────────────────────────────────────────────
 const PATIENTS: any[] = [
@@ -654,53 +762,124 @@ function buildTimeoutChecklist(w: Record<string, unknown>, id: string) {
 
 const worklistHandlers = [
   http.get(`${API_BASE}/worklist/overview`, () => {
+    // [v3.0.6.34-1] canonical 'exams' 派生 (工作列表与 :id/start 同源), seed 兜底
+    const rows = examStatRows(worklistStore);
     const byStatus: Record<string, number> = {};
-    for (const w of worklistStore)
-      byStatus[w.state] = (byStatus[w.state] ?? 0) + 1;
-    const completed = worklistStore.filter(
-      (w) => w.state === "COMPLETED",
+    for (const w of rows) {
+      const s = rowState(w);
+      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    }
+    const completed = rows.filter((w) => isCompletedState(rowState(w))).length;
+    const today = dateOnly(0);
+    // 无日期字段的行视为当前演示日数据, 避免演示看板全为 0
+    const todayRows = rows.filter((w) => {
+      const d = rowDateOnly(w);
+      return d === "" || d === today;
+    });
+    const completedToday = todayRows.filter((w) =>
+      isCompletedState(rowState(w)),
     ).length;
+    const hourMap = new Map<string, number>();
+    for (const w of rows) {
+      const t = Date.parse(rowDate(w));
+      if (!Number.isFinite(t)) continue;
+      const key = `${String(new Date(t).getHours()).padStart(2, "0")}:00`;
+      hourMap.set(key, (hourMap.get(key) ?? 0) + 1);
+    }
+    const byHour: Array<{ hour: string; count: number }> =
+      hourMap.size > 0
+        ? [...hourMap.entries()]
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([hour, count]) => ({ hour, count }))
+        : range(8, (i) => ({
+            hour: `${String(8 + i).padStart(2, "0")}:00`,
+            count: (i % 3) + 1,
+          })).map((x) => ({ hour: String(x.hour), count: Number(x.count) }));
+    const peakHour = byHour.reduce(
+      (best, x) => (x.count > best.count ? x : best),
+      byHour[0]!,
+    ).hour;
+    const roomMap = new Map<
+      string,
+      { count: number; completed: number; inProgress: number }
+    >();
+    for (const w of rows) {
+      const id = rowDeviceId(w);
+      if (!id) continue;
+      const entry = roomMap.get(id) ?? {
+        count: 0,
+        completed: 0,
+        inProgress: 0,
+      };
+      entry.count += 1;
+      if (isCompletedState(rowState(w))) entry.completed += 1;
+      if (
+        String(w.state ?? "")
+          .toUpperCase()
+          .includes("IN_PROGRESS")
+      )
+        entry.inProgress += 1;
+      roomMap.set(id, entry);
+    }
+    const byRoom =
+      roomMap.size > 0
+        ? [...roomMap.entries()]
+            .sort((a, b) => b[1].count - a[1].count)
+            .slice(0, 6)
+            .map(([id, v]) => ({ room: deviceRoomName(id), ...v }))
+        : [
+            { room: "CT-01", count: 2, completed: 1, inProgress: 0 },
+            { room: "MR-01", count: 1, completed: 0, inProgress: 1 },
+          ];
+    const modalityKeys = [
+      ...new Set([...MODALITIES, ...rows.map(rowModality).filter(Boolean)]),
+    ];
     return HttpResponse.json({
       date: dateOnly(0),
-      total: worklistStore.length,
-      todayTotal: worklistStore.length,
-      completedToday: completed,
-      completedRate: worklistStore.length
-        ? Math.round((completed / worklistStore.length) * 1000) / 10
-        : 0,
-      avgDurationMin: 18.5,
+      total: rows.length,
+      todayTotal: todayRows.length,
+      completedToday,
+      completedRate: rows.length ? round1((completed / rows.length) * 100) : 0,
+      avgDurationMin: examAvgDuration(rows, 18.5),
       byStatus,
-      byModality: MODALITIES.map((m) => ({
+      byModality: modalityKeys.map((m) => ({
         modality: m,
-        count: worklistStore.filter((w) => w.modality === m).length,
+        count: rows.filter((w) => rowModality(w) === m).length,
       })),
-      byRoom: [
-        { room: "CT-01", count: 2, completed: 1, inProgress: 0 },
-        { room: "MR-01", count: 1, completed: 0, inProgress: 1 },
-      ],
-      byHour: range(8, (i) => ({
-        hour: `${String(8 + i).padStart(2, "0")}:00`,
-        count: (i % 3) + 1,
-      })),
-      peakHour: "09:00",
+      byRoom,
+      byHour,
+      peakHour,
     });
   }),
 
   http.get(`${API_BASE}/worklist/by-modality`, () => {
-    const items = MODALITIES.map((m) => {
-      const rows = worklistStore.filter((w) => w.modality === m);
-      const completed = rows.filter((w) => w.state === "COMPLETED").length;
-      const inProgress = rows.filter((w) => w.state === "IN_PROGRESS").length;
-      return {
-        modality: m,
-        total: rows.length,
-        inProgress,
-        completed,
-        pending: rows.length - completed - inProgress,
-        todayCompleted: completed,
-        avgDurationMin: 18,
-      };
-    }).filter((x) => x.total > 0);
+    // [v3.0.6.34-1] canonical 'exams' 派生
+    const all = examStatRows(worklistStore);
+    const modalityKeys = [
+      ...new Set([...MODALITIES, ...all.map(rowModality).filter(Boolean)]),
+    ];
+    const items = modalityKeys
+      .map((m) => {
+        const rows = all.filter((w) => rowModality(w) === m);
+        const completed = rows.filter((w) =>
+          isCompletedState(rowState(w)),
+        ).length;
+        const inProgress = rows.filter((w) =>
+          String(w.state ?? "")
+            .toUpperCase()
+            .includes("IN_PROGRESS"),
+        ).length;
+        return {
+          modality: m,
+          total: rows.length,
+          inProgress,
+          completed,
+          pending: rows.length - completed - inProgress,
+          todayCompleted: completed,
+          avgDurationMin: examAvgDuration(rows),
+        };
+      })
+      .filter((x) => x.total > 0);
     return HttpResponse.json({ items, total: items.length });
   }),
 
@@ -1245,44 +1424,84 @@ const worklistHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 const examHandlers = [
   http.get(`${API_BASE}/exams/overview`, () => {
+    // [v3.0.6.34-1] canonical 'exams' 派生, seed 兜底
+    const rows = examStatRows(examStore);
     const byState: Record<string, number> = {};
-    for (const e of examStore) byState[e.state] = (byState[e.state] ?? 0) + 1;
+    for (const e of rows) {
+      const s = rowState(e);
+      byState[s] = (byState[s] ?? 0) + 1;
+    }
+    const today = dateOnly(0);
+    const isToday = (r: StoreRow) => {
+      const d = rowDateOnly(r);
+      return d === "" || d === today;
+    };
+    const totalRetake = rows.filter(
+      (r) => r.retakeStatus !== undefined && r.retakeStatus !== null,
+    ).length;
     return HttpResponse.json({
-      total: examStore.length,
-      todayScheduled: examStore.length,
-      todayCompleted: examStore.filter((e) => e.state === "COMPLETED").length,
-      avgDurationMin: 18,
-      totalRetake: 1,
-      retakeRate: 5.2,
+      total: rows.length,
+      todayScheduled: rows.filter(isToday).length,
+      todayCompleted: rows.filter(
+        (e) => isToday(e) && isCompletedState(rowState(e)),
+      ).length,
+      avgDurationMin: examAvgDuration(rows),
+      totalRetake,
+      retakeRate: rows.length ? round1((totalRetake / rows.length) * 100) : 0,
       byState,
       byModality: MODALITIES.map((m) => ({
         modality: m,
-        count: examStore.filter((e) => e.modality === m).length,
+        count: rows.filter((e) => rowModality(e) === m).length,
       })).filter((x) => x.count > 0),
     });
   }),
 
   http.get(`${API_BASE}/exams/by-modality`, () => {
-    const items = MODALITIES.map((m) => {
-      const rows = examStore.filter((e) => e.modality === m);
-      return {
-        modality: m,
-        total: rows.length,
-        inProgress: rows.filter((e) => e.state === "IN_PROGRESS").length,
-        completed: rows.filter((e) => e.state === "COMPLETED").length,
-        avgDurationMin: 18,
-      };
-    }).filter((x) => x.total > 0);
+    // [v3.0.6.34-1] canonical 'exams' 派生
+    const all = examStatRows(examStore);
+    const modalityKeys = [
+      ...new Set([...MODALITIES, ...all.map(rowModality).filter(Boolean)]),
+    ];
+    const items = modalityKeys
+      .map((m) => {
+        const rows = all.filter((e) => rowModality(e) === m);
+        return {
+          modality: m,
+          total: rows.length,
+          inProgress: rows.filter((e) =>
+            String(e.state ?? "")
+              .toUpperCase()
+              .includes("IN_PROGRESS"),
+          ).length,
+          completed: rows.filter((e) => isCompletedState(rowState(e))).length,
+          avgDurationMin: examAvgDuration(rows),
+        };
+      })
+      .filter((x) => x.total > 0);
     return HttpResponse.json({ items, total: items.length });
   }),
 
   http.get(`${API_BASE}/exams/daily-trend`, ({ request }) => {
     const days = clampDays(new URL(request.url).searchParams.get("days"));
-    const items = range(days, (i) => ({
-      date: dateOnly(i - days + 1),
-      created: (i * 3) % 11,
-      completed: (i * 2) % 9,
-    }));
+    // [v3.0.6.34-1] 按 canonical 'exams' 日期分桶; 无日期字段时回退确定性演示曲线
+    const grouped = new Map<string, { created: number; completed: number }>();
+    for (const e of examStatRows(examStore)) {
+      const d = rowDateOnly(e);
+      if (!d) continue;
+      const g = grouped.get(d) ?? { created: 0, completed: 0 };
+      g.created += 1;
+      if (isCompletedState(rowState(e))) g.completed += 1;
+      grouped.set(d, g);
+    }
+    const items = range(days, (i) => {
+      const date = dateOnly(i - days + 1);
+      const g = grouped.get(date);
+      return {
+        date,
+        created: grouped.size > 0 ? (g?.created ?? 0) : (i * 3) % 11,
+        completed: grouped.size > 0 ? (g?.completed ?? 0) : (i * 2) % 9,
+      };
+    });
     return HttpResponse.json({ items, total: items.length });
   }),
 
@@ -1424,24 +1643,41 @@ const examHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 const patientHandlers = [
   http.get(`${API_BASE}/patients/overview`, () => {
+    // [v3.0.6.34-1] canonical 'patients' 派生 (含 POST 新建), seed 兜底
+    const rows = patientStatRows(patientStore);
     const typeDistribution: Record<string, number> = {};
     const genderDistribution: Record<string, number> = {};
-    for (const p of patientStore) {
-      typeDistribution[p.type] = (typeDistribution[p.type] ?? 0) + 1;
-      genderDistribution[p.gender] = (genderDistribution[p.gender] ?? 0) + 1;
+    for (const p of rows) {
+      const type = String(p.type ?? p.patientType ?? "门诊");
+      typeDistribution[type] = (typeDistribution[type] ?? 0) + 1;
+      const gender = String(p.gender ?? "未知");
+      genderDistribution[gender] = (genderDistribution[gender] ?? 0) + 1;
     }
+    const today = dateOnly(0);
+    const month = today.slice(0, 7);
+    const createdAtOf = (p: StoreRow) =>
+      String(p.createdAt ?? p.createdTime ?? p.registeredAt ?? "");
+    const todayNew = rows.filter((p) =>
+      createdAtOf(p).startsWith(today),
+    ).length;
+    const monthlyNew = rows.filter((p) =>
+      createdAtOf(p).startsWith(month),
+    ).length;
+    const active = rows.filter((p) => p.deceased !== true).length;
     return HttpResponse.json({
-      total: patientStore.length,
-      todayNew: 1,
-      monthlyNew: 4,
-      active: patientStore.length,
-      activeRate: 100,
+      total: rows.length,
+      todayNew,
+      monthlyNew,
+      active,
+      activeRate: rows.length ? round1((active / rows.length) * 100) : 100,
       typeDistribution,
       genderDistribution,
     });
   }),
 
   http.get(`${API_BASE}/patients/age-distribution`, () => {
+    // [v3.0.6.34-1] canonical 'patients' 派生, seed 兜底
+    const rows = patientStatRows(patientStore);
     const buckets = [
       { bucket: "0-18", count: 0, male: 0, female: 0 },
       { bucket: "19-40", count: 0, male: 0, female: 0 },
@@ -1449,10 +1685,13 @@ const patientHandlers = [
       { bucket: "60+", count: 0, male: 0, female: 0 },
     ];
     const nowYear = new Date().getFullYear();
-    for (const p of patientStore) {
-      const age = p.birthDate
-        ? nowYear - Number(String(p.birthDate).slice(0, 4))
-        : 0;
+    for (const p of rows) {
+      const age =
+        Number(p.age) > 0
+          ? Number(p.age)
+          : p.birthDate
+            ? nowYear - Number(String(p.birthDate).slice(0, 4))
+            : 0;
       const b =
         age <= 18
           ? buckets[0]
@@ -1463,10 +1702,11 @@ const patientHandlers = [
               : buckets[3];
       if (!b) continue;
       b.count += 1;
-      if (p.gender === "男") b.male += 1;
+      const g = String(p.gender ?? "").toUpperCase();
+      if (g === "男" || g === "MALE" || g === "M") b.male += 1;
       else b.female += 1;
     }
-    return HttpResponse.json({ total: patientStore.length, items: buckets });
+    return HttpResponse.json({ total: rows.length, items: buckets });
   }),
 
   http.get(`${API_BASE}/patients/:id/summary`, ({ params }) => {
@@ -1644,49 +1884,130 @@ const patientHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 4) Reports (overview / by-doctor / daily-trend / related / templates-apply)
 // ═══════════════════════════════════════════════════════════════════════════
+// [v3.0.6.34-1] 报告统计行: canonical 'exams' 中带报告特征的行, 否则回退报告 seed
+function reportStatRows(): StoreRow[] {
+  const rows = examStatRows(reportStore).filter(isReportLike);
+  return rows.length > 0 ? rows : reportStore;
+}
+
 const reportHandlers = [
   http.get(`${API_BASE}/reports/overview`, () => {
+    // [v3.0.6.34-1] canonical 'exams' 报告行派生, seed 兜底
+    const rows = reportStatRows();
     const byStatus: Record<string, number> = {};
-    for (const r of reportStore)
-      byStatus[r.state] = (byStatus[r.state] ?? 0) + 1;
+    for (const r of rows) {
+      const s = rowState(r);
+      byStatus[s] = (byStatus[s] ?? 0) + 1;
+    }
+    const today = dateOnly(0);
+    const isToday = (r: StoreRow) => {
+      const d = rowDateOnly(r);
+      return d === "" || d === today;
+    };
+    const pending = rows.filter(
+      (r) =>
+        !stateHas(rowState(r), "publish") && !stateHas(rowState(r), "sign"),
+    );
+    const avgHours = avgMinutesOf(rows, "examAt", "reportAt");
     return HttpResponse.json({
-      total: reportStore.length,
-      todayCreated: reportStore.filter((r) =>
-        String(r.createdAt).startsWith(dateOnly(0)),
+      total: rows.length,
+      todayCreated: rows.filter(isToday).length,
+      todayCompleted: rows.filter(
+        (r) => isToday(r) && isCompletedState(rowState(r)),
       ).length,
-      todayCompleted: 1,
-      todaySigned: 1,
-      todayPublished: 2,
-      criticalCount: 1,
-      pendingCount: reportStore.filter(
-        (r) => !["PUBLISHED", "SIGNED"].includes(r.state),
+      todaySigned: rows.filter(
+        (r) => isToday(r) && stateHas(rowState(r), "sign"),
       ).length,
-      overdueCount: 0,
-      avgTurnaroundHours: 3.5,
+      todayPublished: rows.filter(
+        (r) => isToday(r) && stateHas(rowState(r), "publish"),
+      ).length,
+      criticalCount: rows.filter(
+        (r) => r.hasCriticalValue === true || r.isCritical === true,
+      ).length,
+      pendingCount: pending.length,
+      // 超时口径: 待处理且检查时间超过 24h (演示 SLA)
+      overdueCount: pending.filter((r) => {
+        const t = Date.parse(String(r.examAt ?? r.scheduledAt ?? ""));
+        return Number.isFinite(t) && Date.now() - t > 24 * 3600 * 1000;
+      }).length,
+      avgTurnaroundHours: avgHours !== null ? round1(avgHours / 60) : 3.5,
       byStatus,
     });
   }),
 
   http.get(`${API_BASE}/reports/by-doctor`, () => {
-    const items = DOCTORS.map((d, i) => ({
-      id: d.id,
-      name: d.name,
-      total: 12 - i * 3,
-      published: 9 - i * 2,
-      pending: 3 - i,
-      avgTurnaroundHours: 3 + i,
-    }));
+    // [v3.0.6.34-1] canonical 'exams' 按报告医生分组, 医生名读 canonical 'doctors'
+    const rows = reportStatRows();
+    const groups = new Map<string, StoreRow[]>();
+    for (const r of rows) {
+      const id = rowReportDoctor(r);
+      if (!id) continue;
+      const g = groups.get(id) ?? [];
+      g.push(r);
+      groups.set(id, g);
+    }
+    const doctorName = (id: string): string => {
+      const d = canonicalFind("doctors" as MockCollection, id);
+      if (d?.name) return String(d.name);
+      return DOCTORS.find((x) => x.id === id)?.name ?? id;
+    };
+    let items = [...groups.entries()]
+      .map(([id, list]) => {
+        const published = list.filter((r) =>
+          stateHas(rowState(r), "publish"),
+        ).length;
+        const avgMin = avgMinutesOf(list, "examAt", "reportAt");
+        return {
+          id,
+          name: doctorName(id),
+          total: list.length,
+          published,
+          pending: list.length - published,
+          avgTurnaroundHours: avgMin !== null ? round1(avgMin / 60) : 3,
+        };
+      })
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 20);
+    // 无医生维度时保留原演示列表
+    if (items.length === 0)
+      items = DOCTORS.map((d, i) => ({
+        id: d.id,
+        name: d.name,
+        total: 12 - i * 3,
+        published: 9 - i * 2,
+        pending: 3 - i,
+        avgTurnaroundHours: 3 + i,
+      }));
     return HttpResponse.json({ items, total: items.length });
   }),
 
   http.get(`${API_BASE}/reports/daily-trend`, ({ request }) => {
     const days = clampDays(new URL(request.url).searchParams.get("days"));
-    const items = range(days, (i) => ({
-      date: dateOnly(i - days + 1),
-      created: (i * 2) % 8,
-      published: (i * 2) % 6,
-      signed: i % 5,
-    }));
+    // [v3.0.6.34-1] 按 canonical 报告行日期分桶; 无日期时回退确定性演示曲线
+    const grouped = new Map<
+      string,
+      { created: number; published: number; signed: number }
+    >();
+    for (const r of reportStatRows()) {
+      const d = rowDateOnly(r);
+      if (!d) continue;
+      const g = grouped.get(d) ?? { created: 0, published: 0, signed: 0 };
+      g.created += 1;
+      const s = rowState(r);
+      if (stateHas(s, "publish")) g.published += 1;
+      if (stateHas(s, "sign")) g.signed += 1;
+      grouped.set(d, g);
+    }
+    const items = range(days, (i) => {
+      const date = dateOnly(i - days + 1);
+      const g = grouped.get(date);
+      return {
+        date,
+        created: grouped.size > 0 ? (g?.created ?? 0) : (i * 2) % 8,
+        published: grouped.size > 0 ? (g?.published ?? 0) : (i * 2) % 6,
+        signed: grouped.size > 0 ? (g?.signed ?? 0) : i % 5,
+      };
+    });
     return HttpResponse.json({ items, total: items.length });
   }),
 

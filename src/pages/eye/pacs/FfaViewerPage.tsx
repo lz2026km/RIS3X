@@ -1,30 +1,49 @@
 import React, { useState, useEffect } from "react";
-import { Card, Row, Col, Tag, Space, Statistic, Alert, Spin, Button } from "antd";
-import { Image, RefreshCw, Download } from 'lucide-react';
+import {
+  Card,
+  Row,
+  Col,
+  Tag,
+  Space,
+  Statistic,
+  Alert,
+  Spin,
+  Button,
+} from "antd";
+import { Image, RefreshCw, Download } from "lucide-react";
 import EyeLateralityBadge from "@/components/eye/EyeLateralityBadge";
 import AiDiagnosisCard from "@/components/eye/AiDiagnosisCard";
 import CriticalValueAlert from "@/components/eye/CriticalValueAlert";
 import { eyeApi } from "@/services/api/eyeApi";
+import type { EyeStudy } from "@/services/api/eyeApi";
+import type { AiDiagnosis, CriticalValue } from "@/types/eye";
 import { ErrorBanner } from "@/components/feedback";
 import { t } from "../../../i18n/appI18n";
 
-const modalityLabel = (m?: string) => t(`w9d.modality.${m ?? 'ffa'}`);
+const modalityLabel = (m?: string) => t(`w9d.modality.${m ?? "ffa"}`);
 
 const FfaViewerPage: React.FC = () => {
-  const [study, setStudy] = useState<any>(null);
-  const [aiDiag, setAiDiag] = useState<any[]>([]);
-  const [criticalValues, setCriticalValues] = useState<any[]>([]);
+  const [study, setStudy] = useState<EyeStudy | null>(null);
+  const [aiDiag, setAiDiag] = useState<AiDiagnosis[]>([]);
+  const [criticalValues, setCriticalValues] = useState<CriticalValue[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const handleExport = () => {
-    const payload = { study, aiDiag, criticalValues, exportedAt: new Date().toISOString() };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const payload = {
+      study,
+      aiDiag,
+      criticalValues,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${t('w9d.ffa.exportName')}_${study?.id ?? "export"}.json`;
+    a.download = `${t("w9d.ffa.exportName")}_${study?.id ?? "export"}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -36,37 +55,63 @@ const FfaViewerPage: React.FC = () => {
       setLoadError(null);
       try {
         const [studiesRes, aiRes, cvRes] = await Promise.all([
-          eyeApi.getStudies({ modality: 'ffa' }),
+          eyeApi.getStudies({ modality: "ffa" }),
           eyeApi.listInferences().catch(() => ({ success: false, data: [] })),
-          eyeApi.getCriticalValues().catch(() => ({ success: false, data: [] })),
+          eyeApi
+            .getCriticalValues()
+            .catch(() => ({ success: false, data: [] })),
         ]);
-        if (!cancelled && studiesRes.success && Array.isArray(studiesRes.data) && studiesRes.data.length > 0) {
+        if (
+          !cancelled &&
+          studiesRes.success &&
+          Array.isArray(studiesRes.data) &&
+          studiesRes.data.length > 0
+        ) {
           const s = studiesRes.data[0];
           setStudy(s);
           if (aiRes.success && Array.isArray(aiRes.data)) {
-            setAiDiag(aiRes.data.filter((d: any) => d.studyId === s.id));
+            setAiDiag(
+              (aiRes.data as AiDiagnosis[]).filter((d) => d.studyId === s.id),
+            );
           }
           if (cvRes.success && Array.isArray(cvRes.data)) {
-            setCriticalValues(cvRes.data.filter((c: any) => c.studyId === s.id));
+            setCriticalValues(
+              (cvRes.data as CriticalValue[]).filter((c) => c.studyId === s.id),
+            );
           }
         } else if (!cancelled && !studiesRes.success) {
-          setLoadError(t('w9.states.error'));
+          setLoadError(t("w9.states.error"));
         }
-      } catch { setLoadError(t('w9.states.error')); }
+      } catch {
+        setLoadError(t("w9.states.error"));
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [reloadTick]);
-  if (loading) return <div style={{ padding: 'var(--space-8, 32px)', textAlign: 'center' }}><Spin tip={t('w9d.viewerPro.loading')} /></div>;
+  if (loading)
+    return (
+      <div style={{ padding: "var(--space-8, 32px)", textAlign: "center" }}>
+        <Spin tip={t("w9d.viewerPro.loading")} />
+      </div>
+    );
   if (!study) {
     return (
-      <div style={{ padding: 'var(--space-8, 32px)', textAlign: "center" }}>
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
+      <div style={{ padding: "var(--space-8, 32px)", textAlign: "center" }}>
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
         <Alert
           type="warning"
           showIcon
-          title={t('w9d.ffa.emptyTitle')}
-          description={t('w9d.ffa.emptyDesc')}
+          title={t("w9d.ffa.emptyTitle")}
+          description={t("w9d.ffa.emptyDesc")}
           style={{ maxWidth: 480, margin: "60px auto" }}
         />
       </div>
@@ -75,14 +120,32 @@ const FfaViewerPage: React.FC = () => {
   return (
     <div
       style={{
-        padding: 'var(--space-4, 16px)',
+        padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
         minHeight: "calc(100vh - 56px)",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 'var(--space-2, 8px)', marginBottom: 'var(--space-3, 12px)' }}>
-        <Button icon={<RefreshCw size={16} />} onClick={() => setReloadTick((n) => n + 1)}>{t('w1tables.viewer.refresh')}</Button>
-        <Button type="primary" icon={<Download size={16} />} onClick={handleExport}>{t('w1tables.viewer.export')}</Button>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-3, 12px)",
+        }}
+      >
+        <Button
+          icon={<RefreshCw size={16} />}
+          onClick={() => setReloadTick((n) => n + 1)}
+        >
+          {t("w1tables.viewer.refresh")}
+        </Button>
+        <Button
+          type="primary"
+          icon={<Download size={16} />}
+          onClick={handleExport}
+        >
+          {t("w1tables.viewer.export")}
+        </Button>
       </div>
       <Row gutter={12}>
         <Col span={16}>
@@ -92,10 +155,10 @@ const FfaViewerPage: React.FC = () => {
             title={
               <Space>
                 <Image size={16} />
-                <span>{t('w9d.ffa.title')}</span>
+                <span>{t("w9d.ffa.title")}</span>
                 <EyeLateralityBadge eyeSide="OD" />
                 <Tag color="cyan">Heidelberg Spectralis HRA+OCT</Tag>
-                <Tag color="gold">{t('w9d.ffa.demoTag')}</Tag>
+                <Tag color="gold">{t("w9d.ffa.demoTag")}</Tag>
               </Space>
             }
           >
@@ -120,14 +183,22 @@ const FfaViewerPage: React.FC = () => {
                     }}
                   >
                     <Image size={36} />
-                    <span style={{ marginTop: 'var(--space-1, 4px)' }}>{p.name}</span>
-                    <span style={{ color: "var(--text-secondary)" }}>{p.desc}</span>
+                    <span style={{ marginTop: "var(--space-1, 4px)" }}>
+                      {p.name}
+                    </span>
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      {p.desc}
+                    </span>
                   </div>
                 </Col>
               ))}
             </Row>
           </Card>
-          <Card size="small" title={t('w9d.ffa.quantTitle')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("w9d.ffa.quantTitle")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <Row gutter={16}>
               {[
                 { title: "AVT", value: "14", suffix: "s", note: "正常 10-15s" },
@@ -152,30 +223,34 @@ const FfaViewerPage: React.FC = () => {
                     title={s.title}
                     value={s.value}
                     suffix={s.suffix || ""}
-                    styles={{ content: {  fontSize: 16  } }}
+                    styles={{ content: { fontSize: 16 } }}
                   />
-                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{s.note}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                    {s.note}
+                  </div>
                 </Col>
               ))}
             </Row>
           </Card>
         </Col>
         <Col span={8}>
-          <Card size="small" title={t('w9d.ffa.patientInfo')}>
+          <Card size="small" title={t("w9d.ffa.patientInfo")}>
             <div style={{ fontSize: 12, lineHeight: 2 }}>
-              {t('w9d.sidebar.patientLabel')} <strong>{study?.patientName}</strong>
+              {t("w9d.sidebar.patientLabel")}{" "}
+              <strong>{study?.patientName}</strong>
               <br />
-              {t('w9d.ffa.eyeSide')} <EyeLateralityBadge eyeSide="OD" size="small" />
+              {t("w9d.ffa.eyeSide")}{" "}
+              <EyeLateralityBadge eyeSide="OD" size="small" />
               <br />
-              {t('w9d.ffa.diagnosis')} <Tag color="orange">湿性AMD-CNV</Tag>
+              {t("w9d.ffa.diagnosis")} <Tag color="orange">湿性AMD-CNV</Tag>
               <br />
-              {t('w9d.ffa.examLabel')} {modalityLabel(study?.modality || "ffa")}
+              {t("w9d.ffa.examLabel")} {modalityLabel(study?.modality || "ffa")}
               <br />
               <Alert
-                title={t('w9d.ffa.activeCnvAlert')}
+                title={t("w9d.ffa.activeCnvAlert")}
                 type="warning"
                 showIcon
-                style={{ fontSize: 12, marginTop: 'var(--space-2, 8px)' }}
+                style={{ fontSize: 12, marginTop: "var(--space-2, 8px)" }}
               />
             </div>
           </Card>

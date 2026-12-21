@@ -1,6 +1,5 @@
 {
   "name": "Name",
-  "id": "Patient ID",
   "gender": "Gender",
   "male": "Male",
   "female": "Female",
@@ -20,6 +19,5 @@
   "physicalExam": "Physical Exam",
   "createTime": "Created At",
   "updateTime": "Updated At",
-  "history": "Exam History",
-  "pastReports": "Past Reports"
+  "history": "Exam History"
 }

@@ -97,11 +97,19 @@ describe("FhirCapabilityService", () => {
     expect(ops).toContain("export-status");
   });
 
+  // [v3.0.6.34-1] POST /fhir/r4 同时支持 batch 与原子 transaction
+  it("据实声明 batch / transaction 系统级交互", () => {
+    const codes = cs.rest[0].interaction.map((i: any) => i.code);
+    expect(codes).toContain("batch");
+    expect(codes).toContain("transaction");
+  });
+
   it("gaps() 如实列出已知能力缺口", () => {
     const gaps = svc.gaps();
     expect(gaps.length).toBeGreaterThan(0);
     const codes = gaps.map((g) => g.code);
-    expect(codes).toContain("transaction");
+    // [v3.0.6.34-1] transaction 已由 POST /fhir/r4 原子实现, 不再声明为缺口
+    expect(codes).not.toContain("transaction");
     // [v3.0.6.30-1] batch 已由 POST /fhir/r4 (Bundle) 实现
     expect(codes).not.toContain("batch");
     // [v3.0.6.33-1] conditional-create / conditional-update / patch 已实现

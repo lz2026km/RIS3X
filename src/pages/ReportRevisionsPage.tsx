@@ -54,6 +54,7 @@ import { DataTable } from "../components/common/DataTable";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { t } from "../i18n/appI18n";
 import { PageContainer } from "../components/common";
+import type { ReportDto } from "../types/dto";
 
 // ============================================================
 // 修订动作配置
@@ -155,6 +156,23 @@ function mapAction(
   return "initial";
 }
 
+/** 版本内容快照 (后端 diff old/newVersion 或本地合成) */
+interface RevisionVersionContent {
+  findings?: string;
+  conclusion?: string;
+  diagnosis?: string;
+  impression?: string;
+}
+
+/** 修订事件 (审计事件或由内容快照合成的等效事件) */
+interface RevisionEvent {
+  actor?: string;
+  fromState?: string;
+  toState?: string;
+  reason?: string;
+  timestamp?: string;
+}
+
 // ============================================================
 // 主组件
 // ============================================================
@@ -240,7 +258,7 @@ export default function ReportRevisionsPage() {
         }
       > = {};
       for (const r of reports) {
-        const rr = (r ?? {}) as Record<string, any>;
+        const rr = (r ?? {}) as Partial<ReportDto>;
         meta[String(rr.id)] = {
           patientName: String(rr.patientName ?? rr.reportId ?? rr.id),
           patientId: rr.patientId ? String(rr.patientId) : undefined,
@@ -250,7 +268,7 @@ export default function ReportRevisionsPage() {
       }
       const contentMap: Record<string, ReportRevisionContentDto[]> = {};
       const sigMap: Record<string, ReportSignatureDto | null> = {};
-      const batch = reports.slice(0, 12).map(async (r: any) => {
+      const batch = reports.slice(0, 12).map(async (r) => {
         const id = String(r.id);
         const [trailRes, diffRes, revRes, sigRes] = await Promise.allSettled([
           reportApi.auditTrail(id),
@@ -264,8 +282,8 @@ export default function ReportRevisionsPage() {
             ? trailRes.value.data.events
             : [];
         const diff = diffRes.status === "fulfilled" ? diffRes.value.data : null;
-        const oldV = (diff?.oldVersion ?? {}) as Record<string, any>;
-        const newV = (diff?.newVersion ?? {}) as Record<string, any>;
+        const oldV: RevisionVersionContent = diff?.oldVersion ?? {};
+        const newV: RevisionVersionContent = diff?.newVersion ?? {};
         // [G005 W8-Report] 真实内容版本快照 (按版本号匹配)
         const contents =
           revRes.status === "fulfilled" &&
@@ -289,10 +307,14 @@ export default function ReportRevisionsPage() {
                 timestamp: c.createdAt,
               }));
         if (effectiveEvents.length === 0) return null;
-        return effectiveEvents.map((ev: any, i: number) => {
+        return effectiveEvents.map((ev: RevisionEvent, i: number) => {
           const isLastTwo = i >= effectiveEvents.length - 2;
           const isNewest = i === effectiveEvents.length - 1;
-          const fallback = isNewest ? newV : isLastTwo ? oldV : {};
+          const fallback: RevisionVersionContent = isNewest
+            ? newV
+            : isLastTwo
+              ? oldV
+              : {};
           const snapshot = contents.find((c) => c.versionNumber === i + 1);
           // [v3.0.6.19-4b] 版本号取后端真实 versionNumber, 不再用数组下标拼 v1.i
           const versionNumber = snapshot?.versionNumber ?? i + 1;
@@ -566,7 +588,7 @@ export default function ReportRevisionsPage() {
         versionNumber: (latest?.versionNumber ?? 0) + 1,
         versionLabel: `v${(latest?.versionNumber ?? 0) + 1}`,
         authorId: user?.id ?? "unknown",
-        authorName: (user as any)?.name ?? t("reportRev.currentUser"),
+        authorName: user?.name ?? t("reportRev.currentUser"),
         authorTitle: "—",
         action: "addendum",
         reason: addendumNote.trim(),
@@ -1318,7 +1340,12 @@ export default function ReportRevisionsPage() {
                   <AppSelectField
                     aria-label={t("reportRev.field")}
                     value={diffField}
-                    onChange={(v) => setDiffField(String(v ?? "") as any)}
+                    onChange={(v) =>
+                      setDiffField(
+                        String(v ?? "") as
+                          "findings" | "diagnosis" | "impression",
+                      )
+                    }
                     style={selectStyle}
                     options={[
                       {
@@ -1740,7 +1767,7 @@ export default function ReportRevisionsPage() {
                 {rightRev.authorName} · {rightRev.createdAt}
               </div>
             )}
-            {["findings", "diagnosis", "impression"].map((field) => (
+            {(["findings", "diagnosis", "impression"] as const).map((field) => (
               <div key={field} style={{ marginBottom: 10 }}>
                 <strong style={{ color: "var(--color-primary-800)" }}>
                   {field === "findings"
@@ -1760,8 +1787,8 @@ export default function ReportRevisionsPage() {
                 >
                   {selectedContents.find(
                     (c) => c.versionNumber === rightRev.versionNumber,
-                  )?.[field as "findings" | "diagnosis" | "impression"] ||
-                    (rightRev as any)[field] ||
+                  )?.[field] ||
+                    rightRev[field] ||
                     t("reportRev.noContent")}
                 </div>
               </div>

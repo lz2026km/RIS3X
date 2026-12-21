@@ -767,7 +767,7 @@ const generatePatient360 = (patientId: string): Patient360Data => {
     ],
     exams: exams.map((e) => ({
       id: e.id,
-      examType: e.examType,
+      examType: String(e.examType ?? ""),
       date: e.examDate,
       result: e.findings || "未见明显异常",
       modality: e.modality,

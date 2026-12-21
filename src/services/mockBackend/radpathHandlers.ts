@@ -268,7 +268,55 @@ function pickSeedExams(count: number, allowed: string[]): SeedExamRef[] {
   return out;
 }
 
-function buildSeedRecords(): any[] {
+/** 影像-病理配对记录 (种子 / 合成 / 新建记录共用) */
+interface RadPathRecord {
+  id: string;
+  reportId: string;
+  examId?: string;
+  patientId?: string;
+  patientName?: string;
+  pathologyId: string;
+  modality?: string;
+  radFinding?: string;
+  radImpression?: string;
+  pathResult?: string;
+  consistency: string;
+  notes?: string;
+  specimen?: {
+    id: string;
+    type: string;
+    site: string;
+    blocks: number;
+    stain: string;
+    collectedAt: string;
+    receivedAt: string;
+  };
+  pathReport?: {
+    id: string;
+    diagnosis: string;
+    malignancy: string;
+    pathologistId: string;
+    pathologistName: string;
+    signedAt: string;
+  };
+  turnaround?: {
+    examToReportMin?: number;
+    reportToSpecimenH?: number;
+    specimenToPathH?: number;
+    totalH?: number;
+  };
+  createdAt: string;
+  report?: {
+    id: string;
+    findings: string;
+    conclusion: string;
+    signedAt: string;
+    patient: { name: string; gender: string; birthDate: string };
+    exam: { modality: string; bodyPart: string; accessionNumber: string };
+  };
+}
+
+function buildSeedRecords(): RadPathRecord[] {
   const exams = pickSeedExams(RECORD_COUNT, ["CT", "MR"]);
   const now = Date.now();
   return exams.map((exam, i) => {
@@ -359,7 +407,7 @@ function buildSeedRecords(): any[] {
   });
 }
 
-let records: any[] = [];
+let records: RadPathRecord[] = [];
 let seeded = false;
 
 // 幂等种子: 首个路由命中时构建
@@ -379,7 +427,10 @@ function routeDelay(ms: number): Promise<void> {
 //   种子 reportId 形如 `RPT-YYYYMMDD-00001`, 而 E2E 夹具 / 用户手输可能是 `RPT001`。
 //   为避免演示页因 404 空白 (与 users.controller 的合成用户兜底策略一致),
 //   未命中时按请求 id 合成一条确定性记录, 保持成功响应形状不变。
-function synthesizeRecord(reportId: string, pathologyId?: string): any {
+function synthesizeRecord(
+  reportId: string,
+  pathologyId?: string,
+): RadPathRecord {
   const now = new Date().toISOString();
   const pid = pathologyId ?? `PATH-${reportId}`;
   const finding = "影像表现参见报告原文, 详见结构化描述。";
@@ -445,7 +496,14 @@ export const radpathHandlers = [
 
   http.post(`${API}/create`, async ({ request }) => {
     await routeDelay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      reportId?: string;
+      pathologyId?: string;
+      radFinding?: string;
+      pathResult?: string;
+      consistency?: string;
+      notes?: string;
+    };
     const newRecord = {
       id: `RP-${uuidv4().slice(0, 8)}`,
       reportId: String(body?.reportId ?? ""),
@@ -497,7 +555,11 @@ export const radpathHandlers = [
 
   http.put(`${API}/consistency`, async ({ request }) => {
     await routeDelay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      id?: string;
+      consistency?: string;
+      notes?: string;
+    };
     const found = records.find((r) => r.id === body?.id);
     if (!found)
       return HttpResponse.json(

@@ -30,6 +30,9 @@ interface PlatformRecord {
   updatedAt?: string;
 }
 
+/** store 集合中的松散记录: 字段随集合而异, 已知字段在使用处收窄 */
+type StoreRecord = Record<string, unknown>;
+
 // ==================== 内存种子 (与 backend auditLog 语义一致) ====================
 let structuredReports: PlatformRecord[] = [
   {
@@ -295,7 +298,7 @@ function quantHash(input: string): number {
   return h >>> 0;
 }
 
-function quantStudyUid(exam: any): string {
+function quantStudyUid(exam: StoreRecord | undefined): string {
   const raw = String(
     exam?.studyInstanceUID ??
       exam?.studyInstanceUid ??
@@ -342,17 +345,17 @@ const QUANT_EXAM_PLAN = Array.from({ length: 20 }, (_, i) =>
 let quantLesionCache: QuantLesionMeasurement[] | null = null;
 function getQuantLesionMeasurements(): QuantLesionMeasurement[] {
   if (quantLesionCache) return quantLesionCache;
-  const exams = list<any>("exams");
-  const rows = exams.filter((e: any) => e && (e.patientId || e.patientName));
-  const withAccession = rows.filter((e: any) => Boolean(e.accessionNumber));
+  const exams = list<StoreRecord>("exams");
+  const rows = exams.filter((e) => e && (e.patientId || e.patientName));
+  const withAccession = rows.filter((e) => Boolean(e.accessionNumber));
   const pool = (withAccession.length >= 13 ? withAccession : rows)
     .slice()
-    .sort((a: any, b: any) =>
+    .sort((a, b) =>
       String(a.accessionNumber ?? a.id ?? a.reportId ?? "").localeCompare(
         String(b.accessionNumber ?? b.id ?? b.reportId ?? ""),
       ),
     );
-  const picked: any[] = [];
+  const picked: StoreRecord[] = [];
   const used = new Set<string>();
   const step = pool.length / 13;
   for (let i = 0; i < 13; i++) {
@@ -625,9 +628,9 @@ export const aiPlatformHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("models" as never);
+      items = list<StoreRecord>("models" as never);
     } catch {}
     if (!items.length)
       items = [
@@ -648,9 +651,9 @@ export const aiPlatformHandlers = [
   }),
   http.get(`${API}/models/:id`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: StoreRecord | null | undefined = null;
     try {
-      item = get<any>("model" as never, params.id as string);
+      item = get<StoreRecord>("model" as never, params.id as string);
     } catch {}
     if (!item)
       return HttpResponse.json(
@@ -663,9 +666,9 @@ export const aiPlatformHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("results" as never);
+      items = list<StoreRecord>("results" as never);
     } catch {}
     if (!items.length)
       items = [
@@ -695,9 +698,9 @@ export const aiPlatformHandlers = [
   }),
   http.get(`${API}/medical-devices`, async () => {
     await delay(delayMs());
-    let items: any[] = [];
+    let items: StoreRecord[] = [];
     try {
-      items = list<any>("devices");
+      items = list<StoreRecord>("devices");
     } catch {}
     return HttpResponse.json({ success: true, data: items });
   }),

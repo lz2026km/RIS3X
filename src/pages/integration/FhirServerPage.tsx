@@ -28,17 +28,44 @@ import {
 
 const { TextArea } = Input;
 
+/** 浏览表格行: FHIR 资源的最小公共字段 (不同 resourceType 形状不同) */
+interface FhirResourceRow {
+  id?: string;
+  resourceType?: string;
+  name?: { text?: string; family?: string; given?: string[] }[];
+  code?: { text?: string };
+  gender?: string;
+  birthDate?: string;
+}
+
+/** FHIR CapabilityStatement 子集 (后端 /fhir/r4/metadata 下发) */
+interface FhirCapabilityStatement {
+  resourceType?: string;
+  fhirVersion?: string;
+  status?: string;
+  publisher?: string;
+  supportedResourceTypes?: string[];
+  gaps?: { code: string; reason: string }[];
+  rest?: {
+    interaction?: { code?: string }[];
+    security?: { service?: { coding?: { code?: string }[] }[] };
+    resource?: { type?: string }[];
+  }[];
+}
+
 export const FhirServerPage: React.FC = () => {
   const [tab, setTab] = useState("capability");
-  const [resources, setResources] = useState<any[]>([]);
+  const [resources, setResources] = useState<FhirResourceRow[]>([]);
   const [resourceType, setResourceType] = useState("Patient");
-  const [capability, setCapability] = useState<any>(null);
+  const [capability, setCapability] = useState<FhirCapabilityStatement | null>(
+    null,
+  );
   // [G005 v3.0.6.16-0] 以下三项均由后端 /fhir/r4/metadata 真实下发
   const [supportedTypes, setSupportedTypes] = useState<string[]>([]);
   const [gaps, setGaps] = useState<Array<{ code: string; reason: string }>>([]);
   const [sendModal, setSendModal] = useState(false);
   const [fhirQuery, setFhirQuery] = useState("");
-  const [queryResult, setQueryResult] = useState<any>(null);
+  const [queryResult, setQueryResult] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [usingDemo, setUsingDemo] = useState(false);
@@ -54,7 +81,7 @@ export const FhirServerPage: React.FC = () => {
     setLoadError(null);
     setUsingDemo(false);
     try {
-      let entries: { resource: any }[] | null = null;
+      let entries: { resource: FhirResourceRow }[] | null = null;
       if (type === "Patient") {
         const res = await fhirApi.searchPatient({ _count: "20" });
         entries = res.success ? (res.data?.entry ?? null) : null;
@@ -69,7 +96,7 @@ export const FhirServerPage: React.FC = () => {
         entries = res.success ? (res.data?.entry ?? null) : null;
       } else {
         // Subscription / Bundle 走通用 client
-        const res = await api.get<{ entry?: { resource: any }[] }>(
+        const res = await api.get<{ entry?: { resource: FhirResourceRow }[] }>(
           `/fhir/r4/${type}`,
         );
         entries = res.success ? (res.data?.entry ?? null) : null;
@@ -89,7 +116,7 @@ export const FhirServerPage: React.FC = () => {
     // 后端当时根本没有 metadata 端点 —— 属于对客户的虚假能力声明。
     void (async () => {
       try {
-        const res = await api.get<any>("/fhir/r4/metadata");
+        const res = await api.get<FhirCapabilityStatement>("/fhir/r4/metadata");
         if (res.success && res.data?.resourceType === "CapabilityStatement") {
           setCapability(res.data);
           setSupportedTypes(res.data.supportedResourceTypes ?? []);
@@ -108,7 +135,7 @@ export const FhirServerPage: React.FC = () => {
 
   const handleQuery = async () => {
     try {
-      const res = await api.get<any>(
+      const res = await api.get<unknown>(
         `/fhir/r4/${resourceType}?${fhirQuery || "_count=5"}`,
       );
       if (res.success && res.data) {
@@ -235,8 +262,8 @@ export const FhirServerPage: React.FC = () => {
                           active: t("w9e.fhirServer.statusActive"),
                           draft: t("w9e.fhirServer.statusDraft"),
                           retired: t("w9e.fhirServer.statusRetired"),
-                        } as any
-                      )[capability.status] ?? capability.status}
+                        } as Record<string, string>
+                      )[capability.status ?? ""] ?? capability.status}
                     </Tag>
                   </Descriptions.Item>
                   <Descriptions.Item label={t("fhirServer.publisher")}>
@@ -244,12 +271,12 @@ export const FhirServerPage: React.FC = () => {
                   </Descriptions.Item>
                   <Descriptions.Item label={t("fhirServer.interaction")}>
                     {(capability.rest?.[0]?.interaction ?? [])
-                      .map((i: any) => i.code)
+                      .map((i) => i.code)
                       .join(", ") || "-"}
                   </Descriptions.Item>
                   <Descriptions.Item label={t("fhirServer.security")}>
                     {(capability.rest?.[0]?.security?.service ?? [])
-                      .map((s: any) => s.coding?.[0]?.code)
+                      .map((s) => s.coding?.[0]?.code)
                       .join(", ") || t("fhirServer.none")}
                   </Descriptions.Item>
                 </Descriptions>
@@ -262,7 +289,7 @@ export const FhirServerPage: React.FC = () => {
                 >
                   {t("fhirServer.resourceTypes")}
                 </div>
-                {(capability.rest?.[0]?.resource ?? []).map((r: any) => (
+                {(capability.rest?.[0]?.resource ?? []).map((r) => (
                   <Tag key={r.type} color="blue" style={{ margin: 2 }}>
                     {r.type}
                   </Tag>
@@ -408,7 +435,7 @@ export const FhirServerPage: React.FC = () => {
                     {t("fhirServer.querySyntax")}
                   </div>
                 </Card>
-                {queryResult && (
+                {!!queryResult && (
                   <Card size="small" title={t("fhirServer.queryResult")}>
                     <pre
                       style={{

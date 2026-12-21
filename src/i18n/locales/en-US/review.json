@@ -16,12 +16,8 @@
     "ready": "Ready to Approve",
     "inProgress": "In Progress",
     "overdue": "Overdue",
-    "requiredMissing": "Required Missing",
-    "avgPassRate": "Avg Pass Rate",
     "batchApprove": "Batch Approve",
     "batchReject": "Batch Reject",
-    "oneClickApprove": "One-Click Approve",
-    "oneClickReject": "One-Click Reject",
     "items": {
       "patientName": "Patient Name Consistency",
       "patientAge": "Patient Age/Gender",

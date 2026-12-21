@@ -449,10 +449,10 @@ export const qualityService = {
             ? statsRes.data.avgScore
             : total > 0
               ? Math.round(sum / total)
-              : ((qualityRes.data as any)?.averageScore ?? 85),
+              : (qualityRes.data?.averageScore ?? 85),
         gradeDistribution: gradeCounts as Record<QualityGrade, number>,
-        doctorRanking: Array.isArray((qualityRes.data as any)?.byDoctor)
-          ? (qualityRes.data as any).byDoctor.map((d: any, i: number) => ({
+        doctorRanking: Array.isArray(qualityRes.data?.byDoctor)
+          ? qualityRes.data.byDoctor.map((d, i) => ({
               doctorId: d.doctorId ?? `D${i + 1}`,
               doctorName: d.doctorName ?? `医生${i + 1}`,
               avgScore: d.score ?? 85,
@@ -556,8 +556,8 @@ export const qualityService = {
       const reports = reportsRes.success
         ? flatReports(reportsRes.data as ListPayload<ReportDto>)
         : [];
-      const byModality = Array.isArray((qualityRes.data as any)?.byModality)
-        ? (qualityRes.data as any).byModality.map((m: any) => ({
+      const byModality = Array.isArray(qualityRes.data?.byModality)
+        ? qualityRes.data.byModality.map((m) => ({
             modality: m.modality ?? "CT",
             count: m.count ?? 0,
             avgScore: m.score ?? 0,

@@ -20,10 +20,5 @@
   "oee": "OEE%",
   "availability": "Availability%",
   "performance": "Performance%",
-  "quality": "Quality%",
-  "trendShort": "Trend",
-  "causeBreakdown": "Breakdown",
-  "causeSetup": "Setup / Adjustment",
-  "causeSpeed": "Speed Loss",
-  "causeDefect": "Defect & Rework"
+  "quality": "Quality%"
 }

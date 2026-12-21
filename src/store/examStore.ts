@@ -112,9 +112,7 @@ interface ExamState {
 }
 
 interface ExamActionPlan {
-  apiFn: (
-    id: string,
-  ) => Promise<{
+  apiFn: (id: string) => Promise<{
     success: boolean;
     data?: unknown;
     error?: { message?: string };
@@ -175,7 +173,7 @@ export const useExamStore = create<ExamState>((set, get) => {
     },
     methodName: "load",
     loadErrorMsg: "加载失败",
-  })(set, get) as Record<string, (...args: any[]) => Promise<void>>;
+  })(set, get) as Record<string, (...args: unknown[]) => Promise<void>>;
 
   const { load, ...restCrud } = crud;
 

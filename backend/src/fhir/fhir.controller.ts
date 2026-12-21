@@ -23,7 +23,7 @@ import { FhirCapabilityService } from "./fhir-capability.service";
 import { operationOutcome } from "./fhir-operation-outcome";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import {
-  BatchBundleSchema,
+  BundleSchema,
   CreatePatientSchema,
   CreateSubscriptionSchema,
   UpdatePatientSchema,
@@ -33,7 +33,7 @@ import { z } from "zod";
 type CreatePatientDto = z.infer<typeof CreatePatientSchema>;
 type UpdatePatientDto = z.infer<typeof UpdatePatientSchema>;
 type CreateSubscriptionDto = z.infer<typeof CreateSubscriptionSchema>;
-type BatchBundleDto = z.infer<typeof BatchBundleSchema>;
+type BundleDto = z.infer<typeof BundleSchema>;
 
 @ApiTags("fhir")
 @Controller("fhir/r4")
@@ -63,13 +63,13 @@ export class FhirController {
     };
   }
 
-  // --- Bundle (batch) ---
+  // --- Bundle (batch / transaction) ---
   // [v3.0.6.30-1] FHIR batch: 每条 entry 独立执行并各自返回结果 (batch 语义本身非原子)。
+  // [v3.0.6.34-1] FHIR transaction: 所有 entry 在同一数据库事务中原子执行,
+  //   任一条失败整体回滚并返回 OperationOutcome (4xx)。
   @Post()
   @HttpCode(HttpStatus.OK)
-  processBundle(
-    @Body(new ZodValidationPipe(BatchBundleSchema)) body: BatchBundleDto,
-  ) {
+  processBundle(@Body(new ZodValidationPipe(BundleSchema)) body: BundleDto) {
     return this.service.processBundle(body);
   }
 

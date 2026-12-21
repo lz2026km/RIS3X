@@ -3,7 +3,13 @@
 // Phase R7: 及时率 / 超时工单 / 优先级分布
 // ============================================================
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  type ComponentType,
+} from "react";
 import { message, Typography } from "antd";
 import {
   Clock,
@@ -20,10 +26,15 @@ import {
 import { TIMELINESS_DATA } from "../data/knowledgeStatsMock";
 import { notificationsApi } from "../services/api";
 // [W2-A] biApi 真实及时率: getReportTimeliness + getTrend + getCriticalSla; 失败回退 TIMELINESS_DATA
-import { biApi } from "../services/api/biApi";
+import {
+  biApi,
+  type CriticalSlaDto,
+  type TimelinessDto,
+  type TrendPointDto,
+} from "../services/api/biApi";
 import { workflowApi, type SLAPolicyDto } from "../services/api/workflowApi";
 import { listItems } from "../services/api/client";
-import { statsApi } from "../services/api/statsApi";
+import { statsApi, type DailyStatsDto } from "../services/api/statsApi";
 import { t } from "../i18n/appI18n";
 // [v3.0.6.11-105 Wave 2C] 国标指标联动: RQI-RRC-02 急诊报告 2h 完成率
 import { RqiIndicatorLink } from "../components/qc/RqiIndicatorLink";
@@ -45,10 +56,10 @@ export default function ReportTimelinessPage() {
   const [dataSource, setDataSource] = useState<"api" | "demo">("demo");
   const [apiError, setApiError] = useState("");
   const [live, setLive] = useState<{
-    timing: any;
-    trend: any[];
-    sla: any;
-    daily: any;
+    timing: TimelinessDto | null;
+    trend: TrendPointDto[];
+    sla: CriticalSlaDto | null;
+    daily: DailyStatsDto | null;
   } | null>(null);
   // [v3.0.6.16-6] 超时工单筛选: 关键词 + 医生
   const [keyword, setKeyword] = useState("");
@@ -133,12 +144,10 @@ export default function ReportTimelinessPage() {
       const trendRes = fulfilled(trendR);
       const slaRes = fulfilled(slaR);
       const dailyRes = fulfilled(dailyR);
-      const timing = tRes?.success ? ((tRes.data as any)?.data ?? null) : null;
-      const trend = trendRes?.success
-        ? ((trendRes.data as any)?.data ?? [])
-        : [];
-      const sla = slaRes?.success ? ((slaRes.data as any)?.data ?? null) : null;
-      const daily = dailyRes?.success ? ((dailyRes.data as any) ?? null) : null;
+      const timing = tRes?.success ? (tRes.data?.data ?? null) : null;
+      const trend = trendRes?.success ? (trendRes.data?.data ?? []) : [];
+      const sla = slaRes?.success ? (slaRes.data?.data ?? null) : null;
+      const daily = dailyRes?.success ? (dailyRes.data ?? null) : null;
       if (!timing && trend.length === 0 && !sla && !daily) {
         setDataSource("demo");
         setApiError(t("timeliness.apiUnavailable"));
@@ -160,11 +169,9 @@ export default function ReportTimelinessPage() {
 
   // [W2-A] 派生: 及时率 / 平均签发 / 超时数 / 优先级分布 / 7日趋势
   const bucketCount = (b: string) =>
-    Number(live?.timing?.buckets?.find((x: any) => x.bucket === b)?.count ?? 0);
+    Number(live?.timing?.buckets?.find((x) => x.bucket === b)?.count ?? 0);
   const bucketPercent = (b: string) =>
-    Number(
-      live?.timing?.buckets?.find((x: any) => x.bucket === b)?.percent ?? 0,
-    );
+    Number(live?.timing?.buckets?.find((x) => x.bucket === b)?.percent ?? 0);
   const onTimeRate = live?.timing
     ? Math.round(
         ["<30min", "30min-1h", "1h-2h"].reduce(
@@ -206,7 +213,7 @@ export default function ReportTimelinessPage() {
       : data.onTimeByPriority
   ).map((p) => ({ ...p, target: priorityTarget(p.priority) }));
   const trendData = live?.trend?.length
-    ? live.trend.map((p: any) => ({
+    ? live.trend.map((p) => ({
         date: String(p.date || "").slice(5),
         onTimeRate: Math.round(Number(p.completionRate ?? 0) * 10) / 10,
       }))
@@ -971,6 +978,17 @@ export default function ReportTimelinessPage() {
 // ============================================================
 // 辅助组件
 // ============================================================
+interface BigStatProps {
+  icon: ComponentType<{ size?: number }>;
+  label: string;
+  value: string | number;
+  suffix?: string;
+  color?: string;
+  trend?: "up" | "down";
+  trendValue?: string;
+  alert?: boolean;
+}
+
 function BigStat({
   icon: Icon,
   label,
@@ -980,7 +998,7 @@ function BigStat({
   trend,
   trendValue,
   alert,
-}: any) {
+}: BigStatProps) {
   return (
     <div
       style={{
@@ -1040,7 +1058,7 @@ function BigStat({
 }
 
 function PriorityBadge({ priority }: { priority: string }) {
-  const map: any = {
+  const map: Record<string, { bg: string; color: string }> = {
     急诊: { bg: "#ef444422", color: "var(--color-error-500)" },
     加急: { bg: "#f59e0b22", color: "var(--color-warning-500)" },
     普通: { bg: "#3b82f622", color: "var(--color-primary-800)" },
@@ -1066,7 +1084,7 @@ function PriorityBadge({ priority }: { priority: string }) {
 }
 
 function modalityColor(m: string) {
-  const map: any = {
+  const map: Record<string, string> = {
     CT: "var(--color-primary-500)",
     MR: "#7c3aed",
     DR: "#10b981",

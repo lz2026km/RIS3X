@@ -6,17 +6,17 @@ import { HttpVoiceGateway, sendVoiceViaGateway } from "../VoiceGateway";
 
 const smsProvider = {
   id: "sms-test",
-  kind: "sms",
+  kind: "sms" as const,
   enabled: true,
-  health: "healthy",
+  health: "healthy" as const,
   pricing: { smsDomestic: 0.04 },
 };
 
 const voiceProvider = {
   id: "voice-test",
-  kind: "voice",
+  kind: "voice" as const,
   enabled: true,
-  health: "healthy",
+  health: "healthy" as const,
   pricing: { voicePerMin: 0.5 },
 };
 

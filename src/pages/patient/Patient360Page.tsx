@@ -1,6 +1,7 @@
 import { patientApi } from "../../services/api/patientApi";
 import { sequentialId } from "../../utils/deterministicSeed";
 import type { PatientDto } from "../../types/dto";
+import type { ApiResponse } from "../../services/api/types";
 import type {
   PatientSummaryDto,
   PatientVisitHistoryDto,
@@ -61,6 +62,21 @@ import { t } from "../../i18n/appI18n";
 import { DataTable, PageContainer } from "../../components/common";
 import { FilterBar } from "../../components/common/FilterBar";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+/** 兼容后端列表载荷: 裸数组 / { items } / { data } 包壳 */
+function toRowList<T>(payload: unknown, keys: readonly string[]): T[] {
+  if (Array.isArray(payload)) return payload as T[];
+  if (isRecord(payload)) {
+    for (const key of keys) {
+      const value = payload[key];
+      if (Array.isArray(value)) return value as T[];
+    }
+  }
+  return [];
+}
+
 const REPORT_STATE_LABEL: Record<string, string> = {
   PUBLISHED: t("ssp.reportState.published"),
   AMENDED: t("ssp.reportState.amended"),
@@ -89,6 +105,27 @@ interface ExamView {
   diagnosis?: string;
   radiologistName?: string;
   reportId?: string;
+}
+
+// [v3.0.6.34] 报告/时间轴接口的宽松行 (patientApi 返回宽松 JSON 数组)
+interface ReportRow {
+  id?: string;
+  reportId?: string;
+  examId?: string;
+  findings?: string;
+  diagnosis?: string;
+  impression?: string;
+  doctorId?: string;
+}
+
+interface TimelineEventRow {
+  id?: string;
+  date?: string;
+  timestamp?: string;
+  type?: string;
+  event?: string;
+  description?: string;
+  content?: string;
 }
 
 const examStatusColor: Record<string, string> = {
@@ -181,11 +218,11 @@ export default function Patient360Page() {
           examRes.success && Array.isArray(examRes.data)
             ? (examRes.data as ExamDto[])
             : [];
-        const rawReports =
+        const rawReports: ReportRow[] =
           reportRes.success && Array.isArray(reportRes.data)
-            ? (reportRes.data as any[])
+            ? (reportRes.data as ReportRow[])
             : [];
-        const reportByExam = new globalThis.Map<string, any>();
+        const reportByExam = new globalThis.Map<string, ReportRow>();
         for (const r of rawReports) {
           if (r.examId) reportByExam.set(r.examId, r);
           if (r.id) reportByExam.set(r.id, r);
@@ -319,7 +356,9 @@ export default function Patient360Page() {
   const [lesions, setLesions] = useState<TrackedLesion[]>([]);
   const [lesionStats, setLesionStats] = useState<LesionStats | null>(null);
   const [invoices, setInvoices] = useState<InvoiceDto[]>([]);
-  const [apiTimelineEvents, setApiTimelineEvents] = useState<any[]>([]);
+  const [apiTimelineEvents, setApiTimelineEvents] = useState<
+    TimelineEventRow[]
+  >([]);
   const [deepSource, setDeepSource] = useState<"real" | "demo">("demo");
   const [deepLoading, setDeepLoading] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
@@ -341,22 +380,19 @@ export default function Patient360Page() {
             patientApi.getTimeline(id),
           ]);
         if (cancelled) return;
-        const settled = <T,>(r: PromiseSettledResult<T>): T | null =>
-          r.status === "fulfilled" &&
-          r.value &&
-          (r.value as any)?.success !== false
-            ? ((r.value as any)?.data ?? null)
+        const settled = <T,>(
+          r: PromiseSettledResult<ApiResponse<T>>,
+        ): T | null =>
+          r.status === "fulfilled" && r.value && r.value.success !== false
+            ? (r.value.data ?? null)
             : null;
 
         // 随访计划 (GET /followups?patientId=..)
         const fu = settled(fuRes);
-        const fuList: FollowUpPlan[] = Array.isArray(fu)
-          ? fu
-          : Array.isArray((fu as any)?.items)
-            ? (fu as any).items
-            : Array.isArray((fu as any)?.data)
-              ? (fu as any).data
-              : [];
+        const fuList: FollowUpPlan[] = toRowList<FollowUpPlan>(fu, [
+          "items",
+          "data",
+        ]);
         if (fuList.length > 0) {
           setFollowUps(fuList.filter((p) => p.patientId === id).slice(0, 10));
           anyReal = true;
@@ -364,11 +400,10 @@ export default function Patient360Page() {
 
         // 病灶追踪 (GET /lesion-tracking/lesions?patientId=..)
         const lesionPayload = settled(lesionRes);
-        const lesionItems: TrackedLesion[] = Array.isArray(lesionPayload)
-          ? lesionPayload
-          : Array.isArray((lesionPayload as any)?.items)
-            ? (lesionPayload as any).items
-            : [];
+        const lesionItems: TrackedLesion[] = toRowList<TrackedLesion>(
+          lesionPayload,
+          ["items"],
+        );
         if (lesionItems.length > 0) {
           setLesions(lesionItems);
           anyReal = true;
@@ -377,9 +412,9 @@ export default function Patient360Page() {
         if (
           lStats &&
           typeof lStats === "object" &&
-          (lStats as any).total !== undefined
+          lStats.total !== undefined
         ) {
-          setLesionStats(lStats as unknown as LesionStats);
+          setLesionStats(lStats);
           anyReal = true;
         }
 
@@ -395,7 +430,7 @@ export default function Patient360Page() {
         // 时间轴 (GET /patients/:id/timeline)
         const tl = settled(tlRes);
         if (Array.isArray(tl) && tl.length > 0) {
-          setApiTimelineEvents(tl);
+          setApiTimelineEvents(tl as TimelineEventRow[]);
           anyReal = true;
         }
 
@@ -505,7 +540,7 @@ export default function Patient360Page() {
               : "var(--color-warning-600)",
       });
     });
-    apiTimelineEvents.forEach((t: any) => {
+    apiTimelineEvents.forEach((t) => {
       events.push({
         // [v3.0.6.21-2] 无后端 id 时用序号, 避免随机 key 导致重渲染漂移
         id: t.id ? `ev-tl-${t.id}` : sequentialId("ev-tl"),

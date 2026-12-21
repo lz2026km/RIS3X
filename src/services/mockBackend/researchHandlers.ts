@@ -5,6 +5,16 @@
 // [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
 import { seededUnit } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
+import type {
+  ResearchProjectDto,
+  ExamRecordDto,
+  ResearchLabelDto,
+  ExportRecordDto,
+  IRBSubmissionDto,
+  CohortDefinitionDto,
+  ExportAuditDto,
+  DataQualityScoreDto,
+} from "../api/researchApi";
 
 const API = "/api/v1/research";
 
@@ -15,7 +25,7 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-let projects: any[] = [
+let projects: ResearchProjectDto[] = [
   {
     id: "PRJ001",
     code: "R-2026-001",
@@ -51,7 +61,7 @@ let projects: any[] = [
   },
 ];
 
-let labels: any[] = [
+let labels: ResearchLabelDto[] = [
   {
     id: "LBL001",
     name: "肺结节",
@@ -82,7 +92,7 @@ let labels: any[] = [
   },
 ];
 
-const examRecords: any[] = [
+const examRecords: ExamRecordDto[] = [
   {
     id: "EXR001",
     patientId: "P001",
@@ -130,7 +140,7 @@ const examRecords: any[] = [
   },
 ];
 
-const exports_: any[] = [
+const exports_: ExportRecordDto[] = [
   {
     id: "EXP001",
     projectId: "PRJ001",
@@ -153,7 +163,7 @@ const exports_: any[] = [
   },
 ];
 
-const irbSubmissions: any[] = [
+const irbSubmissions: IRBSubmissionDto[] = [
   {
     id: "IRB001",
     projectName: "肺结节AI辅助诊断多中心研究",
@@ -176,7 +186,7 @@ const irbSubmissions: any[] = [
   },
 ];
 
-let cohorts: any[] = [
+let cohorts: CohortDefinitionDto[] = [
   {
     id: "COH001",
     name: "肺结节阳性队列",
@@ -197,7 +207,7 @@ let cohorts: any[] = [
   },
 ];
 
-const exportAudit: any[] = [
+const exportAudit: ExportAuditDto[] = [
   {
     id: "EA001",
     exportId: "EXP001",
@@ -210,7 +220,7 @@ const exportAudit: any[] = [
   },
 ];
 
-const qualityScores: any[] = [
+const qualityScores: DataQualityScoreDto[] = [
   {
     field: "诊断结论",
     completeness: 98.2,
@@ -249,8 +259,10 @@ export const researchHandlers = [
   }),
   http.post(`${API}/projects`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
-    const newItem = {
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<ResearchProjectDto>;
+    const newItem: ResearchProjectDto = {
       id: `PRJ${Date.now().toString(36).toUpperCase()}`,
       code: String(
         body?.code ?? `R-2026-${String(projects.length + 1).padStart(3, "0")}`,
@@ -288,11 +300,13 @@ export const researchHandlers = [
   }),
   http.post(`${API}/labels`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<ResearchLabelDto>;
     const newItem = {
       id: `LBL${Date.now().toString(36).toUpperCase()}`,
       name: String(body?.name ?? "未命名标签"),
-      type: String(body?.type ?? "诊断"),
+      type: String(body?.type ?? "诊断") as ResearchLabelDto["type"],
       color: String(body?.color ?? "var(--color-primary-500)"),
       useCount: 0,
     };
@@ -319,7 +333,9 @@ export const researchHandlers = [
   }),
   http.post(`${API}/irb`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<IRBSubmissionDto>;
     const newItem = {
       id: `IRB${Date.now().toString(36).toUpperCase()}`,
       projectName: String(body?.projectName ?? "未命名课题"),
@@ -343,7 +359,9 @@ export const researchHandlers = [
   }),
   http.post(`${API}/cohorts`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as Partial<CohortDefinitionDto>;
     const newItem = {
       id: `COH${Date.now().toString(36).toUpperCase()}`,
       name: String(body?.name ?? "未命名队列"),

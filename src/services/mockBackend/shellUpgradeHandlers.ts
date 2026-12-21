@@ -21,8 +21,34 @@ const delayMs = (min = 60, max = 200) =>
   );
 
 // ───────────────────────── DICOM-web QIDO ─────────────────────────
-const MOCK_STUDIES: any[] = Array.from({ length: 14 }, (_, i) => {
-  const mod = (["CT", "MR", "DR", "CBCT", "MG"] as const)[i % 5];
+interface DicomStudy {
+  studyInstanceUID: string;
+  studyID: string;
+  studyDate: string;
+  studyTime: string;
+  studyDescription: string;
+  patientID: string;
+  patientName: string;
+  patientSex: string;
+  accessionNumber: string;
+  modalitiesInStudy: string[];
+  numberOfStudyRelatedSeries: number;
+  numberOfStudyRelatedInstances: number;
+}
+
+interface DicomSeries {
+  seriesInstanceUID: string;
+  seriesNumber: number;
+  modality: string;
+  seriesDescription: string;
+  bodyPartExamined: string;
+  sliceThickness: number;
+  numberOfSeriesRelatedInstances: number;
+  studyInstanceUID: string;
+}
+
+const MOCK_STUDIES: DicomStudy[] = Array.from({ length: 14 }, (_, i) => {
+  const mod = (["CT", "MR", "DR", "CBCT", "MG"] as const)[i % 5]!;
   const seriesCount = 1 + (i % 3);
   return {
     studyInstanceUID: `1.2.840.113654.${100 + i}.${String(i).padStart(10, "0")}`,
@@ -36,7 +62,7 @@ const MOCK_STUDIES: any[] = Array.from({ length: 14 }, (_, i) => {
       "颈椎DR正侧位",
       "口腔CBCT全景",
       "乳腺钼靶",
-    ][i % 6],
+    ][i % 6]!,
     patientID: `P2026${String(10000 + i)}`,
     patientName: [
       "张三",
@@ -53,7 +79,7 @@ const MOCK_STUDIES: any[] = Array.from({ length: 14 }, (_, i) => {
       "何四",
       "黄五",
       "林六",
-    ][i],
+    ][i]!,
     patientSex: i % 2 === 0 ? "F" : "M",
     accessionNumber: `ACC-${String(10000 + i)}`,
     modalitiesInStudy: [mod],
@@ -62,14 +88,14 @@ const MOCK_STUDIES: any[] = Array.from({ length: 14 }, (_, i) => {
   };
 });
 
-const MOCK_SERIES: Record<string, any[]> = {};
+const MOCK_SERIES: Record<string, DicomSeries[]> = {};
 for (const s of MOCK_STUDIES) {
   MOCK_SERIES[s.studyInstanceUID] = Array.from(
     { length: s.numberOfStudyRelatedSeries },
     (_, i) => ({
       seriesInstanceUID: `${s.studyInstanceUID}.${i + 1}`,
       seriesNumber: i + 1,
-      modality: s.modalitiesInStudy[0],
+      modality: s.modalitiesInStudy[0]!,
       seriesDescription:
         i === 0 ? "平扫" : i === 1 ? "增强动脉期" : "增强静脉期",
       bodyPartExamined: "CHEST",
@@ -227,11 +253,52 @@ const dicomWebHandlers = [
 
 // [G005 v3.0.6.11-91 Wave 4A (PACS P0-2)] 预取队列内存状态 (seed: 前 3 个样例已缓存)
 const prefetchState = new Map<string, "queued" | "cached">(
-  MOCK_STUDIES.slice(0, 3).map((s) => [s.studyInstanceUID, "cached"]),
+  MOCK_STUDIES.slice(0, 3).map(
+    (s) => [s.studyInstanceUID, "cached"] as [string, "queued" | "cached"],
+  ),
 );
 
 // ───────────────────────── Critical Alert ─────────────────────────
-let criticalAlerts: any[] = Array.from({ length: 12 }, (_, i) => {
+interface CriticalAlert {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  studyId?: string;
+  modality?: string;
+  alertType: string;
+  severity: string;
+  title?: string;
+  description?: string;
+  status: string;
+  assignee?: string;
+  createdAt: string;
+  resolvedAt?: string;
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+}
+
+/** 电话网关记录 (store callLogs) */
+interface CallLog {
+  id: string;
+  alertId?: string;
+  phone: string;
+  status: string;
+  startedAt: string;
+  durationSec: number;
+  recordingUrl?: string;
+}
+
+/** 短信网关记录 (store smsLogs) */
+interface SmsLog {
+  id: string;
+  alertId?: string;
+  phone: string;
+  status: string;
+  sentAt: string;
+  content: string;
+}
+
+let criticalAlerts: CriticalAlert[] = Array.from({ length: 12 }, (_, i) => {
   const severities = ["info", "warning", "critical", "emergency"] as const;
   const alertTypes = [
     "critical_value",
@@ -273,11 +340,11 @@ let criticalAlerts: any[] = Array.from({ length: 12 }, (_, i) => {
     ][i],
     studyId: `STU-${String(20260001 + i)}`,
     modality: ["CT", "MR", "DR", "CT", "MR", "CBCT"][i % 6],
-    alertType: alertTypes[i % 4],
-    severity: severities[i % 4],
+    alertType: alertTypes[i % 4]!,
+    severity: severities[i % 4]!,
     title: titles[i],
     description: "系统自动检测到异常结果, 需要医生确认处理。",
-    status: statuses[i % 4],
+    status: statuses[i % 4]!,
     assignee: i % 3 === 0 ? "Dr. Wang" : undefined,
     createdAt: new Date(Date.now() - i * 3.5 * 3600_000).toISOString(),
     resolvedAt:
@@ -401,7 +468,7 @@ const criticalAlertHandlers = [
   http.post(`${API_BASE}/critical-alert/alerts`, async ({ request }) => {
     await delay(delayMs());
     const body = (await request.json()) as Record<string, unknown>;
-    const item: any = {
+    const item: CriticalAlert = {
       id: `ca-${Date.now()}`,
       patientName: String(body.patientName ?? "未知患者"),
       studyId: String(body.studyId ?? ""),
@@ -499,12 +566,12 @@ const criticalAlertHandlers = [
     `${API_BASE}/critical-alert/alerts/:id/communication-log`,
     async ({ params }) => {
       await delay(delayMs());
-      const calls: any[] = [];
-      const sms: any[] = [];
+      const calls: CallLog[] = [];
+      const sms: SmsLog[] = [];
       try {
         calls.push(
-          ...(list<any>("callLogs") ?? []).filter(
-            (c: any) => c.alertId === params.id,
+          ...(list<CallLog>("callLogs") ?? []).filter(
+            (c) => c.alertId === params.id,
           ),
         );
       } catch {
@@ -512,8 +579,8 @@ const criticalAlertHandlers = [
       }
       try {
         sms.push(
-          ...(list<any>("smsLogs") ?? []).filter(
-            (s: any) => s.alertId === params.id,
+          ...(list<SmsLog>("smsLogs") ?? []).filter(
+            (s) => s.alertId === params.id,
           ),
         );
       } catch {

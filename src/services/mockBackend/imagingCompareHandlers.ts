@@ -11,6 +11,8 @@
 //   POST /imaging-compare/sessions/:id/difference        影像级差异指标 (确定性)
 // 响应形状: { success: true, data: <T> }
 import { http, HttpResponse, delay } from "msw";
+// [v3.0.6.34-1] 患者下拉统一读 canonical 'patients' / 'exams', 本地种子仅兜底
+import { get as storeGet, list as storeList } from "./store";
 // 动态 API_BASE (与 handlers.ts 一致): vitest 用 localhost:5173, 浏览器用当前 origin
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -107,6 +109,130 @@ const PATIENTS: PatientDto[] = [
     lastStudyDate: "2026-08-09",
   },
 ];
+
+// ── [v3.0.6.34-1] 患者列表统一 ───────────────────────────────────────────────
+//   读路径以 canonical 'patients' + 'exams' 为准 (从检查反推患者与检查数),
+//   上面的 PATIENTS / STUDIES 仅作缺省兜底 (canonical 无数据时演示仍可用)。
+//   canonical 检查没有序列明细时 series 返回空数组, 不伪造序列。
+type CanonicalRecord = Record<string, unknown>;
+
+function hashNum(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function canonicalStudyRows(): CanonicalRecord[] {
+  try {
+    return storeList<CanonicalRecord>("exams");
+  } catch {
+    return [];
+  }
+}
+
+function studyDateOf(row: CanonicalRecord): string {
+  return String(
+    row.examAt ?? row.scheduledAt ?? row.createdAt ?? row.reportAt ?? "",
+  ).slice(0, 10);
+}
+
+/** canonical 检查按患者聚合 → 患者下拉 (keyword 命中时全量搜索, 否则取 limit 条) */
+function canonicalPatientList(keyword = "", limit = 20): PatientDto[] {
+  const byPatient = new Map<
+    string,
+    { name: string; gender: string; count: number; last: string }
+  >();
+  for (const row of canonicalStudyRows()) {
+    const pid = String(row.patientId ?? "");
+    if (!pid) continue;
+    const entry = byPatient.get(pid) ?? {
+      name: "",
+      gender: "",
+      count: 0,
+      last: "",
+    };
+    entry.count += 1;
+    const date = studyDateOf(row);
+    if (date > entry.last) entry.last = date;
+    if (!entry.name && row.patientName) entry.name = String(row.patientName);
+    if (!entry.gender && row.patientGender)
+      entry.gender = String(row.patientGender);
+    byPatient.set(pid, entry);
+  }
+  const all = [...byPatient.entries()].sort(
+    (a, b) =>
+      (b[1].last || "").localeCompare(a[1].last || "") ||
+      a[0].localeCompare(b[0]),
+  );
+  // 关键字检索覆盖全部 canonical 患者; 无关键字时保留演示规模
+  const matched = keyword
+    ? all.filter(([id, e]) => id.includes(keyword) || e.name.includes(keyword))
+    : all;
+  const entries = matched.slice(0, keyword ? 50 : limit);
+  return entries.map(([patientId, e]) => {
+    let name = e.name;
+    let gender = e.gender;
+    if (!name || !gender) {
+      try {
+        const p = storeGet<CanonicalRecord>("patients", patientId);
+        if (p) {
+          name = name || String(p.name ?? "");
+          gender = gender || String(p.gender ?? "");
+        }
+      } catch {
+        /* store 未就绪 */
+      }
+    }
+    return {
+      patientId,
+      name: name || patientId,
+      gender: gender || "未知",
+      studyCount: e.count,
+      lastStudyDate: e.last,
+    };
+  });
+}
+
+function patientPool(keyword = ""): PatientDto[] {
+  const canonical = canonicalPatientList(keyword);
+  if (canonical.length === 0) {
+    return keyword
+      ? PATIENTS.filter(
+          (p) => p.name.includes(keyword) || p.patientId.includes(keyword),
+        )
+      : PATIENTS;
+  }
+  const seen = new Set(canonical.map((p) => p.patientId));
+  // canonical 优先; 本地演示患者补充在后, 保留 P1001..P1005 的演示检查序列
+  const seed = PATIENTS.filter(
+    (p) =>
+      !seen.has(p.patientId) &&
+      (!keyword || p.name.includes(keyword) || p.patientId.includes(keyword)),
+  );
+  return [...canonical, ...seed];
+}
+
+/** canonical 检查 → 影像对比检查列表 (无序列明细时 series 为空) */
+function canonicalStudies(patientId: string): StudyDto[] {
+  return canonicalStudyRows()
+    .filter((row) => String(row.patientId ?? "") === patientId)
+    .slice(0, 10)
+    .map((row, i) => {
+      const id = String(row.id ?? row.reportId ?? `STUDY-${i + 1}`);
+      const modality = String(row.modality ?? "CT");
+      return {
+        studyInstanceUid: `1.2.826.0.1.3680043.8.498.${hashNum(id)}`,
+        accessionNumber: String(row.accessionNumber ?? row.accessionNo ?? id),
+        studyDate: studyDateOf(row),
+        modality,
+        bodyPart: String(row.bodyPart ?? ""),
+        series: Array.isArray(row.series) ? (row.series as SeriesInfo[]) : [],
+      };
+    });
+}
 
 const STUDIES: Record<string, StudyDto[]> = {
   P1001: [
@@ -482,21 +608,24 @@ export const imagingCompareHandlers = [
     await delay(40);
     const url = new URL(request.url);
     const keyword = url.searchParams.get("keyword") ?? "";
-    const items = keyword
-      ? PATIENTS.filter(
-          (p) => p.name.includes(keyword) || p.patientId.includes(keyword),
-        )
-      : PATIENTS;
+    const items = patientPool(keyword);
     return HttpResponse.json({ success: true, data: items });
   }),
 
   http.get(`${API}/patients/:patientId/studies`, async ({ params }) => {
     await delay(40);
     const patientId = String(params.patientId);
-    const studies = STUDIES[patientId] ?? [];
+    // [v3.0.6.34-1] canonical 检查优先, 无则回退演示序列
+    const canonical = canonicalStudies(patientId);
+    const studies =
+      canonical.length > 0 ? canonical : (STUDIES[patientId] ?? []);
     return HttpResponse.json({
       success: true,
-      data: { patientId, studies, source: "seed" as const },
+      data: {
+        patientId,
+        studies,
+        source: canonical.length > 0 ? ("db" as const) : ("seed" as const),
+      },
     });
   }),
 
@@ -521,8 +650,9 @@ export const imagingCompareHandlers = [
         modality?: string;
       }>;
     };
+    const pool = patientPool();
     const patient =
-      PATIENTS.find((p) => p.patientId === body?.patientId) ?? PATIENTS[0]!;
+      pool.find((p) => p.patientId === body?.patientId) ?? pool[0]!;
     const groups = (body?.seriesGroups ?? []).map((g, i) => ({
       seriesInstanceUid: g.seriesInstanceUid,
       label: g.label ?? `序列 ${i + 1}`,

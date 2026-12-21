@@ -36,6 +36,16 @@ export interface IolCalculatorProps {
   initialInput?: Partial<IolInput>;
 }
 
+/** GET /eye/iol/lenses 返回的镜头常数条目 */
+interface IolLensConstant {
+  model: string;
+  manufacturer?: string;
+  aConst?: number;
+  pACd?: number;
+  pACD?: number;
+  sf?: number;
+}
+
 const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
   const merged = useMemo<IolInput>(
     () => ({ ...defaultInput, ...(initialInput ?? {}) }),
@@ -44,7 +54,7 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
   const [input, setInput] = useState<IolInput>(merged);
 
   // [G005 Wave1B] 常数表: eyeApi.getIolConstants (GET /eye/iol/lenses, ULIB 派生镜头库), 失败保留本地默认
-  const [constants, setConstants] = useState<any[]>([]);
+  const [constants, setConstants] = useState<IolLensConstant[]>([]);
   const [constantsSource, setConstantsSource] = useState<"api" | "local">(
     "local",
   );
@@ -56,13 +66,15 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
         const res = await eyeApi.getIolConstants(merged.iolModel);
         if (cancelled) return;
         if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          setConstants(res.data);
+          const list = res.data as IolLensConstant[];
+          setConstants(list);
           setConstantsSource("api");
-          const mine = res.data.find((l: any) => l.model === merged.iolModel);
+          const mine = list.find((l) => l.model === merged.iolModel);
           if (mine && typeof mine.aConst === "number" && mine.aConst > 0) {
+            const aConst = mine.aConst;
             setInput((prev) => ({
               ...prev,
-              aConstant: mine.aConst,
+              aConstant: aConst,
               pAcd: mine.pACd ?? mine.pACD ?? prev.pAcd,
             }));
           }
@@ -109,8 +121,11 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
         ]);
         if (cancelled) return;
         const mergedPower: Record<string, number> = {};
-        const pick = (r: any): number | null => {
-          const p = r?.data?.result ?? r?.data?.power;
+        const pick = (r: { data?: unknown }): number | null => {
+          const d = r?.data;
+          if (!d || typeof d !== "object") return null;
+          const rec = d as { result?: unknown; power?: unknown };
+          const p = rec.result ?? rec.power;
           return typeof p === "number" && Number.isFinite(p) ? p : null;
         };
         const bp = b.success ? pick(b) : null;
@@ -532,7 +547,7 @@ const IolCalculator: React.FC<IolCalculatorProps> = ({ initialInput }) => {
             dataSource={constants.slice(0, 12)}
             rowKey="model"
             pagination={false}
-            onRow={(l: any) => ({
+            onRow={(l) => ({
               style: {
                 background:
                   l.model === input.iolModel

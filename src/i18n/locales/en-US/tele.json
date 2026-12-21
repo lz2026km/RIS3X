@@ -11,22 +11,12 @@
   "startConference": "Start Conference",
   "activeConference": "Active Conference",
   "backToSetup": "Back to Setup",
-  "remoteViewer": "Remote Viewer",
   "screenShare": "Screen Share",
-  "audioCall": "Audio Call",
   "chat": "Chat",
   "inviteLink": "Invite Link",
   "connected": "Connected",
   "disconnected": "Disconnected",
   "reconnecting": "Reconnecting...",
-  "peerOnline": "Peer Online",
-  "muteAudio": "Mute Audio",
-  "unmuteAudio": "Unmute Audio",
-  "shareScreen": "Share Screen",
-  "stopShare": "Stop Sharing",
   "participants": "Participants",
-  "messagePlaceholder": "Type a message...",
-  "sendMessage": "Send",
-  "copyInviteLink": "Copy Invite Link",
-  "inviteCopied": "Link copied"
+  "sendMessage": "Send"
 }

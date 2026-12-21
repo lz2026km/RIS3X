@@ -574,27 +574,30 @@ const s = {
   } as React.CSSProperties,
 };
 
+/** 交互测量扩展: 测量结果上可选的显示属性 */
+type InteractiveMeasurement = Measurement & { color?: string };
+
 interface Props {
   rightTab: RightTab;
   measureSubMenu: MeasureSubMenu;
   setMeasureSubMenu: (m: MeasureSubMenu) => void;
   setActiveTool: Dispatch<SetStateAction<Tool>>;
-  interactiveMeasures: Measurement[];
+  interactiveMeasures: InteractiveMeasurement[];
   showMeasurementsOverlay: boolean;
   setShowMeasurementsOverlay: (v: boolean) => void;
   deleteMeasure: (id: string) => void;
   clearAllMeasures: () => void;
   getMeasureTypeLabel: (type: string) => string;
   measurements: {
-    length: any[];
-    angle: any[];
-    ct: any[];
-    area: any[];
-    lines?: any[];
-    angles?: any[];
-    ellipses?: any[];
-    rectangles?: any[];
-    circles?: any[];
+    length: Measurement[];
+    angle: Measurement[];
+    ct: Measurement[];
+    area: Measurement[];
+    lines?: Measurement[];
+    angles?: Measurement[];
+    ellipses?: Measurement[];
+    rectangles?: Measurement[];
+    circles?: Measurement[];
   };
   showToast: (msg: string) => void;
   // [G005 v3.0.6.11-101 Wave 3B] 可选: 双向同步目标检查 (缺省使用 seed 检查)
@@ -2189,8 +2192,7 @@ export default function MeasurementPanel(props: Props) {
               <div
                 style={{
                   ...s.measureItemColor,
-                  background:
-                    (measure as any).color || "var(--color-success-500)",
+                  background: measure.color || "var(--color-success-500)",
                 }}
               />
               <div style={s.measureItemInfo}>
@@ -2279,7 +2281,7 @@ export default function MeasurementPanel(props: Props) {
               {t("measPanel.noLengthData")}
             </div>
           ) : (
-            measurements.length.map((m: any) => (
+            measurements.length.map((m) => (
               <div key={m.id} style={s.measureListItem}>
                 <div style={s.measureListItemLeft}>
                   <div
@@ -2326,7 +2328,7 @@ export default function MeasurementPanel(props: Props) {
               {t("measPanel.noCtData")}
             </div>
           ) : (
-            measurements.ct.map((m: any) => (
+            measurements.ct.map((m) => (
               <div key={m.id} style={s.measureListItem}>
                 <div style={s.measureListItemLeft}>
                   <div

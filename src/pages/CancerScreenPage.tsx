@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import {
   screeningApi,
+  type ScreeningQueueItemDto,
   type ScreeningTrendDto,
 } from "../services/api/screeningApi";
 import { t } from "../i18n/appI18n";
@@ -643,7 +644,7 @@ const CancerScreenPage = () => {
 
   // [Phase 2] 真实 API 数据：统计 + 筛查队列
   const [liveStats, setLiveStats] = useState<typeof statsData | null>(null);
-  const [queue, setQueue] = useState<any[]>([]);
+  const [queue, setQueue] = useState<ScreeningQueueItemDto[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [queueStatusFilter, setQueueStatusFilter] = useState("全部");
@@ -694,7 +695,7 @@ const CancerScreenPage = () => {
         screeningApi.listQueue(),
       ]);
       if (statsRes.success && statsRes.data) {
-        const d = statsRes.data as any;
+        const d = statsRes.data;
         setLiveStats([
           {
             label: t("cancerScreen.statLdct"),
@@ -757,7 +758,7 @@ const CancerScreenPage = () => {
     })();
   }, [loadTrend]);
 
-  const handleMarkScreening = async (item: any) => {
+  const handleMarkScreening = async (item: ScreeningQueueItemDto) => {
     try {
       const res = await screeningApi.markScreening(item.id, {
         screenType: item.screenType,
@@ -780,7 +781,10 @@ const CancerScreenPage = () => {
     }
   };
 
-  const handleQueueStatus = async (item: any, status: string) => {
+  const handleQueueStatus = async (
+    item: ScreeningQueueItemDto,
+    status: string,
+  ) => {
     try {
       const res = await screeningApi.updateStatus(item.id, { status });
       if (res.success) {
@@ -1369,7 +1373,7 @@ const CancerScreenPage = () => {
       ]);
       let synced = false;
       if (statsRes.success && statsRes.data) {
-        const d = statsRes.data as any;
+        const d = statsRes.data;
         setLiveStats([
           {
             label: t("cancerScreen.statLdct"),
@@ -3240,7 +3244,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thRegNo"),
                   dataIndex: "examId",
-                  render: (value: string, item: any) => (
+                  render: (value: string, item: ScreeningQueueItemDto) => (
                     <span style={{ fontFamily: "monospace", fontSize: 11 }}>
                       {value || item.id}
                     </span>
@@ -3256,7 +3260,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thGenderAge"),
                   key: "genderAge",
-                  render: (_v, item: any) => (
+                  render: (_v, item: ScreeningQueueItemDto) => (
                     <>
                       {item.gender} /{" "}
                       {t("cancerScreen.yearsOld", { age: item.age })}
@@ -3266,7 +3270,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thScreenType"),
                   key: "screenType",
-                  render: (_v, item: any) => (
+                  render: (_v, item: ScreeningQueueItemDto) => (
                     <ScreenTypeBadge type={item.screenType} />
                   ),
                 },
@@ -3277,7 +3281,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thStatus"),
                   key: "status",
-                  render: (_v, item: any) => (
+                  render: (_v, item: ScreeningQueueItemDto) => (
                     <StatusTag
                       status={item.status}
                       tone={severityTone(
@@ -3291,7 +3295,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thResult"),
                   key: "result",
-                  render: (_v, item: any) =>
+                  render: (_v, item: ScreeningQueueItemDto) =>
                     item.result && item.result !== "-" ? (
                       <SeverityTag
                         level={item.result === "阳性" ? "critical" : "normal"}
@@ -3305,7 +3309,7 @@ const CancerScreenPage = () => {
                 {
                   title: "RADS",
                   key: "rads",
-                  render: (_v, item: any) =>
+                  render: (_v, item: ScreeningQueueItemDto) =>
                     item.rads && item.rads !== "-" ? (
                       <RadsBadge rads={item.rads} />
                     ) : (
@@ -3320,7 +3324,7 @@ const CancerScreenPage = () => {
                 {
                   title: t("cancerScreen.thAction"),
                   key: "action",
-                  render: (_v, item: any) => (
+                  render: (_v, item: ScreeningQueueItemDto) => (
                     <div
                       style={{ display: "flex", gap: "var(--space-1, 4px)" }}
                     >

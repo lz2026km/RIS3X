@@ -1,6 +1,6 @@
 // [W3-2] 种植计划: dentalApi.listImplantPlans3d 真实列表 + 新建/编辑 + 状态流转 (规划/已批准/已实施)
 import { DentalPageLayout } from "./DentalShared";
-import { dentalApi } from "@/services/api/dentalApi";
+import { dentalApi, type DentalPlanValidation } from "@/services/api/dentalApi";
 import {
   Card,
   Tag,
@@ -52,17 +52,79 @@ const TYPE_OPTIONS = ["单颗种植", "多颗种植", "全口种植", "即刻种
   (item) => ({ value: item, labelKey: TYPE_KEYS[item]! }),
 );
 
+/** 后端统一响应包装 ({ success, data, error }) */
+interface ApiEnvelope<T> {
+  success?: boolean;
+  data?: T;
+  error?: { message?: string };
+}
+
+/** 把后端松散响应收窄为具体 envelope */
+function asEnvelope<T>(res: unknown): ApiEnvelope<T> {
+  if (res && typeof res === "object") {
+    const record = res as {
+      success?: unknown;
+      data?: unknown;
+      error?: { message?: string };
+    };
+    return {
+      success: record.success as boolean | undefined,
+      data: record.data as T,
+      error: record.error,
+    };
+  }
+  return { success: false };
+}
+
+/** 种植 3D 规划 (dentalApi.listImplantPlans3d / createImplantPlan3d) */
+interface ImplantPlan {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  toothNo?: number;
+  type?: string;
+  diagnosis?: string;
+  plan?: string;
+  cost?: number;
+  status?: string;
+  entryPoint?: { x: number; y: number; z: number };
+  distanceToNerve?: number;
+}
+
+/** 种植体型号 (dentalApi.getImplantModels) */
+interface ImplantModel {
+  id?: string;
+  brand?: string;
+  brandId?: string;
+  model?: string;
+  name?: string;
+  diameters?: number[];
+  lengths?: number[];
+  platform?: string;
+}
+
+/** 新建种植计划表单值 */
+interface ImplantPlanFormValues {
+  patientId?: string;
+  patientName?: string;
+  toothNo?: number;
+  type?: string;
+  diagnosis?: string;
+  plan?: string;
+  cost?: number;
+}
+
 export const DentalImplantPlanPage: React.FC = () => {
-  const [plans, setPlans] = useState<any[]>([]);
+  const [plans, setPlans] = useState<ImplantPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [createModal, setCreateModal] = useState(false);
   const [detailModal, setDetailModal] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [detail, setDetail] = useState<any>(null);
+  const [detail, setDetail] = useState<ImplantPlan | null>(null);
   const [form] = Form.useForm();
   // [G005 W4B] 种植体型号目录 (GET /dental/implant/inventory/models)
-  const [models, setModels] = useState<any[]>([]);
+  const [models, setModels] = useState<ImplantModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState("");
 
@@ -70,9 +132,11 @@ export const DentalImplantPlanPage: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const res = await dentalApi.listImplantPlans3d();
+      const res = asEnvelope<ImplantPlan[]>(
+        await dentalApi.listImplantPlans3d(),
+      );
       if (res.success && Array.isArray(res.data)) {
-        setPlans(res.data as any[]);
+        setPlans(res.data);
       } else {
         setError(res.error?.message ?? t("dentalImplantPlan.errLoad"));
       }
@@ -89,8 +153,10 @@ export const DentalImplantPlanPage: React.FC = () => {
     setModelsLoading(true);
     setModelsError("");
     try {
-      const res = await dentalApi.getImplantModels();
-      if (res.success && Array.isArray(res.data)) setModels(res.data as any[]);
+      const res = asEnvelope<ImplantModel[]>(
+        await dentalApi.getImplantModels(),
+      );
+      if (res.success && Array.isArray(res.data)) setModels(res.data);
       else setModelsError(res.error?.message ?? t("w4b.implant.loadFailed"));
     } catch {
       setModelsError(t("w4b.implant.loadFailed"));
@@ -106,18 +172,20 @@ export const DentalImplantPlanPage: React.FC = () => {
 
   const handleCreate = async () => {
     try {
-      const values = await form.validateFields();
+      const values = (await form.validateFields()) as ImplantPlanFormValues;
       setSaving(true);
-      const res = await dentalApi.createImplantPlan3d({
-        patientId: values.patientId,
-        patientName: values.patientName,
-        toothNo: values.toothNo,
-        type: values.type,
-        diagnosis: values.diagnosis ?? "",
-        plan: values.plan ?? "",
-        cost: values.cost ?? 0,
-        status: "planning",
-      });
+      const res = asEnvelope<unknown>(
+        await dentalApi.createImplantPlan3d({
+          patientId: values.patientId,
+          patientName: values.patientName,
+          toothNo: values.toothNo,
+          type: values.type,
+          diagnosis: values.diagnosis ?? "",
+          plan: values.plan ?? "",
+          cost: values.cost ?? 0,
+          status: "planning",
+        }),
+      );
       if (res.success) {
         message.success(t("dentalImplantPlan.created"));
         setCreateModal(false);
@@ -136,8 +204,10 @@ export const DentalImplantPlanPage: React.FC = () => {
     }
   };
 
-  const handleValidate = async (plan: any) => {
-    const res = await dentalApi.validateImplantPlan(plan.id);
+  const handleValidate = async (plan: ImplantPlan) => {
+    const res = asEnvelope<DentalPlanValidation>(
+      await dentalApi.validateImplantPlan(plan.id),
+    );
     if (res.success) {
       message.success(
         res.data?.valid
@@ -149,8 +219,10 @@ export const DentalImplantPlanPage: React.FC = () => {
     }
   };
 
-  const handleApprove = async (plan: any) => {
-    const res = await dentalApi.approveImplantPlan(plan.id);
+  const handleApprove = async (plan: ImplantPlan) => {
+    const res = asEnvelope<unknown>(
+      await dentalApi.approveImplantPlan(plan.id),
+    );
     if (res.success) {
       message.success(t("dentalImplantPlan.approved"));
       void load();
@@ -264,8 +336,8 @@ export const DentalImplantPlanPage: React.FC = () => {
                     />
                   ),
                 }}
-                renderItem={(item: any) => {
-                  const meta = (STATUS_META[item.status] ?? {
+                renderItem={(item) => {
+                  const meta = (STATUS_META[item.status ?? ""] ?? {
                     color: "default",
                     label: item.status ?? t("dentalImplantPlan.unknown"),
                   }) as { color: string; label?: string; labelKey?: string };
@@ -370,7 +442,7 @@ export const DentalImplantPlanPage: React.FC = () => {
               />
             )}
             <DataTable
-              rowKey={(r: any) => r.id ?? `${r.brand}-${r.model}`}
+              rowKey={(r) => r.id ?? `${r.brand}-${r.model}`}
               loading={modelsLoading}
               dataSource={models}
               pagination={false}
@@ -400,14 +472,14 @@ export const DentalImplantPlanPage: React.FC = () => {
                   title: t("w4b.implant.thDiameter"),
                   dataIndex: "diameters",
                   width: 90,
-                  render: (v: any[]) =>
+                  render: (v: number[]) =>
                     Array.isArray(v) && v.length ? `${v.join("/")}mm` : "-",
                 },
                 {
                   title: t("w4b.implant.thLength"),
                   dataIndex: "lengths",
                   width: 100,
-                  render: (v: any[]) =>
+                  render: (v: number[]) =>
                     Array.isArray(v) && v.length ? `${v.join("/")}mm` : "-",
                 },
                 {
@@ -565,9 +637,11 @@ export const DentalImplantPlanPage: React.FC = () => {
                 {detail.type}
               </Descriptions.Item>
               <Descriptions.Item label={t("dentalImplantPlan.status")}>
-                <Tag color={STATUS_META[detail.status]?.color ?? "default"}>
-                  {STATUS_META[detail.status]
-                    ? t(STATUS_META[detail.status]!.labelKey)
+                <Tag
+                  color={STATUS_META[detail.status ?? ""]?.color ?? "default"}
+                >
+                  {STATUS_META[detail.status ?? ""]
+                    ? t(STATUS_META[detail.status ?? ""]!.labelKey)
                     : detail.status}
                 </Tag>
               </Descriptions.Item>
