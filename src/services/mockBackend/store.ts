@@ -538,15 +538,20 @@ async function loadGeneratedExamDataAsync(
         .catch(() => null),
     ]);
     if (examsData && Array.isArray(examsData)) {
-      examsData.forEach((e: Record<string, unknown>) =>
-        examsCol.set((e.id || e.reportId) as string, e),
-      );
+      examsData.forEach((e: Record<string, unknown>) => {
+        const key = (e.id || e.reportId) as string;
+        // [v3.0.6.35-1] IDB 恢复/已编辑的数据优先, 不被启动快照覆盖
+        if (!examsCol.has(key)) examsCol.set(key, e);
+      });
       console.info(`[RIS Seed] 加载了 ${examsData.length} 条统一检查数据`);
     }
     if (reportsData && Array.isArray(reportsData)) {
-      reportsData.forEach((r: Record<string, unknown>) =>
-        reportsCol.set((r.id || r.reportId) as string, r),
-      );
+      reportsData.forEach((r: Record<string, unknown>) => {
+        const key = (r.id || r.reportId) as string;
+        // [v3.0.6.35-1] reports 是 exams 的正文索引: 已恢复/已同步的正文优先,
+        //   启动快照只在索引缺该报告时补齐, 避免旧快照覆盖用户编辑。
+        if (!reportsCol.has(key)) reportsCol.set(key, r);
+      });
       console.info(`[RIS Seed] 加载了 ${reportsData.length} 条统一报告数据`);
     }
   } catch (e) {
@@ -1373,6 +1378,97 @@ export function ensureInitialized(): void {
   void hydrateFromIdb();
 }
 
+// ==================== 报告正文索引同步 ====================
+// [v3.0.6.35-1] `exams` 是报告主行 (canonical), `reports` 只是启动时从
+//   unified-reports.json 加载的正文索引快照。书写页编辑正文只写 `exams`,
+//   读 `reports` 的端点 (AI 草稿/RAG 上下文/BI/OLAP) 会看到旧正文。
+//   下面在 `exams` 每次写入后把正文镜像到 `reports` 中同 id/reportId/examId
+//   的索引条目: 只更新已存在的条目 (不扩充集合, 避免与 exams 重复计数),
+//   并同步持久化, 保证两类读路径看到同一份正文。
+const REPORT_INDEX_BODY_FIELDS = [
+  "findings",
+  "impression",
+  "diagnosis",
+  "conclusion",
+  "recommendations",
+  "htmlContent",
+  "structuredFields",
+  "reportDoctorName",
+] as const;
+
+function reportIndexKeysOf(
+  id: string,
+  row: Record<string, unknown>,
+): Set<string> {
+  const keys = new Set<string>();
+  for (const value of [id, row.id, row.reportId, row.examId]) {
+    if (typeof value === "string" && value !== "") keys.add(value);
+  }
+  return keys;
+}
+
+function reportIndexEntryMatches(
+  key: string,
+  entry: Record<string, unknown>,
+  keys: Set<string>,
+): boolean {
+  return (
+    keys.has(key) ||
+    keys.has(String(entry.id ?? "")) ||
+    keys.has(String(entry.reportId ?? "")) ||
+    keys.has(String(entry.examId ?? ""))
+  );
+}
+
+function syncReportIndexOnWrite(
+  id: string,
+  row: Record<string, unknown>,
+): void {
+  const reportsCol = memoryStore.get("reports");
+  if (!reportsCol || reportsCol.size === 0) return;
+  const keys = reportIndexKeysOf(id, row);
+  if (keys.size === 0) return;
+  for (const [key, value] of reportsCol) {
+    if (!value || typeof value !== "object") continue;
+    const entry = value as Record<string, unknown>;
+    if (!reportIndexEntryMatches(key, entry, keys)) continue;
+    const patch: Record<string, unknown> = {};
+    for (const field of REPORT_INDEX_BODY_FIELDS) {
+      if (row[field] !== undefined) patch[field] = row[field];
+    }
+    if (Object.keys(patch).length === 0) continue;
+    const merged = { ...entry, ...patch };
+    reportsCol.set(key, merged);
+    persistAsync("reports", key, merged);
+  }
+}
+
+function syncReportIndexOnRemove(
+  id: string,
+  row: Record<string, unknown> | null,
+): void {
+  const reportsCol = memoryStore.get("reports");
+  if (!reportsCol || reportsCol.size === 0) return;
+  const keys = reportIndexKeysOf(id, row ?? {});
+  if (keys.size === 0) return;
+  const stale: string[] = [];
+  for (const [key, value] of reportsCol) {
+    if (!value || typeof value !== "object") continue;
+    if (reportIndexEntryMatches(key, value as Record<string, unknown>, keys))
+      stale.push(key);
+  }
+  for (const key of stale) {
+    reportsCol.delete(key);
+    if (!db) continue;
+    try {
+      const tbl = dbTable("reports");
+      void tbl?.delete(key).catch(() => undefined);
+    } catch {
+      /* 删除失败时保留内存结果, 下次启动可由 exams 重新生成索引 */
+    }
+  }
+}
+
 // ==================== CRUD 操作 ====================
 
 export function list<T = unknown>(collection: Collection): T[] {
@@ -1442,6 +1538,9 @@ export function create<T extends { id: string }>(
   ensureInitialized();
   getCollection(collection).set(item.id, item);
   persistAsync(collection, item.id, item);
+  // [v3.0.6.35-1] 报告主行写入后同步正文索引 (reports 只是 exams 的索引快照)
+  if (collection === "exams")
+    syncReportIndexOnWrite(item.id, item as unknown as Record<string, unknown>);
   return item;
 }
 
@@ -1457,12 +1556,16 @@ export function update<T extends { id: string }>(
   const updated = { ...existing, ...updates, id } as T;
   col.set(id, updated);
   persistAsync(collection, id, updated);
+  // [v3.0.6.35-1] 报告正文 (findings/impression/htmlContent/结构化字段等) 双写索引
+  if (collection === "exams")
+    syncReportIndexOnWrite(id, updated as unknown as Record<string, unknown>);
   return updated;
 }
 
 export function remove(collection: Collection, id: string): boolean {
   ensureInitialized();
   const col = getCollection(collection);
+  const existing = col.get(id) as Record<string, unknown> | undefined;
   const existed = col.delete(id);
   if (existed && db) {
     try {
@@ -1470,6 +1573,9 @@ export function remove(collection: Collection, id: string): boolean {
       if (tbl) tbl.delete(id);
     } catch {}
   }
+  // [v3.0.6.35-1] 删除报告主行时一并移除正文索引, 避免已删除报告仍被 reports 读路径命中
+  if (existed && collection === "exams")
+    syncReportIndexOnRemove(id, existing ?? null);
   return existed;
 }
 

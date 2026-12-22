@@ -4,28 +4,138 @@
  * 15 升级点:统一接口契约 / 类型安全
  */
 
-import type { FhirResourceType } from '../R3/R3.INTEGRATION';
+import type { FhirResourceType } from "../R3/R3.INTEGRATION";
 
 // ============================================================
 // 1. HL7 v2.x 通用段 / 字段
 // ============================================================
 export type Hl7SegmentName =
-  | 'MSH' | 'PID' | 'PV1' | 'PV2' | 'OBR' | 'OBX' | 'ORC' | 'AL1' | 'DG1'
-  | 'NK1' | 'EVN' | 'PD1' | 'PR1' | 'IN1' | 'GT1' | 'MRG' | 'NTE' | 'MSA'
-  | 'ERR' | 'QPD' | 'QAK' | 'RCP' | 'RDS' | 'RXA' | 'RXE' | 'RXO' | 'RXD'
-  | 'SCH' | 'TXA' | 'PID' | 'PDC' | 'FT1' | 'CSP' | 'CSR' | 'CSS' | 'AIS'
-  | 'AIG' | 'AIL' | 'AIP' | 'APR' | 'BHS' | 'FHS' | 'BTS' | 'FTS' | 'DSP';
+  | "MSH"
+  | "PID"
+  | "PV1"
+  | "PV2"
+  | "OBR"
+  | "OBX"
+  | "ORC"
+  | "AL1"
+  | "DG1"
+  | "NK1"
+  | "EVN"
+  | "PD1"
+  | "PR1"
+  | "IN1"
+  | "GT1"
+  | "MRG"
+  | "NTE"
+  | "MSA"
+  | "ERR"
+  | "QPD"
+  | "QAK"
+  | "RCP"
+  | "RDS"
+  | "RXA"
+  | "RXE"
+  | "RXO"
+  | "RXD"
+  | "SCH"
+  | "TXA"
+  | "PID"
+  | "PDC"
+  | "FT1"
+  | "CSP"
+  | "CSR"
+  | "CSS"
+  | "AIS"
+  | "AIG"
+  | "AIL"
+  | "AIP"
+  | "APR"
+  | "BHS"
+  | "FHS"
+  | "BTS"
+  | "FTS"
+  | "DSP";
 
 export type Hl7MessageType =
-  | 'ADT^A01' | 'ADT^A02' | 'ADT^A03' | 'ADT^A04' | 'ADT^A05' | 'ADT^A08' | 'ADT^A11' | 'ADT^A12' | 'ADT^A13'
-  | 'ORM^O01' | 'ORU^R01' | 'DFT^P03' | 'MDM^T02' | 'ACK' | 'QRY^Q01' | 'QRY^Q02' | 'SIU^S12' | 'SIU^S13'
-  | 'SIU^S14' | 'SIU^S15' | 'SIU^S22' | 'SIU^S23' | 'SIU^S26' | 'BAR^P01' | 'BAR^P02' | 'MFN^M01' | 'MFK^M01'
-  | 'VXU^V04' | 'RSP^K11' | 'RSP^K21' | 'RSP^K23' | 'RSP^K25' | 'RSP^Q11' | 'RSP^Z82' | 'RDS^O13' | 'OMG^O19'
-  | 'OML^O21' | 'OMP^O09' | 'OMS^O05' | 'ORL^O22' | 'ORM^O01' | 'ORN^O08' | 'ORP^O10' | 'ORU^R01' | 'OSQ^Q06'
-  | 'OUL^R21' | 'PEX^P07' | 'PGL^PC6' | 'PIN^I07' | 'PMU^B01' | 'PPG^PCC' | 'PPP^PCB' | 'PPR^PC1' | 'PPT^PCL'
-  | 'PPV^PPA' | 'PRR^PC5' | 'PTR^PCF' | 'QBP^Q11' | 'QBP^Q21' | 'QBP^Q22' | 'QBP^Q23' | 'QBP^Q24' | 'QBP^Q25'
-  | 'QBP^Z73' | 'QCN^J01' | 'QRY^Q01' | 'QRY^Q02' | 'QSB^Q16' | 'QSX^J02' | 'QVR^Q17' | 'RAR^RAR' | 'RDR^RDR'
-  | 'RDS^O13' | 'RDY^K15' | 'REF^I12' | 'RER^RER' | 'RGR^RGR' | 'RGV^O15' | 'ROR^ROR';
+  | "ADT^A01"
+  | "ADT^A02"
+  | "ADT^A03"
+  | "ADT^A04"
+  | "ADT^A05"
+  | "ADT^A08"
+  | "ADT^A11"
+  | "ADT^A12"
+  | "ADT^A13"
+  | "ORM^O01"
+  | "ORU^R01"
+  | "DFT^P03"
+  | "MDM^T02"
+  | "ACK"
+  | "QRY^Q01"
+  | "QRY^Q02"
+  | "SIU^S12"
+  | "SIU^S13"
+  | "SIU^S14"
+  | "SIU^S15"
+  | "SIU^S22"
+  | "SIU^S23"
+  | "SIU^S26"
+  | "BAR^P01"
+  | "BAR^P02"
+  | "MFN^M01"
+  | "MFK^M01"
+  | "VXU^V04"
+  | "RSP^K11"
+  | "RSP^K21"
+  | "RSP^K23"
+  | "RSP^K25"
+  | "RSP^Q11"
+  | "RSP^Z82"
+  | "RDS^O13"
+  | "OMG^O19"
+  | "OML^O21"
+  | "OMP^O09"
+  | "OMS^O05"
+  | "ORL^O22"
+  | "ORM^O01"
+  | "ORN^O08"
+  | "ORP^O10"
+  | "ORU^R01"
+  | "OSQ^Q06"
+  | "OUL^R21"
+  | "PEX^P07"
+  | "PGL^PC6"
+  | "PIN^I07"
+  | "PMU^B01"
+  | "PPG^PCC"
+  | "PPP^PCB"
+  | "PPR^PC1"
+  | "PPT^PCL"
+  | "PPV^PPA"
+  | "PRR^PC5"
+  | "PTR^PCF"
+  | "QBP^Q11"
+  | "QBP^Q21"
+  | "QBP^Q22"
+  | "QBP^Q23"
+  | "QBP^Q24"
+  | "QBP^Q25"
+  | "QBP^Z73"
+  | "QCN^J01"
+  | "QRY^Q01"
+  | "QRY^Q02"
+  | "QSB^Q16"
+  | "QSX^J02"
+  | "QVR^Q17"
+  | "RAR^RAR"
+  | "RDR^RDR"
+  | "RDS^O13"
+  | "RDY^K15"
+  | "REF^I12"
+  | "RER^RER"
+  | "RGR^RGR"
+  | "RGV^O15"
+  | "ROR^ROR";
 
 export type Hl7EncodingCharacters = {
   fieldSeparator: string;
@@ -77,7 +187,7 @@ export interface Hl7ParsedMessage {
 }
 
 export interface Hl7ValidationIssue {
-  level: 'error' | 'warning' | 'info';
+  level: "error" | "warning" | "info";
   code: string;
   message: string;
   segment?: string;
@@ -96,20 +206,34 @@ export interface Hl7ValidationResult {
 // 2. MLLP
 // ============================================================
 export type MllpEvent =
-  | { type: 'connect'; peer: string; ts: number }
-  | { type: 'disconnect'; peer: string; ts: number; reason?: string }
-  | { type: 'message'; peer: string; ts: number; message: Hl7ParsedMessage; raw: string; bytes: number }
-  | { type: 'ack'; peer: string; ts: number; ack: string; controlId: string; ackCode: 'AA' | 'AE' | 'AR' }
-  | { type: 'error'; peer?: string; ts: number; message: string; code?: string }
-  | { type: 'start'; ts: number; port: number }
-  | { type: 'stop'; ts: number };
+  | { type: "connect"; peer: string; ts: number }
+  | { type: "disconnect"; peer: string; ts: number; reason?: string }
+  | {
+      type: "message";
+      peer: string;
+      ts: number;
+      message: Hl7ParsedMessage;
+      raw: string;
+      bytes: number;
+    }
+  | {
+      type: "ack";
+      peer: string;
+      ts: number;
+      ack: string;
+      controlId: string;
+      ackCode: "AA" | "AE" | "AR";
+    }
+  | { type: "error"; peer?: string; ts: number; message: string; code?: string }
+  | { type: "start"; ts: number; port: number }
+  | { type: "stop"; ts: number };
 
 export type MllpHandler = (event: MllpEvent) => void;
 
 export interface MllpServerConfig {
   port: number;
   host?: string;
-  encoding: 'UTF-8' | 'GBK' | 'GB18030';
+  encoding: "UTF-8" | "GBK" | "GB18030";
   maxFrameBytes: number;
   keepAliveMs: number;
   autoAck: boolean;
@@ -122,7 +246,7 @@ export interface MllpConnection {
   connectedAt: number;
   messages: number;
   lastActivity: number;
-  status: 'connected' | 'idle' | 'closed';
+  status: "connected" | "idle" | "closed";
 }
 
 export interface MllpServerStats {
@@ -142,28 +266,52 @@ export interface MllpServerStats {
 // ============================================================
 // 3. FHIR
 // ============================================================
-export type FhirVersion = 'R4' | 'R4B' | 'R5';
+export type FhirVersion = "R4" | "R4B" | "R5";
 
 export interface FhirResourceEnvelope {
   resourceType: FhirResourceType | string;
   id: string;
-  meta?: { versionId?: string; lastUpdated?: string; profile?: string[]; source?: string; tag?: { system: string; code: string; display?: string }[] };
+  meta?: {
+    versionId?: string;
+    lastUpdated?: string;
+    profile?: string[];
+    source?: string;
+    tag?: { system: string; code: string; display?: string }[];
+  };
   resource: Record<string, unknown>;
 }
 
 export interface FhirBundleEntry {
   fullUrl?: string;
   resource?: Record<string, unknown>;
-  request?: { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; url: string; ifNoneMatch?: string; ifMatch?: string };
-  response?: { status: string; location?: string; etag?: string; lastModified?: string };
-  search?: { mode: 'match' | 'include' | 'outcome'; score?: number };
+  request?: {
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    url: string;
+    ifNoneMatch?: string;
+    ifMatch?: string;
+  };
+  response?: {
+    status: string;
+    location?: string;
+    etag?: string;
+    lastModified?: string;
+  };
+  search?: { mode: "match" | "include" | "outcome"; score?: number };
 }
 
 export interface FhirBundle {
-  resourceType: 'Bundle';
+  resourceType: "Bundle";
   id?: string;
   meta?: { lastUpdated: string };
-  type: 'searchset' | 'collection' | 'transaction' | 'transaction-response' | 'document' | 'batch' | 'batch-response' | 'history';
+  type:
+    | "searchset"
+    | "collection"
+    | "transaction"
+    | "transaction-response"
+    | "document"
+    | "batch"
+    | "batch-response"
+    | "history";
   total?: number;
   link?: { relation: string; url: string }[];
   entry: FhirBundleEntry[];
@@ -171,57 +319,87 @@ export interface FhirBundle {
 
 export interface FhirSearchParam {
   name: string;
-  type: 'number' | 'date' | 'string' | 'token' | 'reference' | 'quantity' | 'uri' | 'composite';
+  type:
+    | "number"
+    | "date"
+    | "string"
+    | "token"
+    | "reference"
+    | "quantity"
+    | "uri"
+    | "composite";
   documentation: string;
   expression?: string;
 }
 
 export interface FhirSearchResult {
-  resourceType: 'Bundle';
-  type: 'searchset';
+  resourceType: "Bundle";
+  type: "searchset";
   total: number;
-  link: { relation: 'self' | 'next' | 'previous'; url: string }[];
-  entry: { fullUrl: string; resource: Record<string, unknown>; search: { mode: 'match'; score?: number } }[];
+  link: { relation: "self" | "next" | "previous"; url: string }[];
+  entry: {
+    fullUrl: string;
+    resource: Record<string, unknown>;
+    search: { mode: "match"; score?: number };
+  }[];
 }
 
 export interface FhirOperationOutcomeIssue {
-  severity: 'fatal' | 'error' | 'warning' | 'information';
+  severity: "fatal" | "error" | "warning" | "information";
   code: string;
   diagnostics?: string;
   expression?: string[];
-  details?: { text: string; coding?: { system: string; code: string; display?: string }[] };
+  details?: {
+    text: string;
+    coding?: { system: string; code: string; display?: string }[];
+  };
 }
 
 export interface FhirOperationOutcome {
-  resourceType: 'OperationOutcome';
+  resourceType: "OperationOutcome";
   id?: string;
   meta?: { lastUpdated: string };
   issue: FhirOperationOutcomeIssue[];
 }
 
 export interface FhirCapabilityStatement {
-  resourceType: 'CapabilityStatement';
-  status: 'active' | 'draft' | 'retired' | 'unknown';
+  resourceType: "CapabilityStatement";
+  status: "active" | "draft" | "retired" | "unknown";
   date: string;
   publisher: string;
-  kind: 'instance' | 'capability' | 'requirements';
+  kind: "instance" | "capability" | "requirements";
   software: { name: string; version: string };
   fhirVersion: FhirVersion;
-  format: ('json' | 'xml')[];
+  format: ("json" | "xml")[];
   rest: {
-    mode: 'server' | 'client';
-    security?: { cors: boolean; service: { coding: { system: string; code: string }[] }[] };
-    resource: { type: FhirResourceType; interaction: { code: 'read' | 'search-type' | 'create' | 'update' | 'delete' }[]; searchParam?: FhirSearchParam[]; versioning?: 'no-version' | 'versioned' | 'versioned-update' }[];
+    mode: "server" | "client";
+    security?: {
+      cors: boolean;
+      service: { coding: { system: string; code: string }[] }[];
+    };
+    resource: {
+      type: FhirResourceType;
+      interaction: {
+        code: "read" | "search-type" | "create" | "update" | "delete";
+      }[];
+      searchParam?: FhirSearchParam[];
+      versioning?: "no-version" | "versioned" | "versioned-update";
+    }[];
   }[];
 }
 
 export interface FhirClientConfig {
   baseUrl: string;
   version: FhirVersion;
-  auth?: { type: 'none' | 'bearer' | 'basic' | 'smart'; token?: string; clientId?: string };
+  auth?: {
+    type: "none" | "bearer" | "basic" | "smart";
+    token?: string;
+    clientId?: string;
+  };
   timeoutMs: number;
   retries: number;
-  prefer: 'return=representation' | 'return=minimal' | 'return=OperationOutcome';
+  prefer:
+    "return=representation" | "return=minimal" | "return=OperationOutcome";
   pretty: boolean;
 }
 
@@ -239,7 +417,20 @@ export interface FhirClientResponse<T = unknown> {
 // ============================================================
 // 4. IHE
 // ============================================================
-export type IheProfileId = 'XDS.b' | 'PIX' | 'PDQ' | 'ATNA' | 'PAM' | 'XDR' | 'XCA' | 'XDS-I' | 'BPPC' | 'XCF' | 'XCDR' | 'PDQm' | 'PIXm';
+export type IheProfileId =
+  | "XDS.b"
+  | "PIX"
+  | "PDQ"
+  | "ATNA"
+  | "PAM"
+  | "XDR"
+  | "XCA"
+  | "XDS-I"
+  | "BPPC"
+  | "XCF"
+  | "XCDR"
+  | "PDQm"
+  | "PIXm";
 
 export interface IheAffinityDomain {
   homeCommunityId: string;
@@ -268,8 +459,8 @@ export interface IheXdsDocument {
   mimeType: string;
   title: string;
   creationTime: string;
-  status: 'approved' | 'deprecated';
-  availability: 'Online' | 'Offline' | 'Nearline';
+  status: "approved" | "deprecated";
+  availability: "Online" | "Offline" | "Nearline";
 }
 
 export interface IheXdsSubmission {
@@ -277,14 +468,19 @@ export interface IheXdsSubmission {
   patientId: string;
   sourceId: string;
   submissionTime: string;
-  author: { person: string; institution: string; role: string; specialty: string };
+  author: {
+    person: string;
+    institution: string;
+    role: string;
+    specialty: string;
+  };
   contentTypeCode: string;
   documentEntries: IheXdsDocument[];
 }
 
 export interface IheXdsQuery {
   patientId: string;
-  status?: 'approved' | 'deprecated';
+  status?: "approved" | "deprecated";
   classCode?: string;
   typeCode?: string;
   creationTimeFrom?: string;
@@ -306,9 +502,19 @@ export interface IhePixFeed {
   identifiers: { domain: string; value: string; assigningAuthority: string }[];
   name: { family: string; given: string[] };
   birthDate: string;
-  gender: 'M' | 'F' | 'O' | 'U';
-  address?: { line: string[]; city: string; state: string; postalCode: string; country: string };
-  telecom?: { system: 'phone' | 'email' | 'sms'; value: string; use?: 'home' | 'work' | 'mobile' };
+  gender: "M" | "F" | "O" | "U";
+  address?: {
+    line: string[];
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+  };
+  telecom?: {
+    system: "phone" | "email" | "sms";
+    value: string;
+    use?: "home" | "work" | "mobile";
+  };
 }
 
 export interface IhePdqQuery {
@@ -316,7 +522,7 @@ export interface IhePdqQuery {
   familyName?: string;
   givenName?: string;
   birthDate?: string;
-  gender?: 'M' | 'F' | 'O' | 'U';
+  gender?: "M" | "F" | "O" | "U";
   addressCity?: string;
   addressState?: string;
   assigningAuthority?: string;
@@ -335,14 +541,28 @@ export interface IhePdqResult {
 }
 
 export interface IhePamMessage {
-  messageType: 'ADT^A01' | 'ADT^A03' | 'ADT^A04' | 'ADT^A05' | 'ADT^A08' | 'ADT^A11' | 'ADT^A13';
+  messageType:
+    | "ADT^A01"
+    | "ADT^A03"
+    | "ADT^A04"
+    | "ADT^A05"
+    | "ADT^A08"
+    | "ADT^A11"
+    | "ADT^A13";
   patientId: string;
   assigningAuthority: string;
   visitNumber?: string;
   accountNumber?: string;
   attendingDoctor?: string;
-  classCode?: 'I' | 'O' | 'E' | 'P' | 'R';
-  assignedLocation?: { facility: string; building?: string; floor?: string; pointOfCare?: string; room?: string; bed?: string };
+  classCode?: "I" | "O" | "E" | "P" | "R";
+  assignedLocation?: {
+    facility: string;
+    building?: string;
+    floor?: string;
+    pointOfCare?: string;
+    room?: string;
+    bed?: string;
+  };
   admitDateTime?: string;
   dischargeDateTime?: string;
 }
@@ -351,16 +571,16 @@ export interface IhePamMessage {
 // 5. DICOMweb
 // ============================================================
 export type DicomWebTransferSyntax =
-  | '1.2.840.10008.1.2'        // Implicit VR Little Endian
-  | '1.2.840.10008.1.2.1'      // Explicit VR Little Endian
-  | '1.2.840.10008.1.2.1.99'   // Deflated Explicit VR Little Endian
-  | '1.2.840.10008.1.2.2'      // Explicit VR Big Endian
-  | '1.2.840.10008.1.2.4.50'   // JPEG Baseline
-  | '1.2.840.10008.1.2.4.70'   // JPEG Lossless
-  | '1.2.840.10008.1.2.4.90'   // JPEG 2000 Lossless
-  | '1.2.840.10008.1.2.4.91'   // JPEG 2000
-  | '1.2.840.10008.1.2.5'      // RLE Lossless
-  | 'application/dicom';
+  | "1.2.840.10008.1.2" // Implicit VR Little Endian
+  | "1.2.840.10008.1.2.1" // Explicit VR Little Endian
+  | "1.2.840.10008.1.2.1.99" // Deflated Explicit VR Little Endian
+  | "1.2.840.10008.1.2.2" // Explicit VR Big Endian
+  | "1.2.840.10008.1.2.4.50" // JPEG Baseline
+  | "1.2.840.10008.1.2.4.70" // JPEG Lossless
+  | "1.2.840.10008.1.2.4.90" // JPEG 2000 Lossless
+  | "1.2.840.10008.1.2.4.91" // JPEG 2000
+  | "1.2.840.10008.1.2.5" // RLE Lossless
+  | "application/dicom";
 
 export interface DicomWebMetadata {
   studyInstanceUID: string;
@@ -391,11 +611,15 @@ export interface StowRsUploadRequest {
 }
 
 export interface StowRsResult {
-  status: 'success' | 'warning' | 'failure';
+  status: "success" | "warning" | "failure";
   storeCount: number;
   failedCount: number;
   referenceld: string[];
-  failedSopInstances: { sopInstanceUID: string; reason: string; statusCode: number }[];
+  failedSopInstances: {
+    sopInstanceUID: string;
+    reason: string;
+    statusCode: number;
+  }[];
   transactionUID: string;
   responseURL?: string;
 }
@@ -416,7 +640,7 @@ export interface QidoRsQuery {
 export interface QidoRsResult {
   results: DicomWebMetadata[];
   total: number;
-  link: { relation: 'self' | 'next' | 'previous'; url: string }[];
+  link: { relation: "self" | "next" | "previous"; url: string }[];
   transactionUID: string;
 }
 
@@ -428,7 +652,7 @@ export interface WadoRsRequest {
   frameNumber?: number;
   range?: string;
   contentType?: string;
-  annotation?: 'png' | 'jpeg';
+  annotation?: "png" | "jpeg";
   quality?: number;
   viewport?: { rows: number; columns: number };
   window?: { center: number; width: number };
@@ -446,12 +670,13 @@ export interface WadoRsResult {
 // ============================================================
 // 6. ATNA 审计
 // ============================================================
-export type AtnaEventOutcome = 'Success' | 'MinorFailure' | 'SeriousFailure' | 'MajorFailure';
-export type AtnaEventAction = 'C' | 'R' | 'U' | 'D' | 'E';
+export type AtnaEventOutcome =
+  "Success" | "MinorFailure" | "SeriousFailure" | "MajorFailure";
+export type AtnaEventAction = "C" | "R" | "U" | "D" | "E";
 export type AtnaEventId = {
   code: string;
   displayName: string;
-  codeSystem: 'DCM' | 'IHE' | '99PERCENT';
+  codeSystem: "DCM" | "IHE" | "99PERCENT";
 };
 
 export interface AtnaAuditMessage {
@@ -462,20 +687,44 @@ export interface AtnaAuditMessage {
   userID: string;
   userName?: string;
   userIsRequestor: boolean;
-  sourceType: '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+  sourceType: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
   sourceID: string;
   sourceAddress?: string;
   alternativeUserID?: string;
   auditSourceID: string;
   enterpriseSiteID?: string;
   participantObjects: AtnaParticipantObject[];
-  messageType: 'AuditMessage' | 'AuditTrailMessage';
+  messageType: "AuditMessage" | "AuditTrailMessage";
   messageId: string;
 }
 
 export interface AtnaParticipantObject {
-  participantObjectType: '1' | '2' | '3' | '4';
-  participantObjectTypeCodeRole: '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | '11' | '12' | '13' | '14' | '15' | '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24';
+  participantObjectType: "1" | "2" | "3" | "4";
+  participantObjectTypeCodeRole:
+    | "1"
+    | "2"
+    | "3"
+    | "4"
+    | "5"
+    | "6"
+    | "7"
+    | "8"
+    | "9"
+    | "10"
+    | "11"
+    | "12"
+    | "13"
+    | "14"
+    | "15"
+    | "16"
+    | "17"
+    | "18"
+    | "19"
+    | "20"
+    | "21"
+    | "22"
+    | "23"
+    | "24";
   participantObjectID: string;
   participantObjectIDTypeCode?: AtnaEventId;
   participantObjectName?: string;
@@ -483,7 +732,11 @@ export interface AtnaParticipantObject {
   participantObjectDescription?: string;
   participantObjectQuery?: string;
   sopClass?: { uid: string; name: string };
-  participantObjectContainsStudy?: { studyInstanceUID: string; seriesInstanceUID?: string; sopInstanceUID?: string }[];
+  participantObjectContainsStudy?: {
+    studyInstanceUID: string;
+    seriesInstanceUID?: string;
+    sopInstanceUID?: string;
+  }[];
 }
 
 export interface AtnaAuditLogEntry extends AtnaAuditMessage {
@@ -500,8 +753,22 @@ export interface AtnaAuditLogEntry extends AtnaAuditMessage {
 // ============================================================
 // 7. IHE Connectathon
 // ============================================================
-export type IheTestStatus = 'pass' | 'fail' | 'skip' | 'pending' | 'running' | 'warning';
-export type IheTestCategory = 'XDS' | 'PIX' | 'PDQ' | 'ATNA' | 'PAM' | 'XCA' | 'XDR' | 'IUA' | 'BPPC' | 'CSD' | 'DSUB' | 'SAML' | 'CON';
+export type IheTestStatus =
+  "pass" | "fail" | "skip" | "pending" | "running" | "warning";
+export type IheTestCategory =
+  | "XDS"
+  | "PIX"
+  | "PDQ"
+  | "ATNA"
+  | "PAM"
+  | "XCA"
+  | "XDR"
+  | "IUA"
+  | "BPPC"
+  | "CSD"
+  | "DSUB"
+  | "SAML"
+  | "CON";
 
 export interface IheTestStep {
   id: string;
@@ -511,7 +778,11 @@ export interface IheTestStep {
   actual?: string;
   status: IheTestStatus;
   durationMs: number;
-  assertion?: { path: string; operator: 'eq' | 'ne' | 'contains' | 'exists' | 'regex' | 'gt' | 'lt'; value?: string };
+  assertion?: {
+    path: string;
+    operator: "eq" | "ne" | "contains" | "exists" | "regex" | "gt" | "lt";
+    value?: string;
+  };
 }
 
 export interface IheTestCase {
@@ -519,7 +790,15 @@ export interface IheTestCase {
   profile: IheProfileId;
   category: IheTestCategory;
   actor: string;
-  role: 'source' | 'consumer' | 'registry' | 'repository' | 'manager' | 'supplier' | 'consumer-pix' | 'source-pix';
+  role:
+    | "source"
+    | "consumer"
+    | "registry"
+    | "repository"
+    | "manager"
+    | "supplier"
+    | "consumer-pix"
+    | "source-pix";
   title: string;
   titleEn: string;
   description: string;
@@ -541,7 +820,7 @@ export interface IheConnectathonSession {
   monitor: string;
   startedAt: string;
   finishedAt?: string;
-  status: 'planning' | 'running' | 'completed' | 'aborted';
+  status: "planning" | "running" | "completed" | "aborted";
   profiles: IheProfileId[];
   testCases: IheTestCase[];
   passCount: number;
@@ -549,7 +828,18 @@ export interface IheConnectathonSession {
   warnCount: number;
   skipCount: number;
   totalCount: number;
-  systemUnderTest: { id: string; name: string; vendor: string; version: string };
+  systemUnderTest: {
+    id: string;
+    name: string;
+    vendor: string;
+    version: string;
+  };
 }
 
-export type PamResult = any;
+export interface PamResult {
+  success: boolean;
+  ack: "AA" | "AE" | "AR";
+  visitNumber?: string;
+  message: string;
+  timestamp: string;
+}

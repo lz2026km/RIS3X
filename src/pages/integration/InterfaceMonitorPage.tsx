@@ -501,6 +501,7 @@ export const InterfaceMonitorPage: React.FC = () => {
       >
         <Space wrap>
           <Select
+            aria-label={t("w10Interop.filter.interface")}
             allowClear
             placeholder={t("w10Interop.filter.interface")}
             value={filterIface}
@@ -509,6 +510,7 @@ export const InterfaceMonitorPage: React.FC = () => {
             options={INTERFACES.map((i) => ({ value: i, label: i }))}
           />
           <Select
+            aria-label={t("w10Interop.filter.status")}
             allowClear
             placeholder={t("w10Interop.filter.status")}
             value={filterStatus}

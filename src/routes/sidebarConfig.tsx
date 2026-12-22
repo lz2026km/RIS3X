@@ -193,6 +193,8 @@ export interface SidebarItem {
   icon: ReactNode;
   labelKey: string;
   roles: ReadonlyArray<Role>;
+  /** 导航项角标 (如未读数), 缺省不显示 */
+  badgeCount?: number;
 }
 
 export interface SidebarSection {

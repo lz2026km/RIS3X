@@ -812,7 +812,7 @@ export function AppLayout() {
                   closeFn?.();
                 }}
                 onKeyNav={handleNavKey}
-                badgeCount={(item as any).badgeCount}
+                badgeCount={item.badgeCount}
               />
             ))}
           </div>

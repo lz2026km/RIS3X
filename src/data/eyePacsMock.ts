@@ -2803,8 +2803,23 @@ export const MOCK_EYE_MEASUREMENTS: EyeMeasurement[] = [
   },
 ];
 
+/** 影像标注记录 */
+interface EyeAnnotation {
+  id: string;
+  instanceId: string;
+  type: string;
+  coordinates: number[];
+  label: string;
+  color: string;
+  measurement?: number;
+  unit?: string;
+  createdBy: string;
+  createdAt: string;
+  visibility: boolean;
+}
+
 /** 影像标注 */
-export const MOCK_ANNOTATIONS: any[] = [
+export const MOCK_ANNOTATIONS: EyeAnnotation[] = [
   {
     id: "an-001",
     instanceId: "ei-001",
@@ -2910,8 +2925,25 @@ export const MOCK_ANNOTATIONS: any[] = [
   },
 ];
 
+/** 病灶分割记录 */
+interface EyeLesionSegmentation {
+  id: string;
+  studyId: string;
+  instanceId: string;
+  type: string;
+  eyeSide: string;
+  area: number;
+  diameter: number;
+  distanceFromFovea: number;
+  quadrant: string;
+  confidence: number;
+  contour: number[];
+  automated: boolean;
+  validatedBy?: string;
+}
+
 /** 病灶分割 */
-export const MOCK_LESION_SEGMENTATIONS: any[] = [
+export const MOCK_LESION_SEGMENTATIONS: EyeLesionSegmentation[] = [
   {
     id: "ls-001",
     studyId: "es-001",
@@ -2986,8 +3018,22 @@ export const MOCK_LESION_SEGMENTATIONS: any[] = [
   },
 ];
 
+/** 血管追踪记录 */
+interface EyeVesselTracking {
+  id: string;
+  studyId: string;
+  eyeSide: string;
+  source: string;
+  vessels: unknown[];
+  arteryCount: number;
+  veinCount: number;
+  avRatio: number;
+  tortuosityIndex: number;
+  fractalDimension: number;
+}
+
 /** 血管追踪 */
-export const MOCK_VESSEL_TRACKING: any[] = [
+export const MOCK_VESSEL_TRACKING: EyeVesselTracking[] = [
   {
     id: "vt-001",
     studyId: "es-001",

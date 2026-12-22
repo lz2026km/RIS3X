@@ -8,14 +8,25 @@
 //   · getAnalyses: CardiacSpecialtyPage/CvDatabasePage 仅作真实接口失败后的本地演示回退
 //     (直接返回 DEMO_ANALYSES, 不发起网络请求 → 无 404) → 标注 DEPRECATED (回退保留)。
 //   · 其余 9 方法 0 引用 (无页面调用) → 标注 DEPRECATED 保留清理标记。
-import type { ApiResponse } from './types';
-import { uniqueId } from '../../utils/uniqueId';
+import type { ApiResponse } from "./types";
+import { uniqueId } from "../../utils/uniqueId";
 
-export type CoronarySegmentName = 'LM' | 'LAD-p' | 'LAD-m' | 'LAD-d' | 'LCX-p' | 'LCX-m' | 'LCX-d' | 'RCA-p' | 'RCA-m' | 'RCA-d';
-export type StenosisSeverity = 'normal' | 'mild' | 'moderate' | 'severe' | 'occluded';
-export type CadRadsScore = 0 | 1 | 2 | 3 | '4A' | '4B' | 5 | 'N';
-export type ValveType = 'aortic' | 'mitral' | 'tricuspid' | 'pulmonic';
-export type ValveSeverity = 'normal' | 'mild' | 'moderate' | 'severe';
+export type CoronarySegmentName =
+  | "LM"
+  | "LAD-p"
+  | "LAD-m"
+  | "LAD-d"
+  | "LCX-p"
+  | "LCX-m"
+  | "LCX-d"
+  | "RCA-p"
+  | "RCA-m"
+  | "RCA-d";
+export type StenosisSeverity =
+  "normal" | "mild" | "moderate" | "severe" | "occluded";
+export type CadRadsScore = 0 | 1 | 2 | 3 | "4A" | "4B" | 5 | "N";
+export type ValveType = "aortic" | "mitral" | "tricuspid" | "pulmonic";
+export type ValveSeverity = "normal" | "mild" | "moderate" | "severe";
 
 export interface CoronarySegment {
   segment: CoronarySegmentName;
@@ -49,18 +60,25 @@ export interface ValveAssessment {
   valveArea?: number;
 }
 
+/** 心脏分析统计概览 (GET stats 演示数据) */
+export interface CardiacStats {
+  totalAnalyses: number;
+  severeStenosis: number;
+  avgEf: number;
+}
+
 export interface CardiacAnalysis {
   id: string;
   patientId: string;
   patientName: string;
-  modality: 'CCTA' | 'CMR' | 'Echo' | 'Cath';
+  modality: "CCTA" | "CMR" | "Echo" | "Cath";
   studyDate: string;
   coronarySegments: CoronarySegment[];
   calciumScore?: CalciumScore;
   lvFunction?: VentricularFunction;
   valves: ValveAssessment[];
   cadRads: CadRadsScore;
-  status: 'scheduled' | 'acquired' | 'analyzing' | 'reviewed' | 'reported';
+  status: "scheduled" | "acquired" | "analyzing" | "reviewed" | "reported";
 }
 
 function mockOk<T>(data: T): Promise<ApiResponse<T>> {
@@ -70,54 +88,140 @@ function mockOk<T>(data: T): Promise<ApiResponse<T>> {
 // 本地演示数据集 (保证演示页有可渲染数据)
 const DEMO_ANALYSES: CardiacAnalysis[] = [
   {
-    id: 'CV-001',
-    patientId: 'P300001',
-    patientName: '刘建国',
-    modality: 'CCTA',
-    studyDate: '2026-07-10',
+    id: "CV-001",
+    patientId: "P300001",
+    patientName: "刘建国",
+    modality: "CCTA",
+    studyDate: "2026-07-10",
     coronarySegments: [
-      { segment: 'LM', stenosisPercent: 0, stenosisSeverity: 'normal', plaqueType: 'none', lengthMm: 10 },
-      { segment: 'LAD-p', stenosisPercent: 75, stenosisSeverity: 'severe', plaqueType: 'calcified', lengthMm: 22 },
-      { segment: 'LAD-m', stenosisPercent: 40, stenosisSeverity: 'moderate', plaqueType: 'mixed', lengthMm: 18 },
-      { segment: 'LCX-p', stenosisPercent: 20, stenosisSeverity: 'mild', plaqueType: 'non-calcified', lengthMm: 15 },
-      { segment: 'RCA-p', stenosisPercent: 0, stenosisSeverity: 'normal', plaqueType: 'none', lengthMm: 20 },
+      {
+        segment: "LM",
+        stenosisPercent: 0,
+        stenosisSeverity: "normal",
+        plaqueType: "none",
+        lengthMm: 10,
+      },
+      {
+        segment: "LAD-p",
+        stenosisPercent: 75,
+        stenosisSeverity: "severe",
+        plaqueType: "calcified",
+        lengthMm: 22,
+      },
+      {
+        segment: "LAD-m",
+        stenosisPercent: 40,
+        stenosisSeverity: "moderate",
+        plaqueType: "mixed",
+        lengthMm: 18,
+      },
+      {
+        segment: "LCX-p",
+        stenosisPercent: 20,
+        stenosisSeverity: "mild",
+        plaqueType: "non-calcified",
+        lengthMm: 15,
+      },
+      {
+        segment: "RCA-p",
+        stenosisPercent: 0,
+        stenosisSeverity: "normal",
+        plaqueType: "none",
+        lengthMm: 20,
+      },
     ],
-    calciumScore: { totalAgatston: 342, lm: 20, lad: 210, lcx: 62, rca: 50, percentile: 82 },
-    lvFunction: { chamber: 'LV', edvMl: 128, esvMl: 42, efPercent: 67, strokeVolumeMl: 86 },
-    valves: [{ valve: 'aortic', severity: 'mild' }],
-    cadRads: '4A',
-    status: 'reviewed',
+    calciumScore: {
+      totalAgatston: 342,
+      lm: 20,
+      lad: 210,
+      lcx: 62,
+      rca: 50,
+      percentile: 82,
+    },
+    lvFunction: {
+      chamber: "LV",
+      edvMl: 128,
+      esvMl: 42,
+      efPercent: 67,
+      strokeVolumeMl: 86,
+    },
+    valves: [{ valve: "aortic", severity: "mild" }],
+    cadRads: "4A",
+    status: "reviewed",
   },
   {
-    id: 'CV-002',
-    patientId: 'P300002',
-    patientName: '陈桂英',
-    modality: 'CMR',
-    studyDate: '2026-07-08',
+    id: "CV-002",
+    patientId: "P300002",
+    patientName: "陈桂英",
+    modality: "CMR",
+    studyDate: "2026-07-08",
     coronarySegments: [
-      { segment: 'LAD-p', stenosisPercent: 30, stenosisSeverity: 'mild', plaqueType: 'mixed', lengthMm: 20 },
-      { segment: 'RCA-d', stenosisPercent: 55, stenosisSeverity: 'moderate', plaqueType: 'calcified', lengthMm: 14 },
+      {
+        segment: "LAD-p",
+        stenosisPercent: 30,
+        stenosisSeverity: "mild",
+        plaqueType: "mixed",
+        lengthMm: 20,
+      },
+      {
+        segment: "RCA-d",
+        stenosisPercent: 55,
+        stenosisSeverity: "moderate",
+        plaqueType: "calcified",
+        lengthMm: 14,
+      },
     ],
-    lvFunction: { chamber: 'LV', edvMl: 145, esvMl: 72, efPercent: 50, strokeVolumeMl: 73 },
-    valves: [{ valve: 'mitral', severity: 'moderate' }],
+    lvFunction: {
+      chamber: "LV",
+      edvMl: 145,
+      esvMl: 72,
+      efPercent: 50,
+      strokeVolumeMl: 73,
+    },
+    valves: [{ valve: "mitral", severity: "moderate" }],
     cadRads: 2,
-    status: 'reported',
+    status: "reported",
   },
   {
-    id: 'CV-003',
-    patientId: 'P300003',
-    patientName: '王德福',
-    modality: 'CCTA',
-    studyDate: '2026-07-05',
+    id: "CV-003",
+    patientId: "P300003",
+    patientName: "王德福",
+    modality: "CCTA",
+    studyDate: "2026-07-05",
     coronarySegments: [
-      { segment: 'LAD-m', stenosisPercent: 85, stenosisSeverity: 'severe', plaqueType: 'calcified', lengthMm: 16 },
-      { segment: 'RCA-m', stenosisPercent: 65, stenosisSeverity: 'moderate', plaqueType: 'mixed', lengthMm: 12 },
+      {
+        segment: "LAD-m",
+        stenosisPercent: 85,
+        stenosisSeverity: "severe",
+        plaqueType: "calcified",
+        lengthMm: 16,
+      },
+      {
+        segment: "RCA-m",
+        stenosisPercent: 65,
+        stenosisSeverity: "moderate",
+        plaqueType: "mixed",
+        lengthMm: 12,
+      },
     ],
-    calciumScore: { totalAgatston: 512, lm: 30, lad: 310, lcx: 88, rca: 84, percentile: 94 },
-    lvFunction: { chamber: 'LV', edvMl: 132, esvMl: 60, efPercent: 55, strokeVolumeMl: 72 },
-    valves: [{ valve: 'aortic', severity: 'severe', gradientPeak: 42 }],
-    cadRads: '4B',
-    status: 'analyzing',
+    calciumScore: {
+      totalAgatston: 512,
+      lm: 30,
+      lad: 310,
+      lcx: 88,
+      rca: 84,
+      percentile: 94,
+    },
+    lvFunction: {
+      chamber: "LV",
+      edvMl: 132,
+      esvMl: 60,
+      efPercent: 55,
+      strokeVolumeMl: 72,
+    },
+    valves: [{ valve: "aortic", severity: "severe", gradientPeak: 42 }],
+    cadRads: "4B",
+    status: "analyzing",
   },
 ];
 
@@ -125,36 +229,68 @@ export const cardiacSpecialtyApi = {
   // ===== DEPRECATED (第12轮): 仅 getAnalyses 作页面演示回退, 其余 9 方法 0 引用 =====
   // MOCK_ONLY: 本地演示数据, 不发网络请求 (避免 404)
   getCoronaryAnalysis: (studyId: string) =>
-    mockOk<CoronarySegment[]>(DEMO_ANALYSES.find(a => a.id === studyId)?.coronarySegments ?? []),
+    mockOk<CoronarySegment[]>(
+      DEMO_ANALYSES.find((a) => a.id === studyId)?.coronarySegments ?? [],
+    ),
   analyzeCoronary: (studyId: string) =>
-    mockOk<{ segments: CoronarySegment[]; cadRads: CadRadsScore }>({ segments: DEMO_ANALYSES.find(a => a.id === studyId)?.coronarySegments ?? [], cadRads: 2 }),
+    mockOk<{ segments: CoronarySegment[]; cadRads: CadRadsScore }>({
+      segments:
+        DEMO_ANALYSES.find((a) => a.id === studyId)?.coronarySegments ?? [],
+      cadRads: 2,
+    }),
   getCalciumScore: (studyId: string) =>
-    mockOk<CalciumScore>(DEMO_ANALYSES.find(a => a.id === studyId)?.calciumScore ?? { totalAgatston: 0, lm: 0, lad: 0, lcx: 0, rca: 0, percentile: 0 }),
+    mockOk<CalciumScore>(
+      DEMO_ANALYSES.find((a) => a.id === studyId)?.calciumScore ?? {
+        totalAgatston: 0,
+        lm: 0,
+        lad: 0,
+        lcx: 0,
+        rca: 0,
+        percentile: 0,
+      },
+    ),
   getVentricularFunction: (studyId: string) =>
-    mockOk<VentricularFunction[]>(DEMO_ANALYSES.find(a => a.id === studyId)?.lvFunction ? [DEMO_ANALYSES.find(a => a.id === studyId)!.lvFunction!] : []),
+    mockOk<VentricularFunction[]>(
+      DEMO_ANALYSES.find((a) => a.id === studyId)?.lvFunction
+        ? [DEMO_ANALYSES.find((a) => a.id === studyId)!.lvFunction!]
+        : [],
+    ),
   computeEjectionFraction: (studyId: string) =>
-    mockOk<{ lvEf: number; rvEf: number }>({ lvEf: DEMO_ANALYSES.find(a => a.id === studyId)?.lvFunction?.efPercent ?? 55, rvEf: 58 }),
+    mockOk<{ lvEf: number; rvEf: number }>({
+      lvEf:
+        DEMO_ANALYSES.find((a) => a.id === studyId)?.lvFunction?.efPercent ??
+        55,
+      rvEf: 58,
+    }),
   getValveAssessment: (studyId: string) =>
-    mockOk<ValveAssessment[]>(DEMO_ANALYSES.find(a => a.id === studyId)?.valves ?? []),
+    mockOk<ValveAssessment[]>(
+      DEMO_ANALYSES.find((a) => a.id === studyId)?.valves ?? [],
+    ),
   // DEPRECATED: 页面仅作演示回退 (返回本地 DEMO_ANALYSES, 不调 API)
-  getAnalyses: (_params?: Record<string, any>) =>
+  getAnalyses: (_params?: Record<string, unknown>) =>
     mockOk<CardiacAnalysis[]>(DEMO_ANALYSES),
   getAnalysis: (id: string) =>
-    mockOk<CardiacAnalysis>(DEMO_ANALYSES.find(a => a.id === id) ?? DEMO_ANALYSES[0]!),
+    mockOk<CardiacAnalysis>(
+      DEMO_ANALYSES.find((a) => a.id === id) ?? DEMO_ANALYSES[0]!,
+    ),
   createAnalysis: (data: Partial<CardiacAnalysis>) =>
     mockOk<CardiacAnalysis>({
-      id: uniqueId('CV'),
-      patientId: data.patientId ?? '',
-      patientName: data.patientName ?? '',
-      modality: data.modality ?? 'CCTA',
-      studyDate: data.studyDate ?? new Date().toISOString().split('T')[0] ?? '',
+      id: uniqueId("CV"),
+      patientId: data.patientId ?? "",
+      patientName: data.patientName ?? "",
+      modality: data.modality ?? "CCTA",
+      studyDate: data.studyDate ?? new Date().toISOString().split("T")[0] ?? "",
       coronarySegments: data.coronarySegments ?? [],
       valves: data.valves ?? [],
-      cadRads: data.cadRads ?? 'N',
-      status: data.status ?? 'scheduled',
+      cadRads: data.cadRads ?? "N",
+      status: data.status ?? "scheduled",
     }),
-  getCardiacStats: (_params?: Record<string, any>) =>
-    mockOk<any>({ totalAnalyses: DEMO_ANALYSES.length, severeStenosis: 2, avgEf: 57 }),
+  getCardiacStats: (_params?: Record<string, unknown>) =>
+    mockOk<CardiacStats>({
+      totalAnalyses: DEMO_ANALYSES.length,
+      severeStenosis: 2,
+      avgEf: 57,
+    }),
 };
 
 export default cardiacSpecialtyApi;

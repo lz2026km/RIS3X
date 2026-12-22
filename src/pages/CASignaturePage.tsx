@@ -19,6 +19,7 @@ import {
   History as HistoryIcon,
   FileUp,
   ShieldX,
+  type LucideIcon,
 } from "lucide-react";
 import {
   caApi,
@@ -42,7 +43,7 @@ type SignatureAlgorithm = "RSA-SHA256" | "SM2-SM3";
 
 const STATUS_CONFIG: Record<
   CertificateStatus,
-  { label: string; color: string; bg: string; icon: any }
+  { label: string; color: string; bg: string; icon: LucideIcon }
 > = {
   valid: {
     label: t("caSignature.statusCfg.valid"),
@@ -1130,8 +1131,7 @@ export default function CASignaturePage() {
                         }
                         try {
                           const res = await caApi.updateCaConfig({
-                            ...((await caApi.getCaConfig()).data ??
-                              ({} as any)),
+                            ...(await caApi.getCaConfig()).data,
                           });
                           if (res.success) {
                             message.success(
@@ -1861,7 +1861,7 @@ const fieldLabelStyle: React.CSSProperties = {
 };
 
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

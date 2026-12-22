@@ -226,7 +226,127 @@ function technicianPool() {
   return canonical.length > 0 ? canonical : seedTechnicians;
 }
 
-let waitlist: Array<Record<string, any>> = [
+/** 等候队列条目 */
+interface WaitlistEntry {
+  id: string;
+  patientName: string;
+  patientId: string;
+  phone: string;
+  modality: string;
+  bodyPart: string;
+  examItemName: string;
+  priority: string;
+  preferredDate: string;
+  preferredTime: string;
+  seq: number;
+  notified: boolean;
+  status: string;
+  addedAt: string;
+  appointmentId?: string | null;
+  deviceId?: string | null;
+}
+
+/** 提醒计划 */
+interface ReminderPlan {
+  id: string;
+  appointmentId: string | null;
+  patientName: string;
+  phone: string;
+  channel: string;
+  scheduledAt: string;
+  status: string;
+  template: string;
+  message: string;
+  sentAt: string | null;
+}
+
+/** 失约记录 */
+interface NoShowRecord {
+  id: string;
+  appointmentId: string;
+  patientName?: string;
+  modality?: string;
+  scheduledAt?: string;
+  thresholdMin: number;
+  markedAt: string;
+  status: string;
+}
+
+/** 急诊绿色通道预约 */
+interface GreenChannelReservation {
+  id: string;
+  patientName: string;
+  patientId: string;
+  modality: string;
+  bodyPart: string;
+  deviceId: string;
+  deviceName: string;
+  roomId: string | null;
+  technicianId: string | null;
+  reservedStartAt: string;
+  reservedEndAt: string;
+  priority: string;
+  greenChannel: boolean;
+}
+
+/** 冲突检测的预约候选/既有预约 */
+interface AppointmentCandidate {
+  id?: string;
+  state?: string;
+  startAt: string;
+  endAt?: string;
+  roomId?: string;
+  deviceId?: string;
+  technicianId?: string;
+  patientId?: string;
+}
+
+/** 冲突条目 */
+interface ScheduleConflict {
+  type: string;
+  severity: "ERROR" | "WARN";
+  resource?: string;
+  message: string;
+  conflictingId?: string;
+}
+
+/** 等候队列创建请求体 */
+interface WaitlistInput {
+  patientName?: string;
+  patientId?: string;
+  phone?: string;
+  modality?: string;
+  bodyPart?: string;
+  examItemName?: string;
+  priority?: string;
+  preferredDate?: string;
+  preferredTime?: string;
+}
+
+/** 提醒计划创建请求体 */
+interface ReminderPlanInput {
+  appointmentId?: string;
+  patientName?: string;
+  phone?: string;
+  channel?: string;
+  scheduledAt?: string;
+  template?: string;
+}
+
+/** 绿色通道预约请求体 */
+interface GreenChannelInput {
+  startAt?: string;
+  patientName?: string;
+  patientId?: string;
+  modality?: string;
+  bodyPart?: string;
+  deviceId?: string;
+  deviceName?: string;
+  roomId?: string | null;
+  technicianId?: string | null;
+}
+
+let waitlist: WaitlistEntry[] = [
   {
     id: "WL-001",
     patientName: "陈六",
@@ -278,7 +398,7 @@ let waitlist: Array<Record<string, any>> = [
 ];
 let waitlistSeq = 3;
 
-let reminderPlans: Array<Record<string, any>> = [
+let reminderPlans: ReminderPlan[] = [
   {
     id: "RP-001",
     appointmentId: "APT-SEED-1",
@@ -307,7 +427,7 @@ let reminderPlans: Array<Record<string, any>> = [
 ];
 let reminderSeq = 2;
 
-let noShowRecords: Array<Record<string, any>> = [
+let noShowRecords: NoShowRecord[] = [
   {
     id: "NS-001",
     appointmentId: "APT-SEED-9",
@@ -321,7 +441,7 @@ let noShowRecords: Array<Record<string, any>> = [
 ];
 let noShowSeq = 1;
 
-const greenChannelReservations: Array<Record<string, any>> = [];
+const greenChannelReservations: GreenChannelReservation[] = [];
 
 // [demo seed] 急诊绿色通道预约 (幂等), 使绿色通道列表首次加载非空
 function seedGreenChannel(): void {
@@ -399,12 +519,12 @@ const CURRENT_YEAR = 2026;
 
 // 简易冲突检测 (与后端 ConflictEngine 语义一致)
 const detectConflicts = (
-  candidate: Record<string, any>,
-  existing: Array<Record<string, any>>,
-) => {
-  const conflicts: Array<Record<string, any>> = [];
+  candidate: AppointmentCandidate,
+  existing: AppointmentCandidate[],
+): ScheduleConflict[] => {
+  const conflicts: ScheduleConflict[] = [];
   const start = new Date(candidate.startAt).getTime();
-  const end = new Date(candidate.endAt).getTime();
+  const end = new Date(candidate.endAt as string).getTime();
   const active = [
     "SCHEDULED",
     "CONFIRMED",
@@ -420,7 +540,7 @@ const detectConflicts = (
   ) => aStart < bEnd && aEnd > bStart;
   const room = mergedRooms().find((r) => r.id === candidate.roomId);
   for (const o of existing) {
-    if (!active.includes(o.state)) continue;
+    if (!active.includes(o.state ?? "")) continue;
     const oStart = new Date(o.startAt).getTime();
     const oEnd = o.endAt
       ? new Date(o.endAt).getTime()
@@ -557,7 +677,7 @@ export const w5ApptHandlers = [
 
   // ===== 冲突预检 (无既有预约源时返回空, 便于 demo) =====
   http.post(`${API_BASE}/appointments/check-conflicts`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, any>;
+    const body = (await request.json()) as AppointmentCandidate;
     const conflicts = detectConflicts(body, []);
     return ok({
       conflicts,
@@ -580,7 +700,7 @@ export const w5ApptHandlers = [
     return ok(waiting[0] ?? null);
   }),
   http.post(`${API_BASE}/appointments/waitlist`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, any>;
+    const body = (await request.json()) as WaitlistInput;
     const seq = ++waitlistSeq;
     const entry = {
       id: `WL-${String(seq).padStart(3, "0")}`,
@@ -606,10 +726,10 @@ export const w5ApptHandlers = [
   http.post(
     `${API_BASE}/appointments/waitlist/:id/assign`,
     async ({ params, request }) => {
-      const body = (await request.json().catch(() => ({}))) as Record<
-        string,
-        any
-      >;
+      const body = (await request.json().catch(() => ({}))) as {
+        appointmentId?: string;
+        deviceId?: string;
+      };
       waitlist = waitlist.map((w) =>
         w.id === params.id
           ? {
@@ -638,19 +758,21 @@ export const w5ApptHandlers = [
     return ok(reminderPlans.map((p) => ({ ...p })));
   }),
   http.post(`${API_BASE}/appointments/reminder-plans`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, any>;
-    const plan = {
+    const body = (await request.json()) as ReminderPlanInput;
+    const channel = body.channel ?? "SMS";
+    const plan: ReminderPlan = {
       id: `RP-${String(++reminderSeq).padStart(3, "0")}`,
       appointmentId: body.appointmentId ?? null,
       patientName: body.patientName ?? "",
       phone: body.phone ?? "",
-      channel: body.channel ?? "SMS",
+      channel,
       scheduledAt: new Date(body.scheduledAt ?? Date.now()).toISOString(),
       status: "PENDING",
       template:
         body.template ??
-        REMINDER_TEMPLATES[body.channel] ??
-        REMINDER_TEMPLATES.SMS,
+        REMINDER_TEMPLATES[channel] ??
+        REMINDER_TEMPLATES.SMS ??
+        "",
       message: "",
       sentAt: null,
     };
@@ -669,14 +791,14 @@ export const w5ApptHandlers = [
       sentAt: new Date().toISOString(),
     }));
     reminderPlans = reminderPlans.map(
-      (p) => fired.find((f: Record<string, any>) => f.id === p.id) ?? p,
+      (p) => fired.find((f) => f.id === p.id) ?? p,
     );
     return ok(fired);
   }),
   http.post(
     `${API_BASE}/appointments/reminder-plans/:id/fire`,
     async ({ params }) => {
-      let fired: Record<string, any> | undefined;
+      let fired: ReminderPlan | undefined;
       reminderPlans = reminderPlans.map((p) => {
         if (p.id !== params.id) return p;
         fired = {
@@ -713,7 +835,7 @@ export const w5ApptHandlers = [
   http.post(`${API_BASE}/appointments/no-show/:id`, async ({ params }) => {
     const record = {
       id: `NS-${String(++noShowSeq).padStart(3, "0")}`,
-      appointmentId: params.id,
+      appointmentId: params.id as string,
       thresholdMin: 0,
       markedAt: new Date().toISOString(),
       status: "NO_SHOW",
@@ -727,9 +849,9 @@ export const w5ApptHandlers = [
     ok(greenChannelReservations.map((r) => ({ ...r }))),
   ),
   http.post(`${API_BASE}/appointments/green-channel`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, any>;
+    const body = (await request.json()) as GreenChannelInput;
     const base = body.startAt ? new Date(body.startAt) : new Date();
-    const reservation = {
+    const reservation: GreenChannelReservation = {
       id: `GC-${Date.now()}`,
       patientName: body.patientName ?? "",
       patientId: body.patientId ?? "",

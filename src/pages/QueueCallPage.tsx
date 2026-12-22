@@ -17,7 +17,11 @@ import {
   BarChart3,
   PieChart,
 } from "lucide-react";
-import { queueApi, type QueueCallDto } from "../services/api";
+import {
+  queueApi,
+  type QueueCallDto,
+  type ExamRoomStatus as ApiExamRoomStatus,
+} from "../services/api";
 import { listItems } from "../services/api/client";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { AppSelectField } from "../components/common/AppSelectField";
@@ -739,6 +743,12 @@ const formatDate = (date: Date) => {
 // ============================================================
 // 组件定义
 // ============================================================
+/** 房间队列条目 (后端字段 + 旧版 examItemName 兼容) */
+type RoomQueueItem = QueueCallDto & { examItemName?: string };
+
+/** 房间实时状态 (后端字段 + waitCount 兼容) */
+type RoomDetailStatus = ApiExamRoomStatus & { waitCount?: number };
+
 export default function QueueCallPage() {
   const [queueCalls, setQueueCalls] = useState<QueueCallItem[]>([]);
   const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -759,9 +769,10 @@ export default function QueueCallPage() {
   const [roomDetail, setRoomDetail] = useState<{
     roomId: string;
     roomName: string;
-    queue: any[];
+    queue: RoomQueueItem[];
   } | null>(null);
-  const [roomDetailStatus, setRoomDetailStatus] = useState<any | null>(null);
+  const [roomDetailStatus, setRoomDetailStatus] =
+    useState<RoomDetailStatus | null>(null);
   const [roomDetailLoading, setRoomDetailLoading] = useState(false);
 
   // [G005 Wave1A P0] 选中房间 → 拉取房间队列与实时状态
@@ -781,7 +792,7 @@ export default function QueueCallPage() {
           queueApi.getRoomStatusDetail(selectedRoom),
         ]);
         if (cancelled) return;
-        if (q.success && q.data) setRoomDetail(q.data as any);
+        if (q.success && q.data) setRoomDetail(q.data);
         if (s.success && s.data) setRoomDetailStatus(s.data);
       } catch {
         /* 静默 */
@@ -1440,7 +1451,7 @@ export default function QueueCallPage() {
                           </div>
                         ) : (
                           (roomDetail?.queue ?? []).map(
-                            (q: any, idx: number) => (
+                            (q: RoomQueueItem, idx: number) => (
                               <div
                                 key={q.id ?? idx}
                                 style={{

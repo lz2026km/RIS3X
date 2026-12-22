@@ -362,7 +362,7 @@ export default function FollowUpPage() {
       if (res.success && res.data) {
         message.info(
           t("w9b.followUp.examLinkSuccess", {
-            count: String((res.data as any)?.total ?? 0),
+            count: String(res.data?.total ?? 0),
           }),
         );
         setShowFromExamModal(false);
@@ -576,7 +576,7 @@ export default function FollowUpPage() {
       .getById(examId)
       .then((res) => {
         if (cancelled || !res.success || !res.data) return;
-        const e = res.data as any;
+        const e = res.data;
         const patientId = String(e.patientId ?? q.get("patientId") ?? "");
         const patientName = String(e.patient?.name ?? e.patientName ?? "");
         setNewPlan((f) => ({
@@ -712,7 +712,7 @@ export default function FollowUpPage() {
       .getById(reportId)
       .then(async (res) => {
         if (cancelled || !res.success || !res.data) return;
-        const r = res.data as any;
+        const r = res.data;
         const patientId = String(r.patientId ?? pid ?? "");
         const patientName = String(r.patientName ?? "");
         setNewPlan((f) => ({
@@ -961,7 +961,7 @@ export default function FollowUpPage() {
         reminderEnabled: newPlan.reminderEnabled,
       });
       if (res.success && res.data) {
-        setFollowUpList((list) => [mapPlan(res.data as any), ...list]);
+        setFollowUpList((list) => [mapPlan(res.data), ...list]);
         setShowCreateModal(false);
         setNewPlan({
           patientId: "",

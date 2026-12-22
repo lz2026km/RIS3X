@@ -24,6 +24,7 @@ import {
   Layers,
   ArrowUpRight,
   ArrowDownRight,
+  type LucideIcon,
 } from "lucide-react";
 import {
   CRITICAL_EVENTS,
@@ -53,7 +54,7 @@ const { Title } = Typography;
 // ============================================================
 const STATUS_CONFIG: Record<
   CriticalStatus,
-  { label: string; color: string; bg: string; border: string; icon: any }
+  { label: string; color: string; bg: string; border: string; icon: LucideIcon }
 > = {
   pending: {
     label: "待通报",
@@ -846,7 +847,7 @@ export default function CriticalValueStatsPage() {
 // 大字 KPI
 // ============================================================
 const BigKpi: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

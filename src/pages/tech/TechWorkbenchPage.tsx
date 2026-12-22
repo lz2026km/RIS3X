@@ -71,6 +71,7 @@ import {
   type MwlWorklistItemDto,
   type ProtocolRecordDto,
   type SeriesQcQuality,
+  type SeriesRecordDto,
 } from "../../services/api/execApi";
 import { invalidateApiCacheByPrefix } from "../../services/api/client";
 import { userApi } from "../../services/api/userApi";
@@ -1017,7 +1018,7 @@ export default function TechWorkbenchPage() {
   const renderExecution = () => {
     const validation = execution?.validation;
 
-    const qcColumns: TableColumnsType<any> = [
+    const qcColumns: TableColumnsType<SeriesRecordDto> = [
       {
         title: t("w7exec.seriesNumber"),
         dataIndex: "seriesNumber",
@@ -1032,7 +1033,7 @@ export default function TechWorkbenchPage() {
       {
         title: t("w7exec.seriesQc"),
         key: "qc",
-        render: (_v: unknown, s: any) => (
+        render: (_v: unknown, s: SeriesRecordDto) => (
           <div
             style={{
               display: "flex",
@@ -1326,7 +1327,7 @@ export default function TechWorkbenchPage() {
                     />
                   ) : (
                     <div data-testid="exec-series-table">
-                      <DataTable<any>
+                      <DataTable<SeriesRecordDto>
                         columns={qcColumns}
                         dataSource={execution.series}
                         rowKey="id"
@@ -1689,7 +1690,10 @@ export default function TechWorkbenchPage() {
       .getById(selectedExam.id)
       .then((res) => {
         if (cancelled) return;
-        const d = (res.data ?? {}) as unknown as Record<string, unknown>;
+        const raw: unknown = res.data ?? {};
+        const d = (
+          typeof raw === "object" && raw !== null ? raw : {}
+        ) as Record<string, unknown>;
         setDetail({
           techNotes: typeof d.techNotes === "string" ? d.techNotes : "",
           doseDlp: typeof d.doseDlp === "number" ? d.doseDlp : undefined,

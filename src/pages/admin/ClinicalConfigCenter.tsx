@@ -41,71 +41,92 @@ import { t } from "../../i18n/appI18n";
 
 const { Text } = Typography;
 
+/** 模块配置 JSON 的形状 (按各模块实际读取的字段声明, 均为可选) */
+interface ClinicalModuleConfig {
+  scales?: unknown[];
+  metadata?: unknown[];
+  models?: unknown[];
+  diagnoses?: unknown[];
+  devices?: Array<{ modality?: unknown }>;
+  metrics?: Array<{ category?: unknown }>;
+  templates?: Array<{ modality?: unknown; sections: unknown[] }>;
+  entries?: Array<{ category?: unknown }>;
+  formulas?: unknown[];
+  alBands?: unknown[];
+  wangKochThreshold?: unknown;
+}
+
 /** 模块概览：count + 几个示例 */
-function summarize(key: ModuleKey, data: any): { count: number; sample: any } {
+function summarize(
+  key: ModuleKey,
+  data: unknown,
+): { count: number; sample: Record<string, unknown> | null } {
   if (!data) return { count: 0, sample: null };
+  const cfg = data as ClinicalModuleConfig;
   switch (key) {
     case "gradingScales": {
-      const scales = data.scales ?? [];
-      const meta = data.metadata ?? [];
+      const scales = cfg.scales ?? [];
+      const meta = cfg.metadata ?? [];
       return {
         count: scales.length + meta.length,
         sample: { scales: scales.length, metadata: meta.length },
       };
     }
     case "aiModels": {
-      const models = data.models ?? [];
-      const diagnoses = data.diagnoses ?? [];
+      const models = cfg.models ?? [];
+      const diagnoses = cfg.diagnoses ?? [];
       return {
         count: models.length + diagnoses.length,
         sample: { models: models.length, diagnoses: diagnoses.length },
       };
     }
     case "imagingDevices": {
-      const devices = data.devices ?? [];
+      const devices = cfg.devices ?? [];
       const byModality: Record<string, number> = {};
-      devices.forEach((d: any) => {
-        byModality[d.modality] = (byModality[d.modality] || 0) + 1;
+      devices.forEach((d) => {
+        const modality = String(d.modality);
+        byModality[modality] = (byModality[modality] || 0) + 1;
       });
       return { count: devices.length, sample: byModality };
     }
     case "kpiThresholds": {
-      const metrics = data.metrics ?? [];
+      const metrics = cfg.metrics ?? [];
       return {
         count: metrics.length,
         sample: {
-          categories: [...new Set(metrics.map((m: any) => m.category))],
+          categories: [...new Set(metrics.map((m) => m.category))],
         },
       };
     }
     case "reportTemplates": {
-      const templates = data.templates ?? [];
+      const templates = cfg.templates ?? [];
       return {
         count: templates.length,
         sample: {
           by_modality: templates.map(
-            (t: any) => `${t.modality}:${t.sections.length}s`,
+            (tpl) => `${String(tpl.modality)}:${tpl.sections.length}s`,
           ),
         },
       };
     }
     case "findingsLexicon": {
-      const entries = data.entries ?? [];
+      const entries = cfg.entries ?? [];
       const byCat: Record<string, number> = {};
-      entries.forEach((e: any) => {
-        byCat[e.category] = (byCat[e.category] || 0) + 1;
+      entries.forEach((e) => {
+        const category = String(e.category);
+        byCat[category] = (byCat[category] || 0) + 1;
       });
       return { count: entries.length, sample: byCat };
     }
     case "iolFormulas": {
-      const formulas = data.formulas ?? [];
-      const bands = data.alBands ?? [];
+      const formulas = cfg.formulas ?? [];
+      const bands = cfg.alBands ?? [];
       return {
         count: formulas.length + bands.length,
         sample: {
           formulas: formulas.length,
           alBands: bands.length,
-          wangKochThreshold: data.wangKochThreshold,
+          wangKochThreshold: cfg.wangKochThreshold,
         },
       };
     }
@@ -147,7 +168,10 @@ const ClinicalConfigCenter: React.FC = () => {
   // 本地 in-memory cache (启动 bootstrap 已加载)
   const localCache = useMemo(() => {
     try {
-      return getConfig() as unknown as Record<string, unknown>;
+      const cfg = getConfig();
+      const out: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(cfg)) out[key] = value;
+      return out;
     } catch {
       return null;
     }

@@ -2441,7 +2441,18 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   color: var(--text-secondary) !important;
 }
 
-/* --- [v3.0.6.34-1] Round C 二轮: 橙/黄字面值的双主题兜底 --- */
+/* --- [v3.0.6.35-1] Round C: 进度条指示文字与浅灰 Tag 深色兜底 --- */
+.ant-progress:not(.ant-progress-status-exception) .ant-progress-indicator {
+  color: var(--color-success-800) !important;
+}
+[data-theme="dark"]
+  .ant-progress:not(.ant-progress-status-exception)
+  .ant-progress-indicator {
+  color: var(--color-success-300) !important;
+}
+[data-theme="dark"] .ant-tag[style*="background-color: rgb(242, 242, 242)"] {
+  background-color: var(--bg-elevated) !important;
+}
 [style*="color: rgb(210, 153, 34)"],
 [style*="color: rgb(251, 146, 60)"] {
   color: var(--color-warning-800) !important;

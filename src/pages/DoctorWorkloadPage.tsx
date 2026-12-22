@@ -22,14 +22,28 @@ import {
   type DoctorWorkload,
 } from "../data/knowledgeStatsMock";
 import { statsApi } from "../services/api/statsApi";
-import { biApi } from "../services/api/biApi";
+import {
+  biApi,
+  type BiEnvelope,
+  type PhysicianPerformanceDto,
+  type PhysicianRvuEnvelopeDto,
+} from "../services/api/biApi";
 import { t } from "../i18n/appI18n";
 import { DataTable } from "../components/common/DataTable";
 import { ActionButton } from "../components/common/ActionButton";
 import { Typography } from "antd";
 import { PageContainer } from "../components/common";
+import type { LucideIcon } from "lucide-react";
 
 const { Title } = Typography;
+
+/** RVU 响应兼容形状: 后端 envelope {data:{...}} 与旧扁平 {physicians,totalRvu} 均可读 */
+type PhysicianRvuPayload = BiEnvelope<PhysicianRvuEnvelopeDto> &
+  Partial<PhysicianRvuEnvelopeDto>;
+
+/** 医生绩效响应兼容形状 (同上) */
+type PhysicianPerformancePayload = BiEnvelope<PhysicianPerformanceDto> &
+  Partial<PhysicianPerformanceDto>;
 
 // ============================================================
 // 主组件
@@ -109,7 +123,7 @@ export default function DoctorWorkloadPage() {
       try {
         const res = await biApi.getPhysicianRvu();
         if (cancelled || !res.success) return;
-        const env = res.data as any;
+        const env: PhysicianRvuPayload = res.data;
         const physicians = Array.isArray(env?.data?.physicians)
           ? env.data.physicians
           : Array.isArray(env?.physicians)
@@ -133,7 +147,7 @@ export default function DoctorWorkloadPage() {
       try {
         const res = await biApi.getPhysicianPerformance();
         if (cancelled || !res.success) return;
-        const env = res.data as any;
+        const env: PhysicianPerformancePayload = res.data;
         const payload = env?.data ?? null;
         const rows = Array.isArray(payload?.byPhysician)
           ? payload.byPhysician
@@ -893,7 +907,7 @@ export default function DoctorWorkloadPage() {
 // KPI
 // ============================================================
 const Kpi: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;
@@ -940,7 +954,7 @@ const Kpi: React.FC<{
 // 大字 KPI
 // ============================================================
 const BigKpi: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   sub: string;

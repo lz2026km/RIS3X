@@ -92,7 +92,47 @@ const OUTCOME_OPTIONS: ReactionOutcome[] = [
   "fatal",
 ];
 
-const mapApiReaction = (r: any): AdverseReaction => {
+/** 后端不良反应记录形状 (detail 为嵌套明细, 字段可能不全) */
+interface ApiAdverseReactionLike {
+  id?: string | number;
+  severity?: string;
+  patientId?: string;
+  patientName?: string;
+  contrastType?: string;
+  contrastAgent?: string;
+  reaction?: string;
+  description?: string;
+  administeredAt?: string;
+  occurredAt?: string;
+  reportedAt?: string;
+  createdAt?: string;
+  reportedBy?: string;
+  notes?: string;
+  detail?: {
+    severity?: string;
+    patientId?: string;
+    patientName?: string;
+    examId?: string;
+    contrastType?: string;
+    batchId?: string;
+    reaction?: string;
+    administeredAt?: string;
+    reportedBy?: string;
+    notes?: string;
+  };
+}
+
+/** 统计展示形状: 允许真实接口/本地回退部分字段缺失 */
+interface ReactionStatsView {
+  totalReactions: number;
+  byType?: Partial<Record<ReactionType, number>>;
+  bySeverity?: Partial<Record<ReactionSeverity, number>>;
+  byOutcome?: Partial<Record<ReactionOutcome, number>>;
+  severeReactionRate?: number;
+  totalExamsWithContrast?: number;
+}
+
+const mapApiReaction = (r: ApiAdverseReactionLike): AdverseReaction => {
   const rawSeverity = String(
     r.detail?.severity ?? r.severity ?? "mild",
   ).toLowerCase();
@@ -204,7 +244,7 @@ export default function AdverseReactionPage() {
   const [showStats, setShowStats] = useState(false);
   // [v3.0.6.11-104 Wave 3D] 过敏分级处置指引面板
   const [showAllergyGuide, setShowAllergyGuide] = useState(false);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<ReactionStatsView | null>(null);
   const [editTarget, setEditTarget] = useState<AdverseReaction | null>(null);
   const [form, setForm] = useState({
     patientId: "",
@@ -248,9 +288,9 @@ export default function AdverseReactionPage() {
         throw new Error(res.error?.message ?? t("advR.loadFailed"));
       }
       const raw = res.data as unknown;
-      const items: any[] = Array.isArray(raw)
+      const items: ApiAdverseReactionLike[] = Array.isArray(raw)
         ? raw
-        : ((raw as any)?.items ?? []);
+        : ((raw as { items?: ApiAdverseReactionLike[] })?.items ?? []);
       setReactions(items.map(mapApiReaction));
     } catch (e) {
       setReactions([]);
@@ -439,7 +479,7 @@ export default function AdverseReactionPage() {
         throw new Error(res.error?.message ?? t("advR.submitFailed"));
       }
       await loadReactions();
-      const savedId = String((res.data as any)?.id ?? "");
+      const savedId = String(res.data?.id ?? "");
       // [Wave 3B] 联动留观: 记录不良反应后追加留观观察记录 (留观ID 可选)
       if (form.observationId.trim() && savedId) {
         void contrastSafetyApi

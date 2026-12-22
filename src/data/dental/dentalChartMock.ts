@@ -66,7 +66,7 @@ const FDI_TEETH = [
   11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33,
   34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48,
 ];
-const SURFACES = ["O", "M", "D", "B", "L"];
+const SURFACES = ["O", "M", "D", "B", "L"] as const;
 const CARIES_GRADES = [
   "ICDAS-0",
   "ICDAS-1",
@@ -75,7 +75,7 @@ const CARIES_GRADES = [
   "ICDAS-4",
   "ICDAS-5",
   "ICDAS-6",
-];
+] as const;
 
 // 3 次快照 (每患者): 初诊建档 / 治疗中 / 最新复查 → 最后一张为主图
 const SNAPSHOTS = [
@@ -121,7 +121,7 @@ function generateTooth(toothNo: number, r: () => number): ToothState {
               : v < 0.93
                 ? "RootCanal"
                 : "Implant";
-  const surfaces: any = {};
+  const surfaces = {} as ToothState["surfaces"];
   const healthy = r() > 0.5;
   for (const s of SURFACES) {
     surfaces[s] = healthy ? "Healthy" : "Caries-Moderate";
@@ -131,9 +131,7 @@ function generateTooth(toothNo: number, r: () => number): ToothState {
     status,
     surfaces,
     cariesGrade:
-      status === "Caries"
-        ? (CARIES_GRADES[Math.floor(r() * 5) + 1] as any)
-        : undefined,
+      status === "Caries" ? CARIES_GRADES[Math.floor(r() * 5) + 1] : undefined,
     periodontal:
       r() > 0.7
         ? {

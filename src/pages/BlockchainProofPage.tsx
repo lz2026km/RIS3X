@@ -20,12 +20,13 @@ import {
   GitBranch,
   Loader2,
   XCircle,
+  type LucideIcon,
 } from "lucide-react";
 import {
   BLOCKCHAIN_RECORDS,
   type BlockchainRecord,
 } from "../data/deliveryExportSignatureMock";
-import { auditApi } from "../services/api/auditApi";
+import { auditApi, type AuditEventDto } from "../services/api/auditApi";
 import { StatCard } from "../components/common";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { Typography } from "antd";
@@ -111,7 +112,7 @@ export default function BlockchainProofPage() {
         if (Array.isArray(items) && items.length > 0) {
           const derived: BlockchainRecord[] = items
             .slice(0, 30)
-            .map((e: any, i: number) => {
+            .map((e: AuditEventDto, i: number) => {
               const reportId = e.resourceId ?? e.id ?? `rpt-${i}`;
               const timestamp = String(e.createdAt || "")
                 .replace("T", " ")
@@ -938,7 +939,7 @@ const selectStyle: React.CSSProperties = {
 // KPI
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

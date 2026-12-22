@@ -59,7 +59,7 @@ import {
 } from "recharts";
 import { ChartContainer, chartDefaults } from "../components/charts";
 import { initialPatients, initialRadiologyExams } from "../data/initialData";
-import { patientApi } from "../services/api";
+import { patientApi, type PatientDto } from "../services/api";
 import { LoadingBanner, ErrorBanner, AppEmpty } from "../components/feedback";
 import { t } from "../i18n/appI18n";
 // [v3.0.6.21-4] 二级页面 UI 文案接入 secondaryC 命名空间
@@ -1251,14 +1251,17 @@ const Patient360View = () => {
       const rows = res.data?.items ?? [];
       if (rows.length > 0) {
         setApiPatients(
-          rows.map((p: any) => ({
-            id: p.id ?? "",
-            name: p.name ?? t("w9a.clinicalData.unknown"),
-            gender: p.gender ?? t("w9a.clinicalData.unknown"),
-            age: typeof p.age === "number" ? p.age : 0,
-            phone: p.phone ?? undefined,
-            patientType: p.patientType ?? p.type ?? "门诊",
-          })),
+          rows.map((p) => {
+            const legacyType = (p as PatientDto & { type?: string }).type;
+            return {
+              id: p.id ?? "",
+              name: p.name ?? t("w9a.clinicalData.unknown"),
+              gender: p.gender ?? t("w9a.clinicalData.unknown"),
+              age: typeof p.age === "number" ? p.age : 0,
+              phone: p.phone ?? undefined,
+              patientType: p.patientType ?? legacyType ?? "门诊",
+            };
+          }),
         );
         setPatientsMode("real");
         return;
@@ -4101,7 +4104,7 @@ export default function ClinicalDataPage() {
               btn.innerHTML = "...";
               btn.disabled = true;
               await new Promise((r) => setTimeout(r, 1500));
-              const reminders: any = (() => {
+              const reminders: Record<string, unknown> = (() => {
                 try {
                   return JSON.parse(
                     localStorage.getItem("g005_clinical_reminders") ||
@@ -4137,7 +4140,7 @@ export default function ClinicalDataPage() {
               btn.innerHTML = "...";
               btn.disabled = true;
               await new Promise((r) => setTimeout(r, 1500));
-              const settings: any = (() => {
+              const settings: Record<string, unknown> = (() => {
                 try {
                   return JSON.parse(
                     localStorage.getItem("g005_clinical_settings") || "{}",

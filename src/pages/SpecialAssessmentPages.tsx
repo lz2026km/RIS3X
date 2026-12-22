@@ -40,7 +40,7 @@ const SpecialAssessmentPage: React.FC<SpecialAssessmentPageProps> = ({
   // 状态
   // [W1-107] 所有 Hook 必须早于 "评估系统不存在" 的提前 return, 保证钩子数量稳定
   const [selectedGrade, setSelectedGrade] = useState<string>("");
-  const [values, setValues] = useState<Record<string, any>>({});
+  const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [showHistory, setShowHistory] = useState(false);
   const [, setSavedMessage] = useState<string>("");
   // [W2-A] 历次评估: 尽力接 qcextApi (影像质控评估记录), 失败回退演示历史
@@ -70,7 +70,7 @@ const SpecialAssessmentPage: React.FC<SpecialAssessmentPageProps> = ({
       const res = await qcextApi.listQcImages();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         setHistoryRows(
-          res.data.slice(0, 10).map((q: any) => ({
+          res.data.slice(0, 10).map((q) => ({
             date: String(q.examDate || "").slice(0, 10),
             grade: `评分${Number(q.score ?? 0)}`,
             doctor: String(q.patientName || q.device || "—"),
@@ -285,7 +285,7 @@ const SpecialAssessmentPage: React.FC<SpecialAssessmentPageProps> = ({
                 <input
                   type="number"
                   aria-label={item.label}
-                  value={values[item.key] || ""}
+                  value={String(values[item.key] || "")}
                   onChange={(e) =>
                     setValues({ ...values, [item.key]: e.target.value })
                   }
@@ -433,7 +433,7 @@ const SpecialAssessmentPage: React.FC<SpecialAssessmentPageProps> = ({
               disabled={!selectedGrade}
               onClick={() => {
                 setSavedMessage(
-                  `评估已保存: ${selectedGrade} 级 (${assessment.evaluationItems.find((i: any) => i.key === Object.entries(values).find((e: any) => e[1] === selectedGrade)?.[0])?.label || "综合"})`,
+                  `评估已保存: ${selectedGrade} 级 (${assessment.evaluationItems.find((i) => i.key === Object.entries(values).find((e) => e[1] === selectedGrade)?.[0])?.label || "综合"})`,
                 );
                 setShowHistory(true);
               }}

@@ -1,5 +1,9 @@
 // [v3.0.6.11-60] Batch 3: 口腔运营仪表板 (dentalApi 真实数据 + loading/error)
 import { dentalApi } from "../../services/api/dentalApi";
+import type {
+  DentalAppointmentRow,
+  DentalTreatmentRow,
+} from "../../services/api/dentalApi";
 import { DentalPageLayout, EmptyState } from "./DentalShared";
 import { t } from "../../i18n/appI18n";
 import {
@@ -42,8 +46,8 @@ interface DentalStats {
 }
 export const DentalDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<DentalStats | null>(null);
-  const [appointments, setAppointments] = useState<any[]>([]);
-  const [treatments, setTreatments] = useState<any[]>([]);
+  const [appointments, setAppointments] = useState<DentalAppointmentRow[]>([]);
+  const [treatments, setTreatments] = useState<DentalTreatmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshAt, setRefreshAt] = useState<Date>(new Date());
@@ -56,7 +60,7 @@ export const DentalDashboardPage: React.FC = () => {
 
   const filteredTreatments = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return treatments.filter((r: any) => {
+    return treatments.filter((r) => {
       const matchKw =
         !kw ||
         [r.patientName, r.diagnosis, r.plan].some((v) =>
@@ -83,7 +87,7 @@ export const DentalDashboardPage: React.FC = () => {
 
   const treatmentStatusOptions = useMemo(
     () =>
-      Array.from(new Set(treatments.map((r: any) => r.status)))
+      Array.from(new Set(treatments.map((r) => r.status)))
         .filter(Boolean)
         .map((v) => ({ value: String(v), label: String(v) })),
     [treatments],
@@ -144,7 +148,7 @@ export const DentalDashboardPage: React.FC = () => {
   }
   const topTreat = stats?.topTreatments || {};
   const todayDone = appointments.filter(
-    (a: any) =>
+    (a) =>
       a.state === "DONE" || a.state === "completed" || a.status === "completed",
   ).length;
 
@@ -279,25 +283,29 @@ export const DentalDashboardPage: React.FC = () => {
               <List
                 size="small"
                 dataSource={appointments.slice(0, 8)}
-                renderItem={(a: any) => (
+                renderItem={(a: DentalAppointmentRow) => (
                   <List.Item>
                     <Space>
                       <Tag color="blue">
-                        {a.dentistName ?? a.dentist ?? t("dentalDash.doctor")}
+                        {String(
+                          a.dentistName ?? a.dentist ?? t("dentalDash.doctor"),
+                        )}
                       </Tag>
                       <span>
-                        {a.patientName ?? a.patient ?? t("dentalDash.patient")}
+                        {String(
+                          a.patientName ?? a.patient ?? t("dentalDash.patient"),
+                        )}
                       </span>
                       <span
                         style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
-                        {a.scheduledAt ?? a.time ?? ""}
+                        {String(a.scheduledAt ?? a.time ?? "")}
                       </span>
                     </Space>
                     <Tag
                       color={a.state === "SCHEDULED" ? "processing" : "success"}
                     >
-                      {a.state ?? a.status ?? "SCHEDULED"}
+                      {String(a.state ?? a.status ?? "SCHEDULED")}
                     </Tag>
                   </List.Item>
                 )}

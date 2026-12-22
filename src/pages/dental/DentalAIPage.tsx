@@ -57,6 +57,22 @@ interface DetectionResult {
   summary: string;
 }
 
+/** 口腔 AI 推理结果 (各检测端点字段不同, 此处取并集的最小公共形状) */
+interface DentalAiInferenceData {
+  model?: string;
+  periapicalIndex?: number;
+  rcpScore?: number;
+  confidence?: number;
+  boneLoss?: { maxilla?: number; mandible?: number };
+  detections?: Array<{
+    toothNo?: string;
+    surface?: string;
+    confidence: number;
+  }>;
+  canals?: Array<{ toothNo?: string; canalCount?: number }>;
+  findings?: Array<{ risk?: string; location?: string; type?: string }>;
+}
+
 const TYPE_META: Record<string, { color: string }> = {
   caries: { color: "orange" },
   periapical: { color: "gold" },
@@ -101,9 +117,12 @@ export const DentalAIPage: React.FC = () => {
     void loadFindings();
   }, [loadFindings]);
 
-  const buildResult = (key: string, data: any): DetectionResult => {
+  const buildResult = (
+    key: string,
+    data: DentalAiInferenceData,
+  ): DetectionResult => {
     if (key === "caries") {
-      const tags = (data?.detections ?? []).map((d: any, i: number) => (
+      const tags = (data?.detections ?? []).map((d, i: number) => (
         <Tag key={i} color="orange">
           {d.toothNo}-{d.surface} ({(d.confidence * 100).toFixed(0)}%)
         </Tag>
@@ -154,7 +173,7 @@ export const DentalAIPage: React.FC = () => {
       };
     }
     if (key === "rootcanal") {
-      const tags = (data?.canals ?? []).map((c: any, i: number) => (
+      const tags = (data?.canals ?? []).map((c, i: number) => (
         <Tag key={i} color="purple">
           {c.toothNo} ({c.canalCount}
           {t("dentalAi.canalUnit")})
@@ -167,7 +186,7 @@ export const DentalAIPage: React.FC = () => {
         summary: t("w9d.dentalAi.rootCanalSummary", { count: tags.length }),
       };
     }
-    const tags = (data?.findings ?? []).map((f: any, i: number) => (
+    const tags = (data?.findings ?? []).map((f, i: number) => (
       <Tag
         key={i}
         color={

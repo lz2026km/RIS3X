@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from "react";
+import { Card, Row, Col, Tag, Space, Select, Button, message } from "antd";
 import {
-  Card,
-  Row,
-  Col,
-  Tag,
-  Space,
-  Select,
-  Button,
-  message,
-} from "antd";
-import { ArrowLeftRight, Eye, TrendingUp, TrendingDown, Trash2 } from "lucide-react";
+  ArrowLeftRight,
+  Eye,
+  TrendingUp,
+  TrendingDown,
+  Trash2,
+} from "lucide-react";
 
 import { eyeApi } from "@/services/api/eyeApi";
+import type { ComparisonPair } from "@/types/eye";
 import { ErrorBanner } from "@/components/feedback";
 import { ActionButton, ExportButton } from "@/components/common";
 import { t } from "../../../i18n/appI18n";
@@ -20,7 +18,7 @@ import { PageContainer } from "../../../components/common";
 
 const ImageComparePage: React.FC = () => {
   const [pairIdx, setPairIdx] = useState(0);
-  const [pairs, setPairs] = useState<any[]>([]);
+  const [pairs, setPairs] = useState<ComparisonPair[]>([]);
   const [_loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -35,12 +33,16 @@ const ImageComparePage: React.FC = () => {
         if (!cancelled && res.success && Array.isArray(res.data)) {
           setPairs(res.data);
         } else if (!cancelled && !res.success) {
-          setLoadError(t('w9.states.error'));
+          setLoadError(t("w9.states.error"));
         }
-      } catch { setLoadError(t('w9.states.error')); }
+      } catch {
+        setLoadError(t("w9.states.error"));
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [reloadTick]);
 
   const pair = pairs[pairIdx];
@@ -49,7 +51,7 @@ const ImageComparePage: React.FC = () => {
     return (
       <div
         style={{
-          padding: 'var(--space-4, 16px)',
+          padding: "var(--space-4, 16px)",
           background: "var(--bg-card)",
           minHeight: "calc(100vh - 56px)",
           display: "flex",
@@ -60,8 +62,14 @@ const ImageComparePage: React.FC = () => {
           fontSize: 14,
         }}
       >
-        {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
-        {t('w9d.imageCompare.noData')}
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        {t("w9d.imageCompare.noData")}
       </div>
     );
   }
@@ -69,35 +77,55 @@ const ImageComparePage: React.FC = () => {
   // [G005 2B] 本地移除测量项
   const removeMeasurement = (parameter: string) => {
     if (!pair) return;
-    setPairs(prev => prev.map((p, i) =>
-      i === pairIdx
-        ? { ...p, measurements: (p.measurements ?? []).filter((m: any) => m.parameter !== parameter) }
-        : p,
-    ));
-    message.success(t('w9d.imageCompare.measureDeleted', { name: parameter }));
+    setPairs((prev) =>
+      prev.map((p, i) =>
+        i === pairIdx
+          ? {
+              ...p,
+              measurements: (p.measurements ?? []).filter(
+                (m) => m.parameter !== parameter,
+              ),
+            }
+          : p,
+      ),
+    );
+    message.success(t("w9d.imageCompare.measureDeleted", { name: parameter }));
   };
 
   return (
-    <PageContainer maxWidth="full" padding="var(--space-4, 16px)" minHeight="calc(100vh - 56px)" style={{ background: "var(--bg-card)" }}>
+    <PageContainer
+      maxWidth="full"
+      padding="var(--space-4, 16px)"
+      minHeight="calc(100vh - 56px)"
+      style={{ background: "var(--bg-card)" }}
+    >
       <Row gutter={12}>
-        <Col span={24} style={{ marginBottom: 'var(--space-3, 12px)' }}>
+        <Col span={24} style={{ marginBottom: "var(--space-3, 12px)" }}>
           <Space>
             <ArrowLeftRight size={20} color="var(--color-primary-600)" />
-            <span style={{ fontSize: 16, fontWeight: 600 }}>{t('w9d.imageCompare.title')}</span>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>
+              {t("w9d.imageCompare.title")}
+            </span>
             <Select
               value={pairIdx}
               onChange={setPairIdx}
               style={{ width: 280 }}
               options={pairs.map((p, i) => ({
                 value: i,
-                label: `${p.patientName} - ${p.eyeSide === "OD" ? t('w9d.imageCompare.right') : t('w9d.imageCompare.left')}${t('w9d.imageCompare.eyeSuffix')} (${p.priorDate ? new Date(p.priorDate).toLocaleDateString() : "—"} vs ${p.currentDate ? new Date(p.currentDate).toLocaleDateString() : "—"})`,
+                label: `${p.patientName} - ${p.eyeSide === "OD" ? t("w9d.imageCompare.right") : t("w9d.imageCompare.left")}${t("w9d.imageCompare.eyeSuffix")} (${p.priorDate ? new Date(p.priorDate).toLocaleDateString() : "—"} vs ${p.currentDate ? new Date(p.currentDate).toLocaleDateString() : "—"})`,
               }))}
             />
-            <ActionButton action="refresh" loading={_loading} onClick={() => setReloadTick((n) => n + 1)}>{t('w45.actions.refresh')}</ActionButton>
+            <ActionButton
+              action="refresh"
+              loading={_loading}
+              onClick={() => setReloadTick((n) => n + 1)}
+            >
+              {t("w45.actions.refresh")}
+            </ActionButton>
             <ExportButton
               data={() => pairs}
               filename="image-compare"
-              label={t('w45.actions.export')}
+              label={t("w45.actions.export")}
               size="small"
               formats={["csv", "json"]}
             />
@@ -110,7 +138,7 @@ const ImageComparePage: React.FC = () => {
             size="small"
             title={
               <>
-                <Eye size={14} /> {t('w9d.imageCompare.priorExam')}{" "}
+                <Eye size={14} /> {t("w9d.imageCompare.priorExam")}{" "}
                 <Tag>{new Date(pair.priorDate).toLocaleDateString()}</Tag>
               </>
             }
@@ -126,9 +154,15 @@ const ImageComparePage: React.FC = () => {
                 color: "var(--text-secondary)",
               }}
             >
-              {t('w9d.imageCompare.priorImage')}
+              {t("w9d.imageCompare.priorImage")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                marginTop: "var(--space-1, 4px)",
+              }}
+            >
               {pair.priorModality}
             </div>
           </Card>
@@ -148,7 +182,7 @@ const ImageComparePage: React.FC = () => {
             size="small"
             title={
               <>
-                <Eye size={14} /> {t('w9d.imageCompare.currentExam')}{" "}
+                <Eye size={14} /> {t("w9d.imageCompare.currentExam")}{" "}
                 <Tag>{new Date(pair.currentDate).toLocaleDateString()}</Tag>
               </>
             }
@@ -164,35 +198,45 @@ const ImageComparePage: React.FC = () => {
                 color: "var(--text-secondary)",
               }}
             >
-              {t('w9d.imageCompare.currentImage')}
+              {t("w9d.imageCompare.currentImage")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                marginTop: "var(--space-1, 4px)",
+              }}
+            >
               {pair.currentModality}
             </div>
           </Card>
         </Col>
         <Col span={8}>
-          <Card size="small" title={t('w9d.imageCompare.compareMeasures')}>
+          <Card size="small" title={t("w9d.imageCompare.compareMeasures")}>
             <DataTable
               dataSource={pair.measurements}
               rowKey="parameter"
               pagination={false}
               columns={[
-                { title: t('w9d.imageCompare.colParam'), dataIndex: "parameter", key: "parameter" },
                 {
-                  title: t('w9d.imageCompare.colPrior'),
+                  title: t("w9d.imageCompare.colParam"),
+                  dataIndex: "parameter",
+                  key: "parameter",
+                },
+                {
+                  title: t("w9d.imageCompare.colPrior"),
                   dataIndex: "priorValue",
                   key: "priorValue",
-                  render: (v: number, r: any) => `${v} ${r.unit}`,
+                  render: (v: number, r) => `${v} ${r.unit}`,
                 },
                 {
-                  title: t('w9d.imageCompare.colCurrent'),
+                  title: t("w9d.imageCompare.colCurrent"),
                   dataIndex: "currentValue",
                   key: "currentValue",
-                  render: (v: number, r: any) => `${v} ${r.unit}`,
+                  render: (v: number, r) => `${v} ${r.unit}`,
                 },
                 {
-                  title: t('w9d.imageCompare.colChange'),
+                  title: t("w9d.imageCompare.colChange"),
                   key: "change",
                   render: (_, r) => (
                     <Tag
@@ -210,7 +254,7 @@ const ImageComparePage: React.FC = () => {
                   ),
                 },
                 {
-                  title: t('w9d.imageCompare.colTrend'),
+                  title: t("w9d.imageCompare.colTrend"),
                   key: "trend",
                   render: (_, r) =>
                     r.direction === "worsened" ? (
@@ -222,22 +266,45 @@ const ImageComparePage: React.FC = () => {
                     ),
                 },
                 {
-                  title: t('w9d.imageCompare.colAction'),
+                  title: t("w9d.imageCompare.colAction"),
                   key: "action",
                   render: (_, r) => (
-                    <Button size="small" danger icon={<Trash2 size={12} />} onClick={() => removeMeasurement(r.parameter)}>{t('w9d.imageCompare.delete')}</Button>
+                    <Button
+                      size="small"
+                      danger
+                      icon={<Trash2 size={12} />}
+                      onClick={() => removeMeasurement(r.parameter)}
+                    >
+                      {t("w9d.imageCompare.delete")}
+                    </Button>
                   ),
                 },
               ]}
-            scroll={{ x: 'max-content' }}
+              scroll={{ x: "max-content" }}
             />
           </Card>
-          <Card size="small" title={t('w9d.imageCompare.aiProgression')} style={{ marginTop: 'var(--space-2, 8px)' }}>
-            <div style={{ fontSize: 12, lineHeight: 1.8, color: "var(--text-secondary)" }}>
+          <Card
+            size="small"
+            title={t("w9d.imageCompare.aiProgression")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
+            <div
+              style={{
+                fontSize: 12,
+                lineHeight: 1.8,
+                color: "var(--text-secondary)",
+              }}
+            >
               {pair.aiProgression}
             </div>
-            <div style={{ fontSize: 12, fontWeight: 600, marginTop: 'var(--space-2, 8px)' }}>
-              {t('w9d.imageCompare.conclusion')}{" "}
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                marginTop: "var(--space-2, 8px)",
+              }}
+            >
+              {t("w9d.imageCompare.conclusion")}{" "}
               <Tag color={pair.conclusion.includes("进展") ? "red" : "green"}>
                 {pair.conclusion}
               </Tag>

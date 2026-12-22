@@ -381,7 +381,10 @@ const OrthoSpecialtyPage = () => {
                   aria-label={t("ortho.joint")}
                   value={newStudy.joint}
                   onChange={(v) =>
-                    setNewStudy({ ...newStudy, joint: String(v ?? "") as any })
+                    setNewStudy({
+                      ...newStudy,
+                      joint: String(v ?? "") as keyof typeof JOINT_LABELS,
+                    })
                   }
                   style={{
                     width: "100%",
@@ -623,7 +626,7 @@ const OrthoSpecialtyPage = () => {
         ].map((tb) => (
           <button
             key={tb.key}
-            onClick={() => setTab(tb.key as any)}
+            onClick={() => setTab(tb.key as typeof tab)}
             style={{
               padding: "8px 16px",
               borderRadius: 8,

@@ -36,6 +36,7 @@ import {
   Undo2,
   RotateCcw,
   Play,
+  type LucideIcon,
 } from "lucide-react";
 import MultiChannelSender from "@components/report/v3/R3.DIST/MultiChannelSender";
 import DeliveryReceiptComponent from "@components/report/v3/R3.DIST/DeliveryReceipt";
@@ -142,7 +143,13 @@ function distTasksOf(payload: unknown): DistTaskDto[] {
 // ============================================================
 const CHANNEL_CONFIG: Record<
   DeliveryChannel,
-  { label: string; icon: any; color: string; bg: string; description: string }
+  {
+    label: string;
+    icon: LucideIcon;
+    color: string;
+    bg: string;
+    description: string;
+  }
 > = {
   wechat: {
     label: t("reportDelivery.channelWechat"),
@@ -852,11 +859,13 @@ export default function ReportDeliveryPage() {
                         }),
                       );
                     }
-                  } catch (e: any) {
+                  } catch (e: unknown) {
                     message.warning(
                       t("coreWorkflowC.reportDelivery.retrySentWithError", {
                         id: r.id,
-                        error: e?.message || String(e),
+                        error:
+                          (e as { message?: string } | null)?.message ||
+                          String(e),
                       }),
                     );
                   }
@@ -1892,7 +1901,7 @@ const selectStyle: React.CSSProperties = {
 // KPI
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

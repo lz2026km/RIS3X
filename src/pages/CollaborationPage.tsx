@@ -21,6 +21,7 @@ import {
   FileText,
   Save,
   MousePointer,
+  type LucideIcon,
 } from "lucide-react";
 import {
   COLLAB_USERS,
@@ -82,7 +83,7 @@ const STATUS_CONFIG: Record<
 // ============================================================
 const ACTIVITY_CONFIG: Record<
   CollabActivity["action"],
-  { icon: any; color: string; label: string }
+  { icon: LucideIcon; color: string; label: string }
 > = {
   join: { icon: UserCheck, color: "#10b981", label: "collab.action.join" },
   leave: {
@@ -207,7 +208,7 @@ export default function CollaborationPage() {
       const res = await consultationApi.listComments(consultationId);
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         setComments(
-          res.data.map((c: any) => ({
+          res.data.map((c) => ({
             id: c.id,
             reportId: consultationId,
             authorId: c.author,
@@ -241,7 +242,7 @@ export default function CollaborationPage() {
         const res = await consultationApi.list();
         const list = listItems<ConsultationDto>(res);
         if (list.length > 0) {
-          const opts = list.map((c: any) => ({
+          const opts = list.map((c) => ({
             id: c.id,
             label: `${c.patientName ?? "未知患者"}（${c.modality ?? ""}${c.bodyPart ? "·" + c.bodyPart : ""}）`,
             reportId: c.id,

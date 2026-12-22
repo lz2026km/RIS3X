@@ -35,11 +35,53 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { t } from "../../i18n/appI18n";
 
+/** 牙科检查详情 (GET /dental/studies/:id 原始 JSON, 字段按实际渲染用法声明) */
+interface DentalStudyDetail {
+  id?: string;
+  patientName?: string;
+  modality?: string;
+  deviceModel?: string;
+  fieldOfView?: string;
+  voxelSize?: number | string;
+  radiationDose?: number;
+  acquisitionDate?: string;
+  indications?: string;
+  referringDentist?: string;
+  quality?: string;
+  imageCount?: number;
+  measurements?: Array<{
+    label?: string;
+    value?: number | string;
+    unit?: string;
+  }>;
+  segments?: Array<{
+    color?: string;
+    label?: string;
+    volume?: number | string;
+  }>;
+  aiAnalysis?: {
+    cariesDetected?: number | string;
+    boneLossLevel?: string;
+    periapicalLesions?: string;
+    confidence?: number;
+    modelVersion?: string;
+  };
+}
+
+/** 本地 AI 推理结果展示 */
+interface DentalAiResultView {
+  cariesDetected: number;
+  boneLossLevel: string;
+  periapicalLesions: string;
+  confidence: number;
+  modelVersion: string;
+}
+
 export const DentalViewerPage: React.FC = () => {
   const [search] = useSearchParams();
   const studyId = search.get("studyId") || "";
   const modParam = search.get("modality") || "Panoramic";
-  const [study, setStudy] = useState<any>(null);
+  const [study, setStudy] = useState<DentalStudyDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -49,7 +91,7 @@ export const DentalViewerPage: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [activeTab, setActiveTab] = useState("info");
   const [aiRunning, setAiRunning] = useState(false);
-  const [aiResult, setAiResult] = useState<any>(null);
+  const [aiResult, setAiResult] = useState<DentalAiResultView | null>(null);
 
   useEffect(() => {
     // [G005-P1] 守卫空 studyId: 不发 /dental/studies/ (空 id) 请求, 由下方 Empty 状态引导回列表
@@ -433,7 +475,7 @@ export const DentalViewerPage: React.FC = () => {
                         {study.id}
                       </Descriptions.Item>
                       <Descriptions.Item label={t("dViewer.modality")}>
-                        {MODALITY_LABELS[study.modality]}
+                        {MODALITY_LABELS[study.modality ?? ""]}
                       </Descriptions.Item>
                       <Descriptions.Item label={t("dViewer.device")}>
                         {study.deviceModel}
@@ -480,7 +522,7 @@ export const DentalViewerPage: React.FC = () => {
                     styles={{ body: { padding: "var(--space-2, 8px)" } }}
                   >
                     {study.measurements && study.measurements.length > 0 ? (
-                      study.measurements.map((m: any, i: number) => (
+                      study.measurements.map((m, i: number) => (
                         <div
                           key={i}
                           style={{
@@ -532,7 +574,7 @@ export const DentalViewerPage: React.FC = () => {
                   >
                     {study.segments && study.segments.length > 0 ? (
                       <Row gutter={[8, 8]}>
-                        {study.segments.map((s: any, i: number) => (
+                        {study.segments.map((s, i: number) => (
                           <Col key={i} span={12}>
                             <div
                               style={{
@@ -572,35 +614,35 @@ export const DentalViewerPage: React.FC = () => {
                         {t("dViewer.cariesDetected")}
                         <Tag color="red">
                           {aiResult?.cariesDetected ??
-                            study.aiAnalysis.cariesDetected}
+                            study.aiAnalysis?.cariesDetected}
                         </Tag>
                       </div>
                       <div>
                         {t("dViewer.boneLoss")}
                         <Tag color="orange">
                           {aiResult?.boneLossLevel ??
-                            study.aiAnalysis.boneLossLevel}
+                            study.aiAnalysis?.boneLossLevel}
                         </Tag>
                       </div>
                       <div>
                         {t("dViewer.periapical")}
                         <Tag color="purple">
                           {aiResult?.periapicalLesions ??
-                            study.aiAnalysis.periapicalLesions}
+                            study.aiAnalysis?.periapicalLesions}
                         </Tag>
                       </div>
                       <div>
                         {t("dViewer.confidence")}
                         {(
                           (aiResult?.confidence ??
-                            study.aiAnalysis.confidence) * 100
+                            (study.aiAnalysis?.confidence as number)) * 100
                         ).toFixed(0)}
                         %
                       </div>
                       <div>
                         {t("dViewer.model")}
                         {aiResult?.modelVersion ??
-                          study.aiAnalysis.modelVersion}
+                          study.aiAnalysis?.modelVersion}
                       </div>
                       <Divider style={{ margin: "8px 0" }} />
                       <Button

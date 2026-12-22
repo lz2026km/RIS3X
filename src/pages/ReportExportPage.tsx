@@ -5,6 +5,7 @@
 
 // [v3.0.6.11-70] P0 真实化: 报告列表来自后端; 导出 = 后端入队 + 本地真实文件生成下载
 import { BulkExportDialog } from "../components/export/BulkExportDialog";
+import type { ExportFormatV2 } from "../types/export";
 import { EmailSendDialog } from "../components/export/EmailSendDialog";
 import { PptxExportDialog } from "../components/export/PptxExportDialog";
 import {
@@ -43,6 +44,7 @@ import {
   Presentation,
   ShieldCheck,
   Mail,
+  type LucideIcon,
 } from "lucide-react";
 import { FileDown, Inbox } from "lucide-react";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
@@ -1267,7 +1269,7 @@ export default function ReportExportPage() {
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}
         reportIds={Array.from(selectedReports)}
-        defaultFormat={(selectedTemplate?.format as any) ?? "pdf"}
+        defaultFormat={(selectedTemplate?.format as ExportFormatV2) ?? "pdf"}
       />
       <PptxExportDialog
         open={pptxOpen}
@@ -1319,7 +1321,7 @@ const Tag: React.FC<{ color: string; children: React.ReactNode }> = ({
 // KPI
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

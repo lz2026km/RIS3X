@@ -13,7 +13,30 @@ const delayMs = (min = 60, max = 200) =>
   );
 
 // 融合可用序列池（按患者）
-const SERIES_POOL: Record<string, any[]> = {
+interface FusionSeries {
+  seriesUid: string;
+  modality: string;
+  seriesDescription: string;
+  instanceCount: number;
+}
+
+interface FusionRegisterInput {
+  transformType?: string;
+  fixedSeriesUid?: string;
+  movingSeriesUid?: string;
+}
+
+interface FusionRenderInput {
+  alpha?: number;
+  plane?: string;
+  sliceIndex?: number;
+  windowWidth?: number;
+  windowLevel?: number;
+  fusionWindowWidth?: number;
+  fusionWindowLevel?: number;
+}
+
+const SERIES_POOL: Record<string, FusionSeries[]> = {
   P000001: [
     {
       seriesUid: "1.3.6.1.4.1.9590.100.1.1001",
@@ -98,7 +121,7 @@ export const fusionHandlers = [
     };
     const hasPet =
       SERIES_POOL[studyId]?.some(
-        (s: any) => s.modality === "PET" || s.modality === "PT",
+        (s: FusionSeries) => s.modality === "PET" || s.modality === "PT",
       ) ?? false;
     const h = hash(`${studyId}:exam`);
     const lesionCount = hasPet ? 1 + Math.floor(h * 3) : 0;
@@ -144,7 +167,7 @@ export const fusionHandlers = [
 
   http.post(`${API}/register`, async ({ request }) => {
     await delay(delayMs(150, 400));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as FusionRegisterInput;
     const transformType = body?.transformType || "rigid";
     const metricsByType: Record<
       string,
@@ -177,7 +200,7 @@ export const fusionHandlers = [
 
   http.post(`${API}/render`, async ({ request }) => {
     await delay(delayMs(80, 200));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as FusionRenderInput;
     return HttpResponse.json({
       success: true,
       data: {

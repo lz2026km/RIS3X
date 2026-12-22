@@ -329,5 +329,49 @@ export interface QualityScoringConfig {
   useRSNA: boolean;
 }
 
-export type QuarterlyQualityReport = any;
-export type AnnualQualityReport = any;
+export interface QuarterlyQualityReport {
+  id: string;
+  year: number;
+  quarter: 1 | 2 | 3 | 4;
+  totalReports: number;
+  avgScore: number;
+  quarterOverQuarter: number;
+  gradeDistribution: Record<QualityGrade, number>;
+  monthlyTrend: Array<{
+    month: number;
+    avgScore: number;
+    totalReports: number;
+  }>;
+  defectStatistics: MonthlyQualityReport["defectStatistics"];
+  doctorRanking: MonthlyQualityReport["doctorRanking"];
+  departmentRanking: MonthlyQualityReport["departmentRanking"];
+  criticalMissed: number;
+  fixRate: number;
+  autoRate: number;
+  generatedAt: string;
+  generatedBy: string;
+  sections: MonthlyReportSection[];
+}
+
+export interface AnnualQualityReport {
+  id: string;
+  year: number;
+  totalReports: number;
+  avgScore: number;
+  yearOverYear: number;
+  gradeDistribution: Record<QualityGrade, number>;
+  quarterlyTrend: Array<{
+    quarter: number;
+    avgScore: number;
+    totalReports: number;
+  }>;
+  defectStatistics: MonthlyQualityReport["defectStatistics"];
+  doctorRanking: MonthlyQualityReport["doctorRanking"];
+  departmentRanking: MonthlyQualityReport["departmentRanking"];
+  criticalMissed: number;
+  fixRate: number;
+  autoRate: number;
+  generatedAt: string;
+  generatedBy: string;
+  sections: MonthlyReportSection[];
+}

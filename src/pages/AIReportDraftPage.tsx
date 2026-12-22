@@ -34,8 +34,9 @@ import {
 import { extendedReportMock } from "../data/reportSubsystemMock";
 import { v3WritingApi } from "../services/api/v3Api";
 // [v3.0.6.11-95 Wave3B P1] 真实化: 患者/检查下拉 + 草稿保存接真实 API
-import { patientApi } from "../services/api/patientApi";
-import { examApi } from "../services/api/examApi";
+import { patientApi, type PatientDto } from "../services/api/patientApi";
+import { examApi, type ExamDto } from "../services/api/examApi";
+import { listItems } from "../services/api/client";
 import { reportApi } from "../services/api/reportApi";
 import { getCurrentUser } from "../utils/auth";
 // [v3.0.6.11-100 Wave 3A (G-19)] 高级生成 (LLM 多模型 + RAG)
@@ -151,15 +152,15 @@ export default function AIReportDraftPage() {
         ]);
         if (cancelled) return;
         // [W4] patientApi/examApi 均已归一化为 { items, total }
-        const toArr = (d: unknown): any[] =>
-          (d as { items?: unknown[] })?.items ?? [];
-        const patients = toArr(patientRes.data).filter((p: any) => p?.id);
-        const exams = toArr(examRes.data).filter(
-          (e: any) => e?.id && e?.patientId,
+        const patients = listItems<PatientDto>(patientRes).filter((p) => p?.id);
+        const exams = listItems<ExamDto>(examRes).filter(
+          (e) => e?.id && e?.patientId,
         );
-        const patientById = new Map(patients.map((p: any) => [p.id, p]));
+        const patientById = new Map<string, PatientDto>(
+          patients.map((p): [string, PatientDto] => [p.id, p]),
+        );
         if (exams.length > 0) {
-          const options: AiExamOption[] = exams.map((e: any) => {
+          const options: AiExamOption[] = exams.map((e) => {
             const p = patientById.get(e.patientId);
             return {
               examId: e.id ?? e.examId,
@@ -171,7 +172,10 @@ export default function AIReportDraftPage() {
               examItemName:
                 e.examItem ?? e.examItemName ?? t("aiDraft.imagingExam"),
               deviceName: e.deviceModel ?? e.deviceName ?? "—",
-              examDate: e.scheduledAt ?? e.examAt ?? "",
+              examDate:
+                e.scheduledAt ??
+                (e as ExamDto & { examAt?: string }).examAt ??
+                "",
             };
           });
           setExamOptions(options);
@@ -820,7 +824,7 @@ export default function AIReportDraftPage() {
                           available: false,
                         },
                       ]
-                  ).map((p: any) => ({
+                  ).map((p) => ({
                     value: p.id as string,
                     label: `${p.name}${p.available ? "" : t("aiDraft.notConfiguredKey")}`,
                     disabled: !p.available && p.id !== aiProvider,

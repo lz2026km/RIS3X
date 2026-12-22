@@ -58,6 +58,25 @@ export type {
   ImagePreviewDto as ImagePreview,
 };
 
+// [W2-B] 临床数据详情附加字段 (后端可返回, 基础 DTO 未声明)
+interface PortalClinicalDataWithLabs extends PortalClinicalDataDto {
+  labValues?: string;
+}
+
+// 宣教资料条目: 兼容 key/value/label 旧字段与 id/title/content 新字段
+interface PortalEducationEntry {
+  key?: string;
+  id?: string;
+  title?: string;
+  label?: string;
+  value?: string;
+  content?: string;
+  summary?: string;
+  contentType?: string;
+  category?: string;
+  duration?: number;
+}
+
 // ===== Constants =====
 const MODALITIES: Array<{ value: string; label: string; parts: string[] }> = [
   {
@@ -537,7 +556,7 @@ export default function SelfServicePortal() {
   const [exams, setExams] = useState<ExamHistoryItemDto[]>([]);
   const [appointments, setAppointments] = useState<PortalAppointmentDto[]>([]);
   const [reports, setReports] = useState<PortalReportDto[]>([]);
-  const [educations, setEducations] = useState<any[]>([]);
+  const [educations, setEducations] = useState<PortalEducationEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("home");
@@ -902,7 +921,7 @@ ${sections
         } else {
           const res = await followupApi.list({ patientId: user.id });
           if (cancelled) return;
-          const items = res.success ? ((res.data as any)?.items ?? []) : [];
+          const items = res.success ? (res.data?.items ?? []) : [];
           if (res.success && items.length > 0) {
             setFollowups(items);
             setFollowupSource("api");
@@ -3603,7 +3622,7 @@ ${sections
                 },
               ]}
             />
-            {(clinicalDetail as any).labValues && (
+            {(clinicalDetail as PortalClinicalDataWithLabs).labValues && (
               <div
                 style={{
                   marginTop: "var(--space-4, 16px)",
@@ -3617,7 +3636,7 @@ ${sections
                   {t("selfService.clinicalDrawer.labValues")}
                 </div>
                 <div style={{ ...styles.value, fontSize: 12, lineHeight: 1.7 }}>
-                  {(clinicalDetail as any).labValues}
+                  {(clinicalDetail as PortalClinicalDataWithLabs).labValues}
                 </div>
               </div>
             )}

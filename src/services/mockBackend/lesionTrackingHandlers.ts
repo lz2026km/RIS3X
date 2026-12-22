@@ -273,9 +273,7 @@ const MOCK_SITE_PHRASES = [
   "腹股沟",
 ];
 
-function mockExtractKeywords(
-  text: string,
-): Array<{
+function mockExtractKeywords(text: string): Array<{
   keyword: string;
   type: MockLesionType;
   name: string;
@@ -320,14 +318,28 @@ function mockExtractKeywords(
   return matches;
 }
 
-function findMockReport(reportId: string): any {
-  const rp = (list<any>("reports") || []).find(
-    (r: any) =>
+// 报告/检查的最小可读形状 (store 中记录字段不完全固定)
+interface MockReportRecord {
+  id?: string;
+  reportId?: string;
+  examId?: string;
+  patientId?: string;
+  modality?: string;
+  examItem?: string;
+  impression?: string;
+  conclusion?: string;
+  findings?: string;
+  diagnosis?: string;
+}
+
+function findMockReport(reportId: string): MockReportRecord | undefined {
+  const rp = list<MockReportRecord>("reports").find(
+    (r) =>
       String(r?.reportId ?? r?.id ?? "") === String(reportId) ||
       String(r?.examId ?? "") === String(reportId),
   );
   if (rp) return rp;
-  return get<any>("exams", reportId);
+  return get<MockReportRecord>("exams", reportId);
 }
 
 export const lesionTrackingHandlers = [

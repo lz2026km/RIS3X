@@ -536,7 +536,10 @@ const ConsultationRequests: React.FC = () => {
                 style={styles.select}
                 value={newCon.priority}
                 onChange={(v) =>
-                  setNewCon({ ...newCon, priority: String(v ?? "") as any })
+                  setNewCon({
+                    ...newCon,
+                    priority: String(v ?? "") as typeof newCon.priority,
+                  })
                 }
                 options={[
                   {
@@ -767,7 +770,7 @@ const CrossInstitutionQuery: React.FC = () => {
     }
   };
 
-  const handleRetrieve = (_study: any) => {
+  const handleRetrieve = (_study: unknown) => {
     setRetrieving(true);
     setRetrieveProgress(0);
     const interval = setInterval(() => {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { api } from "./client";
 
 // ─── HL7 DTOs ───────────────────────────────────────────────────────────────
@@ -247,7 +248,11 @@ export interface VisitState {
   visitNumber: string;
   status: string;
   classCode?: string;
-  assignedLocation?: any;
+  /**
+   * 就诊位置。后端 DTO 为结构化对象 ({ facility, room, bed, ... }),
+   * 前端 (VisitPage) 直接作为 React 子节点渲染, 故按真实用法取 ReactNode 以保持运行时行为不变。
+   */
+  assignedLocation?: ReactNode;
   admitDateTime?: string;
   dischargeDateTime?: string;
   inProgressAt?: string;
@@ -401,6 +406,35 @@ export const hl7Api = {
 
 // ─── IHE API ────────────────────────────────────────────────────────────────
 
+/** GET /ihe/mock/documents 返回的文档条目 (演示数据) */
+export interface IheMockDocumentEntry {
+  documentId: string;
+  patientId: string;
+  repositoryUniqueId: string;
+  classCode: string;
+  formatCode: string;
+  mimeType: string;
+  size: number;
+}
+
+/** GET /ihe/mock/documents 响应 */
+export interface IheMockDocumentsResponse {
+  patientId: string;
+  domain: string;
+  documents: IheMockDocumentEntry[];
+}
+
+/** GET /ihe/mock/pdq 响应 (患者主索引查询演示数据) */
+export interface IheMockPdqResponse {
+  patientId: string;
+  assigningAuthority: string;
+  identifiers: Array<{ domain: string; value: string }>;
+  name: { family: string; given: string | string[] };
+  birthDate: string;
+  gender: string;
+  confidence: number;
+}
+
 export const iheApi = {
   getStatus: () => api.get<IheStatus>("/ihe/status"),
 
@@ -485,12 +519,12 @@ export const iheApi = {
     ),
 
   mockDocuments: (patientId: string, domain?: string) =>
-    api.get<{ patientId: string; domain: string; documents: any[] }>(
+    api.get<IheMockDocumentsResponse>(
       `/ihe/mock/documents?patientId=${encodeURIComponent(patientId)}${domain ? `&domain=${encodeURIComponent(domain)}` : ""}`,
     ),
 
   mockPdq: (patientId: string, assigningAuthority?: string) =>
-    api.get<any>(
+    api.get<IheMockPdqResponse>(
       `/ihe/mock/pdq?patientId=${encodeURIComponent(patientId)}${assigningAuthority ? `&assigningAuthority=${encodeURIComponent(assigningAuthority)}` : ""}`,
     ),
 

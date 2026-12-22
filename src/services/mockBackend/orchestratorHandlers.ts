@@ -6,7 +6,34 @@ import { parseQuery, applyQuery } from "./queryBuilder";
 
 const API = "/api/v1/orchestrator";
 
-let flows: any[] = [
+interface FlowStep {
+  id: string;
+  name: string;
+  type: string;
+}
+
+interface Flow {
+  id: string;
+  name: string;
+  description: string;
+  active: boolean;
+  steps: FlowStep[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface FlowExecution {
+  id: string;
+  flowId: string;
+  flowName: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  currentStep: string;
+  slaBreached: boolean;
+}
+
+let flows: Flow[] = [
   {
     id: "FLOW-001",
     name: "报告书写流程",
@@ -30,7 +57,7 @@ let flows: any[] = [
   },
 ];
 
-let executions: any[] = [
+let executions: FlowExecution[] = [
   {
     id: "EXE-001",
     flowId: "FLOW-001",
@@ -79,14 +106,14 @@ export const orchestratorHandlers = [
   }),
   http.post(`${API}/flow`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<Flow>;
     const item = {
       id: body.id || `FLOW-${Date.now()}`,
       ...body,
       active: body.active ?? false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    } as Flow;
     flows = [item, ...flows];
     return HttpResponse.json({ success: true, data: item }, { status: 201 });
   }),
@@ -94,7 +121,7 @@ export const orchestratorHandlers = [
     await delay(delayMs());
     const exe = {
       id: `EXE-${Date.now()}`,
-      flowId: params.id,
+      flowId: params.id as string,
       flowName: "触发流程",
       status: "running",
       startedAt: new Date().toISOString(),

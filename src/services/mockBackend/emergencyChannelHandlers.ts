@@ -84,6 +84,26 @@ interface TriggerRecord {
   accessionNumber?: string;
 }
 
+/** PUT /emergency-channel/config 请求体 */
+interface EmergencyConfigInput {
+  channels?: Array<{
+    type?: string;
+    enabled?: boolean;
+    priority?: number;
+    targetRole?: string;
+  }>;
+  autoTrigger?: { enabled?: boolean; keywords?: unknown[] };
+}
+
+/** POST /emergency-channel/trigger 请求体 */
+interface EmergencyTriggerInput {
+  patientId: string;
+  patientName?: string;
+  type?: string;
+  reason: string;
+  triggeredBy?: string;
+}
+
 const CHANNEL_LABELS: Record<ChannelType, string> = {
   sms: "短信",
   phone: "电话",
@@ -384,7 +404,9 @@ export const emergencyChannelHandlers = [
 
   http.put(`${API}/config`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as EmergencyConfigInput | null;
     if (!body || typeof body !== "object") {
       return HttpResponse.json(
         {
@@ -408,7 +430,7 @@ export const emergencyChannelHandlers = [
         );
       }
       const seen = new Set<string>();
-      const channels: ChannelItem[] = body.channels.map((c: any) => {
+      const channels = body.channels.map((c) => {
         const type = String(c?.type ?? "");
         if (!CHANNEL_LABELS[type as ChannelType] || seen.has(type)) {
           return null;
@@ -431,7 +453,7 @@ export const emergencyChannelHandlers = [
           { status: 400 },
         );
       }
-      config.channels = channels as ChannelItem[];
+      config.channels = channels.filter((c): c is ChannelItem => c !== null);
     }
     if (body.autoTrigger !== undefined && body.autoTrigger !== null) {
       config.autoTrigger = {
@@ -470,7 +492,9 @@ export const emergencyChannelHandlers = [
   http.post(`${API}/trigger`, async ({ request }) => {
     await delay(delayMs());
     ensureArrivalSeeded();
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as EmergencyTriggerInput | null;
     if (!body || !String(body.patientId ?? "").trim()) {
       return HttpResponse.json(
         {

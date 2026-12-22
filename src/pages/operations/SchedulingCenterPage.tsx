@@ -23,6 +23,7 @@ import {
   Spin,
   Empty,
 } from "antd";
+import type { BadgeProps } from "antd";
 import type { Dayjs } from "dayjs";
 import {
   CalendarDays,
@@ -66,13 +67,48 @@ const PRIORITY_LABEL: Record<string, string> = {
   ROUTINE: t("sch.priority.routine"),
 };
 
+type BadgeStatus = NonNullable<BadgeProps["status"]>;
+
+/** 兼容旧数据里可能出现的 examDate/examTime 字段 (DTO 未声明但运行时存在) */
+interface LegacyAppointmentFields {
+  examDate?: string;
+  examTime?: string;
+}
+
+type AppointmentWithLegacyFields = AppointmentDto & LegacyAppointmentFields;
+
+/** 预约表单字段 */
+interface AppointmentFormValues {
+  patientName: string;
+  patientId?: string;
+  modality: string;
+  bodyPart?: string;
+  datetime: Dayjs;
+  deviceId?: string;
+  room?: string;
+  priority?: "ROUTINE" | "URGENT" | "STAT";
+  note?: string;
+  referringDoctor?: string;
+}
+
+/** 设备今日统计 (兼容 total/totalDevices 两种字段名) */
+interface DeviceTodayStatsPayload {
+  total?: number;
+  totalDevices?: number;
+  inUse?: number;
+  maintenance?: number;
+}
+
 function getAptDate(a: AppointmentDto): string {
-  return (a.startAt ?? (a as any).examDate ?? "").slice(0, 10);
+  return (a.startAt ?? (a as AppointmentWithLegacyFields).examDate ?? "").slice(
+    0,
+    10,
+  );
 }
 
 function getAptTime(a: AppointmentDto): string {
   if (a.startAt) return a.startAt.slice(11, 16);
-  return String((a as any).examTime ?? "");
+  return String((a as AppointmentWithLegacyFields).examTime ?? "");
 }
 
 export const SchedulingCenterPage: React.FC = () => {
@@ -151,7 +187,7 @@ export const SchedulingCenterPage: React.FC = () => {
           setError(aptRes.value.error?.message ?? "");
       }
       if (devRes.status === "fulfilled" && devRes.value.success) {
-        const d = devRes.value.data as any;
+        const d: DeviceTodayStatsPayload = devRes.value.data;
         setDeviceStats({
           total: d.total ?? d.totalDevices,
           inUse: d.inUse,
@@ -213,7 +249,7 @@ export const SchedulingCenterPage: React.FC = () => {
             }}
           >
             <Badge
-              status={(STATE_COLOR[a.state] ?? "default") as any}
+              status={(STATE_COLOR[a.state] ?? "default") as BadgeStatus}
               text={`${getAptTime(a)} ${a.patientName} ${a.modality ?? ""}`}
             />
           </li>
@@ -228,7 +264,7 @@ export const SchedulingCenterPage: React.FC = () => {
 
   const handleCreate = async () => {
     try {
-      const values = await form.validateFields();
+      const values = (await form.validateFields()) as AppointmentFormValues;
       setSubmitting(true);
       const payload = {
         patientName: values.patientName,
@@ -247,7 +283,7 @@ export const SchedulingCenterPage: React.FC = () => {
         referringDoctor: values.referringDoctor,
         createdById: "current-user",
       };
-      const res = await appointmentApi.create(payload as any);
+      const res = await appointmentApi.create(payload);
       if (res.success) {
         message.success(t("sch.createSuccess"));
         setBookingOpen(false);
@@ -306,7 +342,7 @@ export const SchedulingCenterPage: React.FC = () => {
       width: 100,
       render: (v: string) => (
         <Badge
-          status={(STATE_COLOR[v] ?? "default") as any}
+          status={(STATE_COLOR[v] ?? "default") as BadgeStatus}
           text={STATE_LABEL[v] ?? v}
         />
       ),

@@ -462,13 +462,142 @@ function encounterSource(patientId: string): "db" | "seed" {
   return canonicalEncounters(patientId).length > 0 ? "db" : "seed";
 }
 
-const clinicalProfiles = new Map<string, any>();
-const prepResults = new Map<string, any>();
-const consents = new Map<string, any[]>();
-const charges = new Map<string, any>();
+// ===== 登记站点本地类型 (字段按 handler 的真实读取/写入定义) =====
+
+/** 临床档案 (GET/PATCH /patients/:id/clinical-profile) */
+interface ClinicalProfile {
+  patientId?: string;
+  idType?: IdType;
+  documentType?: string;
+  documentNo?: string;
+  empiId?: string;
+  insuranceNo?: string;
+  heightCm?: number;
+  weightKg?: number;
+  bmi?: number;
+  structuredAllergyCodes?: AllergyCode[];
+  pregnancyStatus?: PregnancyStatus;
+  renalFunction?: Renal;
+  isolationFlag?: IsolationFlag;
+  implantHistory?: string;
+  vitals?: Vitals;
+  source?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
+/** 准备项 */
+interface PrepItem {
+  key: string;
+  label: string;
+  required: boolean;
+  checked: boolean;
+}
+
+/** 准备项确认结果 */
+interface PrepResult {
+  visitId: string;
+  items: PrepItem[];
+  allRequiredChecked: boolean;
+  pendingKeys: string[];
+  confirmedBy?: unknown;
+  confirmedAt: string;
+}
+
+/** 知情同意记录 */
+interface ConsentRecord {
+  id: string;
+  visitId: string;
+  examId?: unknown;
+  patientId?: unknown;
+  consentType: unknown;
+  procedure: unknown;
+  agreed: boolean;
+  signedBy?: unknown;
+  witnessName?: unknown;
+  signedAt: string;
+  status: string;
+}
+
+/** 缴费单条目 */
+interface ChargeItem {
+  code: string;
+  name: string;
+  category: string;
+  unitPrice: number;
+  insuranceEligible: boolean;
+  quantity: number;
+  amount: number;
+  voided?: boolean;
+}
+
+/** 缴费单基础字段 (computeCharge 输入) */
+interface ChargeSeed {
+  visitId: string;
+  visitNumber: string;
+  patientId: string;
+  patientName: string;
+  items: ChargeItem[];
+  refundedAmount: number;
+  paymentOrderId?: string;
+}
+
+/** 缴费单完整字段 (computeCharge 输出) */
+interface Charge extends ChargeSeed {
+  totalAmount: number;
+  insuranceAmount: number;
+  selfPayAmount: number;
+  paidAmount: number;
+  balance: number;
+  status: string;
+  updatedAt: string;
+}
+
+/** 分诊请求体 (re-triage / nurse) */
+interface TriageInput {
+  vitals?: Partial<Vitals>;
+  score?: number;
+  level?: string;
+  examId?: unknown;
+  nurseId?: unknown;
+  nurseName?: unknown;
+}
+
+/** 登记请求体 (POST /registration/register) */
+interface RegisterInput {
+  patientId?: string;
+  appointmentId?: string;
+  examId?: string;
+  paymentId?: string;
+}
+
+/** 缴费条目修改请求体 */
+interface ChargeItemPatchInput {
+  voided?: unknown;
+  quantity?: unknown;
+}
+
+/** 缴费请求体 */
+interface PayInput {
+  method?: string;
+  amount?: number;
+  paymentId?: string;
+  operator?: string;
+}
+
+/** 退费请求体 */
+interface RefundInput {
+  amount?: number;
+  paymentId?: string;
+}
+
+const clinicalProfiles = new Map<string, ClinicalProfile>();
+const prepResults = new Map<string, PrepResult>();
+const consents = new Map<string, ConsentRecord[]>();
+const charges = new Map<string, Charge>();
 let consentSeq = 0;
 
-function seedProfile(patientId: string) {
+function seedProfile(patientId: string): ClinicalProfile {
   // [v3.0.6.34-1] canonical 'patients' 优先, 本地种子兜底; 都没有时按 id 确定性派生
   let p: Patient | undefined;
   try {
@@ -559,13 +688,13 @@ function inferType(q: string): string {
   return "UNKNOWN";
 }
 
-function computeCharge(charge: any, paidAmount: number) {
-  const active = charge.items.filter((i: any) => !i.voided);
-  const totalAmount = active.reduce((a: number, i: any) => a + i.amount, 0);
+function computeCharge(charge: ChargeSeed, paidAmount: number): Charge {
+  const active = charge.items.filter((i) => !i.voided);
+  const totalAmount = active.reduce((a, i) => a + i.amount, 0);
   const insuranceAmount = Math.round(
     active
-      .filter((i: any) => i.insuranceEligible)
-      .reduce((a: number, i: any) => a + i.amount, 0) * 0.7,
+      .filter((i) => i.insuranceEligible)
+      .reduce((a, i) => a + i.amount, 0) * 0.7,
   );
   const balance = Math.max(0, totalAmount - paidAmount);
   return {
@@ -639,12 +768,17 @@ function seedCharge(visitId: string, patientId?: string, patientName?: string) {
   return computeCharge(base, 0);
 }
 
-function getCharge(visitId: string, patientId?: string, patientName?: string) {
+function getCharge(
+  visitId: string,
+  patientId?: string,
+  patientName?: string,
+): Charge {
   const existing = charges.get(visitId);
   if (existing) {
     if (patientId?.trim()) existing.patientId = patientId.trim();
     if (patientName?.trim() || patientId?.trim())
-      existing.patientName = patientName?.trim() || patientId?.trim();
+      existing.patientName =
+        patientName?.trim() || patientId?.trim() || existing.patientName;
     return existing;
   }
   const seeded = seedCharge(visitId, patientId, patientName);
@@ -659,7 +793,7 @@ const LEVEL_PRIORITY: Record<string, string> = {
   ROUTINE: "普通",
 };
 
-function esiFromBody(body: any): {
+function esiFromBody(body: TriageInput): {
   esiLevel: number;
   breaches: string[];
   queuePriority: string;
@@ -786,7 +920,7 @@ export const w6RegHandlers = [
   // ---- 完成登记 (幂等) ----
   http.post(`${API}/registration/register`, async ({ request }) => {
     await delay(150);
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as RegisterInput;
     const patientId = String(body?.patientId ?? "").trim();
     if (!patientId) return bad("patientId 不能为空");
     if (!body?.appointmentId && !body?.examId)
@@ -855,8 +989,8 @@ export const w6RegHandlers = [
       await delay(80);
       const id = String(params.id);
       const base = clinicalProfiles.get(id) ?? seedProfile(id);
-      const patch = (await request.json()) as any;
-      const next: any = {
+      const patch = (await request.json()) as ClinicalProfile;
+      const next: ClinicalProfile = {
         ...base,
         ...patch,
         structuredAllergyCodes:
@@ -894,8 +1028,13 @@ export const w6RegHandlers = [
     async ({ params, request }) => {
       await delay(100);
       const visitId = String(params.visitId);
-      const body = (await request.json()) as any;
-      const provided: any[] = Array.isArray(body?.items) ? body.items : [];
+      const body = (await request.json()) as {
+        items?: Array<Partial<PrepItem>>;
+        confirmedBy?: unknown;
+      } | null;
+      const provided: Array<Partial<PrepItem>> = Array.isArray(body?.items)
+        ? body.items
+        : [];
       const items = DEFAULT_PREP.map((def) => {
         const inc = provided.find((i) => i.key === def.key);
         return {
@@ -935,7 +1074,15 @@ export const w6RegHandlers = [
     async ({ params, request }) => {
       await delay(100);
       const visitId = String(params.visitId);
-      const body = (await request.json()) as any;
+      const body = (await request.json()) as {
+        examId?: unknown;
+        patientId?: unknown;
+        consentType?: unknown;
+        procedure?: unknown;
+        agreed?: unknown;
+        signedBy?: unknown;
+        witnessName?: unknown;
+      } | null;
       const record = {
         id: `consent-${++consentSeq}`,
         visitId,
@@ -980,11 +1127,11 @@ export const w6RegHandlers = [
     async ({ params, request }) => {
       await delay(100);
       const visitId = String(params.visitId);
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request
+        .json()
+        .catch(() => ({}))) as ChargeItemPatchInput;
       const charge = getCharge(visitId);
-      const item = charge.items.find(
-        (i: any) => i.code === String(params.code),
-      );
+      const item = charge.items.find((i) => i.code === String(params.code));
       if (!item) return bad(`Charge item ${params.code} not found`, 404);
       if (body?.voided) {
         item.voided = true;
@@ -1009,7 +1156,7 @@ export const w6RegHandlers = [
   http.post(`${API}/registration/:visitId/pay`, async ({ params, request }) => {
     await delay(150);
     const visitId = String(params.visitId);
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as PayInput;
     const charge = getCharge(visitId);
     if (charge.balance <= 0 && charge.status === "PAID") {
       return HttpResponse.json({
@@ -1053,7 +1200,7 @@ export const w6RegHandlers = [
     async ({ params, request }) => {
       await delay(120);
       const visitId = String(params.visitId);
-      const body = (await request.json().catch(() => ({}))) as any;
+      const body = (await request.json().catch(() => ({}))) as RefundInput;
       const charge = getCharge(visitId);
       const refundable = Math.max(
         0,
@@ -1081,14 +1228,15 @@ export const w6RegHandlers = [
   // ---- 分诊: 复评 + 护士指派 ----
   http.post(`${API}/triage/re-triage`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as TriageInput;
     const esi = esiFromBody(body);
+    const level = body?.level ?? "";
     return HttpResponse.json({
       success: true,
       data: {
         examId: body?.examId,
         score: body?.score ?? 0,
-        level: LEVEL_PRIORITY[body?.level] ? body.level : "ROUTINE",
+        level: LEVEL_PRIORITY[level] ? level : "ROUTINE",
         factors: [],
         esiLevel: esi.esiLevel,
         queuePriority: esi.queuePriority,
@@ -1104,7 +1252,7 @@ export const w6RegHandlers = [
 
   http.post(`${API}/triage/nurse`, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as TriageInput;
     return HttpResponse.json({
       success: true,
       data: {

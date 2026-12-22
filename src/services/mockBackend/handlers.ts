@@ -744,16 +744,18 @@ export const reportHandlers = [
         reportBodyIndex.get(String(r.reportId ?? r.id ?? "")) ??
         reportBodyIndex.get(String(r.examId ?? ""));
       if (!rp) return r;
+      // [v3.0.6.35-1] canonical 主行优先: 用户编辑后的正文在 exams, reports 只是索引快照,
+      //   旧快照仅在主行缺字段时兜底 (不再覆盖最新正文)。
       return {
         ...r,
-        findings: rp.findings ?? r.findings ?? "",
-        impression: rp.impression ?? r.diagnosis ?? r.impression ?? "",
-        diagnosis: rp.diagnosis ?? r.diagnosis ?? "",
-        conclusion: rp.conclusion ?? r.conclusion ?? "",
-        recommendations: rp.recommendations ?? r.recommendations ?? "",
+        findings: r.findings ?? rp.findings ?? "",
+        impression: r.impression ?? rp.impression ?? rp.diagnosis ?? "",
+        diagnosis: r.diagnosis ?? rp.diagnosis ?? "",
+        conclusion: r.conclusion ?? rp.conclusion ?? "",
+        recommendations: r.recommendations ?? rp.recommendations ?? "",
         reportDoctorName:
-          rp.reportDoctorName ?? r.reportDoctorName ?? r.radiologistName ?? "",
-        doctorName: rp.reportDoctorName ?? r.reportDoctorName ?? "",
+          r.reportDoctorName ?? rp.reportDoctorName ?? r.radiologistName ?? "",
+        doctorName: r.reportDoctorName ?? rp.reportDoctorName ?? "",
       };
     };
     return HttpResponse.json({
@@ -1143,15 +1145,16 @@ export const reportHandlers = [
           String(x?.reportId ?? "") === String(params.id),
       );
       if (rp) {
+        // [v3.0.6.35-1] canonical 主行优先, reports 索引快照仅兜底缺字段
         enriched = {
           ...report,
-          findings: rp.findings ?? report.findings ?? "",
-          impression: rp.impression ?? rp.diagnosis ?? report.impression ?? "",
-          diagnosis: rp.diagnosis ?? rp.diagnosis ?? "",
-          conclusion: rp.conclusion ?? rp.conclusion ?? "",
-          recommendations: rp.recommendations ?? rp.recommendations ?? "",
+          findings: report.findings ?? rp.findings ?? "",
+          impression: report.impression ?? rp.impression ?? rp.diagnosis ?? "",
+          diagnosis: report.diagnosis ?? rp.diagnosis ?? "",
+          conclusion: report.conclusion ?? rp.conclusion ?? "",
+          recommendations: report.recommendations ?? rp.recommendations ?? "",
           reportDoctorName:
-            rp.reportDoctorName ?? report.reportDoctorName ?? "",
+            report.reportDoctorName ?? rp.reportDoctorName ?? "",
         };
       }
     } catch {
@@ -1201,9 +1204,10 @@ export const reportHandlers = [
         return {
           id: r.id,
           createdAt: r.createdTime ?? r.reportAt ?? r.examAt ?? "",
-          findings: rp?.findings ?? r.findings ?? "",
-          impression: rp?.impression ?? rp?.diagnosis ?? r.impression ?? "",
-          conclusion: rp?.conclusion ?? r.conclusion ?? "",
+          // [v3.0.6.35-1] canonical 主行优先, 索引快照兜底
+          findings: r.findings ?? rp?.findings ?? "",
+          impression: r.impression ?? rp?.impression ?? rp?.diagnosis ?? "",
+          conclusion: r.conclusion ?? rp?.conclusion ?? "",
         };
       })
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));

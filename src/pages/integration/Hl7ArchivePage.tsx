@@ -222,6 +222,7 @@ export const Hl7ArchivePage: React.FC = () => {
       >
         <Space wrap>
           <Select
+            aria-label={t("hl7Archive.colMessageType")}
             allowClear
             placeholder={t("hl7Archive.colMessageType")}
             value={filterType}
@@ -236,6 +237,7 @@ export const Hl7ArchivePage: React.FC = () => {
             ]}
           />
           <Select
+            aria-label={t("hl7Archive.colDirection")}
             allowClear
             placeholder={t("hl7Archive.colDirection")}
             value={filterDirection}
@@ -248,6 +250,7 @@ export const Hl7ArchivePage: React.FC = () => {
             ]}
           />
           <Select
+            aria-label={t("hl7Archive.colAckStatus")}
             allowClear
             placeholder={t("hl7Archive.colAckStatus")}
             value={filterAck}

@@ -62,7 +62,7 @@ import {
   REPORT_WRITING_CONTEXT_MOCK,
 } from "@data/reportWritingMock";
 // [v3.0.6.11-70] P0 报告主流程真实化: 关键方法接入后端 reports 模块
-import { reportApi } from "../api/reportApi";
+import { reportApi, type ReportDto } from "../api/reportApi";
 
 const SIM_LATENCY_MS = 100;
 
@@ -80,7 +80,10 @@ async function persistReportContent(
   if (existing.success && existing.data) {
     return reportApi.update(reportId, {
       findings: plainText,
-      conclusion: conclusion ?? (existing.data as any).conclusion ?? "",
+      conclusion:
+        conclusion ??
+        (existing.data as ReportDto & { conclusion?: string }).conclusion ??
+        "",
       ...(htmlContent !== undefined ? { htmlContent } : {}),
     });
   }
@@ -260,7 +263,7 @@ export function calcPiradsOverall(
 ): PiradsScore {
   if (lesions.length === 0) return 1 as PiradsScore;
   return lesions.reduce(
-    (max: number, l: any) => Math.max(max, l.t2w, l.dwi),
+    (max: number, l) => Math.max(max, l.t2w, l.dwi),
     1,
   ) as PiradsScore;
 }
@@ -385,9 +388,7 @@ export async function resumeVoiceDictation(
   return { state: "listening" };
 }
 
-export async function stopVoiceDictation(
-  _id: string,
-): Promise<{
+export async function stopVoiceDictation(_id: string): Promise<{
   state: VoiceDictationState;
   durationSec: number;
   totalWords: number;
@@ -562,7 +563,7 @@ export async function saveDraft(
     draft.reportId,
     draft.content ?? "",
     undefined,
-    (draft as any).html ?? undefined,
+    draft.html ?? undefined,
   );
   return {
     ...draft,
@@ -942,9 +943,7 @@ export async function cosignReport(
  * 获取签名状态
  * @param reportId 报告 ID
  */
-export async function getSignatureStatus(
-  _reportId: string,
-): Promise<{
+export async function getSignatureStatus(_reportId: string): Promise<{
   status: "unsigned" | "partially" | "fully";
   chain: Array<{ signer: string; role: string; time: string }>;
 }> {
@@ -1029,9 +1028,7 @@ export async function addChargeCode(
  * 获取报告收费汇总
  * @param reportId 报告 ID
  */
-export async function getChargeSummary(
-  _reportId: string,
-): Promise<{
+export async function getChargeSummary(_reportId: string): Promise<{
   cptCodes: string[];
   icd10Codes: string[];
   totalEstimate: number;
@@ -1081,9 +1078,7 @@ export async function getRequiredFields(
  * 校验左右侧标注一致性
  * @param reportText 报告文本
  */
-export async function validateLaterality(
-  reportText: string,
-): Promise<{
+export async function validateLaterality(reportText: string): Promise<{
   passed: boolean;
   errors: Array<{ side: "left" | "right"; required: string }>;
 }> {
@@ -1174,9 +1169,31 @@ export async function exportToDicomSR(
  * 导出为 FHIR 资源
  * @param reportId 报告 ID
  */
+interface FhirCoding {
+  system: string;
+  code: string;
+  display?: string;
+}
+
+interface FhirDiagnosticReport {
+  resourceType: "DiagnosticReport";
+  id: string;
+  status: string;
+  code: { coding: FhirCoding[] };
+}
+
+interface FhirImagingStudy {
+  resourceType: "ImagingStudy";
+  id: string;
+  modality: Array<{ system: string; code: string }>;
+}
+
 export async function exportToFHIR(
   reportId: string,
-): Promise<{ diagnosticReport: any; imagingStudy: any }> {
+): Promise<{
+  diagnosticReport: FhirDiagnosticReport;
+  imagingStudy: FhirImagingStudy;
+}> {
   await new Promise((r) => setTimeout(r, 450));
   return {
     diagnosticReport: {
@@ -1466,9 +1483,7 @@ export async function searchPriorSimilar(
  * 获取阅读度量
  * @param reportId 报告 ID
  */
-export async function getReadingMetrics(
-  _reportId: string,
-): Promise<{
+export async function getReadingMetrics(_reportId: string): Promise<{
   readingTimeSec: number;
   wordCount: number;
   signatureTime?: string;

@@ -38,6 +38,7 @@ import {
   ThumbsDown,
   Database,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -98,6 +99,65 @@ type QCTab =
   | "operations"
   | "ai"
   | "cqi";
+
+/** 月度质控聚合 (质量分/缺陷/整改闭环) */
+interface MonthQcAgg {
+  month: string;
+  qcSum: number;
+  defect: number;
+  count: number;
+  closed: number;
+}
+
+/** 月度 KPI 聚合 */
+interface MonthKpiAgg {
+  month: string;
+  examCount: number;
+  reportCount: number;
+  criticalCount: number;
+  cosignCount: number;
+  avgTAT: number;
+  qcAvgScore: number;
+  defectCount: number;
+  count: number;
+}
+
+/** 季度 KPI 聚合 */
+interface QuarterKpiAgg {
+  quarter: string;
+  examCount: number;
+  reportCount: number;
+  criticalCount: number;
+  cosignCount: number;
+  avgTAT: number;
+  qcAvgScore: number;
+  defectCount: number;
+  count: number;
+}
+
+/** 医生绩效聚合 (多行取均值) */
+interface DoctorPerfAgg {
+  doctorId: string;
+  doctorName: string;
+  title: string;
+  reportCount: number;
+  defectCount: number;
+  qcScore: number;
+  criticalValueCount: number;
+  timelyRate: number;
+  count: number;
+}
+
+/** 科室质控聚合 */
+interface DeptQcAgg {
+  dept: string;
+  doctors: Set<string>;
+  reportCount: number;
+  defectCount: number;
+  qcScore: number;
+  criticalValueCount: number;
+  count: number;
+}
 
 function downloadCsv(
   filename: string,
@@ -302,7 +362,7 @@ export default function RadiologyQCDashboardPage() {
 
   // 月度质量分 / 缺陷率 / 整改闭环率 (月度聚合)
   const qcTrendMonthly = useMemo(() => {
-    const byMonth: Record<string, any> = {};
+    const byMonth: Record<string, MonthQcAgg> = {};
     DAILY_KPI_PRE.forEach((d) => {
       const m = d.date.slice(0, 7);
       const cur = byMonth[m] || {
@@ -322,7 +382,7 @@ export default function RadiologyQCDashboardPage() {
       .sort()
       .slice(-6)
       .map((m) => {
-        const r = byMonth[m];
+        const r = byMonth[m] as MonthQcAgg;
         return {
           month: m,
           质量分: +(r.qcSum / r.count).toFixed(1),
@@ -2024,7 +2084,7 @@ export default function RadiologyQCDashboardPage() {
 
   // [v3.0.6.11-91] 月度粒度聚合 (30 天 → 月)
   const monthlyStats = useMemo(() => {
-    const byMonth: Record<string, any> = {};
+    const byMonth: Record<string, MonthKpiAgg> = {};
     DAILY_KPI_PRE.forEach((d) => {
       const m = d.date.slice(0, 7);
       const cur = byMonth[m] || {
@@ -2051,7 +2111,7 @@ export default function RadiologyQCDashboardPage() {
     return Object.keys(byMonth)
       .sort()
       .map((m) => {
-        const r = byMonth[m];
+        const r = byMonth[m] as MonthKpiAgg;
         return {
           month: r.month,
           examCount: r.examCount,
@@ -2069,7 +2129,7 @@ export default function RadiologyQCDashboardPage() {
   const quarterlyStats = useMemo(() => {
     const quarterOf = (m: string) =>
       `${m.slice(0, 4)}Q${Math.floor((parseInt(m.slice(5), 10) - 1) / 3) + 1}`;
-    const agg: Record<string, any> = {};
+    const agg: Record<string, QuarterKpiAgg> = {};
     monthlyStats.forEach((r) => {
       const q = quarterOf(r.month);
       const cur = agg[q] || {
@@ -2102,7 +2162,7 @@ export default function RadiologyQCDashboardPage() {
 
   // [v3.0.6.11-91] 下钻分析: 医生维度 (6 个月聚合)
   const drillDoctorRows = useMemo(() => {
-    const map = new Map<string, any>();
+    const map = new Map<string, DoctorPerfAgg>();
     DOCTOR_PERFORMANCE_PRE.forEach((p) => {
       const cur = map.get(p.doctorId) || {
         doctorId: p.doctorId,
@@ -2135,7 +2195,7 @@ export default function RadiologyQCDashboardPage() {
 
   // [v3.0.6.11-91] 下钻分析: 科室维度 (按亚专科聚合)
   const drillDeptRows = useMemo(() => {
-    const map = new Map<string, any>();
+    const map = new Map<string, DeptQcAgg>();
     DOCTOR_PERFORMANCE_PRE.forEach((p) => {
       const doc = DOCTOR_MASTER.find((d) => d.id === p.doctorId);
       const dept = doc?.subspecialty || t("qcDashboard.defectOther");
@@ -2906,7 +2966,7 @@ export default function RadiologyQCDashboardPage() {
               ["operations", t("qcDashboard.tabOperations"), BarChart3],
               ["ai", t("qcDashboard.tabAi"), Sparkles],
               ["cqi", t("qcDashboard.tabCqi"), Target],
-            ] as [QCTab, string, any][]
+            ] as [QCTab, string, LucideIcon][]
           ).map(([key, label, Icon]) => (
             <button
               key={key}

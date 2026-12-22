@@ -16,8 +16,138 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
+// ===== 患者门户本地类型 (字段按各 handler 的真实读取/写入定义) =====
+/** 患者行 (canonical 'patients' / 门户兜底) */
+interface PortalPatientRow {
+  id?: string;
+  name?: string;
+  gender?: string;
+  age?: number;
+  birthDate?: string;
+  phone?: string;
+  idNumber?: string;
+  createdAt?: string;
+}
+
+/** 临床数据行 (/clinical-data) */
+interface PortalClinicalData {
+  id: string;
+  patientId: string;
+  [key: string]: unknown;
+}
+
+/** 医护联系方式行 (医生/护士/技师) */
+interface PortalStaffContact {
+  id: string;
+  name: string;
+  role: string;
+  title: string;
+  department: string;
+  phone: string;
+}
+
+/** 随访计划行 */
+interface PortalFollowup {
+  id: string;
+  patientId: string;
+  patientName: string;
+  reportId?: string;
+  planDate: string;
+  intervalDays: number;
+  nextDate: string;
+  status: string;
+  note: string;
+  reminderEnabled: boolean;
+  remindedAt: string | null;
+  missedAt: string | null;
+  cancelledAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 患者预约行 */
+interface PortalAppointment {
+  id: string;
+  patientId: string;
+  patientName?: string;
+  modality: string;
+  bodyPart?: string;
+  scheduledAt: string;
+  state: string;
+  createdAt: string;
+}
+
+/** 患者报告行 (canonical 'exams' 映射 + 本地兜底种子) */
+interface PortalReportRow {
+  id: string;
+  patientId?: string;
+  [key: string]: unknown;
+}
+
+/** 宣教资料 */
+interface PortalEducationMaterial {
+  id: string;
+  key?: string;
+  title: string;
+  category: string;
+  contentType: string;
+  content: string;
+  summary: string;
+  modality?: string;
+  bodyPart?: string;
+  duration?: number;
+  tags: string[];
+  language: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 满意度反馈 */
+interface PortalFeedback {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  rating: number;
+  category: string;
+  comment: string;
+  createdAt: string;
+}
+
+/** 宣教资料创建请求体 */
+interface EducationInput {
+  title?: unknown;
+  content?: unknown;
+  category?: string;
+  contentType?: string;
+  summary?: string;
+  modality?: string;
+  bodyPart?: string;
+  duration?: number;
+  tags?: string[];
+  language?: string;
+}
+
+/** 自助预约创建请求体 */
+interface PortalAppointmentInput {
+  patientId?: string;
+  patientName?: string;
+  modality?: string;
+  bodyPart?: string;
+  scheduledAt?: string;
+}
+
+/** 满意度反馈请求体 */
+interface PortalFeedbackInput {
+  rating?: unknown;
+  patientId?: string;
+  patientName?: string;
+  category?: string;
+  comment?: string;
+}
+
 // ===== [W2-B] 临床数据种子 (getClinicalData / listClinicalData) =====
-const PORTAL_CLINICAL_DATA_SEED: any[] = [
+const PORTAL_CLINICAL_DATA_SEED: PortalClinicalData[] = [
   {
     id: "CD001",
     patientId: "P001",
@@ -75,7 +205,7 @@ const PORTAL_CLINICAL_DATA_SEED: any[] = [
 
 // ===== [W2-B] 医护联系方式种子 (getDoctorMobile / getNurseMobile / getTechMobile) =====
 // [v3.0.6.34-1] 医生联系方式读 canonical 'doctors' (canonical 优先), 此列表仅兜底
-const PORTAL_DOCTORS_SEED: any[] = [
+const PORTAL_DOCTORS_SEED: PortalStaffContact[] = [
   {
     id: "D001",
     name: "张建国",
@@ -102,7 +232,7 @@ const PORTAL_DOCTORS_SEED: any[] = [
   },
 ];
 
-const PORTAL_NURSES_SEED: any[] = [
+const PORTAL_NURSES_SEED: PortalStaffContact[] = [
   {
     id: "N001",
     name: "陈丽",
@@ -121,7 +251,7 @@ const PORTAL_NURSES_SEED: any[] = [
   },
 ];
 
-const PORTAL_TECHS_SEED: any[] = [
+const PORTAL_TECHS_SEED: PortalStaffContact[] = [
   {
     id: "T001",
     name: "赵丽华",
@@ -149,7 +279,7 @@ const PORTAL_TECHS_SEED: any[] = [
 ];
 
 // ===== [v3.0.6.11-99 Wave7B] 患者自助随访种子 (GET/POST /patient-portal/followups) =====
-const PORTAL_FOLLOWUPS_SEED: any[] = [
+const PORTAL_FOLLOWUPS_SEED: PortalFollowup[] = [
   {
     id: "FU-P001-001",
     patientId: "P001",
@@ -313,7 +443,7 @@ const EDUCATION_MATERIALS = [
 
 // ===== [v3.1] 患者门户种子数据 (无数据时可演示) =====
 
-const PORTAL_APPOINTMENTS_SEED: any[] = [
+const PORTAL_APPOINTMENTS_SEED: PortalAppointment[] = [
   {
     id: "AP-P001-001",
     patientId: "P001",
@@ -356,7 +486,7 @@ const PORTAL_APPOINTMENTS_SEED: any[] = [
   },
 ];
 
-const PORTAL_REPORTS_SEED: any[] = [
+const PORTAL_REPORTS_SEED: PortalReportRow[] = [
   {
     id: "RPT-P001-001",
     patientId: "P001",
@@ -442,7 +572,7 @@ function hashNum(input: string): number {
 }
 
 /** canonical 医生 → 门户联系方式 (DoctorMaster 无电话字段, 由 id 确定性派生演示号码) */
-function canonicalDoctors(): any[] {
+function canonicalDoctors(): PortalStaffContact[] {
   try {
     return list<Record<string, unknown>>("doctors")
       .filter((d) => {
@@ -463,7 +593,7 @@ function canonicalDoctors(): any[] {
   }
 }
 
-function doctorPool(): any[] {
+function doctorPool(): PortalStaffContact[] {
   const canonical = canonicalDoctors();
   return canonical.length > 0 ? canonical : PORTAL_DOCTORS_SEED;
 }
@@ -478,7 +608,7 @@ function isReportRow(r: Record<string, unknown>): boolean {
   );
 }
 
-function toPortalReport(r: Record<string, unknown>): any {
+function toPortalReport(r: Record<string, unknown>): PortalReportRow {
   const id = String(r.id ?? r.reportId ?? "");
   return {
     id,
@@ -499,7 +629,7 @@ function toPortalReport(r: Record<string, unknown>): any {
 }
 
 /** canonical 报告行 (exams), 按检查时间倒序取演示规模 20 条 */
-function canonicalPortalReports(patientId?: string): any[] {
+function canonicalPortalReports(patientId?: string): PortalReportRow[] {
   try {
     return list<Record<string, unknown>>("exams")
       .filter(
@@ -519,7 +649,7 @@ function canonicalPortalReports(patientId?: string): any[] {
   }
 }
 
-function reportPool(patientId?: string): any[] {
+function reportPool(patientId?: string): PortalReportRow[] {
   const canonical = canonicalPortalReports(patientId);
   if (canonical.length > 0) return canonical;
   return patientId
@@ -556,14 +686,15 @@ const PORTAL_STUDY_SEED = (studyUid: string) => ({
 });
 
 // 内存态: 会话内创建/提交的数据
-let portalAppointments: any[] = [...PORTAL_APPOINTMENTS_SEED];
-let portalFeedback: any[] = [];
+let portalAppointments: PortalAppointment[] = [...PORTAL_APPOINTMENTS_SEED];
+let portalFeedback: PortalFeedback[] = [];
 // [W5] 宣教资料库可变副本 (POST/DELETE /education 会话内生效)
-let portalEducation: any[] = [...EDUCATION_MATERIALS];
+let portalEducation: PortalEducationMaterial[] = [...EDUCATION_MATERIALS];
 
 const lookupPatientName = (patientId: string): string | undefined => {
   try {
-    return findOne<any>("patients", (p) => p.id === patientId)?.name;
+    return findOne<PortalPatientRow>("patients", (p) => p.id === patientId)
+      ?.name;
   } catch {
     return undefined;
   }
@@ -574,11 +705,11 @@ export const patientPortalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = [];
+    let items: PortalPatientRow[] = [];
     try {
-      items = list<any>("patients");
+      items = list<PortalPatientRow>("patients");
     } catch {}
-    if (!items.some((p: any) => p.phone === "13800138000" || p.id === "P001")) {
+    if (!items.some((p) => p.phone === "13800138000" || p.id === "P001")) {
       items = [
         {
           id: "P001",
@@ -602,9 +733,9 @@ export const patientPortalHandlers = [
   }),
   http.get(`${API}/patients/:id`, async ({ params }) => {
     await delay(delayMs());
-    let item: any = null;
+    let item: PortalPatientRow | undefined;
     try {
-      item = get<any>("patients", params.id as string);
+      item = get<PortalPatientRow>("patients", params.id as string);
     } catch {}
     if (!item && (params.id === "P001" || params.id === "current")) {
       item = {
@@ -629,7 +760,7 @@ export const patientPortalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const opts = parseQuery(url);
-    let items: any[] = PORTAL_CLINICAL_DATA_SEED;
+    let items: PortalClinicalData[] = PORTAL_CLINICAL_DATA_SEED;
     const patientId = url.searchParams.get("patientId");
     if (patientId) items = items.filter((d) => d.patientId === patientId);
     const result = applyQuery(items, opts);
@@ -671,7 +802,9 @@ export const patientPortalHandlers = [
   // [W5] 宣教资料创建 (后端 POST /patient-portal/education → education_<key> SystemConfig)
   http.post(`${API}/education`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as EducationInput | null;
     if (
       !body ||
       typeof body.title !== "string" ||
@@ -692,7 +825,7 @@ export const patientPortalHandlers = [
     }
     const now = new Date().toISOString();
     const key = sequentialId("education");
-    const record: any = {
+    const record: PortalEducationMaterial = {
       id: key,
       key,
       title: body.title,
@@ -735,7 +868,7 @@ export const patientPortalHandlers = [
     await delay(delayMs());
     const url = new URL(request.url);
     const patientId = url.searchParams.get("patientId");
-    let items: any[] = portalAppointments;
+    let items: PortalAppointment[] = portalAppointments;
     if (patientId) items = items.filter((a) => a.patientId === patientId);
     return HttpResponse.json({
       success: true,
@@ -747,7 +880,9 @@ export const patientPortalHandlers = [
   // ===== [v3.1] 自助预约创建 =====
   http.post(`${API}/appointments`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as PortalAppointmentInput | null;
     if (!body || !body.patientId || !body.modality || !body.scheduledAt) {
       return HttpResponse.json(
         {
@@ -760,7 +895,7 @@ export const patientPortalHandlers = [
         { status: 400 },
       );
     }
-    const appt: any = {
+    const appt: PortalAppointment = {
       id: sequentialId("AP"),
       patientId: body.patientId,
       patientName:
@@ -797,7 +932,7 @@ export const patientPortalHandlers = [
     await delay(delayMs());
     const id = params.id as string;
     // [v3.0.6.34-1] canonical 'exams' 优先, 本地种子兜底
-    let report: any = null;
+    let report: PortalReportRow | undefined;
     try {
       const row = get<Record<string, unknown>>("exams", id);
       if (row && isReportRow(row)) report = toPortalReport(row);
@@ -826,8 +961,10 @@ export const patientPortalHandlers = [
   // ===== [v3.1] 满意度反馈 =====
   http.post(`${API}/feedback`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
-    const rating = body?.rating;
+    const body = (await request
+      .json()
+      .catch(() => null)) as PortalFeedbackInput | null;
+    const rating = body?.rating as number;
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return HttpResponse.json(
         {
@@ -840,7 +977,7 @@ export const patientPortalHandlers = [
         { status: 400 },
       );
     }
-    const record: any = {
+    const record: PortalFeedback = {
       id: sequentialId("feedback"),
       patientId: body?.patientId,
       patientName:

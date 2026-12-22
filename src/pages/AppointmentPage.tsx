@@ -160,6 +160,40 @@ interface AppointmentPrintTarget {
 // [v3.0.6.16-9] 预约状态机来源: backend/src/appointments/appointments.service.ts APPOINTMENT_TRANSITIONS
 type AppointmentState = AppointmentDto["state"];
 
+// 服务端/导入数据的宽松形状: 真实 DTO 字段 + 历史别名 (note/room 等)
+interface AppointmentRawDto {
+  id?: string;
+  patientId?: string;
+  patientName?: string;
+  gender?: string;
+  age?: number;
+  idCard?: string;
+  phone?: string;
+  examItemId?: string;
+  examItemName?: string;
+  bodyPart?: string;
+  modality?: string;
+  startAt?: string;
+  examDate?: string;
+  examTime?: string;
+  state?: AppointmentState;
+  status?: string;
+  priority?: string;
+  deviceId?: string;
+  deviceName?: string;
+  roomId?: string;
+  roomName?: string;
+  room?: string;
+  referringDoctorId?: string;
+  referringDoctorName?: string;
+  referringDoctor?: string;
+  clinicalDiagnosis?: string;
+  note?: string;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 const APPOINTMENT_TRANSITIONS: Record<AppointmentState, AppointmentState[]> = {
   SCHEDULED: ["CONFIRMED", "REGISTERED", "CHECKED_IN", "CANCELLED", "NO_SHOW"],
   CONFIRMED: ["REGISTERED", "CHECKED_IN", "CANCELLED", "NO_SHOW"],
@@ -225,7 +259,7 @@ const withAppointmentState = (
 });
 
 const mapAppointmentDto = (
-  raw: Record<string, any>,
+  raw: AppointmentRawDto,
   fallback?: {
     gender?: string;
     age?: number;
@@ -727,7 +761,7 @@ export default function AppointmentPage() {
         if (aptRes.success && Array.isArray(aptItems)) {
           setAppointments(
             aptItems.map((item) =>
-              mapAppointmentDto(item as Record<string, unknown>),
+              mapAppointmentDto(item as AppointmentRawDto),
             ),
           );
           setLoadError(null);
@@ -1484,7 +1518,7 @@ export default function AppointmentPage() {
 
   // 服务端返回对象 → 本地 Appointment (列表/日历展示)
   const toLocalAppointment = (dto: AppointmentDto): Appointment =>
-    mapAppointmentDto(dto as unknown as Record<string, unknown>, {
+    mapAppointmentDto(dto, {
       gender: formData.gender,
       age: parseInt(formData.age) || 0,
       idCard: formData.idCard,
@@ -3123,11 +3157,17 @@ ${printKeyValueHtml(rows)}
                               try {
                                 const text = await file.text();
                                 if (file.name.toLowerCase().endsWith(".json")) {
-                                  const parsed = JSON.parse(text);
+                                  const parsed: unknown = JSON.parse(text);
+                                  const parsedRows =
+                                    parsed !== null &&
+                                    typeof parsed === "object" &&
+                                    "rows" in parsed
+                                      ? parsed.rows
+                                      : undefined;
                                   rows = Array.isArray(parsed)
                                     ? parsed
-                                    : Array.isArray((parsed as any)?.rows)
-                                      ? (parsed as any).rows
+                                    : Array.isArray(parsedRows)
+                                      ? parsedRows
                                       : [];
                                 } else {
                                   rows = parseCsv(text);

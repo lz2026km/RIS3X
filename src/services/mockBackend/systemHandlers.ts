@@ -167,6 +167,25 @@ const CLINICAL_MODULE_KEYS = [
 let clinicalConfigModules: Record<string, unknown> | null = null;
 let clinicalConfigUpdatedAt: string | null = null;
 
+// 请求体形状 (调用方见 src/services/api/systemApi.ts)
+interface AdminConfigItem {
+  key?: unknown;
+  value?: unknown;
+}
+
+type AdminConfigBody =
+  AdminConfigItem[] | { configs?: AdminConfigItem[] } | null;
+
+interface ClinicalConfigInput {
+  modules?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+interface ClinicalModuleInput {
+  module?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 export const systemHandlers = [
   // ─────────── Audit ───────────
   http.get(`${API_BASE}/audit`, ({ request }) => {
@@ -335,7 +354,7 @@ export const systemHandlers = [
   }),
   http.put(`${API_BASE}/system/admin/configs`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request.json().catch(() => null)) as AdminConfigBody;
     const items = Array.isArray(body) ? body : body?.configs;
     if (!Array.isArray(items) || items.length === 0) {
       return HttpResponse.json(
@@ -369,7 +388,9 @@ export const systemHandlers = [
     async ({ params, request }) => {
       await delay(100);
       const key = params.key as string;
-      const body = (await request.json().catch(() => null)) as any;
+      const body = (await request.json().catch(() => null)) as {
+        value?: unknown;
+      } | null;
       if (!(key in ADMIN_CONFIG_DEFAULTS)) {
         return HttpResponse.json(
           {
@@ -492,7 +513,9 @@ export const systemHandlers = [
   }),
   http.put(`${API_BASE}/system/clinical-config`, async ({ request }) => {
     await delay(120);
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as ClinicalConfigInput | null;
     const modules = body?.modules ?? body;
     if (
       !modules ||
@@ -543,7 +566,9 @@ export const systemHandlers = [
           { status: 404 },
         );
       }
-      const body = (await request.json().catch(() => null)) as any;
+      const body = (await request
+        .json()
+        .catch(() => null)) as ClinicalModuleInput | null;
       const module = body?.module ?? body;
       if (!module || typeof module !== "object" || Array.isArray(module)) {
         return HttpResponse.json(

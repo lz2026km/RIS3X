@@ -33,7 +33,7 @@ import {
   type PhraseCategory,
 } from "../data/knowledgeStatsMock";
 import { templatesApi } from "../services/api/templatesApi";
-import { reportApi } from "../services/api/reportApi";
+import { reportApi, type ReportDto } from "../services/api/reportApi";
 import { useSearchParams } from "react-router-dom";
 // [v3.0.6.11-98 Wave1B P0-2] 模板变量自动填充: 预览优先用真实报告上下文, 无上下文时显示原占位符 + 说明
 import {
@@ -44,6 +44,18 @@ import { LoadingBanner, AppEmpty } from "../components/feedback";
 import { t } from "../i18n/appI18n";
 import { StatusTag } from "../components/common/StatusTag";
 import { PageContainer } from "../components/common";
+
+/** /reports/:id 行: ReportDto + 历史字段别名 (后端/演示数据兼容) */
+type ReportContextRow = ReportDto & {
+  gender?: string;
+  age?: number;
+  clinicalDx?: string;
+  reportDoctorName?: string;
+  radiologistName?: string;
+  doctorName?: string;
+  examDate?: string;
+  studyDate?: string;
+};
 
 const CATEGORY_LABEL_TO_KEY: Record<string, PhraseCategory> = {
   正常: "normal",
@@ -101,7 +113,7 @@ export default function ReportPhraseBankPage() {
       .getById(reportId)
       .then((res) => {
         if (cancelled || !res.success || !res.data) return;
-        const d = res.data as any;
+        const d: ReportContextRow = res.data;
         setVarContext({
           reportId: d.reportId ?? d.id,
           patientId: d.patientId,
@@ -129,7 +141,7 @@ export default function ReportPhraseBankPage() {
     try {
       const res = await templatesApi.listSnippets();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const mapped: ReportPhrase[] = res.data.map((snip: any, i: number) => {
+        const mapped: ReportPhrase[] = res.data.map((snip, i: number) => {
           const content = String(snip.content || "");
           const placeholders = Array.from(
             content.matchAll(/\{\{(\w+)\}\}/g),

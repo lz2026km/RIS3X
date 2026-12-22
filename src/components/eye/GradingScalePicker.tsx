@@ -13,7 +13,7 @@ const GradingScalePicker: React.FC<{
   onChange?: (v: string) => void;
 }> = ({ scaleId, value, onChange }) => {
   const module = useGradingScales();
-  const scale = module?.scales.find((s: any) => s.id === scaleId);
+  const scale = module?.scales.find((s) => s.id === scaleId);
   if (!scale) return <Tag color="default">请先选择模板</Tag>;
   return (
     <Space>
@@ -24,7 +24,7 @@ const GradingScalePicker: React.FC<{
         placeholder="选择分级"
         style={{ width: 200 }}
         optionLabelProp="label"
-        options={scale.options.map((o: any) => ({
+        options={scale.options.map((o) => ({
           value: o.grade,
           label: `${o.label} …${o.description.substring(0, 30)}`,
         }))}

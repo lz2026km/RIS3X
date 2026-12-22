@@ -412,6 +412,23 @@ interface ConditionalRule {
   action: "show" | "hide" | "require";
 }
 
+// ---------- 模板段落 / 预览元信息 ----------
+interface TemplateSection {
+  id: string;
+  name: string;
+  order: number;
+  color: string;
+  fields: TemplateFieldDefinition[];
+}
+
+interface TemplateMeta {
+  name: string;
+  modality: string;
+  bodyPart: string;
+  version: string;
+  author: string;
+}
+
 // ============================================================
 // 主组件
 // ============================================================
@@ -476,22 +493,14 @@ export default function TemplateDesignerPage() {
     templateType: "SECTION" as "FULL" | "SECTION" | "PHRASE",
   });
 
-  const [sections, setSections] = useState<
-    Array<{
-      id: string;
-      name: string;
-      order: number;
-      color: string;
-      fields: TemplateFieldDefinition[];
-    }>
-  >(() => {
+  const [sections, setSections] = useState<TemplateSection[]>(() => {
     if (initialTemplate) {
       const sectionMap = new Map<string, TemplateFieldDefinition[]>();
       for (const f of initialTemplate.fields) {
         if (!sectionMap.has(f.fieldGroup)) sectionMap.set(f.fieldGroup, []);
         sectionMap.get(f.fieldGroup)!.push(f);
       }
-      const result: Array<any> = [];
+      const result: TemplateSection[] = [];
       let idx = 0;
       for (const [groupName, fields] of sectionMap.entries()) {
         result.push({
@@ -657,8 +666,8 @@ export default function TemplateDesignerPage() {
           );
         }
       }
-    } catch (e: any) {
-      message.error("可视化保存失败: " + (e?.message || String(e)));
+    } catch (e) {
+      message.error("可视化保存失败: " + ((e as Error)?.message || String(e)));
     }
   };
 
@@ -1074,8 +1083,10 @@ export default function TemplateDesignerPage() {
                     res.error?.message || t("templateDesigner.cloneFailed"),
                   );
                 }
-              } catch (e: any) {
-                message.error("克隆失败: " + (e?.message || String(e)));
+              } catch (e) {
+                message.error(
+                  "克隆失败: " + ((e as Error)?.message || String(e)),
+                );
               }
             }}
             style={{
@@ -1150,8 +1161,10 @@ export default function TemplateDesignerPage() {
                     res.error?.message || t("templateDesigner.saveFailed"),
                   );
                 }
-              } catch (e: any) {
-                message.error("保存失败: " + (e?.message || String(e)));
+              } catch (e) {
+                message.error(
+                  "保存失败: " + ((e as Error)?.message || String(e)),
+                );
               }
             }}
             style={{
@@ -2503,8 +2516,10 @@ export default function TemplateDesignerPage() {
                               t("templateDesigner.applyFailed"),
                           );
                         }
-                      } catch (e: any) {
-                        message.error("应用失败: " + (e?.message || String(e)));
+                      } catch (e) {
+                        message.error(
+                          "应用失败: " + ((e as Error)?.message || String(e)),
+                        );
                       }
                     }}
                     style={{
@@ -2874,14 +2889,8 @@ const PropRow: React.FC<{ label: string; children: React.ReactNode }> = ({
 );
 
 const PreviewCanvas: React.FC<{
-  meta: any;
-  sections: Array<{
-    id: string;
-    name: string;
-    order: number;
-    color: string;
-    fields: TemplateFieldDefinition[];
-  }>;
+  meta: TemplateMeta;
+  sections: TemplateSection[];
 }> = ({ meta, sections }) => (
   <div
     style={{

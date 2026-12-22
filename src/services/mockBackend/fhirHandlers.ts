@@ -644,18 +644,37 @@ const SEED_SUBSCRIPTIONS: FhirResource[] = [
   },
 ];
 
-const SEED_PRACTITIONERS: FhirResource[] = DOCTOR_MASTER.slice(0, 12).map(
-  (d) => {
-    const { family, given } = splitName(d.name);
-    return {
-      resourceType: "Practitioner",
-      id: d.id,
-      active: d.active,
-      name: [{ use: "official", family, given }],
-      qualification: [{ code: { text: d.title } }],
-    };
-  },
-);
+const SEED_PRACTITIONERS: FhirResource[] = DOCTOR_MASTER.map((d) => {
+  const { family, given } = splitName(d.name);
+  // doctors 集合里可能带扩展字段 (gender/phone); 没有就不输出, 不编造。
+  const row = d as typeof d & { gender?: string; phone?: string };
+  return {
+    resourceType: "Practitioner",
+    id: d.id,
+    active: d.active,
+    identifier: [
+      { system: "http://ris.local/practitioner-id", value: d.id },
+      ...(d.certifications ?? []).map((cert) => ({
+        system: "urn:ris:ca-certificate",
+        value: cert,
+      })),
+    ],
+    name: [{ use: "official", text: d.name, family, given }],
+    ...(row.gender
+      ? {
+          gender:
+            row.gender === "男"
+              ? "male"
+              : row.gender === "女"
+                ? "female"
+                : "other",
+        }
+      : {}),
+    ...(row.phone ? { telecom: [{ system: "phone", value: row.phone }] } : {}),
+    qualification: [{ code: { text: d.title } }],
+    meta: { lastUpdated: d.joinedAt },
+  };
+});
 
 // ── $export 任务历史 (4 条种子: 2 completed / 1 failed / 1 running) ──
 interface ExportJobRecord {
@@ -789,8 +808,10 @@ const bundle = (entries: FhirResource[]) => ({
 });
 
 /** [v3.0.6.16-0] 后端 fhir.controller.ts 真实支持的资源类型 (不多报一个) */
+// [v3.0.6.35-1] Practitioner 已由后端 User 映射实现 (read / search-type)
 const SUPPORTED_TYPES = [
   "Patient",
+  "Practitioner",
   "Observation",
   "DiagnosticReport",
   "ImagingStudy",
@@ -815,7 +836,13 @@ function capabilityStatement() {
       // [v3.0.6.33-1] If-None-Exist 条件创建 / PUT 条件更新已实现
       conditionalCreate: true,
       conditionalUpdate: true,
-      conditionalDelete: "not-supported",
+      // [v3.0.6.35-1] DELETE ?search 已实现, 仅接受单一命中 (多条 412)
+      conditionalDelete: "single",
+    },
+    {
+      // [v3.0.6.35-1] Practitioner 演示数据来自 DOCTOR_MASTER, 仅 read / search-type
+      type: "Practitioner",
+      interaction: [{ code: "read" }, { code: "search-type" }],
     },
     {
       type: "Observation",
@@ -893,14 +920,8 @@ function capabilityStatement() {
     ],
     supportedResourceTypes: SUPPORTED_TYPES,
     // [v3.0.6.34-1] transaction 已实现 (演示端为补偿式回滚), 从缺口清单移除;
-    // 其余未实现项保持如实声明。
-    gaps: [
-      { code: "conditional-delete", reason: "条件删除未实现" },
-      {
-        code: "Practitioner 资源",
-        reason: "未实现 (前端资源类型下拉中不应出现该选项)",
-      },
-    ],
+    // [v3.0.6.35-1] conditional-delete 与 Practitioner 已实现, 缺口清单清空。
+    gaps: [],
   };
 }
 
@@ -1488,6 +1509,48 @@ export const fhirHandlers = [
     return HttpResponse.json({ success: true, data: patched });
   }),
 
+  // [v3.0.6.35-1] FHIR conditional delete: DELETE /Patient?<search>
+  //   命中 1 条删除 (200), 未命中 404, 多条 412, 非法参数 400。
+  http.delete(`${API}/Patient`, async ({ request }) => {
+    await delay(delayMs());
+    ensureCohortSeeded();
+    const sp = urlParams(request);
+    const invalid = validateConditionalParams(sp);
+    if (invalid) {
+      return HttpResponse.json(operationOutcome("invalid", invalid), {
+        status: 400,
+      });
+    }
+    const matches = list<FhirResource>("fhirPatients" as MockCollection).filter(
+      (p) => matchesPatientQuery(p, sp),
+    );
+    if (matches.length === 0) {
+      return HttpResponse.json(
+        operationOutcome("not-found", "条件删除未匹配到 Patient"),
+        { status: 404 },
+      );
+    }
+    if (matches.length > 1) {
+      return HttpResponse.json(
+        operationOutcome(
+          "multiple-matches",
+          "条件删除匹配到多个 Patient, 拒绝删除",
+        ),
+        { status: 412 },
+      );
+    }
+    try {
+      remove("fhirPatients" as MockCollection, matches[0]!.id);
+    } catch {}
+    return HttpResponse.json({
+      success: true,
+      data: {
+        resourceType: "OperationOutcome",
+        issue: [{ severity: "information", code: "deleted" }],
+      },
+    });
+  }),
+
   http.delete(`${API}/Patient/:id`, async ({ params }) => {
     await delay(delayMs());
     try {
@@ -1528,6 +1591,49 @@ export const fhirHandlers = [
       success: true,
       data: bundle([patient, ...related]),
     });
+  }),
+
+  // ── Practitioner ──
+  // [v3.0.6.35-1] 演示数据来自 DOCTOR_MASTER (见文件顶部 SEED_PRACTITIONERS);
+  // 与后端一致: 仅 read / search-type。
+  http.get(`${API}/Practitioner/:id`, async ({ params }) => {
+    await delay(delayMs());
+    const found = SEED_PRACTITIONERS.find((p) => p.id === params.id);
+    if (!found)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND" } },
+        { status: 404 },
+      );
+    return HttpResponse.json({ success: true, data: found });
+  }),
+
+  http.get(`${API}/Practitioner`, async ({ request }) => {
+    await delay(delayMs());
+    const sp = urlParams(request);
+    const name = sp.get("name")?.toLowerCase();
+    const identifier = sp.get("identifier");
+    let items = SEED_PRACTITIONERS;
+    if (name)
+      items = items.filter((p) =>
+        JSON.stringify(p.name ?? "")
+          .toLowerCase()
+          .includes(name),
+      );
+    if (identifier) {
+      const sep = identifier.indexOf("|");
+      const system = sep >= 0 ? identifier.slice(0, sep) : undefined;
+      const value = sep >= 0 ? identifier.slice(sep + 1) : identifier;
+      items = items.filter((p) =>
+        p.identifier?.some(
+          (i) =>
+            (system === undefined || i.system === system) &&
+            String(i.value) === value,
+        ),
+      );
+    }
+    const count = Number(sp.get("_count"));
+    if (Number.isFinite(count) && count > 0) items = items.slice(0, count);
+    return HttpResponse.json({ success: true, data: bundle(items) });
   }),
 
   // ── Observation ──

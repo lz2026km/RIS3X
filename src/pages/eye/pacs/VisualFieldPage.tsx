@@ -1,25 +1,55 @@
 import React, { useState, useEffect } from "react";
 import { Card, Row, Col, Tag, Space, Statistic, Spin, Button } from "antd";
-import { Activity, Target, RefreshCw, Download } from 'lucide-react';
+import { Activity, Target, RefreshCw, Download } from "lucide-react";
 import EyeLateralityBadge from "@/components/eye/EyeLateralityBadge";
 import { eyeApi } from "@/services/api/eyeApi";
 import { ErrorBanner } from "@/components/feedback";
 import { t } from "../../../i18n/appI18n";
 
+/** GET /eye/studies 返回的眼科检查 (页面展示所需字段) */
+interface VisualFieldStudy {
+  id: string;
+  patientName?: string;
+  studyDate: string;
+}
+
+/** GET /eye/pacs/visual-fields 返回的视野检查结果 */
+interface VisualFieldResult {
+  id: string;
+  studyId: string;
+  md: number;
+  psd: number;
+  vfi: number;
+  fovealThreshold?: number;
+  meanSensitivity?: number;
+  fixationLosses?: number;
+  falsePositives?: number;
+  falseNegatives?: number;
+  ght?: string;
+  reliability?: string;
+  defectDepth?: number;
+}
+
 const VisualFieldPage: React.FC = () => {
-  const [study, setStudy] = useState<any>(null);
-  const [vf, setVf] = useState<any>(null);
+  const [study, setStudy] = useState<VisualFieldStudy | null>(null);
+  const [vf, setVf] = useState<VisualFieldResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const handleExport = () => {
-    const payload = { study, visualField: vf, exportedAt: new Date().toISOString() };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const payload = {
+      study,
+      visualField: vf,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${t('w9d.visualField.exportName')}_${study?.id ?? "export"}.json`;
+    a.download = `${t("w9d.visualField.exportName")}_${study?.id ?? "export"}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -31,43 +61,84 @@ const VisualFieldPage: React.FC = () => {
       setLoadError(null);
       try {
         const [studiesRes, vfRes] = await Promise.all([
-          eyeApi.getStudies({ modality: 'visual_field' }),
+          eyeApi.getStudies({ modality: "visual_field" }),
           eyeApi.getVisualFields().catch(() => ({ success: false, data: [] })),
         ]);
-        if (!cancelled && studiesRes.success && Array.isArray(studiesRes.data) && studiesRes.data.length > 0) {
-          const s = studiesRes.data[0];
+        if (
+          !cancelled &&
+          studiesRes.success &&
+          Array.isArray(studiesRes.data) &&
+          studiesRes.data.length > 0
+        ) {
+          const s = studiesRes.data[0] as VisualFieldStudy;
           setStudy(s);
           if (vfRes.success && Array.isArray(vfRes.data)) {
-            const match = vfRes.data.find((v: any) => v.studyId === s.id);
+            const match = (vfRes.data as VisualFieldResult[]).find(
+              (v) => v.studyId === s.id,
+            );
             if (match) setVf(match);
           }
         } else if (!cancelled && !studiesRes.success) {
-          setLoadError(t('w9.states.error'));
+          setLoadError(t("w9.states.error"));
         }
-      } catch { setLoadError(t('w9.states.error')); }
+      } catch {
+        setLoadError(t("w9.states.error"));
+      }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [reloadTick]);
 
-  if (loading) return <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center' }}><Spin tip={t('visualField.loading')} /></div>;
-  if (!study) return (
-    <div style={{ padding: 'var(--space-4, 16px)', textAlign: 'center' }}>
-      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadTick((n) => n + 1)} retryLabel={t('w9.states.retry')} />}
-      {t('visualField.noData')}
-    </div>
-  );
+  if (loading)
+    return (
+      <div style={{ padding: "var(--space-4, 16px)", textAlign: "center" }}>
+        <Spin tip={t("visualField.loading")} />
+      </div>
+    );
+  if (!study)
+    return (
+      <div style={{ padding: "var(--space-4, 16px)", textAlign: "center" }}>
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => setReloadTick((n) => n + 1)}
+            retryLabel={t("w9.states.retry")}
+          />
+        )}
+        {t("visualField.noData")}
+      </div>
+    );
   return (
     <div
       style={{
-        padding: 'var(--space-4, 16px)',
+        padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
         minHeight: "calc(100vh - 56px)",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 'var(--space-2, 8px)', marginBottom: 'var(--space-3, 12px)' }}>
-        <Button icon={<RefreshCw size={16} />} onClick={() => setReloadTick((n) => n + 1)}>{t('w1tables.viewer.refresh')}</Button>
-        <Button type="primary" icon={<Download size={16} />} onClick={handleExport}>{t('w1tables.viewer.export')}</Button>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: "var(--space-2, 8px)",
+          marginBottom: "var(--space-3, 12px)",
+        }}
+      >
+        <Button
+          icon={<RefreshCw size={16} />}
+          onClick={() => setReloadTick((n) => n + 1)}
+        >
+          {t("w1tables.viewer.refresh")}
+        </Button>
+        <Button
+          type="primary"
+          icon={<Download size={16} />}
+          onClick={handleExport}
+        >
+          {t("w1tables.viewer.export")}
+        </Button>
       </div>
       <Row gutter={12}>
         <Col span={16}>
@@ -76,10 +147,10 @@ const VisualFieldPage: React.FC = () => {
             title={
               <Space>
                 <Activity size={16} />
-                <span>{t('visualField.analysis')}</span>
+                <span>{t("visualField.analysis")}</span>
                 <EyeLateralityBadge eyeSide="OS" />
                 <Tag color="cyan">Zeiss Humphrey HFA3 24-2 SITA-Fast</Tag>
-                <Tag color="gold">{t('visualField.demoTag')}</Tag>
+                <Tag color="gold">{t("visualField.demoTag")}</Tag>
               </Space>
             }
           >
@@ -91,7 +162,7 @@ const VisualFieldPage: React.FC = () => {
                     gridTemplateColumns: "repeat(8,1fr)",
                     gap: 1,
                     background: "#1e293b",
-                    padding: 'var(--space-2, 8px)',
+                    padding: "var(--space-2, 8px)",
                     borderRadius: 6,
                   }}
                 >
@@ -134,11 +205,11 @@ const VisualFieldPage: React.FC = () => {
                   style={{
                     fontSize: 12,
                     color: "var(--text-secondary)",
-                    marginTop: 'var(--space-1, 4px)',
+                    marginTop: "var(--space-1, 4px)",
                     textAlign: "center",
                   }}
                 >
-                  {t('visualField.grayscaleCaption')}
+                  {t("visualField.grayscaleCaption")}
                 </div>
               </Col>
               <Col span={8}>
@@ -148,7 +219,7 @@ const VisualFieldPage: React.FC = () => {
                     gridTemplateColumns: "repeat(8,1fr)",
                     gap: 1,
                     background: "#1e293b",
-                    padding: 'var(--space-2, 8px)',
+                    padding: "var(--space-2, 8px)",
                     borderRadius: 6,
                   }}
                 >
@@ -188,11 +259,11 @@ const VisualFieldPage: React.FC = () => {
                   style={{
                     fontSize: 12,
                     color: "var(--text-secondary)",
-                    marginTop: 'var(--space-1, 4px)',
+                    marginTop: "var(--space-1, 4px)",
                     textAlign: "center",
                   }}
                 >
-                  {t('visualField.patternDeviation')}
+                  {t("visualField.patternDeviation")}
                 </div>
               </Col>
               <Col span={8}>
@@ -209,68 +280,106 @@ const VisualFieldPage: React.FC = () => {
                   }}
                 >
                   <Target size={24} />
-                  <span style={{ fontSize: 12, marginTop: 'var(--space-1, 4px)' }}>{t('visualField.tdCurve')}</span>
+                  <span
+                    style={{ fontSize: 12, marginTop: "var(--space-1, 4px)" }}
+                  >
+                    {t("visualField.tdCurve")}
+                  </span>
                   <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    {t('visualField.tdCurveDesc')}
+                    {t("visualField.tdCurveDesc")}
                   </div>
                 </div>
               </Col>
             </Row>
           </Card>
-          <Card size="small" title={t('visualField.indices')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("visualField.indices")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <Row gutter={16}>
               {[
                 {
                   title: "MD",
                   value: vf?.md,
                   suffix: "dB",
-                  color: vf && vf.md < -6 ? "var(--color-error-500)" : "#0f172a",
+                  color:
+                    vf && vf.md < -6 ? "var(--color-error-500)" : "#0f172a",
                 },
                 {
                   title: "PSD",
                   value: vf?.psd,
                   suffix: "dB",
-                  color: vf && vf.psd > 5 ? "var(--color-error-500)" : "#0f172a",
+                  color:
+                    vf && vf.psd > 5 ? "var(--color-error-500)" : "#0f172a",
                 },
                 {
                   title: "VFI",
                   value: vf?.vfi,
                   suffix: "%",
-                  color: vf && vf.vfi < 75 ? "var(--color-error-500)" : "#0f172a",
+                  color:
+                    vf && vf.vfi < 75 ? "var(--color-error-500)" : "#0f172a",
                 },
-                { title: "visualField.centralThreshold", value: vf?.fovealThreshold, suffix: "dB" },
+                {
+                  title: "visualField.centralThreshold",
+                  value: vf?.fovealThreshold,
+                  suffix: "dB",
+                },
                 {
                   title: "visualField.meanSensitivity",
                   value: vf?.meanSensitivity,
                   suffix: "dB",
                 },
               ].map((s) => (
-                <Col span={8} key={s.title} style={{ marginBottom: 'var(--space-2, 8px)' }}>
+                <Col
+                  span={8}
+                  key={s.title}
+                  style={{ marginBottom: "var(--space-2, 8px)" }}
+                >
                   <Statistic
                     title={t(s.title)}
                     value={s.value}
                     suffix={s.suffix}
-                    styles={{ content: {  fontSize: 20, color: s.color  } }}
+                    styles={{ content: { fontSize: 20, color: s.color } }}
                   />
                 </Col>
               ))}
             </Row>
           </Card>
-          <Card size="small" title={t('visualField.reliability')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("visualField.reliability")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <Row gutter={16}>
               {[
-                { title: "visualField.fixationLosses", value: vf?.fixationLosses, suffix: "%" },
-                { title: "visualField.falsePositives", value: vf?.falsePositives, suffix: "%" },
-                { title: "visualField.falseNegatives", value: vf?.falseNegatives, suffix: "%" },
+                {
+                  title: "visualField.fixationLosses",
+                  value: vf?.fixationLosses,
+                  suffix: "%",
+                },
+                {
+                  title: "visualField.falsePositives",
+                  value: vf?.falsePositives,
+                  suffix: "%",
+                },
+                {
+                  title: "visualField.falseNegatives",
+                  value: vf?.falseNegatives,
+                  suffix: "%",
+                },
                 { title: "GHT", value: vf?.ght },
-                { title: "visualField.reliabilityShort", value: vf?.reliability },
+                {
+                  title: "visualField.reliabilityShort",
+                  value: vf?.reliability,
+                },
               ].map((s) => (
                 <Col span={8} key={s.title}>
                   <Statistic
                     title={t(s.title)}
                     value={s.value}
                     suffix={s.suffix || ""}
-                    styles={{ content: {  fontSize: 16  } }}
+                    styles={{ content: { fontSize: 16 } }}
                   />
                 </Col>
               ))}
@@ -278,30 +387,47 @@ const VisualFieldPage: React.FC = () => {
           </Card>
         </Col>
         <Col span={8}>
-          <Card size="small" title={t('visualField.patientInfo')}>
+          <Card size="small" title={t("visualField.patientInfo")}>
             <div style={{ fontSize: 12, lineHeight: 2 }}>
-              {t('visualField.patient')} <strong>{study?.patientName}</strong>
+              {t("visualField.patient")} <strong>{study?.patientName}</strong>
               <br />
-              {t('visualField.eyeSide')} <EyeLateralityBadge eyeSide="OS" size="small" />
+              {t("visualField.eyeSide")}{" "}
+              <EyeLateralityBadge eyeSide="OS" size="small" />
               <br />
-              {t('visualField.studyDate')}{" "}
+              {t("visualField.studyDate")}{" "}
               {study ? new Date(study.studyDate).toLocaleString() : "-"}
               <br />
-              {t('visualField.diagnosis')} <Tag color="orange">{t('visualField.poag')}</Tag>
+              {t("visualField.diagnosis")}{" "}
+              <Tag color="orange">{t("visualField.poag")}</Tag>
             </div>
           </Card>
-          <Card size="small" title={t('visualField.interpretation')} style={{ marginTop: 'var(--space-2, 8px)' }}>
+          <Card
+            size="small"
+            title={t("visualField.interpretation")}
+            style={{ marginTop: "var(--space-2, 8px)" }}
+          >
             <div style={{ fontSize: 12, lineHeight: 1.8 }}>
               <div>
-                GHT: <Tag color="red">{t('visualField.outsideNormal')}</Tag>
+                GHT: <Tag color="red">{t("visualField.outsideNormal")}</Tag>
               </div>
-              <div>{t('visualField.defectPattern')}</div>
-              <div>{t('visualField.defectDepth')} {vf?.defectDepth}dB</div>
-              <div style={{ marginTop: 'var(--space-2, 8px)', color: "var(--text-secondary)" }}>
-                • {t('visualField.note1')}
+              <div>{t("visualField.defectPattern")}</div>
+              <div>
+                {t("visualField.defectDepth")} {vf?.defectDepth}dB
               </div>
-              <div style={{ color: "var(--text-secondary)" }}>• {t('visualField.note2')}</div>
-              <div style={{ color: "var(--text-secondary)" }}>• {t('visualField.note3')}</div>
+              <div
+                style={{
+                  marginTop: "var(--space-2, 8px)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                • {t("visualField.note1")}
+              </div>
+              <div style={{ color: "var(--text-secondary)" }}>
+                • {t("visualField.note2")}
+              </div>
+              <div style={{ color: "var(--text-secondary)" }}>
+                • {t("visualField.note3")}
+              </div>
             </div>
           </Card>
         </Col>

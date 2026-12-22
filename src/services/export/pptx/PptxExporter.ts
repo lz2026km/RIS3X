@@ -64,7 +64,7 @@ export class PptxExporter {
       data: text(this.themeXml(themeColor)),
     });
 
-    opts.slides.forEach((slide: any, i: any) => {
+    opts.slides.forEach((slide: PptxSlide, i: number) => {
       const slideNo = i + 1;
       const imageEmbeddings: string[] = [];
       const mediaFiles: PptxEntry[] = [];

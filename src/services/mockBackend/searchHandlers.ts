@@ -13,9 +13,55 @@ const delayMs = (min = 60, max = 180) =>
       min,
   );
 
+/** 全局搜索索引: 患者行 (仅使用字段) */
+interface SearchPatientRow {
+  id: string;
+  name?: string;
+  phone?: string;
+  idCard?: string;
+  gender?: string;
+  age?: number;
+  registeredAt?: string;
+  referringDepartment?: string;
+  examItem?: string;
+}
+
+/** 全局搜索索引: 检查/报告行 (仅使用字段) */
+interface SearchExamRow {
+  id?: string;
+  reportId?: string;
+  patientId?: string;
+  patientName?: string;
+  examItem?: string;
+  examItemName?: string;
+  modality?: string;
+  bodyPart?: string;
+  examAt?: string;
+  examDate?: string;
+  status?: string;
+  findings?: string;
+  impression?: string;
+  signedAt?: string;
+  reportAt?: string;
+}
+
+/** 统一搜索结果条目 */
+interface SearchResult {
+  id: string;
+  type: "patient" | "exam" | "report";
+  title: string;
+  subtitle: string;
+  description: string;
+  score: number;
+  matchedFields: string[];
+  metadata: Record<string, string | number | undefined>;
+  createdAt: string;
+  updatedAt: string;
+}
+
 function buildIndex() {
-  const patients = (list<any>("patients") || []).slice(0, 300);
-  const exams = (list<any>("exams") || []).slice(0, 800);
+  const patients = (list<SearchPatientRow>("patients") || []).slice(0, 300);
+  const exams = (list<SearchExamRow>("exams") || []).slice(0, 800);
   return { patients, exams };
 }
 
@@ -33,7 +79,7 @@ function buildResults(q: string, typeFilter?: string) {
   const query = q.trim().toLowerCase();
   if (!query) return [];
   const { patients, exams } = buildIndex();
-  const results: any[] = [];
+  const results: SearchResult[] = [];
   const seen = new Set<string>();
 
   if (!typeFilter || typeFilter === "patient" || typeFilter === "all") {
@@ -48,7 +94,7 @@ function buildResults(q: string, typeFilter?: string) {
       results.push({
         id: key,
         type: "patient",
-        title: highlight(p.name, q.trim()),
+        title: highlight(p.name ?? "", q.trim()),
         subtitle: `${p.gender || "-"} ${p.age ?? "-"}岁 · ${p.id}`,
         description: `登记时间：${p.registeredAt || "-"} · 就诊科室：${p.referringDepartment || "-"}`,
         score:

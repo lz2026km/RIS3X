@@ -21,6 +21,7 @@ import {
   Zap,
   CheckCircle2,
   CheckCircle,
+  type LucideIcon,
 } from "lucide-react";
 import { LoadingBanner } from "../components/feedback";
 import { DataTable } from "../components/common/DataTable";
@@ -89,7 +90,7 @@ const SEVERITY_CONFIG = {
   },
 };
 
-const CHANNEL_ICONS: Record<string, any> = {
+const CHANNEL_ICONS: Record<string, LucideIcon> = {
   phone: Phone,
   sms: MessageSquare,
   wechat: Smartphone,
@@ -102,6 +103,16 @@ const CHANNEL_LABELS: Record<string, string> = {
   wechat: t("cvRule.channel.wechat"),
   inApp: t("cvRule.channel.inApp"),
 };
+
+// /critical-ext/rules 返回行的最小形状
+interface CriticalValueRuleApiDto {
+  id?: string;
+  name?: string;
+  severity?: string;
+  condition?: string;
+  action?: string;
+  enabled?: boolean;
+}
 
 // ============================================================
 // 主组件
@@ -161,7 +172,7 @@ export default function CriticalValueRulePage() {
           : (res.data as { items?: unknown[] } | null)?.items;
         if (res.success && Array.isArray(raw) && raw.length > 0) {
           const mapped: CriticalValueRule[] = (
-            raw as Array<Record<string, any>>
+            raw as CriticalValueRuleApiDto[]
           ).map((r, i) => {
             const demo =
               CRITICAL_VALUE_RULES.find((d) => d.name === r.name) ??
@@ -819,7 +830,7 @@ export default function CriticalValueRulePage() {
               </div>
               <div style={{ display: "flex", gap: 6 }}>
                 {selectedRule.notificationChannels.map((c) => {
-                  const Icon = CHANNEL_ICONS[c];
+                  const Icon = CHANNEL_ICONS[c] as LucideIcon;
                   return (
                     <div
                       key={c}
@@ -1312,7 +1323,7 @@ export default function CriticalValueRulePage() {
 // KPI 卡片
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

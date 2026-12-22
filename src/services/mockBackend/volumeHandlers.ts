@@ -7,8 +7,25 @@ import { parseQuery } from "./queryBuilder";
 
 const API = "/api/v1/volume";
 
-// 内置示例 DICOM series（与 backend/dicom-samples 对齐）
-const SERIES: any[] = [
+/** 内置示例 DICOM series（与 backend/dicom-samples 对齐） */
+interface VolumeSeries {
+  seriesUid: string;
+  studyUid: string;
+  patientName: string;
+  patientId: string;
+  modality: string;
+  bodyPart: string;
+  description: string;
+  seriesNumber: number;
+  rows: number;
+  columns: number;
+  sliceCount: number;
+  sliceThickness: number;
+  windowCenter: number;
+  windowWidth: number;
+}
+
+const SERIES: VolumeSeries[] = [
   {
     seriesUid: "1.2.826.0.1.3680043.8.498.20260718120000.001",
     studyUid: "1.2.826.0.1.3680043.8.498.20260718090000.001",
@@ -97,9 +114,9 @@ export const volumeHandlers = [
 
   http.post(`${API}/reconstruct`, async ({ request }) => {
     await delay(delayMs(80, 200));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { seriesUID?: string };
     const series =
-      SERIES.find((s) => s.seriesUid === body?.seriesUID) ?? SERIES[0];
+      SERIES.find((s) => s.seriesUid === body?.seriesUID) ?? SERIES[0]!;
     const jobId = `vol-${Date.now()}`;
     return HttpResponse.json({
       success: true,
@@ -124,7 +141,7 @@ export const volumeHandlers = [
   http.get(`${API}/status/:jobId`, async ({ params }) => {
     await delay(delayMs(40, 120));
     const jobId = params.jobId as string;
-    const series = SERIES[0];
+    const series = SERIES[0]!;
     return HttpResponse.json({
       success: true,
       data: {
@@ -141,7 +158,7 @@ export const volumeHandlers = [
 
   http.post(`${API}/mpr`, async ({ request }) => {
     await delay(delayMs(60, 150));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { plane?: string };
     const plane = body?.plane ?? "axial";
     return HttpResponse.json({
       success: true,

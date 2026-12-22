@@ -8,6 +8,7 @@
 import {
   aiDiagnosisApi,
   type AiDiagnosisModelKey,
+  type AiDiagnosisResult,
 } from "../../services/api/aiDiagnosisApi";
 import type { DicomWebStudy } from "../../services/api/dicomApi";
 import { sequentialId } from "../../utils/deterministicSeed";
@@ -64,11 +65,65 @@ const MODEL_LABELS: Record<AiDiagnosisModelKey, string> = {
 };
 
 /** 鎸?studyId 鈫?patientName 鈫?棣栦釜缁撴灉 渚濇鍥為€€ */
+/** AI 结果行内的模型专有字段 (按各 normalize* 的真实用法定义) */
+interface LungNodule {
+  id?: string;
+  diameter?: number;
+  x?: number;
+  y?: number;
+  density?: string;
+  volume?: number;
+  characteristics?: string[];
+  malignancyRisk?: number;
+  sliceLocation?: number;
+}
+
+interface BreastLesion {
+  id?: string;
+  type?: string;
+  view?: string;
+  biRads?: string;
+  shape?: string;
+  margin?: string;
+  malignancyRisk?: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+interface FractureBoundingBox {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+interface FractureFinding {
+  id?: string;
+  fractureType?: string;
+  bone?: string;
+  location?: string;
+  displacement?: string;
+  jointInvolvement?: boolean;
+  confidence?: number;
+  boundingBox?: FractureBoundingBox;
+}
+
+interface CardiacStenosis {
+  id?: string;
+  severity?: string;
+  vessel?: string;
+  segment?: string;
+  stenosisPercent?: number;
+  calcified?: boolean;
+}
+
 function pickResult(
-  list: any[],
+  list: AiDiagnosisResult[],
   studyUid?: string,
   patientName?: string,
-): { result: any; demo: boolean } | null {
+): { result: AiDiagnosisResult; demo: boolean } | null {
   if (!Array.isArray(list) || list.length === 0) return null;
   const byStudy = list.find(
     (r) => r?.studyId && studyUid && String(r.studyId) === String(studyUid),
@@ -81,11 +136,15 @@ function pickResult(
       String(r.patientName) === String(patientName),
   );
   if (byPatient) return { result: byPatient, demo: true };
-  return { result: list[0], demo: true };
+  return { result: list[0] as AiDiagnosisResult, demo: true };
 }
 
-function normalizeLung(r: any): Array<Omit<AiFinding, "model" | "modelLabel">> {
-  const nodules: any[] = Array.isArray(r?.nodules) ? r.nodules : [];
+function normalizeLung(
+  r: AiDiagnosisResult,
+): Array<Omit<AiFinding, "model" | "modelLabel">> {
+  const nodules: LungNodule[] = Array.isArray(r?.nodules)
+    ? (r.nodules as LungNodule[])
+    : [];
   return nodules.map((n) => {
     const diameter = Number(n?.diameter) || 0;
     const size = Math.max(diameter * 3, 20);
@@ -112,9 +171,11 @@ function normalizeLung(r: any): Array<Omit<AiFinding, "model" | "modelLabel">> {
 }
 
 function normalizeBreast(
-  r: any,
+  r: AiDiagnosisResult,
 ): Array<Omit<AiFinding, "model" | "modelLabel">> {
-  const lesions: any[] = Array.isArray(r?.lesions) ? r.lesions : [];
+  const lesions: BreastLesion[] = Array.isArray(r?.lesions)
+    ? (r.lesions as BreastLesion[])
+    : [];
   return lesions.map((l) => ({
     id: String(l?.id ?? sequentialId("ai-breast")),
     resultId: String(r.id),
@@ -134,11 +195,13 @@ function normalizeBreast(
 }
 
 function normalizeFracture(
-  r: any,
+  r: AiDiagnosisResult,
 ): Array<Omit<AiFinding, "model" | "modelLabel">> {
-  const fractures: any[] = Array.isArray(r?.fractures) ? r.fractures : [];
+  const fractures: FractureFinding[] = Array.isArray(r?.fractures)
+    ? (r.fractures as FractureFinding[])
+    : [];
   return fractures.map((f) => {
-    const bb = f?.boundingBox ?? {};
+    const bb: FractureBoundingBox = f?.boundingBox ?? {};
     return {
       id: String(f?.id ?? sequentialId("ai-fracture")),
       resultId: String(r.id),
@@ -159,9 +222,11 @@ function normalizeFracture(
 }
 
 function normalizeCardiac(
-  r: any,
+  r: AiDiagnosisResult,
 ): Array<Omit<AiFinding, "model" | "modelLabel">> {
-  const stenosis: any[] = Array.isArray(r?.stenosis) ? r.stenosis : [];
+  const stenosis: CardiacStenosis[] = Array.isArray(r?.stenosis)
+    ? (r.stenosis as CardiacStenosis[])
+    : [];
   const findings: Array<Omit<AiFinding, "model" | "modelLabel">> = stenosis.map(
     (s, i) => ({
       id: String(s?.id ?? `cardiac-${r.id}-${i + 1}`),
@@ -194,7 +259,10 @@ function normalizeCardiac(
   return findings;
 }
 
-function normalizeForModel(model: AiDiagnosisModelKey, r: any): AiFinding[] {
+function normalizeForModel(
+  model: AiDiagnosisModelKey,
+  r: AiDiagnosisResult,
+): AiFinding[] {
   const findings =
     model === "lung-cad"
       ? normalizeLung(r)
@@ -303,7 +371,7 @@ export async function loadAiFindings(
   const findings: AiFinding[] = [];
   for (const model of models) {
     try {
-      const res = await aiDiagnosisApi.listResults<any>(model);
+      const res = await aiDiagnosisApi.listResults(model);
       if (!res.success || !Array.isArray(res.data)) continue;
       const picked = pickResult(
         res.data,

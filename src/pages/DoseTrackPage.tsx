@@ -863,10 +863,10 @@ function DoseAnalyticsSection({
           modalityFilter === "全部" ? undefined : modalityFilter,
         );
         if (!cancelled && res.success && res.data) {
-          const d = res.data as any;
+          const d = res.data;
           setStatsTrend(
             Array.isArray(d.trend)
-              ? d.trend.map((p: any) => ({
+              ? d.trend.map((p) => ({
                   date: String(p.date ?? "").slice(5, 10),
                   avgCtdiVol: Number(p.avgCtdivol ?? 0),
                   avgDlp: Number(p.avgDlp ?? 0),
@@ -1598,7 +1598,7 @@ function DoseAnalyticsSection({
             />
             <Tooltip
               {...chartDefaults.tooltip}
-              formatter={(v: any, name: any) => [
+              formatter={(v, name) => [
                 name === "avgDlp" ? `${v} mGy·cm` : v,
                 name === "avgDlp"
                   ? t("doseTrack.avgDlpShort")
@@ -2026,14 +2026,20 @@ function DoseAnalyticsSection({
           </span>
         </div>
         {(() => {
-          const devices = deviceDose.slice(0, 6);
+          // 接口/演示数据可能在 DeviceDoseData 之外附带平均值字段
+          type DeviceDoseMetrics = DeviceDoseData & {
+            avgDlp?: number;
+            dose?: number;
+            avgCtdiVol?: number;
+          };
+          const devices = deviceDose.slice(0, 6) as DeviceDoseMetrics[];
           const maxDlp = Math.max(
-            ...devices.map((d: any) => Number(d.avgDlp ?? d.dose ?? 300)),
+            ...devices.map((d) => Number(d.avgDlp ?? d.dose ?? 300)),
             1,
           );
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {devices.map((d: any) => {
+              {devices.map((d) => {
                 const dlp = Number(d.avgDlp ?? d.dose ?? 300);
                 const ctdi = Number(d.avgCtdiVol ?? 12);
                 const over = dlp > 700;

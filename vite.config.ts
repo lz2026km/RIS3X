@@ -192,28 +192,9 @@ export default defineConfig({
         });
       },
     },
-    {
-      name: "i18n-locales-build",
-      apply: "build",
-      closeBundle() {
-        const srcRoot = path.resolve(__dirname, "src/i18n/locales");
-        const destRoot = path.resolve(__dirname, "dist/locales");
-        for (const lng of ["zh-CN", "en-US"]) {
-          const srcDir = path.join(srcRoot, lng);
-          const destDir = path.join(destRoot, lng);
-          if (!fs.existsSync(srcDir)) continue;
-          if (!fs.existsSync(destDir))
-            fs.mkdirSync(destDir, { recursive: true });
-          for (const file of fs.readdirSync(srcDir)) {
-            if (!file.endsWith(".json")) continue;
-            fs.copyFileSync(path.join(srcDir, file), path.join(destDir, file));
-          }
-          console.log(
-            `[Build] copied ${fs.readdirSync(srcDir).length} locale files -> ${destDir}`,
-          );
-        }
-      },
-    },
+    // [v3.0.6.35-1] 移除 i18n-locales-build: 运行时由 src/i18n/index.ts 静态聚合
+    // (zh_CN.json / en_US.json) 加载, 不再有 HttpBackend 请求 /locales/*.json,
+    // 按命名空间拆分的文件仅用于审计/手动翻译, 无需复制进 dist (每次构建 176 个文件 / 243KB)。
     // 真实 DICOM 样例: dev 由中间件从 backend/dicom-samples 提供; build 复制到 dist
     // (避免把 42MB 样例重复提交进 public/)
     {

@@ -1,11 +1,33 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Card, Space, Tag, Button, Form, Input, Select, Checkbox, Alert, Descriptions, Typography, message,
+  Card,
+  Space,
+  Tag,
+  Button,
+  Form,
+  Input,
+  Select,
+  Checkbox,
+  Alert,
+  Descriptions,
+  Typography,
+  message,
 } from "antd";
-import { ShieldCheck, KeyRound, RefreshCw, LogOut, SearchCheck, FileJson } from "lucide-react";
+import {
+  ShieldCheck,
+  KeyRound,
+  RefreshCw,
+  LogOut,
+  SearchCheck,
+  FileJson,
+} from "lucide-react";
 import { smartAuthApi } from "../../services/api/smartAuthApi";
-import { fhirApi, type FhirPatient, type SmartConfiguration } from "../../services/api/fhirApi";
-import { t } from '../../i18n/appI18n';
+import {
+  fhirApi,
+  type FhirPatient,
+  type SmartConfiguration,
+} from "../../services/api/fhirApi";
+import { t } from "../../i18n/appI18n";
 
 const { Text } = Typography;
 
@@ -51,7 +73,12 @@ export const SmartAuthPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [tokenInfo, setTokenInfo] = useState<TokenInfo | null>(null);
-  const [introspect, setIntrospect] = useState<{ active: boolean; scope?: string; sub?: string; exp?: number } | null>(null);
+  const [introspect, setIntrospect] = useState<{
+    active: boolean;
+    scope?: string;
+    sub?: string;
+    exp?: number;
+  } | null>(null);
 
   const fetchConfig = useCallback(async () => {
     setConfigLoading(true);
@@ -61,10 +88,10 @@ export const SmartAuthPage: React.FC = () => {
       if (res.success && res.data) {
         setConfig(res.data);
       } else {
-        setConfigError(res.error?.message ?? t('smartAuth.configLoadFailed'));
+        setConfigError(res.error?.message ?? t("smartAuth.configLoadFailed"));
       }
     } catch {
-      setConfigError(t('smartAuth.configLoadFailed'));
+      setConfigError(t("smartAuth.configLoadFailed"));
     }
     setConfigLoading(false);
   }, []);
@@ -105,24 +132,27 @@ export const SmartAuthPage: React.FC = () => {
         const code = match ? decodeURIComponent(match[1] ?? "") : null;
         if (code) {
           setAuthCode(code);
-          message.success(t('smartAuth.authSuccess'));
+          message.success(t("smartAuth.authSuccess"));
         } else {
           setAuthCode(null);
-          setError(t('smartAuth.noCode'));
+          setError(t("smartAuth.noCode"));
         }
       } else {
-        setError(res.error?.message ?? t('smartAuth.authFailed'));
+        setError(res.error?.message ?? t("smartAuth.authFailed"));
       }
     } catch (err: unknown) {
       if ((err as { errorFields?: unknown })?.errorFields) return;
-      setError(t('smartAuth.authRequestFailed'));
+      setError(t("smartAuth.authRequestFailed"));
     } finally {
       setAuthLoading(false);
     }
   };
 
   const handleToken = async () => {
-    if (!authCode) { message.warning(t('smartAuth.authorizeFirst')); return; }
+    if (!authCode) {
+      message.warning(t("smartAuth.authorizeFirst"));
+      return;
+    }
     setError(null);
     setTokenLoading(true);
     try {
@@ -137,18 +167,21 @@ export const SmartAuthPage: React.FC = () => {
           patient: res.data.patient,
         });
         setIntrospect(null);
-        message.success(t('smartAuth.tokenSuccess'));
+        message.success(t("smartAuth.tokenSuccess"));
       } else {
-        setError(res.error?.message ?? t('smartAuth.tokenFailed'));
+        setError(res.error?.message ?? t("smartAuth.tokenFailed"));
       }
     } catch {
-      setError(t('smartAuth.tokenFailed'));
+      setError(t("smartAuth.tokenFailed"));
     }
     setTokenLoading(false);
   };
 
   const handleIntrospect = async () => {
-    if (!tokenInfo) { message.warning(t('smartAuth.getTokenFirst')); return; }
+    if (!tokenInfo) {
+      message.warning(t("smartAuth.getTokenFirst"));
+      return;
+    }
     setError(null);
     setIntrospectLoading(true);
     try {
@@ -156,87 +189,171 @@ export const SmartAuthPage: React.FC = () => {
       if (res.success && res.data) {
         setIntrospect(res.data);
         if (res.data.active) {
-          message.success(t('smartAuth.introspectPassed'));
+          message.success(t("smartAuth.introspectPassed"));
         } else {
-          message.warning(t('smartAuth.tokenExpired'));
+          message.warning(t("smartAuth.tokenExpired"));
         }
       } else {
-        setError(res.error?.message ?? t('smartAuth.introspectFailed'));
+        setError(res.error?.message ?? t("smartAuth.introspectFailed"));
       }
     } catch {
-      setError(t('smartAuth.introspectRequestFailed'));
+      setError(t("smartAuth.introspectRequestFailed"));
     }
     setIntrospectLoading(false);
   };
 
   const handleRevoke = async () => {
-    if (!tokenInfo) { message.warning(t('smartAuth.getTokenFirst')); return; }
+    if (!tokenInfo) {
+      message.warning(t("smartAuth.getTokenFirst"));
+      return;
+    }
     setError(null);
     setRevokeLoading(true);
     try {
       const res = await smartAuthApi.revokeToken(tokenInfo.accessToken);
       if (res.success) {
-        message.success(t('smartAuth.tokenRevoked'));
+        message.success(t("smartAuth.tokenRevoked"));
         setTokenInfo(null);
         setIntrospect(null);
         setAuthCode(null);
       } else {
-        setError(res.error?.message ?? t('smartAuth.revokeFailed'));
+        setError(res.error?.message ?? t("smartAuth.revokeFailed"));
       }
     } catch {
-      setError(t('smartAuth.revokeRequestFailed'));
+      setError(t("smartAuth.revokeRequestFailed"));
     }
     setRevokeLoading(false);
   };
 
   return (
-    <div style={{ padding: 'var(--space-6, 24px)', background: "var(--bg-primary)",}}>
-      <Space style={{ marginBottom: 'var(--space-4, 16px)' }} wrap>
+    <div
+      style={{
+        padding: "var(--space-6, 24px)",
+        background: "var(--bg-primary)",
+      }}
+    >
+      <Space style={{ marginBottom: "var(--space-4, 16px)" }} wrap>
         <ShieldCheck size={20} color="var(--color-primary-600)" />
-        <span style={{ fontSize: 18, fontWeight: 600 }}>{t('smartAuth.title')}</span>
+        <span style={{ fontSize: 18, fontWeight: 600 }}>
+          {t("smartAuth.title")}
+        </span>
         <Tag color="blue">SMART on FHIR</Tag>
         <Tag color="green">R4</Tag>
       </Space>
 
-      {error && <Alert type="error" showIcon message={error} closable onClose={() => setError(null)} style={{ marginBottom: 'var(--space-4, 16px)' }} />}
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message={error}
+          closable
+          onClose={() => setError(null)}
+          style={{ marginBottom: "var(--space-4, 16px)" }}
+        />
+      )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 'var(--space-4, 16px)', marginBottom: 'var(--space-4, 16px)' }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1.2fr",
+          gap: "var(--space-4, 16px)",
+          marginBottom: "var(--space-4, 16px)",
+        }}
+      >
         <Card
           size="small"
-          title={<Space><FileJson size={14} />{t('smartAuth.configTitle')}</Space>}
-          extra={<Button size="small" icon={<RefreshCw size={12} />} onClick={fetchConfig} loading={configLoading}>{t('smartAuth.refresh')}</Button>}
+          title={
+            <Space>
+              <FileJson size={14} />
+              {t("smartAuth.configTitle")}
+            </Space>
+          }
+          extra={
+            <Button
+              size="small"
+              icon={<RefreshCw size={12} />}
+              onClick={fetchConfig}
+              loading={configLoading}
+            >
+              {t("smartAuth.refresh")}
+            </Button>
+          }
         >
-          {configError && <Alert type="warning" showIcon message={configError} style={{ marginBottom: 'var(--space-3, 12px)' }} />}
+          {configError && (
+            <Alert
+              type="warning"
+              showIcon
+              message={configError}
+              style={{ marginBottom: "var(--space-3, 12px)" }}
+            />
+          )}
           {config ? (
             <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label={t('smartAuth.authorizationEndpoint')}>{config.authorization_endpoint || "-"}</Descriptions.Item>
-              <Descriptions.Item label={t('smartAuth.tokenEndpoint')}>{config.token_endpoint || "-"}</Descriptions.Item>
-              <Descriptions.Item label={t('smartAuth.capabilities')}>
+              <Descriptions.Item label={t("smartAuth.authorizationEndpoint")}>
+                {config.authorization_endpoint || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("smartAuth.tokenEndpoint")}>
+                {config.token_endpoint || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("smartAuth.capabilities")}>
                 <Space wrap size={4}>
-                  {(config.capabilities ?? []).map((c) => <Tag key={c} color="cyan">{c}</Tag>)}
+                  {(config.capabilities ?? []).map((c) => (
+                    <Tag key={c} color="cyan">
+                      {c}
+                    </Tag>
+                  ))}
                 </Space>
               </Descriptions.Item>
             </Descriptions>
-          ) : !configError ? <Text type="secondary">{t('smartAuth.loading')}</Text> : null}
+          ) : !configError ? (
+            <Text type="secondary">{t("smartAuth.loading")}</Text>
+          ) : null}
         </Card>
 
-        <Card size="small" title={<Space><KeyRound size={14} />{t('smartAuth.authParams')}</Space>}>
-          <Form form={form} layout="vertical" size="small" initialValues={{
-            clientId: "g005-ris-web",
-            redirectUri: "https://app.g005.local/callback",
-            state: `st-${Date.now()}`,
-            scopes: ["openid", "fhirUser", "patient/*.read"],
-          }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 'var(--space-3, 12px)' }}>
-              <Form.Item label={t('smartAuth.clientId')} name="clientId" rules={[{ required: true }]}>
+        <Card
+          size="small"
+          title={
+            <Space>
+              <KeyRound size={14} />
+              {t("smartAuth.authParams")}
+            </Space>
+          }
+        >
+          <Form
+            form={form}
+            layout="vertical"
+            size="small"
+            initialValues={{
+              clientId: "g005-ris-web",
+              redirectUri: "https://app.g005.local/callback",
+              state: `st-${Date.now()}`,
+              scopes: ["openid", "fhirUser", "patient/*.read"],
+            }}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "var(--space-3, 12px)",
+              }}
+            >
+              <Form.Item
+                label={t("smartAuth.clientId")}
+                name="clientId"
+                rules={[{ required: true }]}
+              >
                 <Input placeholder="g005-ris-web" />
               </Form.Item>
-              <Form.Item label={t('smartAuth.redirectUri')} name="redirectUri" rules={[{ required: true }]}>
+              <Form.Item
+                label={t("smartAuth.redirectUri")}
+                name="redirectUri"
+                rules={[{ required: true }]}
+              >
                 <Input placeholder="https://app.g005.local/callback" />
               </Form.Item>
-              <Form.Item label={t('smartAuth.patientContext')} name="patientId">
+              <Form.Item label={t("smartAuth.patientContext")} name="patientId">
                 <Select
-                  placeholder={t('smartAuth.selectPatient')}
+                  placeholder={t("smartAuth.selectPatient")}
                   allowClear
                   showSearch
                   loading={patientsLoading}
@@ -247,15 +364,31 @@ export const SmartAuthPage: React.FC = () => {
                   }))}
                 />
               </Form.Item>
-              <Form.Item label={t('smartAuth.state')} name="state">
-                <Input placeholder={t('smartAuth.statePlaceholder')} />
+              <Form.Item label={t("smartAuth.state")} name="state">
+                <Input placeholder={t("smartAuth.statePlaceholder")} />
               </Form.Item>
             </div>
-            <Form.Item label={t('smartAuth.scopes')} name="scopes" rules={[{ required: true, message: t('smartAuth.scopeRequired') }]}>
+            <Form.Item
+              label={t("smartAuth.scopes")}
+              name="scopes"
+              rules={[
+                {
+                  validator: (_, v: string[]) =>
+                    Array.isArray(v) && v.length > 0
+                      ? Promise.resolve()
+                      : Promise.reject(new Error(t("smartAuth.scopeRequired"))),
+                },
+              ]}
+            >
               <Checkbox.Group options={SCOPE_OPTIONS} />
             </Form.Item>
-            <Button type="primary" icon={<ShieldCheck size={14} />} loading={authLoading} onClick={handleAuthorize}>
-              {t('smartAuth.step1')}
+            <Button
+              type="primary"
+              icon={<ShieldCheck size={14} />}
+              loading={authLoading}
+              onClick={handleAuthorize}
+            >
+              {t("smartAuth.step1")}
             </Button>
           </Form>
         </Card>
@@ -263,9 +396,14 @@ export const SmartAuthPage: React.FC = () => {
 
       <Card
         size="small"
-        title={<Space><KeyRound size={14} />{t('smartAuth.flow')}</Space>}
+        title={
+          <Space>
+            <KeyRound size={14} />
+            {t("smartAuth.flow")}
+          </Space>
+        }
         extra={authCode && <Tag color="green">code: {authCode}</Tag>}
-        style={{ marginBottom: 'var(--space-4, 16px)' }}
+        style={{ marginBottom: "var(--space-4, 16px)" }}
       >
         <Space wrap size={12}>
           <Button
@@ -274,7 +412,7 @@ export const SmartAuthPage: React.FC = () => {
             disabled={!authCode}
             onClick={handleToken}
           >
-            {t('smartAuth.step2')}
+            {t("smartAuth.step2")}
           </Button>
           <Button
             icon={<SearchCheck size={14} />}
@@ -282,7 +420,7 @@ export const SmartAuthPage: React.FC = () => {
             disabled={!tokenInfo}
             onClick={handleIntrospect}
           >
-            {t('smartAuth.step3')}
+            {t("smartAuth.step3")}
           </Button>
           <Button
             danger
@@ -291,31 +429,59 @@ export const SmartAuthPage: React.FC = () => {
             disabled={!tokenInfo}
             onClick={handleRevoke}
           >
-            {t('smartAuth.step4')}
+            {t("smartAuth.step4")}
           </Button>
         </Space>
 
         {tokenInfo && (
-          <Descriptions column={1} size="small" bordered style={{ marginTop: 'var(--space-4, 16px)' }}>
+          <Descriptions
+            column={1}
+            size="small"
+            bordered
+            style={{ marginTop: "var(--space-4, 16px)" }}
+          >
             <Descriptions.Item label="access_token">
-              <Text code style={{ wordBreak: "break-all" }}>{tokenInfo.accessToken}</Text>
+              <Text code style={{ wordBreak: "break-all" }}>
+                {tokenInfo.accessToken}
+              </Text>
             </Descriptions.Item>
-            <Descriptions.Item label="token_type">{tokenInfo.tokenType}</Descriptions.Item>
-            <Descriptions.Item label="expires_in">{tokenInfo.expiresIn}s</Descriptions.Item>
-            <Descriptions.Item label={t('smartAuth.scope')}>{tokenInfo.scope}</Descriptions.Item>
-            <Descriptions.Item label={t('smartAuth.patientContext')}>{tokenInfo.patient || "-"}</Descriptions.Item>
+            <Descriptions.Item label="token_type">
+              {tokenInfo.tokenType}
+            </Descriptions.Item>
+            <Descriptions.Item label="expires_in">
+              {tokenInfo.expiresIn}s
+            </Descriptions.Item>
+            <Descriptions.Item label={t("smartAuth.scope")}>
+              {tokenInfo.scope}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("smartAuth.patientContext")}>
+              {tokenInfo.patient || "-"}
+            </Descriptions.Item>
           </Descriptions>
         )}
 
         {introspect && (
-          <Descriptions column={2} size="small" bordered style={{ marginTop: 'var(--space-4, 16px)' }}>
-            <Descriptions.Item label={t('smartAuth.status')}>
-              <Tag color={introspect.active ? "green" : "red"}>{String(introspect.active)}</Tag>
+          <Descriptions
+            column={2}
+            size="small"
+            bordered
+            style={{ marginTop: "var(--space-4, 16px)" }}
+          >
+            <Descriptions.Item label={t("smartAuth.status")}>
+              <Tag color={introspect.active ? "green" : "red"}>
+                {String(introspect.active)}
+              </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label={t('smartAuth.subject')}>{introspect.sub || "-"}</Descriptions.Item>
-            <Descriptions.Item label={t('smartAuth.scope')}>{introspect.scope || "-"}</Descriptions.Item>
-            <Descriptions.Item label={t('smartAuth.expiresAt')}>
-              {introspect.exp ? new Date(introspect.exp * 1000).toLocaleString() : "-"}
+            <Descriptions.Item label={t("smartAuth.subject")}>
+              {introspect.sub || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("smartAuth.scope")}>
+              {introspect.scope || "-"}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("smartAuth.expiresAt")}>
+              {introspect.exp
+                ? new Date(introspect.exp * 1000).toLocaleString()
+                : "-"}
             </Descriptions.Item>
           </Descriptions>
         )}

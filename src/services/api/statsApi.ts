@@ -42,6 +42,52 @@ export interface QualityDto {
   gradeDistribution?: Record<string, number>;
 }
 
+/** /stats/by-modality 值: 每模态的 90 天汇总 (后端 ModalityStats / MSW 同形) */
+export type ModalityStatsDto = {
+  total: number;
+  days: number;
+  avg: number;
+};
+
+/** /stats/trend 行: 后端 TrendPoint + MSW dailyKpi 附带字段 */
+export interface StatsTrendPointDto {
+  date: string;
+  examCount: number;
+  reportCount: number;
+  criticalCount: number;
+  cosignCount?: number;
+  avgTAT?: number;
+  defectCount?: number;
+  qcAvgScore?: number;
+}
+
+/** /stats/top-devices 行 */
+export interface TopDeviceDto {
+  deviceId: string;
+  deviceName?: string;
+  modality?: string;
+  count: number;
+}
+
+/** /stats/top-modalities 行 */
+export interface TopModalityDto {
+  modality: string;
+  count: number;
+}
+
+/** /stats/dashboard 全局汇总 (后端 StatsDashboardData, MSW 子集) */
+export interface DashboardStatsDto {
+  today: { exams: number; reports: number; critical?: number };
+  week?: { exams: number; reports: number };
+  month?: { exams: number; reports: number };
+  totals: { exams: number; patients: number; criticalEvents: number };
+  alerts: {
+    openCritical: number;
+    devicesActive: number;
+    doctorsActive: number;
+  };
+}
+
 // v3.0.6.11-73: 后端 stats 端点统一返回 { source, generatedAt, data } 信封,
 // source 标注数据来源 ('database' 真实聚合 / 'seed' 确定性回退)。
 // MSW 仍返回 { success, data: {...} } 平铺结构 → 仅在命中信封时解包。
@@ -95,27 +141,32 @@ export const statsApi = {
   },
 
   getDashboard: async () => {
-    const res = await api.get<StatsEnvelope<any> | any>("/stats/dashboard");
-    return unwrapEnvelope<any>(res);
+    const res = await api.get<
+      StatsEnvelope<DashboardStatsDto> | DashboardStatsDto
+    >("/stats/dashboard");
+    return unwrapEnvelope<DashboardStatsDto>(res);
   },
 
   getByModality: async () => {
-    const res = await api.get<StatsEnvelope<any> | any>("/stats/by-modality");
-    return unwrapEnvelope<any>(res);
+    const res = await api.get<
+      | StatsEnvelope<Record<string, ModalityStatsDto>>
+      | Record<string, ModalityStatsDto>
+    >("/stats/by-modality");
+    return unwrapEnvelope<Record<string, ModalityStatsDto>>(res);
   },
 
   getTrend: async (days = 30) => {
-    const res = await api.get<StatsEnvelope<any[]> | any[]>(
-      `/stats/trend?days=${days}`,
-    );
-    return unwrapEnvelope<any[]>(res);
+    const res = await api.get<
+      StatsEnvelope<StatsTrendPointDto[]> | StatsTrendPointDto[]
+    >(`/stats/trend?days=${days}`);
+    return unwrapEnvelope<StatsTrendPointDto[]>(res);
   },
 
   getTopModalities: (limit = 10) =>
-    api.get<any[]>(`/stats/top-modalities?limit=${limit}`),
+    api.get<TopModalityDto[]>(`/stats/top-modalities?limit=${limit}`),
 
   getTopDevices: (limit = 10) =>
-    api.get<any[]>(`/stats/top-devices?limit=${limit}`),
+    api.get<TopDeviceDto[]>(`/stats/top-devices?limit=${limit}`),
 
   // [G005 Wave1B] GET /stats/export.csv — 后端直接返回 text/csv 流 (含 BOM)
   exportCsv: () => api.getBlob("/stats/export.csv"),

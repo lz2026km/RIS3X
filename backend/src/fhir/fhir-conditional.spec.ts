@@ -23,6 +23,19 @@ const mockPatient = {
   updatedAt: new Date("2026-01-02T00:00:00Z"),
 };
 
+const mockDoctor = {
+  id: "u1",
+  tenantId: "default",
+  username: "doctor_wang",
+  fullName: "王芳",
+  role: "DOCTOR" as const,
+  title: "主治医师",
+  department: "放射科",
+  active: true,
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  updatedAt: new Date("2026-01-02T00:00:00Z"),
+};
+
 function makeService() {
   const prisma = {
     patient: {
@@ -38,6 +51,11 @@ function makeService() {
         ...data,
         updatedAt: new Date("2026-01-03T00:00:00Z"),
       })),
+      deleteMany: jest.fn(async () => ({ count: 1 })),
+    },
+    user: {
+      findFirst: jest.fn(async (): Promise<unknown> => mockDoctor),
+      findMany: jest.fn(async () => [] as unknown[]),
     },
     fhirResource: {
       upsert: jest.fn(async () => ({ versionId: 1 })),
@@ -301,12 +319,157 @@ describe("FhirService - PATCH Patient (RFC 6902)", () => {
   });
 });
 
+// [v3.0.6.35-1] DELETE /fhir/r4/Patient?<search> (conditional delete)
+describe("FhirService - conditional delete", () => {
+  it("命中 1 条时删除该患者", async () => {
+    const { svc, prisma } = makeService();
+    prisma.patient.findMany.mockResolvedValue([mockPatient]);
+    const result = await svc.conditionalDeletePatient(
+      "identifier=110101199001010000",
+    );
+    expect(prisma.patient.deleteMany).toHaveBeenCalledWith({
+      where: { id: "p1", tenantId: "default" },
+    });
+    expect(result).toMatchObject({
+      resourceType: "OperationOutcome",
+      issue: [expect.objectContaining({ code: "deleted" })],
+    });
+  });
+
+  it("未命中时返回 404 OperationOutcome 且不删除", async () => {
+    const { svc, prisma } = makeService();
+    prisma.patient.findMany.mockResolvedValue([]);
+    const error = await svc
+      .conditionalDeletePatient("identifier=NO-SUCH-ID")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({
+      resourceType: "OperationOutcome",
+      issue: [expect.objectContaining({ code: "not-found" })],
+    });
+    expect(prisma.patient.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("命中多条时返回 412 OperationOutcome 且不删除", async () => {
+    const { svc, prisma } = makeService();
+    prisma.patient.findMany.mockResolvedValue([
+      mockPatient,
+      { ...mockPatient, id: "p2" },
+    ]);
+    const error = await svc
+      .conditionalDeletePatient("name=张")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PreconditionFailedException);
+    expect((error as PreconditionFailedException).getResponse()).toMatchObject({
+      resourceType: "OperationOutcome",
+      issue: [expect.objectContaining({ code: "multiple-matches" })],
+    });
+    expect(prisma.patient.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("非法参数返回 400 且不查询/不删除", async () => {
+    const { svc, prisma } = makeService();
+    await expect(svc.conditionalDeletePatient("evil=1")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(svc.conditionalDeletePatient("")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.patient.findMany).not.toHaveBeenCalled();
+    expect(prisma.patient.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+// [v3.0.6.35-1] Practitioner: User (临床人员) -> FHIR Practitioner
+describe("FhirService - Practitioner", () => {
+  it("read 返回 Practitioner 资源", async () => {
+    const { svc, prisma } = makeService();
+    const resource = await svc.readPractitioner("u1");
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "u1",
+        tenantId: "default",
+        role: { in: expect.arrayContaining(["DOCTOR"]) },
+      },
+    });
+    expect(resource).toMatchObject({
+      resourceType: "Practitioner",
+      id: "u1",
+      active: true,
+      name: [{ use: "official", family: "王", given: ["芳"] }],
+      identifier: expect.arrayContaining([
+        { system: "http://ris.local/practitioner-id", value: "u1" },
+        { system: "http://ris.local/username", value: "doctor_wang" },
+      ]),
+      qualification: [{ code: { text: "主治医师" } }],
+    });
+  });
+
+  it("read 不存在时 404 OperationOutcome", async () => {
+    const { svc, prisma } = makeService();
+    prisma.user.findFirst.mockResolvedValue(null);
+    const error = await svc
+      .readPractitioner("missing")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({
+      resourceType: "OperationOutcome",
+      issue: [expect.objectContaining({ code: "not-found" })],
+    });
+  });
+
+  it("search 按 name / identifier / _count 构造查询并返回 Bundle", async () => {
+    const { svc, prisma } = makeService();
+    prisma.user.findMany.mockResolvedValue([mockDoctor]);
+    const result = await svc.searchPractitioner({
+      name: "王",
+      identifier: "http://ris.local/username|doctor_wang",
+      _count: "10",
+    });
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenantId: "default",
+        role: { in: expect.arrayContaining(["DOCTOR"]) },
+        fullName: { contains: "王", mode: "insensitive" },
+        username: "doctor_wang",
+      }),
+      take: 10,
+    });
+    expect(result).toMatchObject({
+      resourceType: "Bundle",
+      type: "searchset",
+      total: 1,
+    });
+    expect(
+      (
+        result.entry as Array<{
+          resource: Record<string, unknown>;
+        }>
+      )[0]?.resource.resourceType,
+    ).toBe("Practitioner");
+  });
+
+  it("search 的 identifier 无 system 时按 id 或 username 匹配", async () => {
+    const { svc, prisma } = makeService();
+    await svc.searchPractitioner({ identifier: "doctor_wang" });
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: [{ id: "doctor_wang" }, { username: "doctor_wang" }],
+      }),
+      take: 50,
+    });
+  });
+});
+
 describe("FhirController - conditional / PATCH HTTP 语义", () => {
   let app: INestApplication;
   const service = {
     createPatient: jest.fn(),
     conditionalCreatePatient: jest.fn(),
     conditionalUpdatePatient: jest.fn(),
+    conditionalDeletePatient: jest.fn(),
+    readPractitioner: jest.fn(),
+    searchPractitioner: jest.fn(),
     patchPatient: jest.fn(),
   };
 
@@ -408,5 +571,44 @@ describe("FhirController - conditional / PATCH HTTP 语义", () => {
       expect.anything(),
       "identifier=x",
     );
+  });
+
+  it("DELETE ?search 走条件删除并返回 200", async () => {
+    service.conditionalDeletePatient.mockResolvedValue({
+      resourceType: "OperationOutcome",
+      issue: [{ severity: "information", code: "deleted" }],
+    });
+    const res = await request(app.getHttpServer())
+      .delete("/fhir/r4/Patient?identifier=x")
+      .expect(200);
+    expect(service.conditionalDeletePatient).toHaveBeenCalledWith(
+      "identifier=x",
+    );
+    expect(res.body.resourceType).toBe("OperationOutcome");
+  });
+
+  it("GET Practitioner/:id 与 GET Practitioner?name= 路由可达", async () => {
+    service.readPractitioner.mockResolvedValue({
+      resourceType: "Practitioner",
+      id: "u1",
+    });
+    service.searchPractitioner.mockResolvedValue({
+      resourceType: "Bundle",
+      type: "searchset",
+      total: 0,
+      entry: [],
+    });
+    await request(app.getHttpServer())
+      .get("/fhir/r4/Practitioner/u1")
+      .expect(200);
+    await request(app.getHttpServer())
+      .get("/fhir/r4/Practitioner?name=%E7%8E%8B&_count=5")
+      .expect(200);
+    expect(service.readPractitioner).toHaveBeenCalledWith("u1");
+    expect(service.searchPractitioner).toHaveBeenCalledWith({
+      name: "王",
+      identifier: undefined,
+      _count: "5",
+    });
   });
 });

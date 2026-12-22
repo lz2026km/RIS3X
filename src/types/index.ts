@@ -671,7 +671,7 @@ export interface Measurement {
 export interface Annotation {
   id: string;
   type: "arrow" | "circle" | "rect" | "text" | "ruler" | "freehand";
-  coordinates: any;
+  coordinates: { x: number; y: number }[];
   color: string;
   label?: string;
   authorId: string;

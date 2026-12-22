@@ -4,7 +4,8 @@ import { Activity, Stethoscope } from "lucide-react";
 import { Inbox } from "lucide-react";
 import React, { useState, useEffect } from "react";
 // [G005 Wave1B] 牙位图数据: dentalApi.getDentalChart (GET /dental/chart/:patientId)
-import { dentalApi } from "../../services/api/dentalApi";
+import { dentalApi, type DentalPatientRow } from "../../services/api/dentalApi";
+import type { DentalChart } from "../../data/dental/dentalChartMock";
 import {
   LoadingBanner,
   ErrorBanner,
@@ -17,8 +18,8 @@ import { severityColor, statusColor } from "../../theme/statusTokens";
 export const ToothChartPage: React.FC = () => {
   // [G005 2B] 写死 P100000 真实化: 患者下拉选择, 切换后重查牙位图
   const [patientId, setPatientId] = useState("P100000");
-  const [patients, setPatients] = useState<any[]>([]);
-  const [chart, setChart] = useState<any>(null);
+  const [patients, setPatients] = useState<DentalPatientRow[]>([]);
+  const [chart, setChart] = useState<DentalChart | null>(null);
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export const ToothChartPage: React.FC = () => {
       setLoadError(null);
       try {
         const r = await dentalApi.getDentalChart(patientId);
-        if (r.success) setChart(r.data);
+        if (r.success) setChart(r.data as DentalChart);
         else setLoadError(t("w9.states.error"));
       } catch (e) {
         console.warn("[F03] Error:", (e as Error)?.message);
@@ -74,7 +75,7 @@ export const ToothChartPage: React.FC = () => {
   const statusLabel = (k: string) => t(`w9d.tooth.status.${k}`);
 
   // [G005 Wave5] 牙面状态中文化 (Healthy/Caries-Mild/Caries-Moderate/Caries-Severe/Restored/Filling/Sealant)
-  const surfaceLabel = (k: string) => t(`w9d.tooth.surface.${k}`);
+  const surfaceLabel = (k?: string) => t(`w9d.tooth.surface.${k}`);
 
   return (
     <div
@@ -93,7 +94,7 @@ export const ToothChartPage: React.FC = () => {
           value={patientId}
           onChange={(v) => setPatientId(v)}
           style={{ width: 180 }}
-          options={patients.map((p: any) => ({
+          options={patients.map((p) => ({
             value: p.id || p.patientId,
             label: `${p.name} (${p.id || p.patientId})`,
           }))}
@@ -162,8 +163,9 @@ export const ToothChartPage: React.FC = () => {
                 {row.map((toothNo) => {
                   const tooth = chart?.teeth?.[toothNo];
                   const color = STATUS_COLORS[tooth?.status || "Missing"];
-                  const surfaces = tooth?.surfaces || {};
-                  const hasCaries = Object.values(surfaces).some((s: any) =>
+                  const surfaces: Record<string, string> =
+                    tooth?.surfaces ?? {};
+                  const hasCaries = Object.values(surfaces).some((s) =>
                     s?.includes("Caries"),
                   );
                   return (
@@ -242,16 +244,17 @@ export const ToothChartPage: React.FC = () => {
                 </div>
                 <div>
                   {t("w9d.tooth.surfacesLabel")}{" "}
-                  {["O", "M", "D", "B", "L"].map((s) => (
+                  {(["O", "M", "D", "B", "L"] as const).map((s) => (
                     <Tag
                       key={s}
                       color={
-                        chart.teeth[activeTooth].surfaces[s] === "Healthy"
+                        chart?.teeth?.[activeTooth]?.surfaces?.[s] === "Healthy"
                           ? "green"
                           : "orange"
                       }
                     >
-                      {s}: {surfaceLabel(chart.teeth[activeTooth].surfaces[s])}
+                      {s}:{" "}
+                      {surfaceLabel(chart?.teeth?.[activeTooth]?.surfaces?.[s])}
                     </Tag>
                   ))}
                 </div>

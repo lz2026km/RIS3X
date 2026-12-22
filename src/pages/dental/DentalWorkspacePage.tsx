@@ -25,7 +25,12 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { DentalPageLayout } from "./DentalShared";
-import { dentalApi, type DentalStudy } from "../../services/api/dentalApi";
+import {
+  dentalApi,
+  type DentalStudy,
+  type DentalStatsRow,
+  type DentalAppointmentRow,
+} from "../../services/api/dentalApi";
 import { t } from "../../i18n/appI18n";
 
 const QUICK_LINKS = [
@@ -83,8 +88,8 @@ export const DentalWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [stats, setStats] = useState<any>(null);
-  const [appointments, setAppointments] = useState<any[]>([]);
+  const [stats, setStats] = useState<DentalStatsRow | null | undefined>(null);
+  const [appointments, setAppointments] = useState<DentalAppointmentRow[]>([]);
   const [recentStudies, setRecentStudies] = useState<DentalStudy[]>([]);
 
   const load = useCallback(async () => {
@@ -267,7 +272,7 @@ export const DentalWorkspacePage: React.FC = () => {
                             color: "var(--text-secondary)",
                           }}
                         >
-                          {a.type ?? a.modality ?? ""} ·{" "}
+                          {String(a.type ?? a.modality ?? "")} ·{" "}
                           {a.time ?? a.date ?? ""}
                         </div>
                       </div>

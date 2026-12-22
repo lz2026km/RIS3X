@@ -20,6 +20,7 @@ import {
   Database,
   Loader2,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   ANATOMY_PAIR_RULES,
   POS_NEG_WORD_RULES,
@@ -34,7 +35,7 @@ import {
   type KeywordIssue,
 } from "../utils/keywordChecker";
 import { extendedReportMock } from "../data/reportSubsystemMock";
-import { reportApi } from "../services/api/reportApi";
+import { reportApi, type ReportDto } from "../services/api/reportApi";
 import { DataTable } from "../components/common/DataTable";
 import { AppSelectField } from "../components/common/AppSelectField";
 import { ActionButton, ExportButton } from "../components/common";
@@ -49,7 +50,7 @@ import { t } from "../i18n/appI18n";
 // ============================================================
 const SEVERITY_CONFIG: Record<
   string,
-  { label: string; color: string; bg: string; icon: any }
+  { label: string; color: string; bg: string; icon: LucideIcon }
 > = {
   error: {
     label: t("kwc.sev.error"),
@@ -116,9 +117,9 @@ export default function KeywordCheckPage() {
     try {
       const res = await reportApi.list({ take: "50" });
       // [W4] api.getList 已归一化为 { items, total }
-      const list = res.data?.items ?? [];
+      const list: ReportDto[] = res.data?.items ?? [];
       if (Array.isArray(list) && list.length > 0) {
-        const mapped: ScanReportRow[] = list.map((r: any) => ({
+        const mapped: ScanReportRow[] = list.map((r) => ({
           id: String(r.id),
           patientName: String(r.patientName ?? r.reportId ?? r.id),
           modality: String(r.modality ?? "CT"),
@@ -1003,7 +1004,7 @@ const selectStyle: React.CSSProperties = {
 // 规则统计卡
 // ============================================================
 const RuleStatCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   count: number;
   color: string;
@@ -1053,7 +1054,7 @@ const RuleStatCard: React.FC<{
 // 评分卡
 // ============================================================
 const ScoreCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   count: number;
   color: string;

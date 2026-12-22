@@ -146,6 +146,15 @@ const CORE_ROUTES = [
   { name: "HL7 控制台", path: "/hl7/console" },
   { name: "移动推送", path: "/mobile/push" },
   { name: "数据字典", path: "/dictionary" },
+  // [v3.0.6.35-1] Round C 新增 8 页
+  { name: "SMART 授权", path: "/integration/smart-auth" },
+  { name: "接口监控", path: "/integration/monitor" },
+  { name: "HL7 构建器", path: "/integration/hl7-builder" },
+  { name: "HL7 归档", path: "/integration/hl7-archive" },
+  { name: "VNA 看板", path: "/vna-dashboard" },
+  { name: "云存储看板", path: "/cloud-storage" },
+  { name: "多院区看板", path: "/multi-site" },
+  { name: "区域协作", path: "/regional/collaboration" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

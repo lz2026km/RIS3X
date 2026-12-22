@@ -23,6 +23,18 @@ import { PageContainer } from "../../components/common";
 
 const PAGE_SIZE = 10;
 
+/** $everything 条目中的资源字段 (异构 FHIR 资源的最小交集) */
+interface FhirResourceLike {
+  resourceType?: string;
+  id?: string;
+  effectiveDateTime?: string;
+  started?: string;
+  issued?: string;
+  birthDate?: string;
+  code?: { text?: string; coding?: Array<{ display?: string }> };
+  name?: Array<{ family?: string; given?: string[] }>;
+}
+
 export const FhirPatientPage: React.FC = () => {
   const [patients, setPatients] = useState<FhirPatient[]>([]);
   const [loading, setLoading] = useState(false);
@@ -146,8 +158,14 @@ export const FhirPatientPage: React.FC = () => {
       }
       setModalOpen(false);
       fetchPatients(page, search);
-    } catch (err: any) {
-      if (err?.errorFields) return;
+    } catch (err) {
+      if (
+        err &&
+        typeof err === "object" &&
+        "errorFields" in err &&
+        Boolean(err.errorFields)
+      )
+        return;
       message.error(t("fhirPatient.operationFailed"));
     } finally {
       setSaving(false);
@@ -193,7 +211,7 @@ export const FhirPatientPage: React.FC = () => {
         const entries = res.data.entry || [];
         setEverythingEntries(
           entries.map((e) => {
-            const r = e.resource as any;
+            const r = e.resource as FhirResourceLike;
             return {
               resourceType: r.resourceType || "-",
               id: r.id || "-",
@@ -238,7 +256,7 @@ export const FhirPatientPage: React.FC = () => {
     {
       title: t("fhirPatient.colName"),
       key: "name",
-      render: (_: any, r: FhirPatient) =>
+      render: (_: unknown, r: FhirPatient) =>
         r.name?.[0]
           ? `${r.name[0].family || ""} ${(r.name[0].given || []).join(" ")}`.trim()
           : "-",
@@ -265,13 +283,13 @@ export const FhirPatientPage: React.FC = () => {
     {
       title: t("fhirPatient.colTelecom"),
       key: "telecom",
-      render: (_: any, r: FhirPatient) => r.telecom?.[0]?.value || "-",
+      render: (_: unknown, r: FhirPatient) => r.telecom?.[0]?.value || "-",
     },
     {
       title: t("fhirPatient.colActions"),
       key: "action",
       width: 180,
-      render: (_: any, r: FhirPatient) => (
+      render: (_: unknown, r: FhirPatient) => (
         <Space size="small">
           <Button
             size="small"

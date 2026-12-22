@@ -1,3 +1,32 @@
+## v3.0.6.35-1 (2026-12-22) — FHIR gaps 归零 · any 170 · 无障碍 104 页 · store §4
+
+> **背景**: 按 A→E 执行：FHIR `conditional-delete` + `Practitioner`、`no-explicit-any` 第六轮、axe 守卫 96→104 页（浅/深双主题）、store 审计 §4 剩余风险、体积与性能复盘。
+> **验证**: 前端 tsc 0 / vitest 65 文件 1009 用例 / 后端 tsc 0 / jest 382 套件 4176 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 104 页 × 浅深双主题 208/208 / E2E chromium 416/416 / 跨浏览器抽样 60/60。
+
+### 本轮 4 项指标（基线 `v3.0.6.34-1` / ab33f112）
+
+| 指标         | 数据                                                |
+| ------------ | --------------------------------------------------- |
+| ① 增加行数   | **+4,223 / -835**（136 个文件；语义 diff）          |
+| ② 增加功能   | **5 项**（A→E）                                     |
+| ③ 增加文件数 | **+1 新增 / -0 删除**                               |
+| ④ 总代码行数 | **1,125,227 行**（代码 1,072,291；演示数据 52,936） |
+
+### 说明
+
+- **A FHIR 收尾**: 后端新增 `DELETE /fhir/r4/Patient?<search>`（命中 1 条删除 200 / 0 条 404 / 多条 412 / 非法 400），并按 `users` 主数据（本仓库无 Doctor 模型）映射 `Practitioner` 的读与搜索；CapabilityStatement 的 **gaps 归零**，`conditionalDelete=single`、新增 Practitioner 资源。MSW 演示端同步，`fhirApi` 增加对应方法。后端 5 套件 57 用例、前端 19 用例通过。
+- **B no-explicit-any 第六轮**: **643 → 170（-473，目标 ≥343）**，112 个文件，复用真实 DTO/实体，无 any 逃逸。
+- **C axe 扩页 96→104**: 新增 8 页（SMART 授权 / 接口监控 / HL7 构建器 / HL7 归档 / VNA 看板 / 云存储看板 / 多院区看板 / 区域协作），104 页 × 双主题 **208/208**、豁免为空。修复：StatCard 前缀 opacity 与语义色不足 AA、进度条指示文字、浅灰 Tag 深色底、FHIR 检查表 `aria-required` 非法、若干下拉缺可访问名、Progress 缺名称、Pie 缺可访问名等。
+- **D store 审计 §4**: ① `reports` 正文索引与 `exams` 主行双写同步（写入即镜像、读取 canonical 优先、删除同步），修复编辑后 AI 草稿/BI 读到旧正文；② `/critical-alert` 列表与 5 步流程、overview、timeline 统一 canonical 优先/seed 兜底，未知 id 返回 404 不再伪装成功。新增 8 个回归用例，文档更新；工作流/危急值 E2E 6/6。
+- **E 体积与性能**: 移除构建期把 per-namespace locale 文件复制进 `dist/locales` 的步骤（运行时无 HttpBackend 请求，每次构建少 176 个文件 / 243KB）；worker 1,887KB（DICOM 专用）维持不拆分结论；12 页热缓存实测：DOM 就绪 **0.12–0.27s**、主内容就绪 **1.9–2.7s**、单页 JS 6.7–8.3MB。
+
+### 如实登记
+
+- 仍有 170 条 any、`toReportDto.examId` 折叠问题（审计 §4）单独立项未处理。
+- WebKit 在本轮多次出现启动崩溃（环境资源问题，非应用错误）；重跑后串行 15/15 通过，其余浏览器 45/45。
+- axe 以 6 分片执行（每片 34–35 用例）以适配环境重启。
+- ④ 为「非空行」口径的当前快照。
+
 ## v3.0.6.34-1 (2026-12-22) — FHIR transaction · any 643 · 无障碍 96 页 · 字典瘦身
 
 > **背景**: 按 A→E 执行：FHIR transaction Bundle（原子）、`no-explicit-any` 第五轮、axe 守卫 88→96 页（浅/深双主题）、演示 store 剩余风险统一、locales 死键治理。

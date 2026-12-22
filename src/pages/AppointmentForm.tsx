@@ -38,11 +38,52 @@ const textGray = "#64748b";
 const borderGray = "#cbd5e1";
 const whiteBg = "var(--bg-card)";
 
-interface AppointmentFormProps {
+/** 预约向导表单字段 (与 AppointmentPage 的表单状态形状一致) */
+interface AppointmentFormFields {
+  patientId: string;
+  patientName: string;
+  gender: string;
+  age: string;
+  idCard: string;
+  phone: string;
+  examType: string;
+  examItemId: string;
+  examItemName: string;
+  bodyPart: string;
+  examDate: string;
+  examTime: string;
+  deviceId: string;
+  deviceName: string;
+  roomId: string;
+  roomName: string;
+  referringDoctorId: string;
+  referringDoctorName: string;
+  clinicalDiagnosis: string;
+  notes: string;
+  priority: string;
+  technicianId: string;
+  technicianName: string;
+  durationMin: number;
+  bufferMin: number;
+  prepInstruction: string;
+  consentRequired: boolean;
+  insuranceType: string;
+  insurancePreAuthNo: string;
+  greenChannel: boolean;
+  allergyHistory: string;
+  pregnant: boolean;
+  renalFunction: string;
+  contrastAgent: boolean;
+  clinicalIndication: string;
+  weightKg: string | number;
+  heightCm: string | number;
+}
+
+interface AppointmentFormProps<T extends AppointmentFormFields> {
   showForm: boolean;
   setShowForm: (v: boolean) => void;
-  formData: any;
-  setFormData: (v: any) => void;
+  formData: T;
+  setFormData: (value: T | ((prev: T) => T)) => void;
   validationError: string;
   formErrors: Record<string, string>;
   setFormErrors: (v: Record<string, string>) => void;
@@ -72,7 +113,9 @@ const inputStyle = (border: string): React.CSSProperties => ({
   fontFamily: "inherit",
 });
 
-export default function AppointmentForm(props: AppointmentFormProps) {
+export default function AppointmentForm<T extends AppointmentFormFields>(
+  props: AppointmentFormProps<T>,
+) {
   const {
     showForm,
     setShowForm,
@@ -255,8 +298,8 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   const fieldError = (key: string) => formErrors[key];
   const bc = (key: string) =>
     formErrors[key] ? "var(--color-error-600)" : borderGray;
-  const set = (patch: Record<string, unknown>) =>
-    setFormData({ ...formData, ...patch });
+  const set = (patch: Partial<AppointmentFormFields>) =>
+    setFormData((prev) => ({ ...prev, ...patch }));
 
   const close = () => {
     setShowForm(false);
@@ -320,7 +363,7 @@ export default function AppointmentForm(props: AppointmentFormProps) {
         deviceName: formData.deviceName || device?.name || "",
         roomId: formData.roomId || undefined,
         technicianId: formData.technicianId || undefined,
-      } as any);
+      });
       if (res.success && res.data) setConflicts(res.data.conflicts || []);
       else setConflicts([]);
     } catch {
@@ -331,7 +374,7 @@ export default function AppointmentForm(props: AppointmentFormProps) {
   };
 
   const fieldMeta: Array<{
-    key: string;
+    key: "patientName" | "age" | "gender" | "phone" | "idCard";
     label: string;
     placeholder?: string;
     type?: string;
@@ -634,9 +677,7 @@ export default function AppointmentForm(props: AppointmentFormProps) {
                   <AppSelectField
                     value={formData.examItemId}
                     onChange={(v) => {
-                      const item = initialExamItems.find(
-                        (i: any) => i.id === v,
-                      );
+                      const item = initialExamItems.find((i) => i.id === v);
                       set({
                         examItemId: String(v ?? ""),
                         examItemName: item?.name || "",
@@ -649,8 +690,8 @@ export default function AppointmentForm(props: AppointmentFormProps) {
                     }}
                     placeholder={t("w8.appointmentForm.selectExamItem")}
                     options={initialExamItems
-                      .filter((i: any) => i.modality === formData.examType)
-                      .map((item: any) => ({
+                      .filter((i) => i.modality === formData.examType)
+                      .map((item) => ({
                         value: item.id,
                         label: item.name,
                       }))}

@@ -29,7 +29,7 @@ export interface MeasurementItem {
   type: AnnotationTool;
   value: number;
   unit: string;
-  coordinates: any[];
+  coordinates: number[];
   text?: string;
   createdAt: string;
   createdBy: string;
@@ -113,8 +113,8 @@ export const RealMeasurementPanel: React.FC<MeasurementPanelProps> = ({
     try {
       const r = await onExportSR(measurements);
       message.success(`DICOM-SR 导出成功: ${r.sopInstanceUID.slice(-12)}`);
-    } catch (e: any) {
-      message.error(`导出失败: ${e.message}`);
+    } catch (e) {
+      message.error(`导出失败: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }

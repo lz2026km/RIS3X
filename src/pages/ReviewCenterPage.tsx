@@ -107,15 +107,26 @@ const ReviewCenterPage: React.FC = () => {
           data?: unknown;
           meta?: unknown;
         }) => {
-          const d = (res as any)?.data;
-          if ((res as any)?.meta?.total != null) return (res as any).meta.total;
-          if (d && typeof d === "object" && typeof d.total === "number")
+          const d = res.data;
+          if (
+            res.meta &&
+            typeof res.meta === "object" &&
+            "total" in res.meta &&
+            typeof res.meta.total === "number"
+          )
+            return res.meta.total;
+          if (
+            d &&
+            typeof d === "object" &&
+            "total" in d &&
+            typeof d.total === "number"
+          )
             return d.total;
           return Array.isArray(d) ? d.length : 0;
         };
         setSummary({
-          initial: countOf(initialRes as any),
-          final: countOf(finalRes as any),
+          initial: countOf(initialRes),
+          final: countOf(finalRes),
           cosign: Array.isArray(cosignRes.data) ? cosignRes.data.length : 0,
           cosignApproved: cosignStatsRes.success
             ? (cosignStatsRes.data?.approved ?? 0)
@@ -228,8 +239,8 @@ const ReviewCenterPage: React.FC = () => {
       }
       message.success(t("reviewCenter.approved"));
       setDrawerOpen(false);
-    } catch (e: any) {
-      message.error(e?.message ?? t("reviewCenter.operationFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("reviewCenter.operationFailed"));
     } finally {
       setActionBusy(false);
     }
@@ -255,8 +266,8 @@ const ReviewCenterPage: React.FC = () => {
       message.success(t("reviewCenter.rejected"));
       setRejectOpen(false);
       setDrawerOpen(false);
-    } catch (e: any) {
-      message.error(e?.message ?? t("reviewCenter.rejectFailed"));
+    } catch (e) {
+      message.error((e as Error)?.message ?? t("reviewCenter.rejectFailed"));
       throw e;
     }
   };

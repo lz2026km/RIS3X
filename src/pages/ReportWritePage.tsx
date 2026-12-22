@@ -2873,7 +2873,7 @@ export default function ReportWritePage() {
         if (cancelled) return;
         const arr = Array.isArray(res.data)
           ? res.data
-          : ((res.data as { items?: unknown[] } | null)?.items ?? []);
+          : ((res.data as { items?: PhraseRow[] } | null)?.items ?? []);
         if (arr.length > 0) {
           setPhrases(
             arr.map((s: PhraseRow) => ({

@@ -37,7 +37,7 @@ import type {
 } from "../../types/R3/R3.REVIEW";
 import { reportApi, type ListPayload } from "../api/reportApi";
 import { coSignApi, type CoSignStats } from "../api/cosignApi";
-import { statsApi } from "../api/statsApi";
+import { statsApi, type WorkloadDto } from "../api/statsApi";
 import type { ReportDto } from "../../types/dto";
 
 const LATENCY_MIN = 200;
@@ -471,7 +471,7 @@ export const reviewService = {
     try {
       const res = await statsApi.getWorkload();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((w: any, i: number) => ({
+        return res.data.map((w: WorkloadDto, i: number) => ({
           id: w.doctorId ?? `D${i + 1}`,
           name: w.doctorName ?? `医生${i + 1}`,
           title: "associateChief" as const,
@@ -519,7 +519,7 @@ export const reviewService = {
     try {
       const res = await statsApi.getWorkload();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        let list = res.data.map((w: any, i: number) => ({
+        let list = res.data.map((w: WorkloadDto, i: number) => ({
           reviewerId: w.doctorId ?? `D${i + 1}`,
           reviewerName: w.doctorName ?? `医生${i + 1}`,
           reviewerTitle: "associateChief" as const,

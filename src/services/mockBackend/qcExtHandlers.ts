@@ -16,7 +16,43 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-const SEED_IMAGES: any[] = [
+interface QcSeedImage {
+  id: string;
+  patientName: string;
+  device: string;
+  score: number;
+  issues: string[];
+  status: string;
+  examDate: string;
+  modality: string;
+}
+
+interface QcRadiologistAnnual {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  year: number;
+  totalScore: number;
+  formatScore: number;
+  accuracyScore: number;
+  timelinessScore: number;
+  reportCount: number;
+  defectCount: number;
+  grade: string;
+}
+
+interface QcSeedDefect {
+  id: string;
+  reportId: string;
+  defectType: string;
+  description: string;
+  severity: string;
+  status: string;
+  createdAt: string;
+  reportedBy: string;
+}
+
+const SEED_IMAGES: QcSeedImage[] = [
   {
     id: "IMG-001",
     patientName: "张伟",
@@ -69,7 +105,7 @@ const SEED_IMAGES: any[] = [
   },
 ];
 
-const SEED_RADIOLOGIST_ANNUAL: any[] = [
+const SEED_RADIOLOGIST_ANNUAL: QcRadiologistAnnual[] = [
   {
     id: "RA-001",
     doctorId: "D001",
@@ -124,7 +160,7 @@ const SEED_RADIOLOGIST_ANNUAL: any[] = [
   },
 ];
 
-const SEED_DEFECTS: any[] = [
+const SEED_DEFECTS: QcSeedDefect[] = [
   {
     id: "DF-001",
     reportId: "RPT001",
@@ -318,7 +354,10 @@ export const qcExtHandlers = [
   }),
   http.post(`${API_BASE}/qc-ext/defect`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
     const newItem = {
       id: `DF-${Date.now().toString(36).toUpperCase()}`,
       reportId: String(body?.reportId ?? ""),

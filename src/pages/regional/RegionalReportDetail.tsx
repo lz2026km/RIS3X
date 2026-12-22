@@ -1674,12 +1674,24 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   );
 };
 
+/** 远程会诊申请表单 (对应 RegionalReportPage 的 consultationForm state) */
+interface ConsultationForm {
+  patientName: string;
+  gender: string;
+  age: string;
+  modality: string;
+  examItem: string;
+  applyReason: string;
+  priority: string;
+  institution: string;
+}
+
 interface ModalContentProps {
   modalType: string;
   showModal: boolean;
   onClose: () => void;
-  consultationForm: any;
-  onConsultationFormChange: (v: any) => void;
+  consultationForm: ConsultationForm;
+  onConsultationFormChange: (v: ConsultationForm) => void;
   opinionText: string;
   onOpinionTextChange: (v: string) => void;
   reviewText: string;
@@ -1710,7 +1722,7 @@ export const ModalContent: React.FC<ModalContentProps> = ({
   onToast,
 }) => {
   if (!showModal) return null;
-  const setForm = (v: any) =>
+  const setForm = (v: Partial<ConsultationForm>) =>
     onConsultationFormChange({ ...consultationForm, ...v });
   return (
     <div

@@ -64,6 +64,12 @@ interface PixQueryResult {
   }>;
 }
 
+/** PIX 查询结果中的一条身份 */
+type PixIdentity = PixQueryResult["results"][number];
+
+/** PIX 身份下的一条标识符 */
+type PixIdentifier = PixIdentity["identifiers"][number];
+
 interface PdqResult {
   patientId: string;
   assigningAuthority: string;
@@ -289,8 +295,8 @@ export const PixPage: React.FC = () => {
     {
       title: t("pixPage.identifiers"),
       key: "ids",
-      render: (_: any, r: any) =>
-        r.identifiers?.map((i: any) => (
+      render: (_: unknown, r: PixIdentity) =>
+        r.identifiers?.map((i: PixIdentifier) => (
           <Tag key={i.domain}>
             {i.domain}: {i.value}
           </Tag>
@@ -299,7 +305,7 @@ export const PixPage: React.FC = () => {
     {
       title: t("pixPage.name"),
       key: "name",
-      render: (_: any, r: any) =>
+      render: (_: unknown, r: PixIdentity) =>
         r.name ? `${r.name.family} ${r.name.given?.join(" ")}` : "-",
     },
   ];
@@ -555,7 +561,7 @@ export const PixPage: React.FC = () => {
                     },
                     {
                       title: t("pixPage.actions"),
-                      render: (_: any, r: PixMapping) => (
+                      render: (_: unknown, r: PixMapping) => (
                         <Popconfirm
                           title={t("pixPage.confirmDelete")}
                           onConfirm={() => handleDeleteMapping(r.id)}
@@ -665,7 +671,7 @@ export const PixPage: React.FC = () => {
                           },
                           {
                             title: t("pixPage.name"),
-                            render: (_: any, r: PdqResult) =>
+                            render: (_: unknown, r: PdqResult) =>
                               `${r.name.family} ${r.name.given?.join(" ")}`,
                           },
                           {

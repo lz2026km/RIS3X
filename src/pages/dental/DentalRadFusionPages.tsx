@@ -1,6 +1,7 @@
 // [W3-2] Phase C: 口腔-放射融合 (转诊 CRUD + 统一报告 + 融合查看器) — 真实 API (dentalApi)
 import { usePagination } from "@/hooks/usePagination";
 import { dentalApi } from "@/services/api/dentalApi";
+import type { DentalStudy } from "@/services/api/dentalApi";
 import {
   Card,
   Space,
@@ -495,9 +496,9 @@ export const CrossSpecialtyReferralPage: React.FC = () => {
 
 // ===== CBCTUnifiedReportPage (统一 CBCT 报告) =====
 export const CBCTUnifiedReportPage: React.FC = () => {
-  const [reports, setReports] = useState<any[]>([]);
+  const [reports, setReports] = useState<DentalStudy[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<any>(null);
+  const [selected, setSelected] = useState<DentalStudy | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -509,8 +510,8 @@ export const CBCTUnifiedReportPage: React.FC = () => {
         const res = await dentalApi.listCbct();
         if (!cancelled) {
           if (res.success && Array.isArray(res.data)) {
-            setReports(res.data as any[]);
-            if (res.data.length > 0) setSelected(res.data[0]);
+            setReports(res.data);
+            if (res.data.length > 0) setSelected(res.data[0] ?? null);
           } else {
             setError(
               res.error?.message ?? t("dentalRadFusion.reportLoadFailed"),
@@ -741,9 +742,9 @@ export const CBCTUnifiedReportPage: React.FC = () => {
 // ===== DentalRadFusionPage (口腔-放射融合查看器) =====
 export const DentalRadFusionPage: React.FC = () => {
   const [tab, setTab] = useState("compare");
-  const [fusionStudies, setFusionStudies] = useState<any[]>([]);
+  const [fusionStudies, setFusionStudies] = useState<DentalStudy[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<any>(null);
+  const [selected, setSelected] = useState<DentalStudy | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -758,8 +759,8 @@ export const DentalRadFusionPage: React.FC = () => {
         });
         if (!cancelled) {
           if (res.success && Array.isArray(res.data)) {
-            setFusionStudies(res.data as any[]);
-            if (res.data.length > 0) setSelected(res.data[0]);
+            setFusionStudies(res.data);
+            if (res.data.length > 0) setSelected(res.data[0] ?? null);
           } else {
             setError(
               res.error?.message ??

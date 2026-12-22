@@ -45,7 +45,7 @@ const STEPS: number[] = [];
 for (let m = START_MIN; m <= END_MIN; m += 60) STEPS.push(m);
 
 interface Props {
-  appointments: Array<Record<string, any>>;
+  appointments: Array<Record<string, unknown>>;
   onCreate?: (payload: {
     rowId: string;
     dimension: Dimension;
@@ -53,6 +53,21 @@ interface Props {
     date: string;
   }) => void;
 }
+
+/** 甘特图预约条目 (字段来自实际用法, 调用方数据为宽松 Record) */
+type GanttAppointmentLike = {
+  id: string;
+  examDate: string;
+  examTime: string;
+  status: string;
+  durationMin?: number;
+  deviceId?: string;
+  roomId?: string;
+  technicianId?: string;
+  patientName?: string;
+  examItemName?: string;
+  modality?: string;
+};
 
 export default function ResourceGantt({ appointments, onCreate }: Props) {
   const [dimension, setDimension] = useState<Dimension>("DEVICE");
@@ -83,13 +98,13 @@ export default function ResourceGantt({ appointments, onCreate }: Props) {
   const rows: Row[] = useMemo(() => {
     if (dimension === "DEVICE") {
       return initialModalityDevices
-        .filter((d: any) => d.status !== "维护中")
-        .map((d: any) => ({ id: d.id, name: d.name.split("（")[0] }));
+        .filter((d) => d.status !== "维护中")
+        .map((d) => ({ id: d.id, name: d.name.split("（")[0] ?? "" }));
     }
     if (dimension === "ROOM") {
       return rooms
         .filter((r) => r.status === "ACTIVE" || r.status === "MAINTENANCE")
-        .map((r) => ({ id: r.id, name: r.name }));
+        .map((r) => ({ id: r.id ?? "", name: r.name }));
     }
     return technicians.map((x) => ({
       id: x.id,
@@ -98,14 +113,15 @@ export default function ResourceGantt({ appointments, onCreate }: Props) {
   }, [dimension, rooms, technicians]);
 
   const { blocks, rowConflict } = useMemo(() => {
-    const keyFor = (apt: Record<string, any>): string => {
+    const apts = appointments as GanttAppointmentLike[];
+    const keyFor = (apt: GanttAppointmentLike): string => {
       if (dimension === "DEVICE") return String(apt.deviceId ?? "");
       if (dimension === "ROOM") return String(apt.roomId ?? "");
       return String(apt.technicianId ?? "");
     };
     const list: Block[] = [];
     const conflicts = new Set<string>();
-    const dayApts = appointments.filter(
+    const dayApts = apts.filter(
       (a) => a.examDate === date && a.status !== "cancelled",
     );
     const byRow = new Map<

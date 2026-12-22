@@ -169,6 +169,13 @@ function toPatientWritePayload(
   return payload;
 }
 
+/** GET /patients/:id/timeline 时间轴事件 (exam / critical) */
+export interface PatientTimelineEventDto {
+  type: "exam" | "critical";
+  timestamp: string;
+  data: unknown;
+}
+
 export const patientApi = {
   // [W4] 列表归一化: api.getList → 消费方始终拿到 { items, total }
   // [W4] 查询参数映射 (real 模式后端 PatientListQuerySchema):
@@ -230,7 +237,8 @@ export const patientApi = {
 
   getExams: (id: string) => api.get<unknown[]>(`/patients/${id}/exams`),
 
-  getTimeline: (id: string) => api.get<any[]>(`/patients/${id}/timeline`),
+  getTimeline: (id: string) =>
+    api.get<PatientTimelineEventDto[]>(`/patients/${id}/timeline`),
 
   // [W2-4] 患者合并: 源患者关联 (exam/report/appointment/critical) 全部迁至目标患者后软删源患者
   merge: async (sourceId: string, targetId: string) => {

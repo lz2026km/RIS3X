@@ -70,6 +70,53 @@ interface Props {
   disabled?: boolean;
 }
 
+// ---------- Web Speech API 最小类型 (lib.dom 未收录 SpeechRecognition) ----------
+
+interface SpeechRecognitionResultLike {
+  readonly isFinal: boolean;
+  readonly length: number;
+  /** 第 0 个候选 (array-like, 至少存在一个) */
+  readonly 0: { transcript: string; confidence: number };
+}
+
+interface SpeechRecognitionResultListLike {
+  readonly length: number;
+  [index: number]: SpeechRecognitionResultLike;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: SpeechRecognitionResultListLike;
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+interface WindowWithSpeechRecognition extends Window {
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  SpeechRecognition?: SpeechRecognitionConstructor;
+}
+
+/** 识别器句柄: 真实 Web Speech 识别器或 mock 循环 (mock 只有 stop) */
+interface RecognitionHandle {
+  start?: () => void;
+  stop: () => void;
+}
+
 // ---------- 语言 ----------
 
 const LANG_OPTIONS = [
@@ -275,7 +322,7 @@ export const VoiceDictation: React.FC<Props> = ({
   );
   const [wsCorrections, setWsCorrections] = useState<CorrectionItem[]>([]);
   const [correctionSubmitted, setCorrectionSubmitted] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<RecognitionHandle | null>(null);
   const startTimeRef = useRef<number>(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaChunksRef = useRef<Blob[]>([]);
@@ -490,19 +537,20 @@ export const VoiceDictation: React.FC<Props> = ({
 
     // 真实 Web Speech API
     if (isSupported) {
-      const SR =
-        (window as any).webkitSpeechRecognition ||
-        (window as any).SpeechRecognition;
+      const win = window as WindowWithSpeechRecognition;
+      const SR = (win.webkitSpeechRecognition ||
+        win.SpeechRecognition) as SpeechRecognitionConstructor;
       const recognition = new SR();
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = lang;
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
         let interim = "";
         let final = newSession.finalText;
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
+          const result = event.results[i] as SpeechRecognitionResultLike;
+          const transcript = result[0].transcript;
+          if (result.isFinal) {
             final += autoPunct ? autoPunctuate(transcript) : transcript;
           } else {
             interim += transcript;
@@ -529,7 +577,7 @@ export const VoiceDictation: React.FC<Props> = ({
         );
         onTextChange?.(final);
       };
-      recognition.onerror = (e: any) => {
+      recognition.onerror = (e: SpeechRecognitionErrorEventLike) => {
         message.error(t("aiDraft.voice.recognizeError", { error: e.error }));
       };
       recognition.onend = () => {
@@ -656,7 +704,7 @@ export const VoiceDictation: React.FC<Props> = ({
       }
     } else if (recognitionRef.current && isSupported) {
       try {
-        recognitionRef.current.start();
+        recognitionRef.current.start?.();
       } catch {
         /* noop */
       }

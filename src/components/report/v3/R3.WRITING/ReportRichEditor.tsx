@@ -109,6 +109,48 @@ export interface ReportRichEditorHandle {
   insertHtml: (html: string) => void;
 }
 
+// ---------- Web Speech API 最小类型 (lib.dom 未收录 SpeechRecognition) ----------
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+  confidence: number;
+}
+
+interface SpeechRecognitionResultLike {
+  readonly isFinal: boolean;
+  readonly length: number;
+  /** 第 0 个候选 (array-like, 至少存在一个) */
+  readonly 0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionResultListLike {
+  readonly length: number;
+  [index: number]: SpeechRecognitionResultLike;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: SpeechRecognitionResultListLike;
+}
+
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+interface WindowWithSpeechRecognition extends Window {
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  SpeechRecognition?: SpeechRecognitionConstructor;
+}
+
 const FONT_FAMILIES = [
   { value: "SimSun", label: t("w9b.reportRich.fontSimSun") },
   { value: "SimHei", label: t("w9b.reportRich.fontSimHei") },
@@ -208,7 +250,7 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
     // 语音听写 state
     const [voiceListening, setVoiceListening] = useState(false);
     const [voiceInterim, setVoiceInterim] = useState("");
-    const recognitionRef = useRef<any>(null);
+    const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
     // 指向最新的 handleContentChange：让 applyFormat 保持稳定，避免每次编辑都重建
     const handleContentChangeRef = useRef<() => Promise<void>>(async () => {});
 
@@ -376,9 +418,8 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
         return;
       }
 
-      const SR =
-        (window as any).webkitSpeechRecognition ||
-        (window as any).SpeechRecognition;
+      const win = window as WindowWithSpeechRecognition;
+      const SR = win.webkitSpeechRecognition || win.SpeechRecognition;
       if (!SR) {
         message.warning(t("w9b.reportRich.voiceUnsupported"));
         return;
@@ -389,12 +430,13 @@ export const ReportRichEditor = React.forwardRef<ReportRichEditorHandle, Props>(
       recognition.interimResults = true;
       recognition.lang = "zh-CN";
 
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
         let interim = "";
         let final = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
+          const result = event.results[i] as SpeechRecognitionResultLike;
+          const transcript = result[0].transcript;
+          if (result.isFinal) {
             final += transcript;
           } else {
             interim += transcript;

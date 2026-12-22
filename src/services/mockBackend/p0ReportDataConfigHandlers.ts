@@ -135,6 +135,15 @@ export const p0ReportDataConfigHandlers = [
           updatedAt,
         });
       }
+      // [v3.0.6.35-1] 结构化字段同时回写报告主行 (exams): store 会把正文镜像到
+      //   reports 索引, 读 reports 的端点与书写数据不再分裂。
+      if (storeGet("exams" as CollectionName, reportId)) {
+        storeUpdate<{ id: string; structuredFields?: Record<string, unknown> }>(
+          "exams" as CollectionName,
+          reportId,
+          { structuredFields: fields },
+        );
+      }
       return HttpResponse.json({
         success: true,
         data: { reportId, fields, updatedAt },

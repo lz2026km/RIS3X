@@ -490,6 +490,7 @@ function StorageMonitorTab() {
               <ChartContainer type="pie" height={200}>
                 <PieChart>
                   <Pie
+                    aria-label={t("cloudStorage.monitor.capacityUsage")}
                     data={[
                       {
                         name: t("cloudStorage.monitor.used"),
@@ -783,6 +784,7 @@ function StorageMonitorTab() {
                     width: 110,
                     render: (p: number, t: ReplicationTaskDto) => (
                       <Progress
+                        aria-label="复制进度"
                         percent={p}
                         size="small"
                         status={t.status === "completed" ? "success" : "active"}
@@ -1077,6 +1079,7 @@ function StorageMonitorTab() {
                     const pct = (r.usedGb / r.capacityGb) * 100;
                     return (
                       <Progress
+                        aria-label="存储使用率"
                         percent={pct}
                         size="small"
                         status={pct > 80 ? "exception" : "active"}
@@ -1187,6 +1190,7 @@ function StorageMonitorTab() {
                   </Text>
                 </div>
                 <Progress
+                  aria-label="存储分层占比"
                   percent={m.pctOfTotal}
                   showInfo={false}
                   strokeColor={TIER_COLORS[m.tier]}
@@ -1220,6 +1224,7 @@ function StorageMonitorTab() {
               </Text>
             </div>
             <Progress
+              aria-label="压缩比"
               percent={COMPRESSION.ratio * 100}
               strokeColor="#7c3aed"
               format={(p) => `${((p ?? 0) / 100).toFixed(2)}x`}
@@ -1311,6 +1316,7 @@ function StorageMonitorTab() {
               width: 140,
               render: (p: number) => (
                 <Progress
+                  aria-label="进度"
                   percent={p}
                   size="small"
                   status={p === 100 ? "success" : "active"}

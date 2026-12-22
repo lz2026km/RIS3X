@@ -3,7 +3,7 @@
 // 本 handler 仅作为 mock 模式兜底 (dev 无后端时演示数据)。
 // [v3.0.6.11-88] 补齐 categories/get/create/update/delete 兜底 (与后端端点对齐)
 import { http, HttpResponse, delay } from "msw";
-import { TYPICAL_CASES_SEED } from "./typicalCasesSeed";
+import { TYPICAL_CASES_SEED, type TypicalCase } from "./typicalCasesSeed";
 
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -23,7 +23,7 @@ function envelope(data: unknown) {
 }
 
 // 进程内 CRUD 存储 (dev mock 兜底, 与后端内存 CRUD 语义一致)
-const caseStore: any[] = [];
+const caseStore: TypicalCase[] = [];
 
 export const typicalCaseHandlers = [
   http.get(API, async () => {
@@ -83,7 +83,7 @@ export const typicalCaseHandlers = [
 
   http.post(API, async ({ request }) => {
     await delay(100);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<TypicalCase>;
     const record = {
       id: `TC-${Date.now().toString(36)}`,
       patientName: body.patientName ?? "新病例",
@@ -118,7 +118,7 @@ export const typicalCaseHandlers = [
 
   http.patch(`${API}/:id`, async ({ params, request }) => {
     await delay(80);
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as Partial<TypicalCase>;
     const found = caseStore.find((c) => c.id === params.id);
     if (!found) {
       const seed = TYPICAL_CASES_SEED.find((c) => c.id === params.id);

@@ -45,6 +45,16 @@ interface Schedule {
   updatedAt: string;
 }
 
+// 请求体形状与 src/services/api/deptApi.ts 的调用方契约一致
+type AnnouncementInput = Partial<Announcement>;
+type ScheduleCreateInput = Pick<
+  Schedule,
+  "date" | "doctorId" | "doctorName" | "shift"
+> & { role?: string };
+type ScheduleUpdateInput = Partial<
+  Pick<Schedule, "date" | "doctorId" | "doctorName" | "shift" | "role">
+>;
+
 const SHIFT_LABELS: Record<Shift, string> = {
   DAY: "白班",
   NIGHT: "夜班",
@@ -205,7 +215,9 @@ export const deptHandlers = [
 
   http.post(`${API_BASE}/dept-announcements`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as AnnouncementInput | null;
     if (
       !body ||
       !String(body.title ?? "").trim() ||
@@ -242,7 +254,9 @@ export const deptHandlers = [
     `${API_BASE}/dept-announcements/:id`,
     async ({ params, request }) => {
       await delay(delayMs());
-      const body = (await request.json().catch(() => null)) as any;
+      const body = (await request
+        .json()
+        .catch(() => null)) as AnnouncementInput | null;
       const hit = announcements.find((a) => a.id === params.id);
       if (!hit) {
         return HttpResponse.json(
@@ -341,7 +355,9 @@ export const deptHandlers = [
 
   http.post(`${API_BASE}/on-call-schedules`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as ScheduleCreateInput | null;
     if (
       !body ||
       !/^\d{4}-\d{2}-\d{2}$/.test(String(body.date ?? "")) ||
@@ -377,7 +393,9 @@ export const deptHandlers = [
 
   http.put(`${API_BASE}/on-call-schedules/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => null)) as any;
+    const body = (await request
+      .json()
+      .catch(() => null)) as ScheduleUpdateInput | null;
     const hit = schedules.find((s) => s.id === params.id);
     if (!hit) {
       return HttpResponse.json(

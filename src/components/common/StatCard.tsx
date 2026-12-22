@@ -98,19 +98,19 @@ const COLOR_PRESET: Record<StatCardColor, { fg: string; bg: string }> = {
     bg: "var(--color-primary-50, #eff6ff)",
   },
   success: {
-    fg: "var(--color-success-600, var(--color-success-600))",
+    fg: "var(--color-success-700, var(--color-success-700))",
     bg: "var(--color-success-50, #f0fdf4)",
   },
   warning: {
-    fg: "var(--color-warning-600, var(--color-warning-600))",
+    fg: "var(--color-warning-700, var(--color-warning-700))",
     bg: "var(--color-warning-50, #fffbeb)",
   },
   error: {
-    fg: "var(--color-error-600, var(--color-error-600))",
+    fg: "var(--color-error-700, var(--color-error-700))",
     bg: "var(--color-error-50, #fef2f2)",
   },
   info: {
-    fg: "var(--color-info-600, var(--color-info-600))",
+    fg: "var(--color-info-700, var(--color-info-700))",
     bg: "var(--color-info-50, #ecfeff)",
   },
 };
@@ -362,7 +362,6 @@ export function StatCard({
                     fontWeight: 600,
                     marginRight: 2,
                     color: fgColor,
-                    opacity: 0.75,
                   }}
                 >
                   {prefix}

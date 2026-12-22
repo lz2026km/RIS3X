@@ -8,21 +8,22 @@
 // 通用
 // ============================================================
 export type KpiCategory =
-  | 'volume'        // 数量
-  | 'timeliness'    // 时效
-  | 'quality'       // 质量
-  | 'efficiency'    // 效率
-  | 'safety'        // 安全
-  | 'finance'       // 财务
-  | 'experience'    // 体验
-  | 'utilization'   // 利用率
-  | 'satisfaction'; // 满意度
+  | "volume" // 数量
+  | "timeliness" // 时效
+  | "quality" // 质量
+  | "efficiency" // 效率
+  | "safety" // 安全
+  | "finance" // 财务
+  | "experience" // 体验
+  | "utilization" // 利用率
+  | "satisfaction"; // 满意度
 
-export type KpiFormat = 'number' | 'percent' | 'minutes' | 'hours' | 'days' | 'currency' | 'score';
+export type KpiFormat =
+  "number" | "percent" | "minutes" | "hours" | "days" | "currency" | "score";
 
-export type TrendDirection = 'up' | 'down' | 'flat';
+export type TrendDirection = "up" | "down" | "flat";
 
-export type Period = 'today' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
+export type Period = "today" | "week" | "month" | "quarter" | "year" | "custom";
 
 export interface TimeRange {
   start: string; // ISO date
@@ -34,31 +35,31 @@ export interface TimeRange {
 // ============================================================
 export interface KpiDefinition {
   id: string;
-  code: string;            // 业务代号 KPI-001
-  name: string;            // 中文名
+  code: string; // 业务代号 KPI-001
+  name: string; // 中文名
   category: KpiCategory;
   format: KpiFormat;
-  unit: string;            // 后缀显示
+  unit: string; // 后缀显示
   description: string;
-  formula?: string;        // 计算公式(描述)
+  formula?: string; // 计算公式(描述)
   higherIsBetter: boolean; // 越高越好?
-  target?: number;         // 目标值
-  warning?: number;        // 警戒值
-  source: string;          // 数据源
+  target?: number; // 目标值
+  warning?: number; // 警戒值
+  source: string; // 数据源
   tags: string[];
-  refreshSec: number;      // 刷新周期(秒)
+  refreshSec: number; // 刷新周期(秒)
 }
 
 export interface KpiValue {
   kpiId: string;
   value: number;
-  previous?: number;       // 上一周期
-  yoy?: number;            // 同比
-  mom?: number;            // 环比
+  previous?: number; // 上一周期
+  yoy?: number; // 同比
+  mom?: number; // 环比
   trend: TrendDirection;
   target?: number;
-  achieved?: number;       // 完成率(百分比)
-  sparkline?: number[];    // 最近 N 个数据点
+  achieved?: number; // 完成率(百分比)
+  sparkline?: number[]; // 最近 N 个数据点
   updatedAt: string;
 }
 
@@ -93,8 +94,15 @@ export type RealtimeListener = (tick: RealtimeTick) => void;
 export interface ReportSection {
   id: string;
   title: string;
-  type: 'kpi-grid' | 'chart' | 'table' | 'text' | 'heatmap' | 'cohort' | 'benchmark';
-  source: string;          // 数据源(图表ID / KPI ID)
+  type:
+    | "kpi-grid"
+    | "chart"
+    | "table"
+    | "text"
+    | "heatmap"
+    | "cohort"
+    | "benchmark";
+  source: string; // 数据源(图表ID / KPI ID)
   options?: Record<string, unknown>;
 }
 
@@ -103,7 +111,7 @@ export interface ReportTemplate {
   name: string;
   description: string;
   sections: ReportSection[];
-  schedule?: 'manual' | 'daily' | 'weekly' | 'monthly';
+  schedule?: "manual" | "daily" | "weekly" | "monthly";
   recipients?: string[];
   createdAt: string;
 }
@@ -112,29 +120,33 @@ export interface ReportTemplate {
 // 可视化
 // ============================================================
 export type ChartKind =
-  | 'line'
-  | 'bar'
-  | 'pie'
-  | 'area'
-  | 'scatter'
-  | 'radar'
-  | 'funnel'
-  | 'sankey'
-  | 'heatmap'
-  | 'gauge'
-  | 'sparkline';
+  | "line"
+  | "bar"
+  | "pie"
+  | "area"
+  | "scatter"
+  | "radar"
+  | "funnel"
+  | "sankey"
+  | "heatmap"
+  | "gauge"
+  | "sparkline";
 
 export interface ChartSeries {
   name: string;
-  data: Array<{ x: string | number; y: number; meta?: Record<string, unknown> }>;
+  data: Array<{
+    x: string | number;
+    y: number;
+    meta?: Record<string, unknown>;
+  }>;
   color?: string;
-  type?: 'line' | 'bar' | 'area';
+  type?: "line" | "bar" | "area";
 }
 
 export interface ChartPayload {
   kind: ChartKind;
   title: string;
-  xAxis?: { label: string; type: 'category' | 'time' | 'number' };
+  xAxis?: { label: string; type: "category" | "time" | "number" };
   yAxis?: { label: string };
   series: ChartSeries[];
   meta?: Record<string, unknown>;
@@ -143,7 +155,7 @@ export interface ChartPayload {
 // ============================================================
 // 导出
 // ============================================================
-export type ExportFormat = 'xlsx' | 'csv' | 'pdf' | 'json';
+export type ExportFormat = "xlsx" | "csv" | "pdf" | "json";
 
 export interface ExportRequest {
   format: ExportFormat;
@@ -183,7 +195,7 @@ export interface HeatmapData {
 // 时序
 // ============================================================
 export interface TimeSeriesPoint {
-  t: string;        // ISO
+  t: string; // ISO
   v: number;
   meta?: Record<string, unknown>;
 }
@@ -193,13 +205,14 @@ export interface TimeSeries {
   name: string;
   unit?: string;
   points: TimeSeriesPoint[];
-  interval: 'hour' | 'day' | 'week' | 'month';
+  interval: "hour" | "day" | "week" | "month";
 }
 
 // ============================================================
 // 预测
 // ============================================================
-export type ForecastMethod = 'linear' | 'moving-avg' | 'exp-smoothing' | 'arima-lite' | 'seasonal-naive';
+export type ForecastMethod =
+  "linear" | "moving-avg" | "exp-smoothing" | "arima-lite" | "seasonal-naive";
 
 export interface ForecastPoint {
   t: string;
@@ -235,7 +248,7 @@ export interface CohortDefinition {
 export interface CohortFilter {
   ageMin?: number;
   ageMax?: number;
-  gender?: '男' | '女';
+  gender?: "男" | "女";
   modality?: string[];
   bodyPart?: string[];
   diagnosis?: string[];
@@ -267,7 +280,7 @@ export interface BenchmarkStandard {
     name: string;
     value: number;
     unit: string;
-    direction: 'higher-better' | 'lower-better';
+    direction: "higher-better" | "lower-better";
   }>;
 }
 
@@ -276,8 +289,16 @@ export interface BenchmarkGap {
   metricName: string;
   ours: number;
   benchmark: number;
-  delta: number;          // ours - benchmark
-  deltaPercent: number;   // (ours-benchmark)/benchmark * 100
-  status: 'exceeds' | 'meets' | 'lags' | 'critical';
+  delta: number; // ours - benchmark
+  deltaPercent: number; // (ours-benchmark)/benchmark * 100
+  status: "exceeds" | "meets" | "lags" | "critical";
 }
-export type DashboardWidget = any;
+export type DashboardWidget = {
+  id: string;
+  title: string;
+  type: string;
+  size: "sm" | "md" | "lg";
+  position: number;
+  visible: boolean;
+  settings: Record<string, unknown>;
+};

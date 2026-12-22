@@ -5,16 +5,50 @@ import { Download, FileSpreadsheet, FileText, FileCode } from "lucide-react";
 
 export type ExportFormat = "csv" | "json" | "xlsx" | "pdf" | "docx";
 
+/** 一行导出数据: 列名 → 单元格值 */
+export type ExportRow = Record<string, unknown>;
+
 export interface ExportButtonProps {
-  data: any[] | (() => any[]);
+  data: unknown[] | (() => unknown[]);
   filename?: string;
   formats?: ExportFormat[];
   label?: string;
   size?: "small" | "middle" | "large";
   disabled?: boolean;
   ariaLabel?: string;
-  onBeforeExport?: (data: any[]) => any[];
-  onExport?: (format: ExportFormat, data: any[]) => void;
+  onBeforeExport?: (data: unknown[]) => unknown[];
+  onExport?: (format: ExportFormat, data: unknown[]) => void;
+}
+
+function isExportRow(value: unknown): value is ExportRow {
+  return typeof value === "object" && value !== null;
+}
+
+/** 取一行中的某列 (非对象行按无该列处理) */
+function rowCell(row: unknown, key: string): unknown {
+  return isExportRow(row) ? row[key] : undefined;
+}
+
+/** 表头取自第一行的列名 */
+function rowKeys(rows: unknown[]): string[] {
+  const first = rows[0];
+  return isExportRow(first) ? Object.keys(first) : [];
+}
+
+/** ExcelJS 单元格可写入的值 */
+type XlsxCellValue = string | number | boolean | Date | null | undefined;
+
+function toXlsxCell(value: unknown): XlsxCellValue {
+  if (value === null || value === undefined) return value;
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value instanceof Date
+  ) {
+    return value;
+  }
+  return String(value);
 }
 
 const FORMAT_META: Record<
@@ -53,15 +87,15 @@ const FORMAT_META: Record<
   },
 };
 
-function toCSV(rows: any[]): string {
+function toCSV(rows: unknown[]): string {
   if (!rows || rows.length === 0) return "";
-  const keys = Object.keys(rows[0]);
+  const keys = rowKeys(rows);
   const header = keys.join(",");
   const body = rows
     .map((r) =>
       keys
         .map((k) => {
-          const v = r[k];
+          const v = rowCell(r, k);
           if (v === null || v === undefined) return "";
           const s = String(v).replace(/"/g, '""');
           return /[",\n]/.test(s) ? `"${s}"` : s;
@@ -80,7 +114,7 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-async function exportXLSX(rows: any[], filename: string) {
+async function exportXLSX(rows: unknown[], filename: string) {
   // [v3.0.6.23-1] exceljs 按需加载 (真实 .xlsx, 保持格式不变)
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
@@ -88,7 +122,7 @@ async function exportXLSX(rows: any[], filename: string) {
   if (!rows || rows.length === 0) {
     worksheet.getCell("A1").value = "无数据";
   } else {
-    const keys = Object.keys(rows[0]);
+    const keys = rowKeys(rows);
     const headerRow = worksheet.addRow(keys);
     headerRow.eachCell((cell) => {
       cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -100,7 +134,7 @@ async function exportXLSX(rows: any[], filename: string) {
       cell.alignment = { horizontal: "center" };
     });
     rows.forEach((r) => {
-      worksheet.addRow(keys.map((k) => r[k] ?? ""));
+      worksheet.addRow(keys.map((k) => toXlsxCell(rowCell(r, k)) ?? ""));
     });
     worksheet.columns = keys.map(() => ({ width: 18 }));
   }
@@ -111,7 +145,7 @@ async function exportXLSX(rows: any[], filename: string) {
   );
 }
 
-async function exportPDF(rows: any[], filename: string) {
+async function exportPDF(rows: unknown[], filename: string) {
   // [v3.0.6.23-1] jspdf 按需加载 (真实 .pdf, 保持格式不变)
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -130,7 +164,7 @@ async function exportPDF(rows: any[], filename: string) {
     return;
   }
 
-  const keys = Object.keys(rows[0]);
+  const keys = rowKeys(rows);
   const colW = (pageW - margin * 2 - colGap * (keys.length - 1)) / keys.length;
 
   let y = margin + 10;
@@ -145,7 +179,7 @@ async function exportPDF(rows: any[], filename: string) {
   });
   y += 6;
 
-  const drawTable = (startY: number, data: any[], maxY: number): number => {
+  const drawTable = (startY: number, data: unknown[], maxY: number): number => {
     let curY = startY;
     doc.setFontSize(headerSize);
     doc.setFont("helvetica", "bold");
@@ -184,8 +218,8 @@ async function exportPDF(rows: any[], filename: string) {
         const x = margin + i * (colW + colGap);
         doc.setFillColor(...bg);
         doc.rect(x, curY, colW, rowH, "F");
-        const val =
-          row[k] === null || row[k] === undefined ? "-" : String(row[k]);
+        const cell = rowCell(row, k);
+        const val = cell === null || cell === undefined ? "-" : String(cell);
         doc.setTextColor(51, 65, 85);
         doc.text(
           val.substring(0, Math.floor(colW / 1.5)),
@@ -203,7 +237,7 @@ async function exportPDF(rows: any[], filename: string) {
   doc.save(filename + ".pdf");
 }
 
-async function exportDOCX(rows: any[], filename: string) {
+async function exportDOCX(rows: unknown[], filename: string) {
   // [v3.0.6.23-1] docx 按需加载 (真实 .docx, 保持格式不变)
   const {
     Document,
@@ -227,7 +261,7 @@ async function exportDOCX(rows: any[], filename: string) {
     );
     return;
   }
-  const keys = Object.keys(rows[0]);
+  const keys = rowKeys(rows);
   const headerCells = keys.map(
     (k) =>
       new TableCell({
@@ -247,7 +281,9 @@ async function exportDOCX(rows: any[], filename: string) {
           (k) =>
             new TableCell({
               children: [
-                new Paragraph({ children: [new TextRun(String(r[k] ?? ""))] }),
+                new Paragraph({
+                  children: [new TextRun(String(rowCell(r, k) ?? ""))],
+                }),
               ],
             }),
         ),

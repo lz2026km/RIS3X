@@ -3822,8 +3822,8 @@ function CohortBuilderTab() {
       { field: "age", operator: ">=", value: "", logic: "AND" },
     ]);
   };
-  const removeCriterion = (idx: any) => {
-    setCriteria(criteria.filter((_: any, i: any) => i !== idx));
+  const removeCriterion = (idx: number) => {
+    setCriteria(criteria.filter((_item, i) => i !== idx));
   };
   const updateCriterion = (
     idx: number,

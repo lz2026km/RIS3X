@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 // [W3-B] 主任驾驶舱 — 接入 statsApi / biApi 真实数据 (loading/error + 演示数据回退)
 import { statsApi, type WorkloadDto } from "../services/api/statsApi";
-import { biApi, type TrendPointDto } from "../services/api/biApi";
+import { biApi } from "../services/api/biApi";
 import type { ApiResponse } from "../services/api/types";
 // [v3.0.6.8-28] 主数据池 + 生成器
 import { DOCTOR_MASTER, DEVICE_MASTER } from "../data/master";
@@ -455,7 +455,7 @@ const DirectorDashboardPage: React.FC = () => {
 
       // 每日收入: stats.trend × 400元/例 (估算)
       const liveDailyRevenue: LiveDirectorRevenue[] = trend.map(
-        (tr: TrendPointDto, i: number) => ({
+        (tr, i: number) => ({
           day: i + 1,
           revenue: Number(tr.examCount ?? 0) * 400,
         }),

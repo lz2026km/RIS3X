@@ -158,6 +158,27 @@ interface TemplateVersion {
   content: string;
 }
 
+/** 模板管理页 Tab 键 */
+type TemplateTabKey =
+  | "manage"
+  | "version"
+  | "analytics"
+  | "share"
+  | "pending"
+  | "reportTemplates"
+  | "emrTemplates";
+
+/** 批量导入时逐条解析的行 (来自 JSON, 字段运行时再校验) */
+interface ImportTemplateRow {
+  name?: unknown;
+  content?: unknown;
+  body?: unknown;
+  category?: unknown;
+  modality?: unknown;
+  bodyPart?: unknown;
+  tags?: unknown;
+}
+
 interface ShareEntry {
   templateId: string;
   sharedWith: string;
@@ -699,15 +720,7 @@ export default function TemplateManagementPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const pageSize = 10;
-  const [activeTab, setActiveTab] = useState<
-    | "manage"
-    | "version"
-    | "analytics"
-    | "share"
-    | "pending"
-    | "reportTemplates"
-    | "emrTemplates"
-  >("manage");
+  const [activeTab, setActiveTab] = useState<TemplateTabKey>("manage");
 
   // [G005 v3.0.6.11-90 Wave 4A (PACS P0-3)] 批量导入文件输入
   const importFileRef = useRef<HTMLInputElement>(null);
@@ -756,13 +769,13 @@ export default function TemplateManagementPage() {
     const params = myOnly
       ? { personal: true, userId: currentUserId }
       : undefined;
-    templatesApi.list(params).then((res: any) => {
+    templatesApi.list(params).then((res) => {
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const mapped = res.data.map((d: any) => ({
+        const mapped = res.data.map((d) => ({
           id: d.id,
           code: d.category + "-" + d.bodyPart,
           name: d.name,
-          modality: d.modality || "CT",
+          modality: (d.modality || "CT") as TemplateRecord["modality"],
           category: d.category,
           subCategory: d.bodyPart,
           content: d.body,
@@ -871,15 +884,23 @@ export default function TemplateManagementPage() {
     try {
       const res = await templatesApi.list();
       const rows = listItems<TemplateDto & { content?: string }>(res);
-      const items = rows.length > 0 ? rows : templates;
-      const exportData = items.map((t: any) => ({
-        name: t.name,
-        category: t.category,
-        content: t.body ?? t.content,
-        modality: t.modality ?? "CT",
-        bodyPart: t.bodyPart,
-        tags: t.tags ?? [],
-      }));
+      const exportData =
+        rows.length > 0
+          ? rows.map((tpl) => ({
+              name: tpl.name,
+              category: tpl.category,
+              content: tpl.body ?? tpl.content,
+              modality: tpl.modality ?? "CT",
+              bodyPart: tpl.bodyPart,
+              tags: tpl.tags ?? [],
+            }))
+          : templates.map((tpl) => ({
+              name: tpl.name,
+              category: tpl.category,
+              content: tpl.content,
+              modality: tpl.modality ?? "CT",
+              tags: tpl.tags,
+            }));
       const blob = new Blob([JSON.stringify(exportData, null, 2)], {
         type: "application/json;charset=utf-8",
       });
@@ -903,17 +924,22 @@ export default function TemplateManagementPage() {
     setImporting(true);
     try {
       const text = await file.text();
-      let parsed: any;
+      let parsed: unknown;
       try {
         parsed = JSON.parse(text);
       } catch {
         throw new Error(t9("templateMgmt.invalidJson"));
       }
-      const items: any[] = Array.isArray(parsed)
-        ? parsed
-        : Array.isArray(parsed.templates)
-          ? parsed.templates
-          : [];
+      let rawItems: unknown[] = [];
+      if (Array.isArray(parsed)) rawItems = parsed;
+      else if (
+        parsed &&
+        typeof parsed === "object" &&
+        "templates" in parsed &&
+        Array.isArray(parsed.templates)
+      )
+        rawItems = parsed.templates;
+      const items = rawItems as ImportTemplateRow[];
       if (items.length === 0)
         throw new Error(t9("templateMgmt.noTemplateData"));
       let ok = 0;
@@ -1135,10 +1161,14 @@ export default function TemplateManagementPage() {
     }
   };
 
-  const renderTab = (key: string, label: string, icon: React.ReactNode) => (
+  const renderTab = (
+    key: TemplateTabKey,
+    label: string,
+    icon: React.ReactNode,
+  ) => (
     <button
       key={key}
-      onClick={() => setActiveTab(key as any)}
+      onClick={() => setActiveTab(key)}
       style={{
         display: "flex",
         alignItems: "center",
@@ -3086,7 +3116,7 @@ export default function TemplateManagementPage() {
                     onChange={(v) =>
                       setFormData({
                         ...formData,
-                        modality: String(v ?? "") as any,
+                        modality: String(v ?? "") as TemplateRecord["modality"],
                       })
                     }
                     style={styles.select}

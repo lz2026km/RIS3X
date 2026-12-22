@@ -15,6 +15,23 @@ export interface FhirPatient {
   extension?: { url: string; valueString?: string; valueCode?: string }[];
 }
 
+// [v3.0.6.35-1] Practitioner = 临床人员 (后端 users 表 / 演示端 DOCTOR_MASTER)
+export interface FhirPractitioner {
+  id?: string;
+  resourceType: "Practitioner";
+  active?: boolean;
+  identifier?: { system?: string; value: string }[];
+  name?: {
+    use?: string;
+    text?: string;
+    family: string;
+    given: string[];
+  }[];
+  gender?: string;
+  telecom?: { system?: string; value: string }[];
+  qualification?: { code?: { text?: string } }[];
+}
+
 export interface FhirObservation {
   id?: string;
   resourceType: "Observation";
@@ -124,7 +141,11 @@ export interface FhirSearchResult {
   total?: number;
   entry?: {
     resource:
-      FhirPatient | FhirObservation | FhirDiagnosticReport | FhirImagingStudy;
+      | FhirPatient
+      | FhirPractitioner
+      | FhirObservation
+      | FhirDiagnosticReport
+      | FhirImagingStudy;
     search?: { mode?: string };
   }[];
 }
@@ -170,8 +191,47 @@ export const fhirApi = {
   deletePatient: (id: string) =>
     api.delete<{ success: boolean }>(`/fhir/r4/Patient/${id}`),
 
+  // [v3.0.6.35-1] FHIR conditional delete: DELETE /fhir/r4/Patient?<search>
+  //   命中 1 条删除, 未命中 404, 多条 412, 非法参数 400。
+  conditionalDeletePatient: (params?: {
+    name?: string;
+    identifier?: string;
+    birthdate?: string;
+    _id?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined) qs.set(k, v);
+      });
+    }
+    return api.delete<{ resourceType: "OperationOutcome" }>(
+      `/fhir/r4/Patient?${qs.toString()}`,
+    );
+  },
+
   patientEverything: (id: string) =>
     api.get<FhirSearchResult>(`/fhir/r4/Patient/${id}/$everything`),
+
+  // ══════════════════════════════════ Practitioner ═════════════════════════
+  // [v3.0.6.35-1] 医生主数据映射 (read / search-type)
+  readPractitioner: (id: string) =>
+    api.get<FhirPractitioner>(`/fhir/r4/Practitioner/${id}`),
+
+  searchPractitioner: (params?: {
+    name?: string;
+    identifier?: string;
+    _count?: string;
+    page?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined) qs.set(k, v);
+      });
+    }
+    return api.get<FhirSearchResult>(`/fhir/r4/Practitioner?${qs.toString()}`);
+  },
 
   // ════════════════════════════════════ Observation ════════════════════════
   readObservation: (id: string) =>

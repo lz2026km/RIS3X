@@ -159,6 +159,209 @@ function removeCanonicalOrSeed(
 }
 
 // ───────────────────────────────────────────────────────────────────────────
+// [v3.0.6.35-1] 危急值告警统一读写: canonical 'criticalEvents' 优先, 本地
+//   criticalStore 兜底。canonical 是危急值主数据 (criticalExtHandlers 的状态机
+//   也读写它), criticalStore 只是本文件的演示种子。列表按 id 合并去重
+//   (canonical 覆盖同名 seed); 写操作先写 canonical, 未命中再写 seed;
+//   两边都不存在时返回 404, 不再伪造成功。
+// ───────────────────────────────────────────────────────────────────────────
+const ALERT_FLOW_ORDER = [
+  "triggered",
+  "notified",
+  "confirmed",
+  "treating",
+  "closed",
+] as const;
+
+function criticalAlertRows(): StoreRow[] {
+  const merged = new Map<string, StoreRow>();
+  (criticalStore as StoreRow[]).forEach((c) => merged.set(String(c.id), c));
+  canonicalRows("criticalEvents" as MockCollection).forEach((c) => {
+    const id = String(c.id ?? "");
+    if (!id) return;
+    merged.set(id, { ...(merged.get(id) ?? {}), ...c });
+  });
+  return [...merged.values()];
+}
+
+function findCriticalAlert(id: string): StoreRow | null {
+  return (
+    canonicalFind("criticalEvents" as MockCollection, id) ??
+    seedFind(criticalStore as StoreRow[], id)
+  );
+}
+
+function patchCriticalAlert(
+  id: string,
+  patch: Record<string, unknown>,
+): StoreRow | null {
+  return patchCanonicalOrSeed(
+    "criticalEvents" as MockCollection,
+    id,
+    patch,
+    criticalStore as StoreRow[],
+  );
+}
+
+function criticalNotFound(id: string) {
+  return HttpResponse.json(
+    {
+      success: false,
+      error: { code: "NOT_FOUND", message: `Critical alert ${id} not found` },
+    },
+    { status: 404 },
+  );
+}
+
+/** 告警状态 (前端 active/acknowledged/resolved/escalated) 由危急值状态归一 */
+function alertStatusOf(c: StoreRow): string {
+  const status = String(c.status ?? "").toLowerCase();
+  if (["active", "acknowledged", "resolved", "escalated"].includes(status))
+    return status;
+  const state = String(c.state ?? "").toUpperCase();
+  if (state === "ESCALATED" || status === "escalated") return "escalated";
+  if (
+    ["RESOLVED", "CLOSED_LOOP", "CANCELLED"].includes(state) ||
+    ["resolved", "closed_loop", "cancelled"].includes(status)
+  )
+    return "resolved";
+  if (
+    ["ACKNOWLEDGED", "RECEIPTED", "RESOLVING"].includes(state) ||
+    ["acknowledged", "receipted", "resolving"].includes(status)
+  )
+    return "acknowledged";
+  return "active";
+}
+
+function alertSeverityOf(c: StoreRow): string {
+  const raw = String(c.severity ?? "").toLowerCase();
+  if (/emergency|紧急|危及/.test(raw)) return "emergency";
+  if (/critical|危急|高危|high/.test(raw)) return "critical";
+  if (/warning|warn|中/.test(raw)) return "warning";
+  if (/info|低/.test(raw)) return "info";
+  return "critical";
+}
+
+function alertFlowStatusOf(c: StoreRow): string {
+  const existing = String(c.flowStatus ?? "");
+  if (existing) return existing;
+  const state = String(c.state ?? "").toUpperCase();
+  const status = String(c.status ?? "").toLowerCase();
+  if (state === "ESCALATED" || status === "escalated") return "escalated";
+  if (
+    ["RESOLVED", "CLOSED_LOOP"].includes(state) ||
+    ["resolved", "closed_loop", "cancelled"].includes(status)
+  )
+    return "closed";
+  if (state === "RESOLVING" || status === "resolving") return "treating";
+  if (
+    ["ACKNOWLEDGED", "RECEIPTED"].includes(state) ||
+    ["acknowledged", "receipted"].includes(status)
+  )
+    return "confirmed";
+  if (
+    ["NOTIFIED", "VOICE_CALLED"].includes(state) ||
+    ["notified", "voice_called"].includes(status)
+  )
+    return "notified";
+  return "triggered";
+}
+
+/** 补齐告警列表/详情展示字段 (已有值不覆盖) */
+function toAlertView(c: StoreRow): StoreRow {
+  const flowStatus = alertFlowStatusOf(c);
+  const flowIndex = ALERT_FLOW_ORDER.indexOf(
+    flowStatus as (typeof ALERT_FLOW_ORDER)[number],
+  );
+  return {
+    ...c,
+    alertType: c.alertType ?? "critical_value",
+    severity: alertSeverityOf(c),
+    title:
+      c.title ??
+      c.criticalFinding ??
+      c.finding ??
+      c.description ??
+      "危急值告警",
+    description:
+      c.description ?? c.findingDetails ?? c.criticalFinding ?? c.finding ?? "",
+    status: alertStatusOf(c),
+    flowStatus,
+    step: typeof c.step === "number" ? c.step : flowIndex >= 0 ? flowIndex : 0,
+    flowSteps: c.flowSteps ?? {
+      triggered: c.triggeredAt ?? c.createdAt ?? c.reportedTime,
+      notified: c.notifiedAt ?? c.voiceCalledAt,
+      confirmed: c.confirmedAt ?? c.ackedAt ?? c.acknowledgedTime,
+      treating: c.processingTime,
+      closed: c.closedAt ?? c.resolvedAt,
+    },
+    createdAt: c.createdAt ?? c.triggeredAt ?? c.reportedTime ?? nowIso(),
+  };
+}
+
+let criticalAlertSeq = 0;
+function nextCriticalAlertId(): string {
+  const used = new Set(criticalAlertRows().map((c) => String(c.id)));
+  let id = "";
+  do {
+    criticalAlertSeq += 1;
+    id = `CV-${String(criticalAlertSeq).padStart(6, "0")}`;
+  } while (used.has(id));
+  return id;
+}
+
+/** 5 步流程推进: canonical 优先, seed 兜底; 未知 id 返回 null 由调用方 404 */
+function updateCriticalAlertFlow(
+  id: string,
+  action: "notify" | "confirm" | "treat" | "close",
+): StoreRow | null {
+  const current = findCriticalAlert(id);
+  if (!current) return null;
+  const at = nowIso();
+  const flowSteps = {
+    ...((current.flowSteps as Record<string, unknown> | undefined) ?? {}),
+  };
+  const patch: Record<string, unknown> = {};
+  if (action === "notify") {
+    flowSteps.notified = at;
+    Object.assign(patch, {
+      flowStatus: "notified",
+      step: 1,
+      notifiedAt: at,
+    });
+  } else if (action === "confirm") {
+    flowSteps.confirmed = at;
+    Object.assign(patch, {
+      flowStatus: "confirmed",
+      step: 2,
+      status: "acknowledged",
+      state: "ACKNOWLEDGED",
+      acknowledgedAt: at,
+      ackedAt: at,
+    });
+  } else if (action === "treat") {
+    flowSteps.treating = at;
+    Object.assign(patch, {
+      flowStatus: "treating",
+      step: 3,
+      processingTime: at,
+    });
+  } else {
+    flowSteps.closed = at;
+    Object.assign(patch, {
+      flowStatus: "closed",
+      step: 4,
+      status: "resolved",
+      state: "RESOLVED",
+      resolvedAt: at,
+      closedAt: at,
+    });
+  }
+  patch.flowSteps = flowSteps;
+  return patchCriticalAlert(id, patch);
+}
+
+// ───────────────────────────────────────────────────────────────────────────
 // [v3.0.6.34-1] 统计端点统一: 以下 overview/分布/趋势端点按 canonical
 //   'exams' / 'patients' 派生; canonical 为空时回退本地 seed。
 //   响应字段与演示展示规模 (趋势窗口天数、分桶、前 N 名) 保持不变;
@@ -1755,8 +1958,9 @@ const patientHandlers = [
         exams: examRows.length,
         reports: reportRows.length,
         followUps: 1,
-        criticalValues: criticalStore.filter((c) => String(c.patientId) === id)
-          .length,
+        criticalValues: criticalAlertRows().filter(
+          (c) => String(c.patientId) === id,
+        ).length,
         invoices: 2,
       },
       totalCharges: 1860.5,
@@ -1781,14 +1985,14 @@ const patientHandlers = [
           note: "3 个月后复查",
         },
       ],
-      criticals: criticalStore
+      criticals: criticalAlertRows()
         .filter((c) => String(c.patientId) === id)
         .map((c) => ({
           id: c.id,
-          description: c.description,
+          description: c.description ?? c.findingDetails ?? c.criticalFinding,
           severity: c.severity,
           state: c.status,
-          createdAt: c.createdAt,
+          createdAt: c.createdAt ?? c.reportedTime,
         })),
     });
   }),
@@ -2068,16 +2272,11 @@ const reportHandlers = [
             isCritical: x.isCritical,
           });
       });
-    // 危急值: canonical 'criticalEvents' + 本地 seed
+    // 危急值: canonical 'criticalEvents' 优先 + 本地 seed (统一 helper, 按患者过滤)
     const criticalMap = new Map<string, Record<string, unknown>>();
-    criticalStore.forEach((c) => criticalMap.set(String(c.id), c));
-    canonicalRows("criticalEvents" as MockCollection).forEach((c) => {
-      if (String(c.patientId ?? "") !== patientId) return;
-      criticalMap.set(String(c.id), {
-        ...(criticalMap.get(String(c.id)) ?? {}),
-        ...c,
-      });
-    });
+    criticalAlertRows()
+      .filter((c) => String(c.patientId ?? "") === patientId)
+      .forEach((c) => criticalMap.set(String(c.id), c));
     return HttpResponse.json({
       reportId: id,
       patient: p
@@ -2628,21 +2827,29 @@ const cosignHandlers = [
 const criticalAlertHandlers = [
   http.get(`${API_BASE}/critical-alert/for-report/:reportId`, ({ params }) => {
     const reportId = String(params.reportId);
-    const r = reportStore.find((x) => x.id === reportId);
+    // [v3.0.6.35-1] 报告先查 canonical 'exams', 再查正文索引, 最后 seed
+    const r =
+      findCanonicalOrSeed("exams" as MockCollection, reportId, reportStore) ??
+      canonicalFind("reports" as MockCollection, reportId);
+    const patientId = String(r?.patientId ?? "");
     return HttpResponse.json(
-      criticalStore.filter((c) => c.patientId === r?.patientId),
+      criticalAlertRows()
+        .filter(
+          (c) => patientId !== "" && String(c.patientId ?? "") === patientId,
+        )
+        .map(toAlertView),
     );
   }),
   http.get(`${API_BASE}/critical-alert`, () =>
-    HttpResponse.json(criticalStore),
+    HttpResponse.json(criticalAlertRows().map(toAlertView)),
   ),
   http.post(`${API_BASE}/critical-alert`, async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as Record<
       string,
       unknown
     >;
-    const record = {
-      id: `CV-${criticalStore.length + 1}`,
+    const record: StoreRow & { id: string } = {
+      id: nextCriticalAlertId(),
       patientId: String(body.patientId ?? ""),
       patientName: String(body.patientName ?? ""),
       studyId: String(body.studyId ?? ""),
@@ -2657,47 +2864,33 @@ const criticalAlertHandlers = [
       flowSteps: { triggered: nowIso() },
       createdAt: nowIso(),
     };
-    criticalStore.unshift(record);
+    // 写 canonical; canonical 集合不可写时退回本地 seed (纯演示兜底)
+    try {
+      storeCreate("criticalEvents" as MockCollection, record);
+    } catch {
+      criticalStore.unshift(record);
+    }
     return HttpResponse.json(record);
   }),
   http.post(`${API_BASE}/critical-alert/alerts/:id/notify`, ({ params }) => {
-    const c = criticalStore.find((x) => x.id === String(params.id));
-    if (c) {
-      c.flowStatus = "notified";
-      c.step = 1;
-      c.flowSteps = { ...c.flowSteps, notified: nowIso() };
-    }
-    return HttpResponse.json(c ?? { id: String(params.id) });
+    const id = String(params.id);
+    const updated = updateCriticalAlertFlow(id, "notify");
+    return updated ? HttpResponse.json(updated) : criticalNotFound(id);
   }),
   http.post(`${API_BASE}/critical-alert/alerts/:id/confirm`, ({ params }) => {
-    const c = criticalStore.find((x) => x.id === String(params.id));
-    if (c) {
-      c.flowStatus = "confirmed";
-      c.step = 2;
-      c.status = "acknowledged";
-      c.flowSteps = { ...c.flowSteps, confirmed: nowIso() };
-    }
-    return HttpResponse.json(c ?? { id: String(params.id) });
+    const id = String(params.id);
+    const updated = updateCriticalAlertFlow(id, "confirm");
+    return updated ? HttpResponse.json(updated) : criticalNotFound(id);
   }),
   http.post(`${API_BASE}/critical-alert/alerts/:id/treat`, ({ params }) => {
-    const c = criticalStore.find((x) => x.id === String(params.id));
-    if (c) {
-      c.flowStatus = "treating";
-      c.step = 3;
-      c.flowSteps = { ...c.flowSteps, treating: nowIso() };
-    }
-    return HttpResponse.json(c ?? { id: String(params.id) });
+    const id = String(params.id);
+    const updated = updateCriticalAlertFlow(id, "treat");
+    return updated ? HttpResponse.json(updated) : criticalNotFound(id);
   }),
   http.post(`${API_BASE}/critical-alert/alerts/:id/close`, ({ params }) => {
-    const c = criticalStore.find((x) => x.id === String(params.id));
-    if (c) {
-      c.flowStatus = "closed";
-      c.step = 4;
-      c.status = "resolved";
-      c.resolvedAt = nowIso();
-      c.flowSteps = { ...c.flowSteps, closed: nowIso() };
-    }
-    return HttpResponse.json(c ?? { id: String(params.id) });
+    const id = String(params.id);
+    const updated = updateCriticalAlertFlow(id, "close");
+    return updated ? HttpResponse.json(updated) : criticalNotFound(id);
   }),
 ];
 
@@ -2706,16 +2899,22 @@ const criticalAlertHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 const criticalStatsHandlers = [
   http.get(`${API_BASE}/criticals/overview`, () => {
+    // [v3.0.6.35-1] canonical 'criticalEvents' 优先, 本地 seed 兜底
+    const rows = criticalAlertRows().map(toAlertView);
     const bySeverity: Record<string, number> = {};
     const byState: Record<string, number> = {};
-    for (const c of criticalStore) {
-      bySeverity[c.severity] = (bySeverity[c.severity] ?? 0) + 1;
-      byState[c.status] = (byState[c.status] ?? 0) + 1;
+    for (const c of rows) {
+      bySeverity[String(c.severity)] =
+        (bySeverity[String(c.severity)] ?? 0) + 1;
+      byState[String(c.status)] = (byState[String(c.status)] ?? 0) + 1;
     }
+    const today = dateOnly(0);
     return HttpResponse.json({
-      total: criticalStore.length,
-      todayCount: criticalStore.length,
-      unhandled: criticalStore.filter((c) => c.status === "active").length,
+      total: rows.length,
+      todayCount: rows.filter(
+        (c) => String(c.createdAt ?? "").slice(0, 10) === today,
+      ).length,
+      unhandled: rows.filter((c) => c.status === "active").length,
       timeoutCount: 0,
       avgResponseMin: 6.5,
       avgCloseMin: 42,
@@ -2745,32 +2944,44 @@ const criticalStatsHandlers = [
   }),
   http.get(`${API_BASE}/criticals/:id/timeline`, ({ params }) => {
     const id = String(params.id);
-    const c = criticalStore.find((x) => x.id === id) ?? criticalStore[0];
+    // [v3.0.6.35-1] canonical 优先, seed 兜底; 未知 id 404 (不再回退种子第 0 条)
+    const c = findCriticalAlert(id);
+    if (!c) return criticalNotFound(id);
+    const view = toAlertView(c);
+    const flowSteps = (view.flowSteps ?? {}) as Record<
+      string,
+      string | undefined
+    >;
     const events = [
-      { type: "triggered", label: "触发", timestamp: c.createdAt, actor: "AI" },
+      {
+        type: "triggered",
+        label: "触发",
+        timestamp: view.createdAt,
+        actor: "AI",
+      },
       {
         type: "notified",
         label: "通知",
-        timestamp: c.flowSteps?.notified ?? c.createdAt,
+        timestamp: flowSteps.notified ?? view.createdAt,
         actor: "系统",
       },
       {
         type: "confirmed",
         label: "确认",
-        timestamp: c.flowSteps?.confirmed ?? c.createdAt,
+        timestamp: flowSteps.confirmed ?? view.createdAt,
         actor: "临床",
       },
     ];
     return HttpResponse.json({
       criticalId: id,
-      state: c.status,
-      severity: c.severity,
+      state: view.status,
+      severity: view.severity,
       steps: {
         triggered: true,
-        notified: Boolean(c.flowSteps?.notified),
-        confirmed: Boolean(c.flowSteps?.confirmed),
-        treating: Boolean(c.flowSteps?.treating),
-        closed: Boolean(c.flowSteps?.closed),
+        notified: Boolean(flowSteps.notified),
+        confirmed: Boolean(flowSteps.confirmed),
+        treating: Boolean(flowSteps.treating),
+        closed: Boolean(flowSteps.closed),
       },
       totalEvents: events.length,
       events,

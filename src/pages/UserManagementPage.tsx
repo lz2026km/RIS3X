@@ -6,7 +6,7 @@ import {
 } from "../components/v3/admin/UserManagement";
 import { generateId } from "../data/simulationStore";
 import { PermissionGate } from "../components/common/PermissionGate";
-import { userApi } from "../services/api/userApi";
+import { userApi, type UserDto } from "../services/api/userApi";
 import { uniqueId } from "../utils/uniqueId";
 import { PageContainer } from "../components/common";
 
@@ -103,7 +103,7 @@ export default function UserManagementPage() {
       username: u.username,
       password: "",
       fullName: u.name,
-      role: u.role as any,
+      role: u.role as UserDto["role"],
       department: u.department,
     });
     if (!res.success) throw new Error(res.error?.message ?? "创建用户失败");
@@ -119,7 +119,7 @@ export default function UserManagementPage() {
   const onUpdate = async (id: string, patch: Partial<UserAccount>) => {
     const res = await userApi.update(id, {
       fullName: patch.name,
-      role: patch.role as any,
+      role: patch.role as UserDto["role"],
       department: patch.department,
       active: patch.active,
     });
@@ -193,7 +193,7 @@ export default function UserManagementPage() {
         users.map((u) =>
           userApi.update(u.id, {
             fullName: u.name,
-            role: u.role as any,
+            role: u.role as UserDto["role"],
             department: u.department,
             active: u.active,
           }),

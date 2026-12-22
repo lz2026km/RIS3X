@@ -132,6 +132,19 @@ const QUICK_LINKS: QuickLink[] = [
   },
 ];
 
+// IOL 计算记录 (/eye/iol/calculations 返回行)
+interface IolCalculationRecord {
+  id?: string | number;
+  formula?: string;
+  method?: string;
+  iolPower?: number | null;
+  power?: number | null;
+  patientName?: string;
+  patientId?: string;
+  eyeSide?: string;
+  createdAt?: string;
+}
+
 const EyeWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -183,7 +196,7 @@ const EyeWorkspacePage: React.FC = () => {
     expiring: number;
   }>({ total: 0, lowStock: 0, expiring: 0 });
   // [Wave1B P2] IOL 计算记录: GET /eye/iol/calculations (listIolCalculations)
-  const [iolRecords, setIolRecords] = useState<any[]>([]);
+  const [iolRecords, setIolRecords] = useState<IolCalculationRecord[]>([]);
   const [iolRecordsLoading, setIolRecordsLoading] = useState(false);
 
   useEffect(() => {
@@ -193,7 +206,7 @@ const EyeWorkspacePage: React.FC = () => {
       try {
         const res = await eyeApi.listIolCalculations({ limit: 10 });
         if (!cancelled && res.success && Array.isArray(res.data))
-          setIolRecords(res.data as any[]);
+          setIolRecords(res.data as IolCalculationRecord[]);
       } catch {
         setLoadError(t("w9.states.error"));
       } finally {
@@ -543,7 +556,7 @@ const EyeWorkspacePage: React.FC = () => {
             />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {iolRecords.slice(0, 10).map((r: any, i: number) => (
+              {iolRecords.slice(0, 10).map((r, i) => (
                 <div
                   key={r.id ?? i}
                   style={{

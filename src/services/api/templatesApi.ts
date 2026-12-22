@@ -33,6 +33,17 @@ export interface TemplateDto {
   updatedAt?: string;
 }
 
+/** 智能片段 (GET/POST /templates/snippets) */
+export interface SnippetDto {
+  id: string;
+  name: string;
+  content: string;
+  category: string;
+  shortcuts?: string;
+  usage?: number;
+  createdAt?: string;
+}
+
 export interface TemplateListParams {
   category?: string;
   bodyPart?: string;
@@ -142,7 +153,7 @@ export const templatesApi = {
 
   // [W3-2] 智能片段 (ReportTemplateManagerPage)
   listSnippets: (params?: { category?: string }) =>
-    api.get<any[]>(
+    api.get<SnippetDto[]>(
       "/templates/snippets" +
         (params?.category
           ? `?category=${encodeURIComponent(params.category)}`
@@ -154,7 +165,7 @@ export const templatesApi = {
     content: string;
     category: string;
     shortcuts?: string;
-  }) => api.post<any>("/templates/snippets", data),
+  }) => api.post<SnippetDto>("/templates/snippets", data),
 
   deleteSnippet: (id: string) => api.delete<void>(`/templates/snippets/${id}`),
 

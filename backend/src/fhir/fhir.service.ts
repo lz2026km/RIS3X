@@ -36,6 +36,21 @@ type CreateSubscriptionDto = z.infer<typeof CreateSubscriptionSchema>;
 type BundleDto = z.infer<typeof BundleSchema>;
 
 /**
+ * [v3.0.6.35-1] Practitioner = 临床人员 (医生/主任/技师/护士)。
+ * 行政管理 (ADMIN) 不属于 Practitioner; 与前端 DOCTOR_MASTER (医生/技师/护士) 对齐。
+ */
+const PRACTITIONER_ROLES = [
+  "DOCTOR",
+  "DIRECTOR",
+  "TECHNICIAN",
+  "NURSE",
+] as const;
+
+/** Practitioner identifier 的 system 命名空间 (与 search 的 token 解析共用) */
+const PRACTITIONER_ID_SYSTEM = "http://ris.local/practitioner-id";
+const PRACTITIONER_USERNAME_SYSTEM = "http://ris.local/username";
+
+/**
  * [v3.0.6.34-1] Bundle 条目执行的数据库客户端窄接口。
  * batch 直接传 PrismaService; transaction 传 $transaction 回调里的 tx,
  * 保证事务内不再出现 this.prisma 硬编码。
@@ -294,6 +309,38 @@ export class FhirService implements OnModuleInit {
       );
     }
     return { created: true, resource: await this.createPatient(parsed.data) };
+  }
+
+  /**
+   * [v3.0.6.35-1] DELETE /fhir/r4/Patient?<search> (FHIR conditional delete)
+   *   命中 1 条 -> 删除并返回 OperationOutcome (HTTP 200, 与 DELETE /Patient/:id 一致)
+   *   未命中   -> 404 OperationOutcome
+   *   命中多条 -> 412 OperationOutcome
+   * 查询参数非法 (空 / 未知 / 重复) 时由 parseConditionalQuery 抛 400。
+   */
+  async conditionalDeletePatient(
+    rawQuery: string,
+  ): Promise<Record<string, unknown>> {
+    const matches = await this.findPatientsByCondition(
+      this.parseConditionalQuery(rawQuery),
+    );
+    if (matches.length === 0) {
+      throw new NotFoundException(
+        operationOutcome("not-found", "条件删除未匹配到 Patient", {
+          expression: rawQuery,
+        }),
+      );
+    }
+    if (matches.length > 1) {
+      throw new PreconditionFailedException(
+        operationOutcome(
+          "multiple-matches",
+          "条件删除匹配到多个 Patient, 拒绝删除",
+          { expression: rawQuery },
+        ),
+      );
+    }
+    return this.deletePatientIn(this.prisma, matches[0]!.id);
   }
 
   /**
@@ -583,6 +630,121 @@ export class FhirService implements OnModuleInit {
 
   async deletePatient(id: string) {
     return this.deletePatientIn(this.prisma, id);
+  }
+
+  // ── Practitioner ──────────────────────────────────────
+  // [v3.0.6.35-1] 本仓库没有独立的 Doctor 模型, 医生主数据就是 users 表里的
+  // 临床人员 (医生/主任/技师/护士), 因此 Practitioner 由 User 映射:
+  //   id -> Practitioner.id, username -> identifier, fullName -> name, active -> active。
+  // User 模型没有 gender / phone 列, 对应元素只在源数据存在时输出, 不编造。
+
+  async readPractitioner(id: string) {
+    const u = await this.prisma.user.findFirst({
+      where: {
+        id,
+        tenantId: getCurrentTenantId(),
+        role: { in: [...PRACTITIONER_ROLES] },
+      },
+    });
+    if (!u) {
+      throw new NotFoundException(
+        operationOutcome("not-found", `Practitioner ${id} not found`, {
+          expression: `Practitioner/${id}`,
+        }),
+      );
+    }
+    return this.toFhirPractitioner(u);
+  }
+
+  async searchPractitioner(query: {
+    name?: string;
+    identifier?: string;
+    _count?: string;
+  }) {
+    const where = this.practitionerSearchWhere(query);
+    const take = Number(query._count ?? 50);
+    const users = await this.prisma.user.findMany({ where, take });
+    return this.Bundle(users.map((u) => this.toFhirPractitioner(u)));
+  }
+
+  /** Practitioner 搜索条件 -> Prisma User where (identifier 支持 `system|value`) */
+  private practitionerSearchWhere(query: {
+    name?: string;
+    identifier?: string;
+    _id?: string;
+  }): Prisma.UserWhereInput {
+    const where: Prisma.UserWhereInput = {
+      tenantId: getCurrentTenantId(),
+      role: { in: [...PRACTITIONER_ROLES] },
+    };
+    if (query.name) {
+      where.fullName = { contains: query.name, mode: "insensitive" };
+    }
+    if (query.identifier) {
+      const raw = query.identifier;
+      const sep = raw.indexOf("|");
+      const system = sep >= 0 ? raw.slice(0, sep) : undefined;
+      const value = sep >= 0 ? raw.slice(sep + 1) : raw;
+      if (!value) {
+        throw new BadRequestException(
+          operationOutcome("invalid", "identifier 条件缺少 value", {
+            expression: "identifier",
+          }),
+        );
+      }
+      if (system === PRACTITIONER_ID_SYSTEM) where.id = value;
+      else if (system === PRACTITIONER_USERNAME_SYSTEM) where.username = value;
+      else where.OR = [{ id: value }, { username: value }];
+    }
+    if (query._id) where.id = query._id;
+    return where;
+  }
+
+  /**
+   * Practitioner 姓名拆分: 中文姓名"姓在前"(首字为 family), 与前端
+   * DOCTOR_MASTER 映射一致; 其他姓名回退到 splitName。
+   * (不改动 splitName 本身, 避免影响 Patient 的 PATCH 往返。)
+   */
+  private splitPractitionerName(fullName: string): {
+    family: string;
+    given: string[];
+  } {
+    const trimmed = (fullName ?? "").trim();
+    if (/^[\u4e00-\u9fff]{2,}$/.test(trimmed)) {
+      return { family: trimmed.slice(0, 1), given: [trimmed.slice(1)] };
+    }
+    return this.splitName(trimmed);
+  }
+
+  private toFhirPractitioner(u: any): Record<string, unknown> {
+    const { family, given } = this.splitPractitionerName(
+      u.fullName ?? u.username ?? u.id,
+    );
+    return {
+      resourceType: "Practitioner",
+      id: u.id,
+      active: u.active,
+      identifier: [
+        { system: PRACTITIONER_ID_SYSTEM, value: u.id },
+        ...(u.username
+          ? [{ system: PRACTITIONER_USERNAME_SYSTEM, value: u.username }]
+          : []),
+      ],
+      name: [{ use: "official", family, given }],
+      ...(u.gender ? { gender: u.gender } : {}),
+      ...(u.phone ? { telecom: [{ system: "phone", value: u.phone }] } : {}),
+      ...(u.title || u.department
+        ? {
+            qualification: [
+              {
+                ...(u.title ? { code: { text: u.title } } : {}),
+                ...(u.department ? { issuer: { display: u.department } } : {}),
+              },
+            ],
+          }
+        : {}),
+      meta: { lastUpdated: (u.updatedAt ?? u.createdAt)?.toISOString() },
+    };
   }
 
   /**

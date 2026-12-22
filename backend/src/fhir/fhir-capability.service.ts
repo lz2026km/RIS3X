@@ -26,6 +26,17 @@ const SUPPORTED = {
     delete: true,
     "history-instance": false,
   },
+  // [v3.0.6.35-1] Practitioner 由 users 表中的临床人员映射, 仅 read / search-type
+  // (无写路由, 也没有 _history, 因此 vread=false 如实声明)。
+  Practitioner: {
+    read: true,
+    "search-type": true,
+    vread: false,
+    create: false,
+    update: false,
+    delete: false,
+    "history-instance": false,
+  },
   Observation: {
     read: true,
     "search-type": true,
@@ -87,15 +98,15 @@ interface ConditionalSupport {
 }
 
 const CONDITIONAL: Partial<Record<FhirResourceType, ConditionalSupport>> = {
-  Patient: { create: true, update: true, delete: "not-supported" },
+  // [v3.0.6.35-1] conditional-delete 只接受单一命中 (多条 412), 故为 "single"。
+  Patient: { create: true, update: true, delete: "single" },
 };
 
 /** 该服务**未实现**的常见交互, 用于生成诚实的缺口说明 */
-// [v3.0.6.34-1] Bundle transaction 已实现 (POST /fhir/r4, 单个数据库事务原子提交),
-//   从缺口清单移除; 其余未实现项保持如实声明。
-const NOT_IMPLEMENTED = {
-  "conditional-delete": "条件删除未实现",
-} as const;
+// [v3.0.6.34-1] Bundle transaction 已实现 (POST /fhir/r4, 单个数据库事务原子提交)。
+// [v3.0.6.35-1] conditional-delete (Patient) 与 Practitioner (read/search-type) 已实现,
+//   从缺口清单移除; 其余未实现项继续在此如实声明 (当前没有)。
+const NOT_IMPLEMENTED: Record<string, string> = {};
 
 @Injectable()
 export class FhirCapabilityService {
@@ -169,7 +180,7 @@ export class FhirCapabilityService {
         {
           mode: "server",
           documentation:
-            "支持 search-type / read / create / update / patch / delete (按资源类型差异化, 见各资源 not-supported 扩展); Patient 支持 conditional-create (If-None-Exist) 与 conditional-update; POST /fhir/r4 支持 Bundle batch 与 transaction (transaction 在单个数据库事务中原子提交, 失败整体回滚)",
+            "支持 search-type / read / create / update / patch / delete (按资源类型差异化, 见各资源 not-supported 扩展); Patient 支持 conditional-create (If-None-Exist)、conditional-update 与 conditional-delete (仅单一命中); Practitioner 支持 read / search-type; POST /fhir/r4 支持 Bundle batch 与 transaction (transaction 在单个数据库事务中原子提交, 失败整体回滚)",
           security: {
             cors: true,
             // [G005 v3.0.6.16-0] SMART on FHIR **确实已实现** (见 smart-auth.controller.ts:
@@ -206,16 +217,10 @@ export class FhirCapabilityService {
 
   /** 能力缺口清单 (前端可直接展示, 避免"宣称支持但实际不可用") */
   gaps(): Array<{ code: string; reason: string }> {
-    return [
-      ...Object.entries(NOT_IMPLEMENTED).map(([code, reason]) => ({
-        code,
-        reason,
-      })),
-      {
-        code: "Practitioner 资源",
-        reason: "未实现 (前端资源类型下拉中不应出现该选项)",
-      },
-    ];
+    return Object.entries(NOT_IMPLEMENTED).map(([code, reason]) => ({
+      code,
+      reason,
+    }));
   }
 
   /** 前端可用的资源类型清单 (仅含后端真实支持的) */

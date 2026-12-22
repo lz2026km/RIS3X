@@ -870,9 +870,10 @@ export default function TermLibraryPage() {
     let text = "";
     try {
       text = await importFile.text();
-    } catch (e: any) {
+    } catch (e: unknown) {
       message.error(
-        t9("w9b.termLibrary.fileReadFailed") + (e?.message ?? String(e)),
+        t9("w9b.termLibrary.fileReadFailed") +
+          ((e as { message?: string } | null)?.message ?? String(e)),
       );
       setImportLoading(false);
       return;
@@ -1325,41 +1326,43 @@ export default function TermLibraryPage() {
         flexWrap: "wrap",
       }}
     >
-      {[
-        {
-          key: "main",
-          label: t9("termLibrary.featureHome"),
-          icon: <BookOpen size={13} />,
-        },
-        {
-          key: "suggestion",
-          label: t9("termLibrary.featureSuggestion"),
-          icon: <Lightbulb size={13} />,
-        },
-        {
-          key: "synonym",
-          label: t9("termLibrary.featureSynonym"),
-          icon: <Network size={13} />,
-        },
-        {
-          key: "extraction",
-          label: t9("termLibrary.featureExtraction"),
-          icon: <FileSearch size={13} />,
-        },
-        {
-          key: "language",
-          label: t9("termLibrary.featureLanguage"),
-          icon: <Languages size={13} />,
-        },
-        {
-          key: "category",
-          label: t9("termLibrary.featureCategory"),
-          icon: <Move size={13} />,
-        },
-      ].map((f) => (
+      {(
+        [
+          {
+            key: "main",
+            label: t9("termLibrary.featureHome"),
+            icon: <BookOpen size={13} />,
+          },
+          {
+            key: "suggestion",
+            label: t9("termLibrary.featureSuggestion"),
+            icon: <Lightbulb size={13} />,
+          },
+          {
+            key: "synonym",
+            label: t9("termLibrary.featureSynonym"),
+            icon: <Network size={13} />,
+          },
+          {
+            key: "extraction",
+            label: t9("termLibrary.featureExtraction"),
+            icon: <FileSearch size={13} />,
+          },
+          {
+            key: "language",
+            label: t9("termLibrary.featureLanguage"),
+            icon: <Languages size={13} />,
+          },
+          {
+            key: "category",
+            label: t9("termLibrary.featureCategory"),
+            icon: <Move size={13} />,
+          },
+        ] as const
+      ).map((f) => (
         <button
           key={f.key}
-          onClick={() => setFeatureTab(f.key as any)}
+          onClick={() => setFeatureTab(f.key)}
           style={{
             display: "flex",
             alignItems: "center",
@@ -2248,7 +2251,7 @@ export default function TermLibraryPage() {
           </div>
           <AppSelectField
             value={selectedLang}
-            onChange={(v) => setSelectedLang(v as any)}
+            onChange={(v) => setSelectedLang(v as "zh" | "en" | "ja")}
             options={[
               { value: "zh", label: t9("termLibrary.langZh") },
               { value: "en", label: t9("termLibrary.langEn") },

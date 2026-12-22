@@ -23,10 +23,40 @@ import { ErrorBanner } from "../../components/feedback";
 import { t } from "../../i18n/appI18n";
 import { StatCard, StatCardGrid, PageContainer } from "../../components/common";
 
+/** CBCT 体数据行 (dentalApi.listVolumeStudies / getVolumeStudy) */
+interface VolumeStudy {
+  id: string;
+  patientName?: string;
+  device?: string;
+  fov?: string;
+  slices?: number;
+  status?: string;
+}
+
+/** 体绘制预设 (dentalApi.listVolumePresets) */
+interface VolumePreset {
+  id: string;
+  name?: string;
+  ww?: number;
+  wc?: number;
+}
+
+interface CurvePoint {
+  x: number;
+  y: number;
+}
+
+/** 牙弓曲线路径 (dentalApi.getVolumeCurvePath) */
+interface VolumeCurvePath {
+  points?: CurvePoint[];
+  lengthMm?: number;
+  spacingMm?: number;
+}
+
 export const DentalVolumeViewerPage: React.FC = () => {
-  const [studies, setStudies] = useState<any[]>([]);
-  const [current, setCurrent] = useState<any>(null);
-  const [presets, setPresets] = useState<any[]>([]);
+  const [studies, setStudies] = useState<VolumeStudy[]>([]);
+  const [current, setCurrent] = useState<VolumeStudy | null>(null);
+  const [presets, setPresets] = useState<VolumePreset[]>([]);
   const [activePreset, setActivePreset] = useState("bone");
   const [sliceIdx, setSliceIdx] = useState(50);
   const [ww, setWw] = useState(1500);
@@ -36,7 +66,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [showCurved, setShowCurved] = useState(false);
   // [G005 W3-B] 体数据详情 + 牙弓曲线路径 (getVolumeStudy / getVolumeCurvePath)
-  const [curvePath, setCurvePath] = useState<any>(null);
+  const [curvePath, setCurvePath] = useState<VolumeCurvePath | null>(null);
   const [curveLoading, setCurveLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -46,7 +76,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
     dentalApi
       .listVolumeStudies()
       .then((d) => {
-        if (d.success) setStudies(d.data || []);
+        if (d.success) setStudies((d.data || []) as VolumeStudy[]);
         else setLoadError(t("w9.states.error"));
       })
       .catch((err) => {
@@ -56,14 +86,14 @@ export const DentalVolumeViewerPage: React.FC = () => {
     dentalApi
       .listVolumePresets()
       .then((d) => {
-        if (d.success) setPresets(d.data || []);
+        if (d.success) setPresets((d.data || []) as VolumePreset[]);
       })
       .catch((err) => {
         console.error("[F04]", err);
       });
   }, [reloadTick]);
 
-  const handleSelect = (s: any) => {
+  const handleSelect = (s: VolumeStudy) => {
     setCurrent(s);
     setSliceIdx(Math.floor((s.slices || 400) / 2));
     setMode("viewer");
@@ -73,14 +103,14 @@ export const DentalVolumeViewerPage: React.FC = () => {
       .getVolumeStudy(s.id)
       .then((d) => {
         if (d.success && d.data)
-          setCurrent((prev: any) => ({ ...prev, ...d.data }));
+          setCurrent((prev) => ({ ...prev, ...d.data }) as VolumeStudy);
       })
       .catch(() => {});
     setCurveLoading(true);
     dentalApi
       .getVolumeCurvePath(s.id)
       .then((d) => {
-        if (d.success && d.data) setCurvePath(d.data);
+        if (d.success && d.data) setCurvePath(d.data as VolumeCurvePath);
       })
       .catch((err) => {
         console.error("[F04]", err);
@@ -221,7 +251,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
           />
         </StatCardGrid>
         <Row gutter={[12, 12]}>
-          {studies.map((s: any) => (
+          {studies.map((s) => (
             <Col span={6} key={s.id}>
               <Card
                 size="small"
@@ -281,7 +311,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                     .applyVolumePreset(v)
                     .catch((err) => console.error("[F04]", err));
                 }}
-                options={presets.map((p: any) => ({
+                options={presets.map((p) => ({
                   value: p.id,
                   label: p.name,
                 }))}
@@ -404,7 +434,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                   <>
                     <Card size="small" title={t("dvv.presets")}>
                       <Row gutter={[8, 8]}>
-                        {presets.map((p: any) => (
+                        {presets.map((p) => (
                           <Col span={12} key={p.id}>
                             <Card
                               size="small"
@@ -536,7 +566,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                                   <path
                                     d={curvePath.points
                                       .map(
-                                        (p: any, i: number) =>
+                                        (p, i) =>
                                           `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`,
                                       )
                                       .join(" ")}
@@ -544,7 +574,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                                     strokeWidth="2"
                                     fill="none"
                                   />
-                                  {curvePath.points.map((p: any, i: number) => (
+                                  {curvePath.points.map((p, i) => (
                                     <circle
                                       key={i}
                                       cx={p.x}

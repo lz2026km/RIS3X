@@ -15,7 +15,46 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-let assignments: any[] = [
+interface DualReadAssignment {
+  id: string;
+  studyId: string;
+  patientName: string;
+  patientId: string;
+  modality: string;
+  reader1Id: string;
+  reader1Name: string;
+  reader2Id: string;
+  reader2Name: string;
+  report1: string;
+  report2: string;
+  status: string;
+  discrepancyScore?: number;
+  arbitrationReport?: string;
+  arbitratorId?: string;
+  arbitratorName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface DualReadAssignInput {
+  studyId?: string;
+  patientName?: string;
+  patientId?: string;
+  modality?: string;
+}
+
+interface DualReadArbitrateInput {
+  report?: string;
+  arbitratorId?: string;
+  arbitratorName?: string;
+}
+
+interface DualReadReaderInput {
+  readerNumber?: number;
+  report?: string;
+}
+
+let assignments: DualReadAssignment[] = [
   {
     id: "DR-001",
     studyId: "STU-001",
@@ -79,7 +118,9 @@ export const dualReadHandlers = [
 
   http.post(`${API}/assign`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as DualReadAssignInput;
     const newItem = {
       id: `DR-${uuidv4().slice(0, 8)}`,
       studyId: String(body?.studyId ?? ""),
@@ -102,7 +143,9 @@ export const dualReadHandlers = [
 
   http.post(`${API}/arbitrate/:id`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as DualReadArbitrateInput;
     const found = assignments.find((a) => a.id === params.id);
     if (!found)
       return HttpResponse.json(
@@ -129,7 +172,9 @@ export const dualReadHandlers = [
 
   http.post(`${API}/:id/reader`, async ({ params, request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as DualReadReaderInput;
     const found = assignments.find((a) => a.id === params.id);
     if (!found)
       return HttpResponse.json(

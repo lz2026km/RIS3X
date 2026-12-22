@@ -415,6 +415,7 @@ export default function MultiSiteDashboardPage() {
       width: 130,
       render: (n: number) => (
         <Progress
+          aria-label="在线率"
           percent={n}
           size="small"
           status={n < 99 ? "exception" : "success"}
@@ -652,6 +653,7 @@ export default function MultiSiteDashboardPage() {
                   })}
                 </Text>
                 <Progress
+                  aria-label="院区在线占比"
                   percent={Math.min(
                     100,
                     (sites.filter((s) => s.status === "active").length /

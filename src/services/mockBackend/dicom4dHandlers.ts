@@ -70,7 +70,7 @@ export const dicom4dHandlers = [
 
   http.post(`${API}/frames`, async ({ request }) => {
     await delay(delayMs(60, 180));
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as { seriesUid?: string };
     const series =
       SERIES.find((s) => s.seriesUid === body?.seriesUid) || SERIES[0]!;
     return HttpResponse.json({ success: true, data: buildFrames(series) });
@@ -97,7 +97,9 @@ export const dicom4dHandlers = [
   // ----- [G005 v3.0.6.11-101 Wave 1B (G-07)] phase-info: 序列 → 时相分布 (cardiac 0-19 / respiratory 0-9) -----
   http.post(`${API}/phase-info`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      seriesUid?: string;
+    };
     const series =
       SERIES.find((s) => s.seriesUid === body?.seriesUid) || SERIES[0]!;
     const cardiac =
@@ -137,7 +139,9 @@ export const dicom4dHandlers = [
   // ----- [G005 v3.0.6.11-101 Wave 1B (G-07)] movie: 帧间插值参数 + 心电/RR 间期 -----
   http.post(`${API}/movie`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as {
+      seriesUid?: string;
+    };
     const series =
       SERIES.find((s) => s.seriesUid === body?.seriesUid) || SERIES[0]!;
     const cycleMs = series.gatingType === "respiratory" ? 4000 : 850;

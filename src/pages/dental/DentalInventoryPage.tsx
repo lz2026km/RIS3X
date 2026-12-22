@@ -24,8 +24,26 @@ import { ErrorBanner } from "../../components/feedback";
 import { DataTable } from "../../components/common";
 import { exportRowsToCsv } from "../../utils/exportRowsToCsv";
 
+/** 库存项 (GET /dental/inventory 返回行) */
+interface InventoryItem {
+  id: string;
+  name: string;
+  category: string;
+  stock: number;
+  unit: string;
+  minStock: number;
+}
+
+/** 新增库存表单值 */
+interface InventoryFormValues {
+  name: string;
+  category?: string;
+  minStock: number;
+  unit?: string;
+}
+
 // 确定性 seed 回退 (API 不可用时展示, 与 MSW 字段对齐)
-const SEED_INVENTORY: any[] = [
+const SEED_INVENTORY: InventoryItem[] = [
   {
     id: "SEED-INV-001",
     name: "Straumann 种植体 BLT 4.1×10mm",
@@ -112,14 +130,14 @@ const UNIT_LABELS: Record<string, string> = {
 const unitLabel = (u: string) => (UNIT_LABELS[u] ? t(UNIT_LABELS[u]!) : u);
 
 export const DentalInventoryPage: React.FC = () => {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fromSeed, setFromSeed] = useState(false);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const [detail, setDetail] = useState<any | null>(null);
+  const [detail, setDetail] = useState<InventoryItem | null>(null);
   const [creating, setCreating] = useState(false);
 
   const loadInventory = async () => {
@@ -128,7 +146,7 @@ export const DentalInventoryPage: React.FC = () => {
     try {
       const res = await dentalApi.listInventory();
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setItems(res.data);
+        setItems(res.data as InventoryItem[]);
         setFromSeed(false);
       } else {
         setItems(SEED_INVENTORY);
@@ -173,7 +191,7 @@ export const DentalInventoryPage: React.FC = () => {
   const totalStock = items.reduce((s, i) => s + (Number(i.stock) || 0), 0);
 
   const onCreate = async () => {
-    let values: any;
+    let values: InventoryFormValues;
     try {
       values = await form.validateFields();
     } catch (err) {
@@ -261,7 +279,7 @@ export const DentalInventoryPage: React.FC = () => {
   };
 
   // [v3.0.6.16-6] 删除改为调用真实后端 (此前只删本地 state + 弹绿勾)
-  const onDelete = async (item: any) => {
+  const onDelete = async (item: InventoryItem) => {
     try {
       const res = await dentalApi.deleteInventoryItem(item.id);
       if (!res.success) {
@@ -424,7 +442,7 @@ export const DentalInventoryPage: React.FC = () => {
             { title: t("w9.dentalInv.minStock"), dataIndex: "minStock" },
             {
               title: t("w9.common.status"),
-              render: (_, r: any) =>
+              render: (_, r: InventoryItem) =>
                 r.stock < r.minStock ? (
                   <Tag color="red">{t("w9.common.lowStockTag")}</Tag>
                 ) : r.stock < r.minStock * 1.5 ? (
@@ -436,7 +454,7 @@ export const DentalInventoryPage: React.FC = () => {
             {
               title: t("w9.common.actions"),
               width: 160,
-              render: (_, r: any) => (
+              render: (_, r: InventoryItem) => (
                 <Space size={4}>
                   <Button size="small" onClick={() => setDetail(r)}>
                     {t("w9.dentalInv.detail")}

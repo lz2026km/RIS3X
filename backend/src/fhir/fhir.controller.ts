@@ -126,15 +126,29 @@ export class FhirController {
     @Body(new ZodValidationPipe(UpdatePatientSchema)) body: UpdatePatientDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const rawQuery = Object.entries(query ?? {})
+    const rawQuery = this.rawQueryString(query);
+    const result = await this.service.conditionalUpdatePatient(body, rawQuery);
+    if (result.created) res.status(HttpStatus.CREATED);
+    return result.resource;
+  }
+
+  /**
+   * [v3.0.6.35-1] FHIR conditional delete: DELETE /fhir/r4/Patient?identifier=xxx
+   * 命中 1 条删除 (200), 未命中 404, 多条 412, 非法参数 400。
+   */
+  @Delete("Patient")
+  conditionalDeletePatient(@Query() query: Record<string, string>) {
+    return this.service.conditionalDeletePatient(this.rawQueryString(query));
+  }
+
+  /** @Query() 对象还原为原始查询串, 复用后端 parseConditionalQuery 的统一校验 */
+  private rawQueryString(query: Record<string, string> | undefined): string {
+    return Object.entries(query ?? {})
       .map(
         ([key, value]) =>
           `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`,
       )
       .join("&");
-    const result = await this.service.conditionalUpdatePatient(body, rawQuery);
-    if (result.created) res.status(HttpStatus.CREATED);
-    return result.resource;
   }
 
   /**
@@ -191,6 +205,22 @@ export class FhirController {
   @Get("Patient/:id/$everything")
   patientEverything(@Param("id") id: string) {
     return this.service.patientEverything(id);
+  }
+
+  // --- Practitioner ---
+  // [v3.0.6.35-1] 医生主数据 (users 表中的临床人员) 映射为 FHIR Practitioner。
+  @Get("Practitioner/:id")
+  readPractitioner(@Param("id") id: string) {
+    return this.service.readPractitioner(id);
+  }
+
+  @Get("Practitioner")
+  searchPractitioner(
+    @Query("name") name?: string,
+    @Query("identifier") identifier?: string,
+    @Query("_count") _count?: string,
+  ) {
+    return this.service.searchPractitioner({ name, identifier, _count });
   }
 
   // --- Observation ---
