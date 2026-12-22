@@ -800,6 +800,7 @@ export default function ReportDefectLibraryPage() {
                 />
               </div>
               <AppSelectField
+                aria-label={t("reportDefect.field.severity")}
                 value={filterSeverity}
                 onChange={(v) => setFilterSeverity(String(v ?? ""))}
                 options={[

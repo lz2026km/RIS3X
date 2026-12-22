@@ -155,6 +155,15 @@ const CORE_ROUTES = [
   { name: "云存储看板", path: "/cloud-storage" },
   { name: "多院区看板", path: "/multi-site" },
   { name: "区域协作", path: "/regional/collaboration" },
+  // [v3.0.6.36-1] Round E 新增 8 页 (全链路)
+  { name: "归档报告", path: "/reports/archived" },
+  { name: "离线报告包", path: "/reports/offline" },
+  { name: "报告缺陷库", path: "/report-defect-library" },
+  { name: "报告评分规则", path: "/report-score-rule" },
+  { name: "技师排班", path: "/ops/tech-schedule" },
+  { name: "教学讲座", path: "/teaching/lecture" },
+  { name: "科室委员会", path: "/committee-room" },
+  { name: "教学病例库", path: "/teaching/cases" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

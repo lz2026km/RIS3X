@@ -409,6 +409,22 @@ function createExamRow(row: Record<string, unknown>): ExamRow {
   return typed;
 }
 
+// [v3.0.6.36-1] 检查行读路径别名解析 (报告 examId 与报告 id 解耦后):
+//   exams 集合同时承载检查行与报告主行, 外部传入的「检查号」可能是行主键, 也可能落在
+//   examId / accessionNumber / reportId 字段上 (例如报告行以 reportId 为键, 真实检查号在
+//   examId 字段)。仅在按主键未命中时兜底, 不参与写路径, 不改变主键语义。
+function findExamRowByAnyId(id: string): ExamRow | undefined {
+  const wanted = String(id ?? "");
+  if (!wanted) return undefined;
+  const direct = get<ExamRow>("exams", wanted);
+  if (direct) return direct;
+  return list<ExamRow>("exams").find((e) =>
+    [e.examId, e.accessionNumber, e.reportId].some(
+      (v) => String(v ?? "") === wanted,
+    ),
+  );
+}
+
 // 预约创建请求体 (与后端 appointments schema 对齐的常用字段)
 interface AppointmentCreateBody {
   startAt?: string;
@@ -748,6 +764,8 @@ export const reportHandlers = [
       //   旧快照仅在主行缺字段时兜底 (不再覆盖最新正文)。
       return {
         ...r,
+        // [v3.0.6.36-1] 主行缺真实检查号时用索引快照的 examId 兜底
+        examId: r.examId || rp.examId,
         findings: r.findings ?? rp.findings ?? "",
         impression: r.impression ?? rp.impression ?? rp.diagnosis ?? "",
         diagnosis: r.diagnosis ?? rp.diagnosis ?? "",
@@ -1146,8 +1164,10 @@ export const reportHandlers = [
       );
       if (rp) {
         // [v3.0.6.35-1] canonical 主行优先, reports 索引快照仅兜底缺字段
+        // [v3.0.6.36-1] 主行缺真实检查号时用索引快照的 examId 兜底 (不伪造, 仅补齐)
         enriched = {
           ...report,
+          examId: report.examId || rp.examId,
           findings: report.findings ?? rp.findings ?? "",
           impression: report.impression ?? rp.impression ?? rp.diagnosis ?? "",
           diagnosis: report.diagnosis ?? rp.diagnosis ?? "",
@@ -1160,9 +1180,11 @@ export const reportHandlers = [
     } catch {
       /* 集合未就绪时保持原样 */
     }
+    // [v3.0.6.36-1] 质控评分按报告 id 关联: URL 是检查号时用主行的 reportId 命中
+    const reportKey = String(enriched.reportId ?? enriched.id ?? params.id);
     const q = findOne<QualityScoreRecord>(
       "qualityScores",
-      (x) => x.reportId === params.id,
+      (x) => x.reportId === reportKey,
     );
     return HttpResponse.json({ success: true, data: toReportDto(enriched, q) });
   }),
@@ -2539,11 +2561,12 @@ export const examListHandlers = [
   http.get(`${API_BASE}/exams/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    let exam = get<ExamRow>("exams", id);
+    // [v3.0.6.36-1] 按 id/reportId/examId/accessionNumber 任一等价键命中 (读路径兜底)
+    let exam = findExamRowByAnyId(id);
     if (!exam) {
       // [v3.0.6.33-1] 刷新后首个读请求可能早于 IDB 恢复, 等恢复后重试一次
       await ensureHydrated();
-      exam = get<ExamRow>("exams", id);
+      exam = findExamRowByAnyId(id);
     }
     // [v3.0.6.11-96 Wave 3A P1] 演示检查 TMP001 兜底 (/exam/TMP001 独立详情路由 e2e/演示)
     if (!exam && id === "TMP001") {
@@ -3210,7 +3233,8 @@ export const worklistHandlers = [
   http.get(`${API_BASE}/worklist/:id`, async ({ params }) => {
     await delay(50);
     const id = params.id as string;
-    let exam = get<ExamRow>("exams", id);
+    // [v3.0.6.36-1] 检查号等价键解析 (与 GET /exams/:id 一致, 报告 examId 解耦后不再必然等于行主键)
+    let exam = findExamRowByAnyId(id);
     // [v3.0.6.11-100 Wave 1A] TMP001 演示检查兜底 (与 /exams/:id 一致; /exam/TMP001 详情页会调 /worklist/:id)
     if (!exam && id === "TMP001") {
       const demo = createExamRow({
@@ -5244,11 +5268,12 @@ export const printHandlers = [
       studyUid?: string;
     };
     const queue = getPrintQueue();
+    // [v3.0.6.36-1] 打印任务可能带检查号或报告号: 按 id/reportId/examId/accessionNumber 任一等价键匹配
     const exam = body.examId
-      ? list<ExamRow>("exams").find(
-          (e) =>
-            String(e.id ?? e.reportId ?? e.examId ?? "") ===
-            String(body.examId),
+      ? list<ExamRow>("exams").find((e) =>
+          [e.id, e.reportId, e.examId, e.accessionNumber].some(
+            (v) => String(v ?? "") === String(body.examId),
+          ),
         )
       : undefined;
     const filmSpec = body.filmSpec || "14x17";
@@ -5290,7 +5315,9 @@ export const printHandlers = [
       progress: 0,
       costPerFilm,
       totalCost: Math.round(costPerFilm * copies * 10) / 10,
-      examId: exam ? String(exam.id ?? exam.reportId ?? "") : body.examId,
+      examId: exam
+        ? String(exam.examId ?? exam.id ?? exam.reportId ?? "")
+        : body.examId,
       studyUid: exam ? studyUidForPrintExam(exam) : body.studyUid,
       accessionNumber: exam?.accessionNumber
         ? String(exam.accessionNumber)

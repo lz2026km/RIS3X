@@ -22,5 +22,6 @@ export default {
     "a11yE.timeRange": "时间范围",
     "a11yE.selectRow": "选择该条",
     "a11yE.selectAll": "全选",
+    "a11yE.filterControl": "筛选控件",
   },
 };

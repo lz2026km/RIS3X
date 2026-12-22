@@ -6,7 +6,14 @@
  */
 import { http, HttpResponse, delay } from "msw";
 // [v3.0.6.34-1] 机房/技师统一读 canonical 'devices' / 'doctors', 本地种子兜底
-import { list as storeList } from "./store";
+// [v3.0.6.36-1] 机房 CRUD 直接回写 canonical 'devices' (create/update/remove)
+import {
+  list as storeList,
+  get as storeGet,
+  create as storeCreate,
+  update as storeUpdate,
+  remove as storeRemove,
+} from "./store";
 
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -145,18 +152,104 @@ const seedTechnicians = [
 
 // [v3.0.6.34-1] 机房/技师统一:
 //   读路径 canonical 'devices' (机房) / 'doctors' (技师) 优先, 本地 seed 仅兜底。
-//   机房 CRUD 为会话级演示配置覆盖层 (overrides/created/deleted), 不回写设备主数据,
-//   避免预约页的增删改破坏设备管理页的真实设备档案。
+// [v3.0.6.36-1] 机房 CRUD 直接回写 canonical 'devices':
+//   新增 = store.create, 修改 = store.update, 删除 = store.remove (同步删 IndexedDB),
+//   修改/删除按 id 定位 canonical 记录, 未知 id 返回 404; 刷新后不再恢复。
+//   下面的覆盖表只服务于「canonical 为空」的纯演示兜底模式 (seedRooms 仍是列表来源时),
+//   正常运行时 canonical 来自 DEVICE_MASTER / 设备管理, 不会走到这里。
 const roomOverrides = new Map<string, Partial<Room>>();
 const deletedRoomIds = new Set<string>();
-const createdRooms: Room[] = [];
 let roomSeq = 0;
+
+const DEVICE_STATUSES = ["运行中", "待机", "维护中", "故障", "停用", "校准中"];
 
 function deviceStatusToRoomStatus(status: unknown): string {
   const s = String(status ?? "");
   if (s === "运行中" || s === "待机") return "ACTIVE";
   if (s === "维护中" || s === "校准中") return "MAINTENANCE";
   return "INACTIVE";
+}
+
+/** 机房状态 (ACTIVE/MAINTENANCE/INACTIVE) → 设备主数据中文状态 */
+function roomStatusToDeviceStatus(status: unknown): string {
+  const s = String(status ?? "");
+  if (s === "ACTIVE") return "运行中";
+  if (s === "MAINTENANCE") return "维护中";
+  if (s === "INACTIVE") return "停用";
+  if (DEVICE_STATUSES.includes(s)) return s;
+  return "运行中";
+}
+
+/** 机房 location (自由文本, 如「门诊楼1F-放射科」) ↔ 设备 building/floor */
+function splitLocation(location: string): { building: string; floor: string } {
+  const idx = location.indexOf("-");
+  return idx < 0
+    ? { building: location, floor: "" }
+    : { building: location.slice(0, idx), floor: location.slice(idx + 1) };
+}
+
+/** 机房请求体 → canonical 设备字段 (只映射出现过的字段, 未出现的保持原值) */
+function roomPatchToDevice(body: Partial<Room>): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (body.name !== undefined) patch.room = body.name;
+  if (body.modality !== undefined) patch.modality = body.modality;
+  if (body.location !== undefined) {
+    const { building, floor } = splitLocation(body.location);
+    patch.building = building;
+    patch.floor = floor;
+  }
+  if (body.maxPerSlot !== undefined) patch.maxPerSlot = body.maxPerSlot;
+  if (body.openTime !== undefined) patch.openTime = body.openTime;
+  if (body.closeTime !== undefined) patch.closeTime = body.closeTime;
+  if (body.status !== undefined)
+    patch.status = roomStatusToDeviceStatus(body.status);
+  return patch;
+}
+
+/** 新建机房 → 完整设备主数据记录 (字段对齐 DeviceMaster, 机房调度字段一并保存) */
+function newDeviceFromRoom(
+  room: Room,
+): { id: string } & Record<string, unknown> {
+  const { building, floor } = splitLocation(room.location);
+  return {
+    id: room.id,
+    modality: room.modality,
+    brand: "演示",
+    model: `${room.modality} 演示机型`,
+    serialNumber: `SN-${room.id}`,
+    assetCode: room.id,
+    room: room.name,
+    building,
+    floor,
+    purchaseDate: "",
+    purchasePrice: 0,
+    warrantyExpiry: "",
+    vendorContact: "",
+    tubeCount: 0,
+    sliceCount: 0,
+    fieldStrength: 0,
+    detectorType: "-",
+    status: roomStatusToDeviceStatus(room.status),
+    totalScans: 0,
+    monthlyScans: 0,
+    avgScanDurationMin: 0,
+    lastMaintenanceAt: "",
+    nextMaintenanceAt: "",
+    maintenanceCycle: "按需",
+    totalDowntime: 0,
+    monthlyDowntime: 0,
+    imageQualityGrade: "B",
+    doseComplianceRate: 0,
+    defectRate: 0,
+    installedAt: new Date().toISOString().slice(0, 10),
+    responsibleEngineer: "",
+    responsibleDoctor: "",
+    notes: "预约机房管理创建",
+    // 机房调度扩展字段 (canonicalRooms 读取)
+    maxPerSlot: room.maxPerSlot,
+    openTime: room.openTime,
+    closeTime: room.closeTime,
+  };
 }
 
 function canonicalRooms(): Room[] {
@@ -182,15 +275,11 @@ function canonicalRooms(): Room[] {
 
 function mergedRooms(): Room[] {
   const canonical = canonicalRooms();
+  // [v3.0.6.36-1] canonical 'devices' 是机房唯一主数据; 仅当它为空时退回 seedRooms 演示兜底
   const base = canonical.length > 0 ? canonical : seedRooms;
-  return [
-    ...base
-      .filter((r) => !deletedRoomIds.has(r.id))
-      .map((r) => ({ ...r, ...(roomOverrides.get(r.id) ?? {}) })),
-    ...createdRooms
-      .filter((r) => !deletedRoomIds.has(r.id))
-      .map((r) => ({ ...r, ...(roomOverrides.get(r.id) ?? {}) })),
-  ];
+  return base
+    .filter((r) => !deletedRoomIds.has(r.id))
+    .map((r) => ({ ...r, ...(roomOverrides.get(r.id) ?? {}) }));
 }
 
 const MODALITY_BY_SUBSPECIALTY: Record<string, string> = {
@@ -611,13 +700,29 @@ const detectConflicts = (
 
 export const w5ApptHandlers = [
   // ===== 机房 CRUD =====
+  // [v3.0.6.36-1] 写路径落在 canonical 'devices' 上 (改/删按 id 定位, 未知 id 404)
   http.get(`${API_BASE}/appointments/rooms`, async () => {
     await delay(60);
     return ok(mergedRooms().map((r) => ({ ...r })));
   }),
   http.post(`${API_BASE}/appointments/rooms`, async ({ request }) => {
     const body = (await request.json()) as Partial<Room>;
-    const id = body.id ?? `ROOM-${String(++roomSeq).padStart(3, "0")}`;
+    const existing = new Set(canonicalRooms().map((r) => r.id));
+    if (body.id && existing.has(body.id)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          error: { code: "CONFLICT", message: `机房 ${body.id} 已存在` },
+        },
+        { status: 409 },
+      );
+    }
+    let id = body.id;
+    if (!id) {
+      do {
+        id = `ROOM-${String(++roomSeq).padStart(3, "0")}`;
+      } while (existing.has(id) || deletedRoomIds.has(id));
+    }
     const room: Room = {
       id,
       name: body.name ?? "未命名机房",
@@ -628,25 +733,74 @@ export const w5ApptHandlers = [
       closeTime: body.closeTime ?? "18:00",
       status: body.status ?? "ACTIVE",
     };
-    createdRooms.push(room);
-    return ok(room, 201);
+    storeCreate("devices", newDeviceFromRoom(room));
+    // 同 id 曾被删除时, 重新创建应重新可见
+    deletedRoomIds.delete(id);
+    roomOverrides.delete(id);
+    return ok(mergedRooms().find((r) => r.id === id) ?? room, 201);
   }),
   http.patch(
     `${API_BASE}/appointments/rooms/:id`,
     async ({ params, request }) => {
       const body = (await request.json()) as Partial<Room>;
       const id = String(params.id);
-      roomOverrides.set(id, { ...(roomOverrides.get(id) ?? {}), ...body, id });
-      return ok(mergedRooms().find((r) => r.id === id));
+      const device = storeGet<Record<string, unknown>>("devices", id);
+      if (device) {
+        storeUpdate<{ id: string } & Record<string, unknown>>(
+          "devices",
+          id,
+          roomPatchToDevice(body),
+        );
+        const room = mergedRooms().find((r) => r.id === id);
+        if (!room) {
+          return HttpResponse.json(
+            {
+              success: false,
+              error: { code: "NOT_FOUND", message: `机房 ${id} 不存在` },
+            },
+            { status: 404 },
+          );
+        }
+        return ok(room);
+      }
+      // 演示兜底: canonical 为空时 seedRooms 仍是列表来源, 维持会话级覆盖
+      if (canonicalRooms().length === 0 && seedRooms.some((r) => r.id === id)) {
+        roomOverrides.set(id, {
+          ...(roomOverrides.get(id) ?? {}),
+          ...body,
+          id,
+        });
+        return ok(mergedRooms().find((r) => r.id === id));
+      }
+      return HttpResponse.json(
+        {
+          success: false,
+          error: { code: "NOT_FOUND", message: `机房 ${id} 不存在` },
+        },
+        { status: 404 },
+      );
     },
   ),
   http.delete(`${API_BASE}/appointments/rooms/:id`, async ({ params }) => {
     const id = String(params.id);
-    deletedRoomIds.add(id);
-    roomOverrides.delete(id);
-    const idx = createdRooms.findIndex((r) => r.id === id);
-    if (idx >= 0) createdRooms.splice(idx, 1);
-    return ok({ ok: true, id });
+    const device = storeGet<Record<string, unknown>>("devices", id);
+    if (device) {
+      storeRemove("devices", id);
+      return ok({ ok: true, id });
+    }
+    // 演示兜底: canonical 为空时只隐藏本次会话的 seed 机房
+    if (canonicalRooms().length === 0 && seedRooms.some((r) => r.id === id)) {
+      deletedRoomIds.add(id);
+      roomOverrides.delete(id);
+      return ok({ ok: true, id });
+    }
+    return HttpResponse.json(
+      {
+        success: false,
+        error: { code: "NOT_FOUND", message: `机房 ${id} 不存在` },
+      },
+      { status: 404 },
+    );
   }),
 
   // ===== 技师 =====

@@ -2497,8 +2497,15 @@ export default function ReportWritePage() {
           const listRes = await reportApi.list({ take: "100" });
           // [W4] api.getList 已归一化为 { items, total }
           const arr = listRes.success ? (listRes.data?.items ?? []) : [];
+          // [v3.0.6.36-1] examId 与 reportId 解耦后, 兼容历史上把报告 id 当 examId 传入的链接:
+          //   先按真实检查号匹配, 再按报告 id 匹配 (避免重复新建报告)。
+          //   必须带报告 id 才算命中: 纯检查行的 examId 是行 id 本身, 不是已存在的报告,
+          //   否则会命中检查行却拿不到 target, 阻断「阅片 → 新建报告」。
           const byExam = arr.find(
-            (r) => String(r?.examId ?? "") === presetExamId,
+            (r) =>
+              Boolean(r?.reportId ?? r?.id) &&
+              (String(r?.examId ?? "") === presetExamId ||
+                String(r?.reportId ?? r?.id ?? "") === presetExamId),
           );
           if (byExam) {
             target = byExam.reportId || byExam.id;
@@ -2663,21 +2670,52 @@ export default function ReportWritePage() {
             mergeAiFindingsIntoEditor(html2);
           }, 1500);
         }
-        if (d.examId) {
-          const examRes = await examApi.getById(d.examId);
-          if (examRes.success && examRes.data) {
+        // [v3.0.6.36-1] examId 与报告 id 解耦: 优先按真实检查号取检查信息;
+        //   关联检查行缺失或字段为空时, 用报告行自身补齐 (旧行为: examId 折叠为报告 id
+        //   时读的就是报告行), 保证性别/年龄等检查信息不因解耦而丢失。
+        {
+          const fallbackId = d.reportId || d.id || "";
+          const lookupIds = [d.examId, fallbackId].filter(
+            (v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i,
+          );
+          const [primaryRes, fallbackRes] = await Promise.all([
+            lookupIds[0]
+              ? examApi.getById(lookupIds[0]).catch(() => null)
+              : Promise.resolve(null),
+            lookupIds[1]
+              ? examApi.getById(lookupIds[1]).catch(() => null)
+              : Promise.resolve(null),
+          ]);
+          const primary =
+            primaryRes?.success && primaryRes.data ? primaryRes.data : null;
+          const fallback =
+            fallbackRes?.success && fallbackRes.data ? fallbackRes.data : null;
+          const examData = primary ?? fallback;
+          if (examData) {
             setContext((c) => ({
               ...c,
-              patientName: c.patientName || examRes.data!.patientName || "",
-              gender: examRes.data!.gender,
-              age: examRes.data!.age,
-              laterality: examRes.data!.laterality ?? "",
-              referringDept:
-                examRes.data!.referringDept ??
-                examRes.data!.referringDoctorDept ??
+              patientName:
+                c.patientName ||
+                primary?.patientName ||
+                fallback?.patientName ||
                 "",
-              referringDoctorName: examRes.data!.referringDoctorName ?? "",
-              clinicalIndication: examRes.data!.clinicalIndication ?? "",
+              gender: primary?.gender || fallback?.gender || "",
+              age: primary?.age || fallback?.age || 0,
+              laterality: primary?.laterality ?? fallback?.laterality ?? "",
+              referringDept:
+                primary?.referringDept ??
+                primary?.referringDoctorDept ??
+                fallback?.referringDept ??
+                fallback?.referringDoctorDept ??
+                "",
+              referringDoctorName:
+                primary?.referringDoctorName ??
+                fallback?.referringDoctorName ??
+                "",
+              clinicalIndication:
+                primary?.clinicalIndication ??
+                fallback?.clinicalIndication ??
+                "",
             }));
           }
         }
@@ -2985,7 +3023,8 @@ export default function ReportWritePage() {
               })
             : await reportApi.create({
                 patientId: context.patientId || reportId,
-                examId: reportId,
+                // [v3.0.6.36-1] 已加载的真实检查号优先; 确实没有检查上下文时才回退报告 id
+                examId: context.examId || reportId,
                 findings: mapped.findings,
                 conclusion,
                 htmlContent,

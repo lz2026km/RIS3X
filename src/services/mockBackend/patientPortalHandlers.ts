@@ -5,6 +5,7 @@
 import { seededUnit, sequentialId } from "../../utils/deterministicSeed";
 import { http, HttpResponse, delay } from "msw";
 import { list, get, findOne } from "./store";
+import { DOCTOR_BY_ID } from "../../data/master";
 import { parseQuery, applyQuery } from "./queryBuilder";
 
 const API = "/api/v1/patient-portal";
@@ -205,6 +206,7 @@ const PORTAL_CLINICAL_DATA_SEED: PortalClinicalData[] = [
 
 // ===== [W2-B] 医护联系方式种子 (getDoctorMobile / getNurseMobile / getTechMobile) =====
 // [v3.0.6.34-1] 医生联系方式读 canonical 'doctors' (canonical 优先), 此列表仅兜底
+// [v3.0.6.36-1] canonical 医生行自带 phone 字段 (DoctorMaster.phone), 无需再派生
 const PORTAL_DOCTORS_SEED: PortalStaffContact[] = [
   {
     id: "D001",
@@ -561,17 +563,11 @@ const PORTAL_REPORTS_SEED: PortalReportRow[] = [
 //   PORTAL_DOCTORS_SEED → canonical 'doctors'; PORTAL_REPORTS_SEED → canonical 'exams'
 //   读路径 canonical 优先, 上面的本地种子仅在 canonical 无数据时兜底。
 //   门户为只读展示 (预约/反馈另有演示域), 不回写患者/检查主数据。
+// [v3.0.6.36-1] 医生电话改为数据字段: canonical 医生行 (DoctorMaster) 自带 phone,
+//   IDB 旧快照缺字段时回退主数据 DOCTOR_BY_ID.phone; 门户不再按 id 派生号码。
 // ─────────────────────────────────────────────────────────────────────────────
-function hashNum(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
 
-/** canonical 医生 → 门户联系方式 (DoctorMaster 无电话字段, 由 id 确定性派生演示号码) */
+/** canonical 医生 → 门户联系方式 (电话直接读取 DoctorMaster.phone 数据字段) */
 function canonicalDoctors(): PortalStaffContact[] {
   try {
     return list<Record<string, unknown>>("doctors")
@@ -580,14 +576,17 @@ function canonicalDoctors(): PortalStaffContact[] {
         return title !== "技师" && title !== "护士" && title !== "护师";
       })
       .slice(0, 20)
-      .map((d) => ({
-        id: String(d.id ?? ""),
-        name: String(d.name ?? ""),
-        role: "DOCTOR",
-        title: String(d.title ?? ""),
-        department: String(d.department ?? "放射科"),
-        phone: `138${String(10000000 + (hashNum(String(d.id)) % 90000000))}`,
-      }));
+      .map((d) => {
+        const id = String(d.id ?? "");
+        return {
+          id,
+          name: String(d.name ?? ""),
+          role: "DOCTOR",
+          title: String(d.title ?? ""),
+          department: String(d.department ?? "放射科"),
+          phone: String(d.phone ?? DOCTOR_BY_ID[id]?.phone ?? ""),
+        };
+      });
   } catch {
     return [];
   }

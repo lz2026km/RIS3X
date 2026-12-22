@@ -3,8 +3,12 @@
  *   微信服务号/小程序 · 支付订单/退款/回调/对账 · 通知渠道(短信/模板/语音)
  *   满意度分析 · 自助登记
  * 必须注册在 handlers 数组最前 (新增前缀, 避免与既有通配/参数路由冲突)。
+ *
+ * [v3.0.6.36-1] 演示种子惰性化: 微信绑定/支付订单/通知日志/满意度应答/自助登记
+ *   不再在模块加载时固化, 首个请求时以 canonical 'patients' 现状构建; 刷新后与
+ *   canonical 患者增删一致。这些演示域对患者主数据只读 (运行时变更只写各自 Map)。
  */
-import { http, HttpResponse, delay } from "msw";
+import { http as mswHttp, HttpResponse, delay } from "msw";
 import { PATIENT_MASTER } from "../../data/master";
 // [v3.0.6.34-1] 患者池统一读 canonical 'patients', 本地 20 人种子仅兜底
 import {
@@ -26,6 +30,33 @@ import type {
 } from "../api/w12PatientApi";
 
 const API = "/api/v1";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [v3.0.6.36-1] 惰性演示种子入口
+//   与 msw 的 http 同名同签名, 只在解析请求前保证演示种子已按 canonical 现状构建。
+//   调用点保持 http.get/post/... 写法不变; 种子本身由 ensureDemoSeeded 幂等执行。
+// ─────────────────────────────────────────────────────────────────────────────
+type LazyResolver = Parameters<typeof mswHttp.get>[1];
+
+function lazyResolver(resolver: LazyResolver): LazyResolver {
+  return (info) => {
+    ensureDemoSeeded();
+    return resolver(info);
+  };
+}
+
+const http = {
+  get: (path: string, resolver: LazyResolver) =>
+    mswHttp.get(path, lazyResolver(resolver)),
+  post: (path: string, resolver: LazyResolver) =>
+    mswHttp.post(path, lazyResolver(resolver)),
+  put: (path: string, resolver: LazyResolver) =>
+    mswHttp.put(path, lazyResolver(resolver)),
+  patch: (path: string, resolver: LazyResolver) =>
+    mswHttp.patch(path, lazyResolver(resolver)),
+  delete: (path: string, resolver: LazyResolver) =>
+    mswHttp.delete(path, lazyResolver(resolver)),
+};
 
 function hashNum(input: string): number {
   let h = 2166136261;
@@ -69,6 +100,8 @@ const SEED_PATIENTS = PATIENT_MASTER.slice(0, 20).map((p) => ({
 // [v3.0.6.34-1] 患者池统一: canonical 'patients' 优先, 上面的 SEED_PATIENTS 兜底。
 //   读路径按需映射 (列表取前 N 条, 单条查找走 findOne/get), 不整表复制对象。
 //   本模块对患者只读; 支付/微信/通知/满意度/自助登记的演示态仍由各自 Map 维护。
+// [v3.0.6.36-1] 演示种子改为惰性初始化 (ensureDemoSeeded), 患者池取 canonical
+//   最新在前并在不足时用本地池补齐, 因此 canonical 增删患者后刷新即同步。
 // ─────────────────────────────────────────────────────────────────────────────
 type PatientLite = (typeof SEED_PATIENTS)[number];
 type PatientQuery = {
@@ -123,15 +156,28 @@ function matchesCanonicalQuery(
   );
 }
 
-/** canonical 前 limit 条 (与 seed 同序); canonical 为空时回退 seed */
-function patientPool(limit = 20): PatientLite[] {
+/**
+ * [v3.0.6.36-1] 演示患者池: canonical 'patients' 优先, 本地 SEED_PATIENTS 兜底/补齐。
+ * - canonical 按「最新在前」取最多 limit 条: 新登记/新导入的患者立即进入演示域,
+ *   删除患者后下一次 (刷新) 初始化也会随之消失, 与 canonical 保持同源。
+ * - canonical 不足 limit 条时用本地池按 id 去重补齐, 保证各演示种子的下标不越界。
+ */
+function patientPool(limit = SEED_PATIENTS.length): PatientLite[] {
+  const out: PatientLite[] = [];
   try {
-    const rows = storeList<Record<string, unknown>>("patients").slice(0, limit);
-    if (rows.length > 0) return rows.map(toPoolPatient);
+    const rows = storeList<Record<string, unknown>>("patients");
+    for (let i = rows.length - 1; i >= 0 && out.length < limit; i--) {
+      const p = toPoolPatient(rows[i]!);
+      if (p.patientId) out.push(p);
+    }
   } catch {
     /* store 未就绪: 回退种子 */
   }
-  return SEED_PATIENTS;
+  for (const p of SEED_PATIENTS) {
+    if (out.length >= limit) break;
+    if (!out.some((x) => x.patientId === p.patientId)) out.push(p);
+  }
+  return out;
 }
 
 /** canonical 优先按条件查找患者 (source 标注来源), seed 兜底 */
@@ -159,6 +205,26 @@ function poolPatientById(patientId: string): PatientLite | null {
     /* store 未就绪 */
   }
   return SEED_PATIENTS.find((p) => p.patientId === patientId) ?? null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [v3.0.6.36-1] 演示种子惰性入口
+//   模块加载时不再固化任何患者相关演示数据; 首个请求到达本模块 handler 时调用一次。
+//   患者池取自 canonical 'patients' (最新在前) + 本地池补齐, 因此刷新后演示域与
+//   canonical 的患者增删一致。支付/微信/通知/满意度/自助登记为只读演示域:
+//   运行时产生的绑定/订单/退款/应答只写各自 Map, 不回写 canonical 'patients'。
+// ─────────────────────────────────────────────────────────────────────────────
+let demoSeeded = false;
+
+function ensureDemoSeeded(): void {
+  if (demoSeeded) return;
+  demoSeeded = true;
+  seedWx();
+  seedPay();
+  seedPayRefunds();
+  seedNcLogs();
+  seedSv();
+  seedSr();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -254,6 +320,7 @@ function wxRecord(
 // 20 人患者池中 12 人完成绑定 (服务号 6 / 小程序 6), 14 条推送日志 (含 2 条发送失败)
 function seedWx(): void {
   if (wxUsers.size > 0 || wxLogs.length > 0) return;
+  const pool = patientPool();
   const now = Date.now();
   const userSeeds: Array<{
     patientIdx: number;
@@ -275,7 +342,7 @@ function seedWx(): void {
   ];
   const openids: string[] = [];
   userSeeds.forEach((s, i) => {
-    const p = SEED_PATIENTS[s.patientIdx]!;
+    const p = pool[s.patientIdx]!;
     const openid = `o${hexFrom(`openid:${p.patientId}`, 27)}`;
     const unionid = `u${hexFrom(`unionid:${p.patientId}`, 27)}`;
     const createdAt = new Date(
@@ -317,28 +384,28 @@ function seedWx(): void {
       userIdx: 0,
       type: "BIND",
       title: "绑定就诊人成功",
-      content: `${SEED_PATIENTS[0]!.name} (${SEED_PATIENTS[0]!.patientId})`,
+      content: `${pool[0]!.name} (${pool[0]!.patientId})`,
       status: "SENT",
     },
     {
       userIdx: 1,
       type: "TEMPLATE",
       title: "报告已出具",
-      content: `${SEED_PATIENTS[1]!.name}的 MR 颅脑报告已出具`,
+      content: `${pool[1]!.name}的 MR 颅脑报告已出具`,
       status: "SENT",
     },
     {
       userIdx: 2,
       type: "PUSH",
       title: "候诊提醒",
-      content: `${SEED_PATIENTS[2]!.name}请于 10:30 到 CT-2 检查`,
+      content: `${pool[2]!.name}请于 10:30 到 CT-2 检查`,
       status: "FAILED",
     },
     {
       userIdx: 3,
       type: "TEMPLATE",
       title: "缴费结果通知",
-      content: `${SEED_PATIENTS[3]!.name} CT 增强缴费成功`,
+      content: `${pool[3]!.name} CT 增强缴费成功`,
       status: "SENT",
     },
     {
@@ -352,14 +419,14 @@ function seedWx(): void {
       userIdx: 4,
       type: "TEMPLATE",
       title: "报告已出具",
-      content: `${SEED_PATIENTS[4]!.name}的胸部 CT 报告已出具`,
+      content: `${pool[4]!.name}的胸部 CT 报告已出具`,
       status: "SENT",
     },
     {
       userIdx: 5,
       type: "BIND",
       title: "绑定就诊人成功",
-      content: `${SEED_PATIENTS[5]!.name} (${SEED_PATIENTS[5]!.patientId})`,
+      content: `${pool[5]!.name} (${pool[5]!.patientId})`,
       status: "SENT",
     },
     {
@@ -373,35 +440,35 @@ function seedWx(): void {
       userIdx: 7,
       type: "PUSH",
       title: "检查前准备提醒",
-      content: `${SEED_PATIENTS[7]!.name}腹部 CT 需禁食 6 小时`,
+      content: `${pool[7]!.name}腹部 CT 需禁食 6 小时`,
       status: "FAILED",
     },
     {
       userIdx: 8,
       type: "TEMPLATE",
       title: "满意度调查邀请",
-      content: `${SEED_PATIENTS[8]!.name}您好, 诚邀您参与满意度评价`,
+      content: `${pool[8]!.name}您好, 诚邀您参与满意度评价`,
       status: "SENT",
     },
     {
       userIdx: 9,
       type: "PUSH",
       title: "排队叫号提醒",
-      content: `${SEED_PATIENTS[9]!.name}请到 DR-3 室候诊`,
+      content: `${pool[9]!.name}请到 DR-3 室候诊`,
       status: "SENT",
     },
     {
       userIdx: 10,
       type: "TEMPLATE",
       title: "危急值提醒",
-      content: `${SEED_PATIENTS[10]!.name}的检查发现危急值, 请尽快联系医生`,
+      content: `${pool[10]!.name}的检查发现危急值, 请尽快联系医生`,
       status: "SENT",
     },
     {
       userIdx: 11,
       type: "PUSH",
       title: "胶片领取提醒",
-      content: `${SEED_PATIENTS[11]!.name}的胶片已打印完成, 请到自助机领取`,
+      content: `${pool[11]!.name}的胶片已打印完成, 请到自助机领取`,
       status: "SENT",
     },
   ];
@@ -424,7 +491,6 @@ function seedWx(): void {
     });
   });
 }
-seedWx();
 
 // 微信服务号/小程序 handlers — 单一来源, 经 wechatHandlers.ts 重新导出注册
 const wxHandlers = [
@@ -699,6 +765,8 @@ function payDeriveAmount(itemType: string, refId?: string): number {
 }
 
 function seedPay(): void {
+  if (payOrders.size > 0) return;
+  const pool = patientPool();
   const now = Date.now();
   const seeds: Array<{
     patientIdx: number;
@@ -891,7 +959,7 @@ function seedPay(): void {
     },
   ];
   seeds.forEach((s, i) => {
-    const p = SEED_PATIENTS[s.patientIdx]!;
+    const p = pool[s.patientIdx]!;
     const createdAt = new Date(
       now - (seeds.length - i) * 3600_000,
     ).toISOString();
@@ -932,7 +1000,6 @@ function seedPay(): void {
     payOrderNoIndex.set(order.orderNo, order.id);
   });
 }
-seedPay();
 
 // [demo seed] 退款记录, 保证 demo 退款列表首次加载非空 (确定性, 幂等)
 function seedPayRefunds(): void {
@@ -986,7 +1053,6 @@ function seedPayRefunds(): void {
     });
   }
 }
-seedPayRefunds();
 
 function createPayOrder(body: {
   patientId?: string;
@@ -1459,12 +1525,13 @@ function ncSend(body: {
 
 // [demo seed] 通知投递日志, 保证 demo 投递列表与成功率统计首次加载非空 (确定性, 幂等)
 // 14 条投递日志: 8 条 SENT / 3 条 FAILED (已达 maxAttempts=3, 即 3 条重试失败) / 2 条 RETRYING / 1 条 PENDING
-// patientId/手机号/微信 openid 全部交叉引用 SEED_PATIENTS (患者主数据 PATIENT_MASTER)
+// patientId/手机号/微信 openid 全部交叉引用演示患者池 (canonical 'patients' 优先, 本地池兜底)
 function seedNcLogs(): void {
   if (ncLogs.length > 0) return;
+  const pool = patientPool();
   const now = Date.now();
   const openidOf = (patientIdx: number) =>
-    `o${hexFrom(`openid:${SEED_PATIENTS[patientIdx]!.patientId}`, 27)}`;
+    `o${hexFrom(`openid:${pool[patientIdx]!.patientId}`, 27)}`;
   const seeds: Array<{
     templateCode: string;
     channel: DeliveryLogDto["channel"];
@@ -1477,10 +1544,10 @@ function seedNcLogs(): void {
     {
       templateCode: "APPOINTMENT_REMINDER",
       channel: "SMS",
-      recipient: SEED_PATIENTS[0]!.phone,
+      recipient: pool[0]!.phone,
       patientIdx: 0,
       variables: {
-        patientName: SEED_PATIENTS[0]!.name,
+        patientName: pool[0]!.name,
         modality: "CT",
         scheduledAt: "2026-09-28 09:00",
         deviceName: "CT-1 号机房",
@@ -1493,7 +1560,7 @@ function seedNcLogs(): void {
       recipient: openidOf(1),
       patientIdx: 1,
       variables: {
-        patientName: SEED_PATIENTS[1]!.name,
+        patientName: pool[1]!.name,
         examDate: "2026-09-26",
         modality: "MR",
         bodyPart: "颅脑",
@@ -1503,10 +1570,10 @@ function seedNcLogs(): void {
     {
       templateCode: "CRITICAL_ALERT",
       channel: "VOICE",
-      recipient: SEED_PATIENTS[2]!.phone,
+      recipient: pool[2]!.phone,
       patientIdx: 2,
       variables: {
-        patientName: SEED_PATIENTS[2]!.name,
+        patientName: pool[2]!.name,
         modality: "CT",
         criticalValue: "颅内出血",
       },
@@ -1515,9 +1582,9 @@ function seedNcLogs(): void {
     {
       templateCode: "SATISFACTION_SURVEY",
       channel: "SMS",
-      recipient: SEED_PATIENTS[3]!.phone,
+      recipient: pool[3]!.phone,
       patientIdx: 3,
-      variables: { patientName: SEED_PATIENTS[3]!.name },
+      variables: { patientName: pool[3]!.name },
       status: "FAILED",
       error: "INVALID_PHONE",
     },
@@ -1527,7 +1594,7 @@ function seedNcLogs(): void {
       recipient: openidOf(0),
       patientIdx: 0,
       variables: {
-        patientName: SEED_PATIENTS[0]!.name,
+        patientName: pool[0]!.name,
         modality: "CT",
         scheduledAt: "2026-09-27 14:00",
         deviceName: "CT-2 号机房",
@@ -1537,10 +1604,10 @@ function seedNcLogs(): void {
     {
       templateCode: "REPORT_READY",
       channel: "SMS",
-      recipient: SEED_PATIENTS[4]!.phone,
+      recipient: pool[4]!.phone,
       patientIdx: 4,
       variables: {
-        patientName: SEED_PATIENTS[4]!.name,
+        patientName: pool[4]!.name,
         examDate: "2026-09-25",
         modality: "CT",
         bodyPart: "胸部",
@@ -1550,10 +1617,10 @@ function seedNcLogs(): void {
     {
       templateCode: "APPOINTMENT_REMINDER",
       channel: "SMS",
-      recipient: SEED_PATIENTS[5]!.phone,
+      recipient: pool[5]!.phone,
       patientIdx: 5,
       variables: {
-        patientName: SEED_PATIENTS[5]!.name,
+        patientName: pool[5]!.name,
         modality: "MG",
         scheduledAt: "2026-09-29 10:30",
         deviceName: "MG-1 号机房",
@@ -1563,10 +1630,10 @@ function seedNcLogs(): void {
     {
       templateCode: "CRITICAL_ALERT",
       channel: "SMS",
-      recipient: SEED_PATIENTS[6]!.phone,
+      recipient: pool[6]!.phone,
       patientIdx: 6,
       variables: {
-        patientName: SEED_PATIENTS[6]!.name,
+        patientName: pool[6]!.name,
         modality: "CTA",
         criticalValue: "主动脉夹层",
       },
@@ -1579,7 +1646,7 @@ function seedNcLogs(): void {
       recipient: openidOf(7),
       patientIdx: 7,
       variables: {
-        patientName: SEED_PATIENTS[7]!.name,
+        patientName: pool[7]!.name,
         examDate: "2026-09-24",
         modality: "DR",
         bodyPart: "腰椎",
@@ -1589,18 +1656,18 @@ function seedNcLogs(): void {
     {
       templateCode: "SATISFACTION_SURVEY",
       channel: "SMS",
-      recipient: SEED_PATIENTS[8]!.phone,
+      recipient: pool[8]!.phone,
       patientIdx: 8,
-      variables: { patientName: SEED_PATIENTS[8]!.name },
+      variables: { patientName: pool[8]!.name },
       status: "SENT",
     },
     {
       templateCode: "APPOINTMENT_REMINDER",
       channel: "VOICE",
-      recipient: SEED_PATIENTS[9]!.phone,
+      recipient: pool[9]!.phone,
       patientIdx: 9,
       variables: {
-        patientName: SEED_PATIENTS[9]!.name,
+        patientName: pool[9]!.name,
         modality: "US",
         scheduledAt: "2026-09-30 08:40",
         deviceName: "超声 3 室",
@@ -1611,10 +1678,10 @@ function seedNcLogs(): void {
     {
       templateCode: "REPORT_READY",
       channel: "SMS",
-      recipient: SEED_PATIENTS[10]!.phone,
+      recipient: pool[10]!.phone,
       patientIdx: 10,
       variables: {
-        patientName: SEED_PATIENTS[10]!.name,
+        patientName: pool[10]!.name,
         examDate: "2026-09-23",
         modality: "MR",
         bodyPart: "头颅",
@@ -1624,10 +1691,10 @@ function seedNcLogs(): void {
     {
       templateCode: "APPOINTMENT_REMINDER",
       channel: "SMS",
-      recipient: SEED_PATIENTS[11]!.phone,
+      recipient: pool[11]!.phone,
       patientIdx: 11,
       variables: {
-        patientName: SEED_PATIENTS[11]!.name,
+        patientName: pool[11]!.name,
         modality: "DR",
         scheduledAt: "2026-10-01 15:00",
         deviceName: "DR-3 号机房",
@@ -1640,7 +1707,7 @@ function seedNcLogs(): void {
       recipient: openidOf(12),
       patientIdx: 12,
       variables: {
-        patientName: SEED_PATIENTS[12]!.name,
+        patientName: pool[12]!.name,
         examDate: "2026-09-22",
         modality: "DR",
         bodyPart: "腰椎",
@@ -1656,7 +1723,7 @@ function seedNcLogs(): void {
     const createdAt = new Date(
       now - (seeds.length - i) * 1800_000,
     ).toISOString();
-    const patientId = SEED_PATIENTS[s.patientIdx]!.patientId;
+    const patientId = pool[s.patientIdx]!.patientId;
     const attempts =
       s.status === "FAILED" ? 3 : s.status === "RETRYING" ? 2 : 1;
     ncLogs.unshift({
@@ -1679,7 +1746,6 @@ function seedNcLogs(): void {
     });
   });
 }
-seedNcLogs();
 
 const ncHandlers = [
   http.get(`${API}/notification-channel/templates`, async ({ request }) => {
@@ -2039,7 +2105,9 @@ const SEED_COMMENTS = [
 const SEED_SCORES = [
   10, 9, 8, 7, 6, 10, 9, 5, 8, 9, 10, 7, 3, 9, 8, 10, 6, 9, 7, 8, 10, 4, 9, 8,
 ];
-(function seedSv() {
+function seedSv(): void {
+  if (svSurveys.size > 0 || svResponses.length > 0) return;
+  const pool = patientPool();
   const now = Date.now();
   const depts = ["放射科", "CT室", "MR室", "超声科"];
   for (const dept of depts) {
@@ -2061,7 +2129,7 @@ const SEED_SCORES = [
   const RESPONSE_SEED_COUNT = 10;
   for (let i = 0; i < RESPONSE_SEED_COUNT; i++) {
     const survey = list[i % list.length]!;
-    const patient = SEED_PATIENTS[i % SEED_PATIENTS.length]!;
+    const patient = pool[i % pool.length]!;
     const score = SEED_SCORES[i % SEED_SCORES.length]!;
     const rating = Math.max(1, Math.min(5, Math.round(score / 2)));
     const comment = SEED_COMMENTS[i]!;
@@ -2085,7 +2153,7 @@ const SEED_SCORES = [
       submittedAt: new Date(now - i * 5 * 86400_000).toISOString(),
     });
   }
-})();
+}
 
 function nps(scores: number[]) {
   const promoters = scores.filter((s) => s >= 9).length;
@@ -2359,6 +2427,7 @@ function seedSr(): void {
     srQueues.size > 0
   )
     return;
+  const pool = patientPool();
   const now = Date.now();
   const iso = (hoursAgo: number) =>
     new Date(now - hoursAgo * 3600_000).toISOString();
@@ -2399,9 +2468,9 @@ function seedSr(): void {
       submittedAt: iso(opts.hoursAgo),
     };
   };
-  const p1 = SEED_PATIENTS[0]!;
-  const p2 = SEED_PATIENTS[1]!;
-  const p3 = SEED_PATIENTS[2]!;
+  const p1 = pool[0]!;
+  const p2 = pool[1]!;
+  const p3 = pool[2]!;
   srQuestionnaires.set(
     p1.patientId,
     questionnaire(p1.patientId, { hoursAgo: 30 }),
@@ -2521,7 +2590,6 @@ function seedSr(): void {
     queue(p2.patientId, p2.name, "V202600002", "MR", "NORMAL", 1, "MR-1", 5),
   ]);
 }
-seedSr();
 
 const srHandlers = [
   http.post(`${API}/self-registration/identify`, async ({ request }) => {

@@ -39,6 +39,8 @@ interface StudyDto {
   modality: string;
   bodyPart: string;
   series: SeriesInfo[];
+  /** [v3.0.6.36-1] 序列明细来源: exam-series / dicom-fields / modality-derived / none */
+  seriesSource?: SeriesSource;
 }
 
 interface PatientDto {
@@ -113,7 +115,8 @@ const PATIENTS: PatientDto[] = [
 // ── [v3.0.6.34-1] 患者列表统一 ───────────────────────────────────────────────
 //   读路径以 canonical 'patients' + 'exams' 为准 (从检查反推患者与检查数),
 //   上面的 PATIENTS / STUDIES 仅作缺省兜底 (canonical 无数据时演示仍可用)。
-//   canonical 检查没有序列明细时 series 返回空数组, 不伪造序列。
+// [v3.0.6.36-1] canonical 检查的序列明细由 deriveSeries 确定性派生 (见下),
+//   无依据时 series 为空数组并在 seriesSource 标注 'none', 不伪造序列。
 type CanonicalRecord = Record<string, unknown>;
 
 function hashNum(input: string): number {
@@ -215,21 +218,248 @@ function patientPool(keyword = ""): PatientDto[] {
   return [...canonical, ...seed];
 }
 
-/** canonical 检查 → 影像对比检查列表 (无序列明细时 series 为空) */
+// ── [v3.0.6.36-1] canonical 检查的序列明细派生 ─────────────────────────────
+//   canonical 检查行只有检查级字段, 没有 PACS 序列表。按以下优先级派生:
+//     1. 行自带 series 数组 → 字段归一后使用
+//     2. 行上的 DICOM 序列元数据 (seriesInstanceUid / seriesDescription / 实例数) → 单序列
+//     3. modality + bodyPart → 按模态采集协议确定性派生
+//        序列数/描述/实例数由 study UID 哈希决定 (同一检查恒同结果)
+//   无 modality/bodyPart/实例数依据时返回空数组 (seriesSource='none'), 不硬编码假序列。
+//   全程只使用检查级字段, 不读取/生成患者姓名、ID、生日等隐私信息。
+type SeriesSource =
+  "exam-series" | "dicom-fields" | "modality-derived" | "none";
+
+interface SeriesContext {
+  studyUid: string;
+  studyDate: string;
+  modality: string;
+  bodyPart: string;
+}
+
+/** 检查行可能携带实例总数的字段 (DICOM 元数据或检查登记字段) */
+const STUDY_INSTANCE_KEYS = [
+  "instanceCount",
+  "numberOfInstances",
+  "numberOfFrames",
+  "imagesAcquired",
+  "sliceCount",
+] as const;
+
+/** 序列级实例数字段: 出现即视为行上有序列元数据 */
+const SERIES_INSTANCE_KEYS = [
+  "instanceCount",
+  "numberOfInstances",
+  "numberOfFrames",
+] as const;
+
+function positiveInt(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.floor(n);
+}
+
+function firstPositiveInt(
+  row: CanonicalRecord,
+  keys: readonly string[],
+): number | undefined {
+  for (const key of keys) {
+    const n = positiveInt(row[key]);
+    if (n !== undefined) return n;
+  }
+  return undefined;
+}
+
+/** 检查行自带的序列条目 → SeriesInfo (缺省字段用检查级信息补齐) */
+function normalizeSeriesEntry(
+  raw: unknown,
+  ctx: SeriesContext,
+  index: number,
+): SeriesInfo | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as CanonicalRecord;
+  const instanceCount = firstPositiveInt(e, STUDY_INSTANCE_KEYS) ?? 0;
+  const description = String(
+    e.seriesDescription ?? e.description ?? e.seriesName ?? "",
+  );
+  const uid = String(e.seriesInstanceUid ?? e.seriesUid ?? e.uid ?? "");
+  if (!uid && !description && instanceCount === 0) return null;
+  return {
+    seriesInstanceUid: uid || `${ctx.studyUid}.${index + 1}`,
+    studyInstanceUid: String(e.studyInstanceUid ?? ctx.studyUid),
+    modality: String(e.modality ?? ctx.modality),
+    seriesDescription: description || `${ctx.modality} ${ctx.bodyPart}`.trim(),
+    instanceCount,
+    studyDate: String(e.studyDate ?? ctx.studyDate),
+  };
+}
+
+/** 模态采集协议: 序列后缀 + 权重 (<1 的序列按哈希概率出现, 权重用于分配实例数) */
+const SERIES_PROTOCOL: Record<
+  string,
+  ReadonlyArray<{ label: string; weight: number }>
+> = {
+  CT: [
+    { label: "平扫", weight: 1 },
+    { label: "增强", weight: 0.4 },
+  ],
+  MR: [
+    { label: "T1 轴位", weight: 1 },
+    { label: "T2 轴位", weight: 1 },
+    { label: "FLAIR 轴位", weight: 0.8 },
+    { label: "DWI", weight: 0.5 },
+  ],
+  DR: [
+    { label: "正位", weight: 1 },
+    { label: "侧位", weight: 0.5 },
+  ],
+  MG: [
+    { label: "CC 位", weight: 1 },
+    { label: "MLO 位", weight: 1 },
+  ],
+  US: [
+    { label: "B-mode", weight: 1 },
+    { label: "彩色多普勒", weight: 0.4 },
+  ],
+  DSA: [
+    { label: "动脉期", weight: 1 },
+    { label: "实质期", weight: 1 },
+  ],
+  "PET-CT": [
+    { label: "PET 全身", weight: 1 },
+    { label: "CT 定位", weight: 0.4 },
+  ],
+};
+
+/** 检查行没有实例数字段时, 按模态给出确定性的实例总数 */
+function derivedInstanceTotal(seed: string, modality: string): number {
+  const h = hashNum(seed);
+  switch (modality) {
+    case "DR":
+      return 2 + (h % 3);
+    case "MG":
+      return 4 + (h % 5);
+    case "US":
+      return 20 + (h % 61);
+    case "MR":
+      return 40 + (h % 121);
+    case "PET-CT":
+      return 200 + (h % 201);
+    default:
+      return 60 + (h % 181);
+  }
+}
+
+function modalityDerivedSeries(
+  row: CanonicalRecord,
+  ctx: SeriesContext,
+): SeriesInfo[] {
+  const protocol = SERIES_PROTOCOL[ctx.modality.toUpperCase()];
+  // 未知模态没有采集协议可依据 → 不派生
+  if (!protocol) return [];
+  const seed = `${ctx.studyUid}#series`;
+  const included = protocol.filter(
+    (p, i) =>
+      p.weight >= 1 ||
+      hashNum(`${seed}#${i}`) % 100 < Math.round(p.weight * 100),
+  );
+  if (included.length === 0) return [];
+  const total =
+    firstPositiveInt(row, STUDY_INSTANCE_KEYS) ??
+    derivedInstanceTotal(seed, ctx.modality);
+  const weightSum = included.reduce((s, p) => s + p.weight, 0) || 1;
+  const counts = included.map((p) =>
+    Math.max(1, Math.round((total * p.weight) / weightSum)),
+  );
+  // 最后一条吸收取整误差, 保证实例数合计等于检查级总数
+  counts[counts.length - 1] = Math.max(
+    1,
+    total - counts.slice(0, -1).reduce((s, n) => s + n, 0),
+  );
+  return included.map((p, i) => ({
+    seriesInstanceUid: `${ctx.studyUid}.${i + 1}`,
+    studyInstanceUid: ctx.studyUid,
+    modality: ctx.modality,
+    seriesDescription: `${ctx.modality} ${
+      ctx.bodyPart ? `${ctx.bodyPart} ` : ""
+    }${p.label}`.trim(),
+    instanceCount: counts[i]!,
+    studyDate: ctx.studyDate,
+  }));
+}
+
+function deriveSeries(
+  row: CanonicalRecord,
+  ctx: SeriesContext,
+): { series: SeriesInfo[]; source: SeriesSource } {
+  // 1) 行自带序列明细
+  if (Array.isArray(row.series)) {
+    const normalized = row.series
+      .map((s, i) => normalizeSeriesEntry(s, ctx, i))
+      .filter((s): s is SeriesInfo => s !== null);
+    if (normalized.length > 0)
+      return { series: normalized, source: "exam-series" };
+  }
+  // 2) 行上的 DICOM 序列元数据 (序列 uid/描述/序列级实例数)
+  const seriesUid = String(row.seriesInstanceUid ?? "");
+  const seriesDescription = String(
+    row.seriesDescription ?? row.seriesName ?? "",
+  );
+  const instanceCount = firstPositiveInt(row, SERIES_INSTANCE_KEYS);
+  if (seriesUid || seriesDescription || instanceCount !== undefined) {
+    return {
+      series: [
+        {
+          seriesInstanceUid: seriesUid || `${ctx.studyUid}.1`,
+          studyInstanceUid: ctx.studyUid,
+          modality: ctx.modality,
+          seriesDescription:
+            seriesDescription ||
+            `${ctx.modality} ${ctx.bodyPart}`.trim() ||
+            ctx.modality,
+          instanceCount:
+            instanceCount ??
+            derivedInstanceTotal(`${ctx.studyUid}#series`, ctx.modality),
+          studyDate: ctx.studyDate,
+        },
+      ],
+      source: "dicom-fields",
+    };
+  }
+  // 3) modality + bodyPart 派生 (以检查行自己的 modality 为准, 不用展示默认值)
+  if (!row.modality) return { series: [], source: "none" };
+  const series = modalityDerivedSeries(row, ctx);
+  return {
+    series,
+    source: series.length > 0 ? "modality-derived" : "none",
+  };
+}
+
+/** canonical 检查 → 影像对比检查列表 (序列明细由 deriveSeries 派生) */
 function canonicalStudies(patientId: string): StudyDto[] {
   return canonicalStudyRows()
     .filter((row) => String(row.patientId ?? "") === patientId)
     .slice(0, 10)
     .map((row, i) => {
       const id = String(row.id ?? row.reportId ?? `STUDY-${i + 1}`);
+      const studyUid = `1.2.826.0.1.3680043.8.498.${hashNum(id)}`;
+      const studyDate = studyDateOf(row);
       const modality = String(row.modality ?? "CT");
-      return {
-        studyInstanceUid: `1.2.826.0.1.3680043.8.498.${hashNum(id)}`,
-        accessionNumber: String(row.accessionNumber ?? row.accessionNo ?? id),
-        studyDate: studyDateOf(row),
+      const bodyPart = String(row.bodyPart ?? "");
+      const { series, source } = deriveSeries(row, {
+        studyUid,
+        studyDate,
         modality,
-        bodyPart: String(row.bodyPart ?? ""),
-        series: Array.isArray(row.series) ? (row.series as SeriesInfo[]) : [],
+        bodyPart,
+      });
+      return {
+        studyInstanceUid: studyUid,
+        accessionNumber: String(row.accessionNumber ?? row.accessionNo ?? id),
+        studyDate,
+        modality,
+        bodyPart,
+        series,
+        seriesSource: source,
       };
     });
 }

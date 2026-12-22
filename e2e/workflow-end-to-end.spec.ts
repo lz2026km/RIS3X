@@ -264,6 +264,30 @@ test.describe("放射 RIS 主流程端到端 [v3.0.6.32-1]", () => {
     await page.waitForLoadState("networkidle").catch(() => undefined);
     await expect(page.locator("#main-content")).toBeVisible();
 
+    // ── 6. 发布后链路: 已发布列表可见 + 随访页可加载 ──
+    let found = false;
+    for (let p = 1; p <= 3 && !found; p += 1) {
+      const listRes = (await expectOk(
+        await call(
+          page,
+          `/api/v1/reports?state=PUBLISHED&page=${p}&pageSize=50`,
+          "GET",
+        ),
+        `已发布列表 p${p}`,
+      )) as { items?: Array<{ id: string }> } | Array<{ id: string }>;
+      const items = Array.isArray(listRes) ? listRes : (listRes.items ?? []);
+      found = items.some((r) => String(r.id) === report.id);
+      if (items.length === 0) break;
+    }
+    expect(found, "发布后的报告应出现在已发布列表中").toBe(true);
+
+    await page.goto(`${BASE}/follow-up`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await expect(page.locator("#main-content")).toBeVisible();
+    await expect(page.getByText(/出现了一些问题|系统遇到意外错误/)).toHaveCount(
+      0,
+    );
+
     // 全程无未捕获 JS 错误
     expect(
       pageErrors,

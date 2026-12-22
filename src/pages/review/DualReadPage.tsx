@@ -298,8 +298,10 @@ const DualReadPage: React.FC = () => {
             `/reports/v3-write?examId=${encodeURIComponent(link.examId)}`,
           );
         } else if (link?.reportId) {
+          // [v3.0.6.36-1] 只有报告 id 时按 reportId 打开: 不再把报告 id 塞进 examId 参数
+          //   (解耦后 examId 是真实检查号, 误传会导致书写页重复新建报告)。
           navigate(
-            `/reports/v3-write?examId=${encodeURIComponent(link.reportId)}`,
+            `/reports/v3-write?reportId=${encodeURIComponent(link.reportId)}`,
           );
         }
       } else {
@@ -553,10 +555,11 @@ const DualReadPage: React.FC = () => {
                 size="small"
                 icon={<ExternalLink size={14} />}
                 onClick={() =>
+                  // [v3.0.6.36-1] examId 与 reportId 分开传参, 不再混用
                   navigate(
                     link.examId
                       ? `/reports/v3-write?examId=${encodeURIComponent(link.examId)}`
-                      : `/reports/v3-write?examId=${encodeURIComponent(link.reportId)}`,
+                      : `/reports/v3-write?reportId=${encodeURIComponent(link.reportId)}`,
                   )
                 }
               >

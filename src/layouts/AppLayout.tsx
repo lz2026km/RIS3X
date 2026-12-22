@@ -83,6 +83,7 @@ import { useUserConfig } from "../hooks/useUserConfig";
 import { useAppTheme, type ThemeMode } from "../components/Provider";
 // [W14-UX] 全局快捷键注册中心 + 帮助浮层
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
+import { useAutoA11yNames } from "../hooks/useAutoA11yNames";
 import { ShortcutHelpModal } from "../components/common/ShortcutHelpModal";
 import { SettingsPanel } from "../components/feedback/SettingsPanel";
 import { NetworkOfflineBanner } from "../components/feedback/NetworkOfflineBanner";
@@ -594,6 +595,8 @@ const NavItem = React.memo(function NavItem({
 
 export function AppLayout() {
   const userConfig = useUserConfig();
+  // [v3.0.6.36-1] 未命名控件的可访问名兜底 (见 hooks/useAutoA11yNames)
+  useAutoA11yNames();
   // [W4A-C3] 折叠状态持久化: UserConfig.sidebarCollapsed (localStorage)
   const [sidebarOpen, setSidebarOpen] = useState(
     () => !userConfig.config.sidebarCollapsed,

@@ -2461,3 +2461,70 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
 [data-theme="dark"] [style*="color: rgb(251, 146, 60)"] {
   color: var(--color-warning-300) !important;
 }
+
+/* --- [v3.0.6.36-1] Round E: 旧版 antd 调色板 (内联色) 的 AA 化 --- */
+/* 文字色: 浅色主题用深阶, 深色主题用浅阶 */
+[style*="color: rgb(24, 144, 255)"],
+[style*="color: rgb(22, 119, 255)"] {
+  color: var(--color-primary-700) !important;
+}
+[style*="color: rgb(82, 196, 26)"] {
+  color: var(--color-success-800) !important;
+}
+[style*="color: rgb(250, 140, 22)"],
+[style*="color: rgb(250, 173, 20)"] {
+  color: var(--color-warning-800) !important;
+}
+[style*="color: rgb(235, 47, 150)"] {
+  color: var(--a11y-pink-700, #be185d) !important;
+}
+[style*="color: rgb(245, 34, 45)"] {
+  color: var(--color-error-700) !important;
+}
+[data-theme="dark"] [style*="color: rgb(24, 144, 255)"],
+[data-theme="dark"] [style*="color: rgb(22, 119, 255)"] {
+  color: var(--color-primary-300) !important;
+}
+[data-theme="dark"] [style*="color: rgb(82, 196, 26)"] {
+  color: var(--color-success-300) !important;
+}
+[data-theme="dark"] [style*="color: rgb(250, 140, 22)"],
+[data-theme="dark"] [style*="color: rgb(250, 173, 20)"] {
+  color: var(--color-warning-300) !important;
+}
+[data-theme="dark"] [style*="color: rgb(235, 47, 150)"] {
+  color: var(--a11y-ink-pink) !important;
+}
+[data-theme="dark"] [style*="color: rgb(245, 34, 45)"] {
+  color: var(--color-error-300) !important;
+}
+
+/* 实底色 + 白字: 统一压到可承载白字的深阶 */
+[style*="background: rgb(24, 144, 255)"],
+[style*="background: rgb(22, 119, 255)"] {
+  background: var(--color-primary-700) !important;
+}
+[style*="background: rgb(82, 196, 26)"] {
+  background: var(--color-success-700) !important;
+}
+[style*="background: rgb(235, 47, 150)"] {
+  background: var(--a11y-pink-700, #be185d) !important;
+}
+[style*="background: rgb(250, 140, 22)"],
+[style*="background: rgb(250, 173, 20)"] {
+  background: var(--color-warning-700) !important;
+}
+[style*="background: rgb(245, 34, 45)"] {
+  background: var(--color-error-700) !important;
+}
+
+/* 展开行占位文字 */
+.ant-table-expanded-row-fixed {
+  color: var(--text-secondary) !important;
+}
+
+/* [v3.0.6.36-1] 「background: var(--text-secondary) + 白字」按钮: 深色主题下白字会落在浅灰底上,
+   统一改为固定深底 (两主题一致, 白字 >= 13:1)。 */
+[style*="background: var(--text-secondary)"] {
+  background: var(--a11y-on-dark-raised, #1e293b) !important;
+}

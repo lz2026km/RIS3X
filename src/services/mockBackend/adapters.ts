@@ -226,7 +226,9 @@ export interface ExamDto {
   technicianId: string;
   imageCount: number;
   examItem: string;
+  examItemName?: string; // 别名 (与 examItem 同值)
   examItemCode: string;
+  deviceName?: string; // 别名 (与 deviceModel 同值)
   icd10: string;
   clinicalDiagnosis: string;
   hasCriticalValue: boolean;
@@ -235,30 +237,37 @@ export interface ExamDto {
 export function toExamDto(r: ExamReportRecord): ExamDto {
   // [v3.0.6.33-1] 检查行可能只有 id (POST /exams 新建), 不一定有 reportId:
   //   对外主键回退到 id, 保证 GET /exams/:id 返回的实体能继续被 id 引用。
-  const examKey = r.reportId ?? (r as unknown as { id?: string }).id ?? "";
+  const row = r as unknown as Record<string, unknown>;
+  const examKey = r.reportId ?? (row.id as string | undefined) ?? "";
+  // [v3.0.6.36-1] exams 集合有三种行形状 (EXAM_REPORT_PRE / unified-exams /
+  //   initialRadiologyExams): 性别/年龄/检查项目/时间等字段名不同, 这里统一归一,
+  //   避免书写页 examApi.getById 拿到检查行后性别/年龄为空 (审计 §4.1)。
+  const examItemName = (r.examItem ?? row.examItemName ?? "") as string;
   return {
     id: examKey,
     examId: examKey,
     patientId: r.patientId,
     patientName: r.patientName,
-    gender: r.patientGender,
-    age: r.patientAge,
+    gender: (r.patientGender ?? row.gender ?? "") as string,
+    age: Number(r.patientAge ?? row.age ?? 0),
     modality: r.modality,
     bodyPart: r.bodyPart,
     status: r.status,
     priority: r.priority,
-    scheduledAt: r.examAt,
-    patientType: "门诊",
+    scheduledAt: String(
+      r.examAt ?? row.scheduledAt ?? row.examDate ?? row.createdTime ?? "",
+    ),
+    patientType: String(row.patientType ?? "门诊"),
     deviceId: r.deviceId,
-    deviceModel: r.deviceModel,
-    deviceName: r.deviceModel, // 别名 (DicomViewerPage 等老页面用)
-    doctorId: r.reportDoctorId,
+    deviceModel: (r.deviceModel ?? row.deviceName ?? "") as string,
+    deviceName: (r.deviceModel ?? row.deviceName ?? "") as string, // 别名 (DicomViewerPage 等老页面用)
+    doctorId: (r.reportDoctorId ?? row.radiologistId ?? "") as string,
     contrastUsed:
       r.criticalValueType !== null && r.criticalValueType !== undefined,
     radiationDose: 0,
     dlp: 0,
-    technicianId: r.doctorId,
-    imageCount: 0,
+    technicianId: (r.doctorId ?? row.technologistId ?? "") as string,
+    imageCount: Number(row.imageCount ?? row.imagesAcquired ?? 0),
     // [v3.0.6.11-95 Wave 1A 技师工作站] 透出 注释/评级/重拍次数 (重拍登记/PATCH state 落库字段)
     techNotes: (r as unknown as { techNotes?: string }).techNotes,
     qcNotes: (r as unknown as { qcNotes?: string }).qcNotes,
@@ -283,12 +292,12 @@ export function toExamDto(r: ExamReportRecord): ExamDto {
     retakeRequestNote:
       (r as unknown as { retakeRequestNote?: string | null })
         .retakeRequestNote ?? null,
-    examItem: r.examItem,
-    examItemName: r.examItem, // 别名
-    examItemCode: r.examItemCode,
+    examItem: examItemName,
+    examItemName, // 别名
+    examItemCode: (r.examItemCode ?? row.examItemId ?? "") as string,
     icd10: r.icd10,
     clinicalDiagnosis: r.clinicalDiagnosis,
-    hasCriticalValue: r.hasCriticalValue,
+    hasCriticalValue: Boolean(r.hasCriticalValue ?? row.criticalFinding),
   } as any;
 }
 
@@ -350,6 +359,24 @@ const DOCTOR_NAME_BY_ID: Record<string, string> = Object.fromEntries(
   DOCTOR_MASTER.map((d) => [d.id, d.name]),
 );
 
+// [v3.0.6.36-1] 报告行 → 真实检查号 (审计 §4.1 解耦):
+//   `exams` 同时承载「检查行」与「报告主行」, 真实检查号可能落在不同字段:
+//   1. `examId` / `sourceExamId`: 显式检查关联 (POST /reports 带 examId、危急值派生行、检查拆分)
+//   2. `id`: 纯检查行 (unified-exams / initialRadiologyExams) 以行 id 为检查主键
+//   3. `reportId`: 兜底。EXAM_REPORT_PRE 演示数据只有报告号, 主行确实没有检查号,
+//      此时保持旧行为回退报告 id (不伪造检查号), 并保证 examApi.getById 仍能命中所属行。
+//   与 cdsHandlers 的 examKey 约定 (examId ?? id ?? reportId) 保持一致。
+export function resolveReportExamId(r: ExamReportRecord): string {
+  const row = r as unknown as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  return (
+    text(row.examId) ||
+    text(row.sourceExamId) ||
+    text(row.id) ||
+    text(r.reportId)
+  );
+}
+
 export function toReportDto(
   r: ExamReportRecord,
   q?: QualityScoreRecord,
@@ -359,7 +386,8 @@ export function toReportDto(
     reportId: r.reportId,
     patientId: r.patientId,
     patientName: r.patientName,
-    examId: r.reportId,
+    // [v3.0.6.36-1] 不再折叠为报告 id: 报告与检查号解耦 (id/reportId 字段保持不变)
+    examId: resolveReportExamId(r),
     modality: r.modality,
     bodyPart: r.bodyPart,
     status: mapReportStatus(r.status),

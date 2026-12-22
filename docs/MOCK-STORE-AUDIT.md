@@ -1,6 +1,6 @@
 # 演示后端 Store 统一审计 (MOCK-STORE-AUDIT)
 
-> 版本: v3.0.6.35-1 · 范围: `src/services/mockBackend/**`
+> 版本: v3.0.6.36-1 · 范围: `src/services/mockBackend/**`
 > 目的: 找出「模块内本地种子副本」与 canonical store 并存导致的读写分裂, 修复影响主流程的部分, 其余登记风险。
 
 ## 0. 结论摘要
@@ -15,6 +15,9 @@
   5. **w5MissingHandlers 的 8 个统计端点** 改为按 canonical `exams` / `patients` 派生 (趋势窗口与分桶等演示展示规模不变)。
 - 本轮 (v3.0.6.35-1) 修复: 6. **`reports` 正文索引与 `exams` 报告主行双写不同步**: `exams` 写入 (编辑正文/状态流转/结构化字段) 时由 store 同步镜像到 `reports` 索引, 读路径以 canonical 主行为准 (见 §2.6)。
   7. **`/critical-alert` 链路仍主要使用 `criticalStore`**: 告警列表/创建/通知/确认/处置/关闭/统计/时间线统一 canonical `criticalEvents` 优先、seed 兜底, 未知 id 返回 404 (见 §2.7)。
+- 本轮 (v3.0.6.36-1) 修复: 8. **`w12PatientHandlers` 模块级演示种子**与**患者门户医生电话派生值**: 演示种子改为惰性初始化、患者池 canonical 优先; `DoctorMaster` 补 `phone` 字段, 门户直接读取 (见 §2.8)。
+  9. **机房 CRUD 为会话级覆盖层**: 新增/修改/删除改为回写 canonical `devices`, 未知 id 返回 404 (见 §2.9)。
+  10. **影像对比缺序列明细**: canonical 检查的 series 按检查字段确定性派生, 无依据时返回空数组并标注来源 (见 §2.9)。
 - 仍存在风险的本地副本: 见 §3 表格中「状态=可接受」的行与 §4。
 
 ## 1. Canonical 集合职责 (与本审计相关的部分)
@@ -71,15 +74,15 @@
 
 统一原则: **读路径 canonical 优先、seed 兜底; 写路径写 canonical, 纯演示域在代码与本节注明**。canonical 患者字段口径为 `PatientMaster` / `POST /patients`, 各模块用只读映射适配自己的视图, 不改 UI 字段。
 
-| 文件                        | 统一方式                                                                                                                                                                             | 写路径                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `w6RegHandlers.ts`          | `SEED_PATIENTS` → canonical `patients`: 扫码检索 (`/registration/scan`, `source=db`)、临床档案缺省、登记患者名; `/registration/candidates` 改由 canonical `exams` 派生本次可登记检查 | 临床档案 PATCH 仍为登记会话演示态 (不回写患者主数据)                           |
-| `shellBatch3Handlers.ts`    | `PATHWAY_PATIENTS` → canonical `patients`: 路径入组数据存于患者记录 `pathwayEnrollment` 字段, 列表/统计/步骤读 canonical 优先                                                        | 入组/推进/退出写 canonical 患者记录; 无匹配患者时写本地演示数组                |
-| `w5ApptHandlers.ts`         | `seedRooms` → canonical `devices`; `seedTechnicians` → canonical `doctors` (技师)                                                                                                    | 机房 CRUD 为会话级演示配置覆盖层 (overrides/created/deleted), 不回写设备主数据 |
-| `imagingCompareHandlers.ts` | `PATIENTS` → canonical `patients` + `exams` 聚合 (患者下拉/检查列表)                                                                                                                 | 只读; 对比会话仍是本地演示域                                                   |
-| `occupancyHandlers.ts`      | `PATIENTS` → canonical `patients` (占用房间当前患者/排队队列)                                                                                                                        | 房间状态仍由本模块演示态维护                                                   |
-| `w12PatientHandlers.ts`     | `PATIENTS` → canonical `patients`: 微信绑定/支付/自助登记等**请求读路径**按条件查 canonical; 模块级演示种子初始化仍用本地 20 人池                                                    | 患者只读; 支付/微信/通知/满意度演示态由各自 Map 维护                           |
-| `patientPortalHandlers.ts`  | `PORTAL_DOCTORS_SEED` → canonical `doctors`; `PORTAL_REPORTS_SEED` → canonical `exams` 报告行                                                                                        | 只读; 预约/反馈/宣教仍为门户演示域                                             |
+| 文件                        | 统一方式                                                                                                                                                                                            | 写路径                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `w6RegHandlers.ts`          | `SEED_PATIENTS` → canonical `patients`: 扫码检索 (`/registration/scan`, `source=db`)、临床档案缺省、登记患者名; `/registration/candidates` 改由 canonical `exams` 派生本次可登记检查                | 临床档案 PATCH 仍为登记会话演示态 (不回写患者主数据)                      |
+| `shellBatch3Handlers.ts`    | `PATHWAY_PATIENTS` → canonical `patients`: 路径入组数据存于患者记录 `pathwayEnrollment` 字段, 列表/统计/步骤读 canonical 优先                                                                       | 入组/推进/退出写 canonical 患者记录; 无匹配患者时写本地演示数组           |
+| `w5ApptHandlers.ts`         | `seedRooms` → canonical `devices`; `seedTechnicians` → canonical `doctors` (技师)                                                                                                                   | 机房 CRUD 回写 canonical `devices` (新增/修改/删除, 未知 id 404; 见 §2.9) |
+| `imagingCompareHandlers.ts` | `PATIENTS` → canonical `patients` + `exams` 聚合 (患者下拉/检查列表); study 的 series 由检查字段派生                                                                                                | 只读; 对比会话仍是本地演示域; 序列派生见 §2.9                             |
+| `occupancyHandlers.ts`      | `PATIENTS` → canonical `patients` (占用房间当前患者/排队队列)                                                                                                                                       | 房间状态仍由本模块演示态维护                                              |
+| `w12PatientHandlers.ts`     | `PATIENTS` → canonical `patients`: 微信绑定/支付/自助登记等**请求读路径**按条件查 canonical; 演示种子 (微信绑定/支付/通知/满意度/自助登记) 惰性初始化, 患者池 canonical 最新在前 + 本地 20 人池补齐 | 患者只读; 支付/微信/通知/满意度演示态由各自 Map 维护 (不回写患者主数据)   |
+| `patientPortalHandlers.ts`  | `PORTAL_DOCTORS_SEED` → canonical `doctors`; `PORTAL_REPORTS_SEED` → canonical `exams` 报告行; 医生电话读 `DoctorMaster.phone` 数据字段                                                             | 只读; 预约/反馈/宣教仍为门户演示域                                        |
 
 ### 2.5 w5MissingHandlers 统计端点 canonical 派生 (v3.0.6.34-1)
 
@@ -115,6 +118,29 @@
   - `/critical-alert/for-report/:reportId`: 报告先查 canonical `exams`, 再查正文索引, 最后 seed; 告警按患者过滤 (不再混入其他患者)。
 - **验证**: `__tests__/storeAuditRemainingRisk.test.ts` (canonical 告警出现在列表并可推进/关闭、seed 兜底、未知 id 404、按报告关联与时间线)。
 
+### 2.8 患者服务链路统一 (v3.0.6.36-1)
+
+- **w12PatientHandlers 模块级演示种子**:
+  - **根因**: `SEED_PATIENTS` (患者主数据前 20 人) 在模块加载时一次性固化微信绑定用户、支付订单、通知日志、满意度应答与自助登记队列; 请求读路径虽已查 canonical, 但初始演示数据不随 canonical 增删变化, 刷新后也不会重建。
+  - **修复**: 演示种子改为首次请求时惰性初始化 (`ensureDemoSeeded`, 由本模块 handler 包装器统一触发, 不再在模块加载时执行); 患者池 `patientPool()` 改为 canonical `patients` **最新在前**取前 20 条, 不足时用本地 20 人池按 id 去重补齐。canonical 新增患者立即进入演示域, 删除患者后刷新即消失。
+  - **只读演示域**: 微信绑定、支付订单/退款、通知投递日志、满意度应答、自助登记队列对患者主数据只读; 运行时的绑定/下单/退款/应答只写各自 Map, 不回写 canonical `patients`。
+- **患者门户医生电话**:
+  - **根因**: canonical `doctors` (DoctorMaster) 无电话字段, `/patient-portal/mobile/doctors` 的号码按医生 id 确定性派生。
+  - **修复**: `DoctorMaster` 新增 `phone` 字段 (主数据确定性生成), store 的 `doctors` 行自带该字段; 门户直接读取, IDB 旧快照缺字段时回退 `DOCTOR_BY_ID.phone`, 不再在门户侧派生。
+- **验证**: `__tests__/patientServiceUnification.test.ts` (canonical 新增患者在微信用户/支付订单/通知日志/满意度应答/自助登记读路径可见; 门户医生电话等于数据字段并随 canonical 修改)。
+
+### 2.9 设备与影像数据一致 (v3.0.6.36-1)
+
+- **机房 CRUD 回写 canonical `devices`** (`w5ApptHandlers.ts`):
+  - **根因**: 机房列表读 canonical `devices`, 但新增/修改/删除只作用于模块内会话覆盖表 (`overrides/created/deleted`), 设备主数据不变, 刷新后恢复原样。
+  - **修复**: 新增 = `store.create` (完整 DeviceMaster 形状 + 机房调度字段 `maxPerSlot/openTime/closeTime`); 修改 = 按 id 定位 canonical 记录后 `store.update` (机房字段映射回 `room/modality/building/floor/status` 等设备字段); 删除 = `store.remove` (同步删除 IndexedDB)。未知 id 返回 404, 不再伪造成功。
+  - **演示兜底**: 仅当 canonical `devices` 为空时, 列表仍用 `seedRooms`, 此时保留会话级覆盖表 (代码内有注释说明)。
+- **影像对比序列明细** (`imagingCompareHandlers.ts`):
+  - **根因**: 由 canonical 检查派生的 study 没有 series (恒为空数组), 影像对比页对 canonical 患者无可选序列。
+  - **修复**: `deriveSeries` 按优先级派生: ① 检查行自带 `series` 数组 → 字段归一后使用; ② 行上的 DICOM 序列元数据 (`seriesInstanceUid` / `seriesDescription` / 序列级 `instanceCount` 等) → 单序列; ③ `modality + bodyPart` → 按模态采集协议确定性派生 (序列数/描述/实例数由 study UID 哈希决定, 实例数合计等于检查级实例数)。
+  - **无依据时**: 返回空数组, 并在 `seriesSource='none'` 显式标注来源 (`exam-series` / `dicom-fields` / `modality-derived` / `none`), 不硬编码假序列。全程只使用检查级字段, 不生成患者姓名/ID/生日等隐私信息。
+- **验证**: `__tests__/deviceImagingConsistency.test.ts` (机房新增后重新查询、模块重载 + IndexedDB 恢复仍可见; 修改/删除命中 canonical; 未知 id 404; 序列字段完整、实例数合计一致、重复查询结果相同、无依据为空)。
+
 ## 3. 本地种子副本对照表
 
 状态说明: **已修复** = 已统一到 canonical (canonical 优先、seed 兜底); **可接受** = 仅缺省兜底且不影响主流程。
@@ -127,11 +153,11 @@
 | `p0ReportDataConfigHandlers.ts` | `structuredFields` `comments` `channelConfigs` (Map)                     | 新增 3 个 canonical 集合            | 已修复 | 无                                                                                                         |
 | `w6RegHandlers.ts`              | `SEED_PATIENTS`                                                          | `patients`                          | 已修复 | 扫码/档案/登记名读 canonical 映射; 可登记检查由 canonical `exams` 派生; 临床档案 PATCH 仍为登记会话演示态  |
 | `shellBatch3Handlers.ts`        | `PATHWAY_PATIENTS`                                                       | `patients`                          | 已修复 | 入组数据存 canonical 患者 `pathwayEnrollment` 字段; 无匹配患者时写本地演示数组                             |
-| `w5ApptHandlers.ts`             | `seedRooms` `seedTechnicians`                                            | `devices` / `doctors`               | 已修复 | 机房/技师读 canonical; 机房 CRUD 为会话级覆盖层, 不回写设备主数据                                          |
-| `imagingCompareHandlers.ts`     | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者下拉由 canonical 患者+检查聚合; canonical 检查无序列明细时 series 为空                                 |
+| `w5ApptHandlers.ts`             | `seedRooms` `seedTechnicians`                                            | `devices` / `doctors`               | 已修复 | 机房/技师读 canonical; 机房 CRUD 回写 canonical `devices`, 未知 id 404 (见 §2.9)                           |
+| `imagingCompareHandlers.ts`     | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者下拉由 canonical 患者+检查聚合; 序列明细按检查字段确定性派生, 无依据为空 (见 §2.9)                     |
 | `occupancyHandlers.ts`          | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者名取自 canonical; 房间占用状态仍为本模块演示态                                                         |
-| `w12PatientHandlers.ts`         | `PATIENTS = PATIENT_MASTER.slice(0,20).map(...)`                         | `patients`                          | 已修复 | 请求读路径按条件查 canonical; 模块级演示种子初始化仍用本地 20 人池 (见 §4)                                 |
-| `patientPortalHandlers.ts`      | `PORTAL_DOCTORS_SEED` `PORTAL_REPORTS_SEED`                              | `doctors` / `exams`                 | 已修复 | 医生/报告读 canonical; 医生电话由 id 确定性派生; 报告列表取演示规模 20 条                                  |
+| `w12PatientHandlers.ts`         | `PATIENTS = PATIENT_MASTER.slice(0,20).map(...)`                         | `patients`                          | 已修复 | 请求读路径按条件查 canonical; 演示种子惰性初始化, 患者池 canonical 优先 (见 §2.8)                          |
+| `patientPortalHandlers.ts`      | `PORTAL_DOCTORS_SEED` `PORTAL_REPORTS_SEED`                              | `doctors` / `exams`                 | 已修复 | 医生/报告读 canonical; 医生电话读 `DoctorMaster.phone` 数据字段 (见 §2.8); 报告列表取演示规模 20 条        |
 | `kioskHandlers.ts`              | `FALLBACK_PATIENTS`                                                      | `patients`                          | 可接受 | 仅当 canonical 无 idCard 命中时兜底                                                                        |
 | `dataReportHandlers.ts`         | `examStatisticsSeed` `reportLogsSeed` `monthlyTrendsSeed`                | 统计派生 (无 canonical 表)          | 可接受 | 数据报表为演示统计, 与 canonical 实时值可能不同                                                            |
 | `examOrderHandlers.ts`          | `seedTemplates`                                                          | `writing_templates`                 | 可接受 | 模板为空时的演示兜底                                                                                       |
@@ -145,10 +171,10 @@
 
 1. **`toReportDto` 把 `examId` 折叠为报告 id** (`adapters.ts`): 报告详情拿不到真实检查号, 书写页 `examApi.getById(d.examId)` 实际读的是报告行本身, 性别/年龄等检查信息可能为空。影响面广 (多个页面把 examId 与 reportId 混用), 需单独任务评估后再改。
 2. ~~**`reports` 正文索引与 `exams` 报告主行双写不同步**~~: 已在 v3.0.6.35-1 修复 (§2.6): store 正文写穿 + 读路径 canonical 优先。
-3. **w12PatientHandlers 的模块级演示种子**仍以本地 20 人池 (`SEED_PATIENTS`) 初始化 (微信绑定用户、支付订单、通知日志、满意度应答、自助登记队列): 请求读路径已按条件查 canonical, 但初始演示数据不随 canonical 增删变化。
-4. **患者门户医生电话为派生值**: canonical `doctors` (DoctorMaster) 无电话字段, `/patient-portal/mobile/doctors` 的号码按医生 id 确定性派生, 仅用于演示。
-5. **机房 CRUD 为会话级覆盖层**: `w5ApptHandlers` 的新增/修改/删除只作用于本次会话的覆盖表 (读列表仍以 canonical 设备为准), 不回写设备主数据, 刷新后恢复。
-6. **影像对比缺序列明细**: 由 canonical 检查派生的 study 没有 series (返回空数组), 只有种子患者 P1001-P1005 保留完整演示序列。
+3. ~~**w12PatientHandlers 的模块级演示种子**仍以本地 20 人池 (`SEED_PATIENTS`) 初始化~~: 已在 v3.0.6.36-1 修复 (§2.8): 种子改为惰性初始化, 患者池 canonical 最新在前、本地池补齐。
+4. ~~**患者门户医生电话为派生值**~~: 已在 v3.0.6.36-1 修复 (§2.8): `DoctorMaster` 新增 `phone` 数据字段, 门户直接读取。
+5. ~~**机房 CRUD 为会话级覆盖层**~~: 已在 v3.0.6.36-1 修复 (§2.9): 新增/修改/删除回写 canonical `devices`, 未知 id 404。
+6. ~~**影像对比缺序列明细**~~: 已在 v3.0.6.36-1 修复 (§2.9): canonical 检查的 series 由检查字段确定性派生, 无依据时为空数组; 种子患者 P1001-P1005 仍保留完整演示序列。
 7. ~~**`/critical-alert` 链路**仍主要使用 `criticalStore`~~: 已在 v3.0.6.35-1 修复 (§2.7): 列表/流程/统计/时间线统一 canonical 优先、seed 兜底, 未知 id 404。
 8. 建议后续给这些本地副本引入统一的 `readCanonicalOrSeed` 工具 (本轮已在 `w5MissingHandlers` 内实现, 可抽到公共模块), 并逐步删除纯本地 CRUD 的种子数组。
 

@@ -603,6 +603,7 @@ export default function ReportScoreRulePage() {
               </div>
               <input
                 type="range"
+                aria-label="权重配置 (0-100%)"
                 min={0}
                 max={100}
                 value={currentDim.weight * 100}

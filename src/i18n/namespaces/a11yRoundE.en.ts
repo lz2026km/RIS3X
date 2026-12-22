@@ -20,5 +20,6 @@ export default {
     "a11yE.timeRange": "Time range",
     "a11yE.selectRow": "Select this row",
     "a11yE.selectAll": "Select all",
+    "a11yE.filterControl": "Filter control",
   },
 };

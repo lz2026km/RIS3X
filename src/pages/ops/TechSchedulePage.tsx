@@ -714,6 +714,7 @@ export default function TechSchedulePage() {
               data-testid="rot-start-date"
             />
             <Select
+              aria-label="轮转天数"
               size="small"
               value={rotDays}
               onChange={(v) => setRotDays(v)}
@@ -1176,6 +1177,7 @@ export default function TechSchedulePage() {
             data-testid="ts-filter-date"
           />
           <Select
+            aria-label={t("techSchedule.allTechnicians")}
             size="small"
             placeholder={t("techSchedule.allTechnicians")}
             value={filterTech || undefined}
@@ -1185,6 +1187,7 @@ export default function TechSchedulePage() {
             options={technicians.map((t) => ({ value: t.id, label: t.name }))}
           />
           <Select
+            aria-label={t("techSchedule.allStatus")}
             size="small"
             placeholder={t("techSchedule.allStatus")}
             value={filterStatus || undefined}
@@ -1773,6 +1776,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.shift")}</label>
           <Select
+            aria-label={t("techSchedule.shift")}
             size="small"
             value={createForm.shift}
             onChange={(v) => setCreateForm({ ...createForm, shift: v })}
@@ -1784,6 +1788,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.technician")}</label>
           <Select
+            aria-label={t("techSchedule.technician")}
             size="small"
             placeholder={t("techSchedule.selectTechnician")}
             value={createForm.technicianId || undefined}
@@ -1799,6 +1804,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.examRoom")}</label>
           <Select
+            aria-label={t("techSchedule.examRoom")}
             size="small"
             placeholder={t("techSchedule.optional")}
             value={createForm.roomId ?? undefined}
@@ -1927,6 +1933,7 @@ export default function TechSchedulePage() {
         >
           <label style={labelStyle}>{t("techSchedule.targetTechLabel")}</label>
           <Select
+            aria-label={t("techSchedule.targetTechLabel")}
             size="small"
             placeholder={t("techSchedule.selectTargetTech")}
             value={swapForm.targetTechId || undefined}
@@ -2009,6 +2016,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.shift")}</label>
           <Select
+            aria-label={t("techSchedule.shift")}
             size="small"
             value={editForm.shift}
             onChange={(v) => setEditForm({ ...editForm, shift: v })}
@@ -2020,6 +2028,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.technician")}</label>
           <Select
+            aria-label={t("techSchedule.technician")}
             size="small"
             placeholder={t("techSchedule.selectTechnician")}
             value={editForm.technicianId || undefined}
@@ -2035,6 +2044,7 @@ export default function TechSchedulePage() {
           />
           <label style={labelStyle}>{t("techSchedule.examRoom")}</label>
           <Select
+            aria-label={t("techSchedule.examRoom")}
             size="small"
             placeholder={t("techSchedule.optional")}
             value={editForm.roomId ?? undefined}
