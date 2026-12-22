@@ -30,9 +30,11 @@ const checks = [
     description: 'PublishPage 必须强制 qualityScore 校验(>= 阈值) + 确认弹窗',
   },
   {
-    file: 'src/components/PermissionGuard.tsx',
-    require: [/useAuth/],
-    description: 'PermissionGuard 必须使用 useAuth()',
+    // [v3.0.6.37-1] PermissionGuard.tsx 已在 v3.0.6.11-72 的死代码清理中删除,
+    // 现行权限守卫为 common/PermissionGate (基于 useRBAC)。
+    file: 'src/components/common/PermissionGate.tsx',
+    require: [/useRBAC/, /can\(/],
+    description: 'PermissionGate 必须使用 useRBAC() 并按权限判定',
   },
 ]
 

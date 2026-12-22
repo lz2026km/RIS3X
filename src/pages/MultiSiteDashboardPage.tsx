@@ -57,7 +57,13 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { useMemo, useEffect, useState, useCallback } from "react";
+import {
+  useMemo,
+  useEffect,
+  useState,
+  useCallback,
+  type ReactNode,
+} from "react";
 import { AppEmpty } from "../components/feedback";
 import {
   ActionButton,
@@ -73,7 +79,7 @@ const { Text } = Typography;
 
 const STATUS_MAP: Record<
   string,
-  { color: string; labelKey: string; icon: any }
+  { color: string; labelKey: string; icon: ReactNode }
 > = {
   active: {
     color: "green",
@@ -316,7 +322,7 @@ export default function MultiSiteDashboardPage() {
       dataIndex: "name",
       key: "name",
       width: 240,
-      render: (n: string, r: any) => (
+      render: (n: string, r: Site) => (
         <Space>
           <Building2
             size={16}
@@ -336,7 +342,7 @@ export default function MultiSiteDashboardPage() {
       dataIndex: "city",
       key: "city",
       width: 80,
-      render: (c: string, r: any) => (
+      render: (c: string, r: Site) => (
         <>
           <MapPin size={11} style={{ marginRight: "var(--space-1, 4px)" }} />
           {c} {r.region}
@@ -367,7 +373,7 @@ export default function MultiSiteDashboardPage() {
       key: "studies",
       width: 90,
       render: (n: number) => n.toLocaleString(),
-      sorter: (a: any, b: any) => a.studies - b.studies,
+      sorter: (a: Site, b: Site) => a.studies - b.studies,
     },
     {
       title: t("multiSiteDashboard.colPatients"),
@@ -428,7 +434,7 @@ export default function MultiSiteDashboardPage() {
       dataIndex: "version",
       key: "version",
       width: 120,
-      render: (v: string, r: any) => (
+      render: (v: string, r: Site) => (
         <Tag color={r.primary ? "blue" : "default"}>
           {r.primary && <Database size={11} />} {v}
         </Tag>

@@ -232,6 +232,17 @@ export interface ExamDto {
   icd10: string;
   clinicalDiagnosis: string;
   hasCriticalValue: boolean;
+  // [v3.0.6.37] 技师工作站/重拍流程透出字段 (EXAM_REPORT_PRE 行上的扩展字段)
+  techNotes?: string;
+  qcNotes?: string;
+  qualityRating?: string;
+  retakeCount?: number;
+  timeoutVerified?: boolean;
+  retakeStatus?: string | null;
+  retakeReason?: string | null;
+  retakeApprover?: string | null;
+  retakeApprovedAt?: string | null;
+  retakeRequestNote?: string | null;
 }
 
 export function toExamDto(r: ExamReportRecord): ExamDto {
@@ -298,7 +309,7 @@ export function toExamDto(r: ExamReportRecord): ExamDto {
     icd10: r.icd10,
     clinicalDiagnosis: r.clinicalDiagnosis,
     hasCriticalValue: Boolean(r.hasCriticalValue ?? row.criticalFinding),
-  } as any;
+  };
 }
 
 // ==================== ReportDto ====================
@@ -381,6 +392,12 @@ export function toReportDto(
   r: ExamReportRecord,
   q?: QualityScoreRecord,
 ): ReportDto {
+  // [v3.0.6.37] 报告行扩展字段 (由 handlers 写入, 基础 ExamReportRecord 未声明)
+  const ext = r as ExamReportRecord & {
+    htmlContent?: string;
+    rejectReason?: string;
+    recommendations?: string;
+  };
   return {
     id: r.reportId,
     reportId: r.reportId,
@@ -398,7 +415,7 @@ export function toReportDto(
       undefined,
     findings: r.findings,
     // [v3.0.6.11-98 Wave 1A P0] 富文本 HTML 持久化透出 (POST/PATCH 存于 exam 行, 随更新回读)
-    htmlContent: (r as any).htmlContent ?? "",
+    htmlContent: ext.htmlContent ?? "",
     diagnosis: r.impression,
     impression: r.impression,
     createdTime: r.examAt,
@@ -431,9 +448,9 @@ export function toReportDto(
     priority: r.priority,
     hasCriticalValue: r.hasCriticalValue,
     // [v3.0.6.11-70] P0: 驳回原因透出 (transition → REJECTED 写入)
-    rejectReason: (r as any).rejectReason,
+    rejectReason: ext.rejectReason,
     // [v3.0.6.11-70] P0: 报告正文透出 (所见/诊断/建议)
-    recommendations: (r as any).recommendations ?? "",
+    recommendations: ext.recommendations ?? "",
   };
 }
 

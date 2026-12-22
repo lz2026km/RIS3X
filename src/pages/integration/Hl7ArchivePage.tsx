@@ -262,10 +262,7 @@ export const Hl7ArchivePage: React.FC = () => {
               { value: "PENDING", label: t("hl7Archive.pending") },
             ]}
           />
-          <RangePicker
-            value={dateRange as any}
-            onChange={(v) => setDateRange(v as any)}
-          />
+          <RangePicker value={dateRange} onChange={(v) => setDateRange(v)} />
           <Button
             icon={<Search className="w-3 h-3" />}
             type="primary"
@@ -294,16 +291,22 @@ export const Hl7ArchivePage: React.FC = () => {
             </pre>
           ),
           rowExpandable: () => true,
-          expandIcon: ({ expanded, onExpand, record }) =>
+          expandIcon: ({ expanded, record }) =>
             expanded ? (
               <ChevronDown
                 className="w-4 h-4 cursor-pointer"
-                onClick={(e) => onExpand(record, e as any)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpandedId(expanded ? null : record.id);
+                }}
               />
             ) : (
               <ChevronRight
                 className="w-4 h-4 cursor-pointer"
-                onClick={(e) => onExpand(record, e as any)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpandedId(expanded ? null : record.id);
+                }}
               />
             ),
         }}

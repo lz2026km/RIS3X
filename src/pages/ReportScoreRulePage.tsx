@@ -18,6 +18,7 @@ import {
   Layers,
   ListChecks,
   RotateCcw,
+  type LucideIcon,
 } from "lucide-react";
 import {
   SCORE_DIMENSIONS,
@@ -744,7 +745,7 @@ export default function ReportScoreRulePage() {
 // KPI 卡片
 // ============================================================
 const KpiCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

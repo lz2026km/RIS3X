@@ -15,7 +15,19 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-let models: any[] = [
+// [v3.0.6.37] AI 模型市场条目
+interface AiMarketplaceModel {
+  id: string;
+  name: string;
+  version: string;
+  modality: string;
+  description: string;
+  status: string;
+  deployedAt: string;
+  accuracy: number;
+}
+
+let models: AiMarketplaceModel[] = [
   {
     id: "MOD-001",
     name: "肺结节检测模型",
@@ -58,6 +70,13 @@ let models: any[] = [
   },
 ];
 
+interface AiModelDeployBody {
+  name?: string;
+  version?: string;
+  modality?: string;
+  description?: string;
+}
+
 export const aiMarketplaceHandlers = [
   http.get(`${API}/models`, async () => {
     await delay(delayMs());
@@ -70,7 +89,7 @@ export const aiMarketplaceHandlers = [
 
   http.post(`${API}/models/deploy`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json().catch(() => ({}))) as any;
+    const body = (await request.json().catch(() => ({}))) as AiModelDeployBody;
     const newModel = {
       id: `MOD-${uuidv4().slice(0, 8)}`,
       name: String(body?.name ?? "未命名模型"),

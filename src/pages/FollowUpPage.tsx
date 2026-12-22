@@ -674,14 +674,25 @@ export default function FollowUpPage() {
     return byDay;
   }, [followUpList]);
 
+  // [v3.0.6.37-1] 状态色改为语义令牌: 浅色走 700/800 阶, 深色主题自动回落到 300 阶
   const statusDotColor: Record<string, string> = {
-    待随访: "#faad14",
-    已提醒: "#1677ff",
-    进行中: "#1890ff",
-    已完成: "#52c41a",
-    已失访: "#ff4d4f",
-    已取消: "#8c8c8c",
-    逾期: "#ff4d4f",
+    待随访: "var(--a11y-warning-fg)",
+    已提醒: "var(--a11y-primary-fg)",
+    进行中: "var(--a11y-primary-fg)",
+    已完成: "var(--a11y-success-fg)",
+    已失访: "var(--color-error)",
+    已取消: "var(--text-muted)",
+    逾期: "var(--color-error)",
+  };
+  // 状态底色: 使用随主题切换的语义背景, 避免拼接十六进制透明度后缀
+  const statusDotBg: Record<string, string> = {
+    待随访: "var(--color-warning-bg)",
+    已提醒: "var(--color-info-bg)",
+    进行中: "var(--color-info-bg)",
+    已完成: "var(--color-success-bg)",
+    已失访: "var(--color-error-bg)",
+    已取消: "var(--bg-primary)",
+    逾期: "var(--color-error-bg)",
   };
 
   // 展开/收起患者分组
@@ -1169,7 +1180,7 @@ export default function FollowUpPage() {
   const statValueStyle: React.CSSProperties = {
     fontSize: "30px",
     fontWeight: "600",
-    color: "#1890ff",
+    color: "var(--a11y-primary-fg)",
   };
 
   const statLabelStyle: React.CSSProperties = {
@@ -1194,7 +1205,7 @@ export default function FollowUpPage() {
 
   const buttonStyle: React.CSSProperties = {
     padding: "10px 24px",
-    backgroundColor: "#1890ff",
+    backgroundColor: "var(--color-primary-700)",
     color: "#fff",
     border: "none",
     borderRadius: "6px",
@@ -1215,8 +1226,12 @@ export default function FollowUpPage() {
 
   const tabStyle = (isActive: boolean): React.CSSProperties => ({
     padding: "12px 24px",
-    borderBottom: isActive ? "2px solid #1890ff" : "2px solid transparent",
-    color: isActive ? "#1890ff" : "var(--text-secondary, #475569)",
+    borderBottom: isActive
+      ? "2px solid var(--a11y-primary-fg)"
+      : "2px solid transparent",
+    color: isActive
+      ? "var(--a11y-primary-fg)"
+      : "var(--text-secondary, #475569)",
     cursor: "pointer",
     fontSize: "14px",
     background: "none",
@@ -1241,39 +1256,43 @@ export default function FollowUpPage() {
         return {
           ...baseStyle,
           backgroundColor: "var(--color-warning-bg)",
-          color: "#faad14",
+          color: "var(--a11y-warning-fg)",
         };
       case "已提醒":
-        return { ...baseStyle, backgroundColor: "#e6f4ff", color: "#1677ff" };
+        return {
+          ...baseStyle,
+          backgroundColor: "var(--color-info-bg)",
+          color: "var(--a11y-primary-fg)",
+        };
       case "进行中":
         return {
           ...baseStyle,
           backgroundColor: "var(--color-info-bg)",
-          color: "#1890ff",
+          color: "var(--a11y-primary-fg)",
         };
       case "已完成":
         return {
           ...baseStyle,
           backgroundColor: "var(--color-success-bg)",
-          color: "#52c41a",
+          color: "var(--a11y-success-fg)",
         };
       case "已失访":
         return {
           ...baseStyle,
           backgroundColor: "var(--color-error-bg, #fff2f0)",
-          color: "#ff4d4f",
+          color: "var(--a11y-tag-error-fg)",
         };
       case "已取消":
         return {
           ...baseStyle,
           backgroundColor: "var(--bg-primary, #f8fafc)",
-          color: "#8c8c8c",
+          color: "var(--text-muted)",
         };
       case "逾期":
         return {
           ...baseStyle,
           backgroundColor: "var(--color-error-bg)",
-          color: "#ff4d4f",
+          color: "var(--a11y-tag-error-fg)",
         };
       default:
         return baseStyle;
@@ -1281,24 +1300,25 @@ export default function FollowUpPage() {
   };
 
   const getExamTypeStyle = (type: string): React.CSSProperties => {
+    // [v3.0.6.37-1] 检查类型底色改用语义背景令牌, 深色主题可跟随切换
     const colors: Record<string, string> = {
-      CT增强: "#ff6b6b",
-      MRI增强: "#4ecdc4",
-      CT平扫: "#ffe66d",
-      MRI平扫: "#95e1d3",
+      CT增强: "var(--color-error-bg)",
+      MRI增强: "var(--color-info-bg)",
+      CT平扫: "var(--color-warning-bg)",
+      MRI平扫: "var(--color-success-bg)",
     };
     return {
       padding: "4px 8px",
       borderRadius: "4px",
       fontSize: "12px",
-      backgroundColor: colors[type] || "#e8e8e8",
+      backgroundColor: colors[type] || "var(--bg-primary)",
       color: "var(--text-secondary)",
     };
   };
 
   const actionButtonStyle: React.CSSProperties = {
     padding: "6px 12px",
-    backgroundColor: "#1890ff",
+    backgroundColor: "var(--color-primary-700)",
     color: "#fff",
     border: "none",
     borderRadius: "4px",
@@ -1476,7 +1496,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#1677ff",
+                backgroundColor: "var(--color-primary-700)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1491,7 +1511,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#722ed1",
+                backgroundColor: "var(--color-primary-800)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1506,7 +1526,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#52c41a",
+                backgroundColor: "var(--color-success-700)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1521,7 +1541,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#fa8c16",
+                backgroundColor: "var(--color-warning-700)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1536,7 +1556,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#1677ff",
+                backgroundColor: "var(--color-primary-700)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1551,7 +1571,7 @@ export default function FollowUpPage() {
               style={{
                 ...actionButtonStyle,
                 marginLeft: "var(--space-2, 8px)",
-                backgroundColor: "#ff4d4f",
+                backgroundColor: "var(--color-error-700)",
                 display: "flex",
                 alignItems: "center",
                 gap: "var(--space-1, 4px)",
@@ -1565,7 +1585,7 @@ export default function FollowUpPage() {
             style={{
               ...actionButtonStyle,
               marginLeft: "var(--space-2, 8px)",
-              backgroundColor: "#8c8c8c",
+              backgroundColor: "var(--color-error-800)",
               display: "flex",
               alignItems: "center",
               gap: "var(--space-1, 4px)",
@@ -1598,11 +1618,13 @@ export default function FollowUpPage() {
               fontWeight: 600,
               background:
                 dataSource === "real"
-                  ? "rgba(16,185,129,0.15)"
-                  : "rgba(245,158,11,0.15)",
+                  ? "var(--color-success-bg)"
+                  : "var(--color-warning-bg)",
               color:
-                dataSource === "real" ? "#059669" : "var(--color-warning-600)",
-              border: `1px solid ${dataSource === "real" ? "#bbf7d0" : "var(--color-warning-300, #fcd34d)"}`,
+                dataSource === "real"
+                  ? "var(--a11y-success-fg)"
+                  : "var(--a11y-warning-fg)",
+              border: `1px solid ${dataSource === "real" ? "var(--color-success-border)" : "var(--color-warning-border)"}`,
             }}
           >
             {dataSource === "real"
@@ -1618,13 +1640,13 @@ export default function FollowUpPage() {
               fontWeight: 600,
               background:
                 triggerMode === "auto"
-                  ? "rgba(22,119,255,0.15)"
-                  : "rgba(148,163,184,0.15)",
+                  ? "var(--color-info-bg)"
+                  : "var(--bg-primary)",
               color:
                 triggerMode === "auto"
-                  ? "#1677ff"
+                  ? "var(--a11y-primary-fg)"
                   : "var(--text-secondary, #475569)",
-              border: `1px solid ${triggerMode === "auto" ? "#93c5fd" : "var(--border-default, rgba(0,0,0,0.12))"}`,
+              border: `1px solid ${triggerMode === "auto" ? "var(--color-info-border)" : "var(--border-default, rgba(0,0,0,0.12))"}`,
             }}
             data-testid="followup-trigger-mode"
           >
@@ -1636,20 +1658,29 @@ export default function FollowUpPage() {
                 : "—"}
           </span>
           <button
-            style={{ ...buttonStyle, backgroundColor: "#1677ff" }}
+            style={{
+              ...buttonStyle,
+              backgroundColor: "var(--color-primary-700)",
+            }}
             onClick={() => void openFromExam()}
           >
             <Calendar size={14} /> {t("followUp.examLink")}
           </button>
           {/* [v3.0.6.11-104 Wave 2C] 报告→随访: 关键词规则手动补建 (POST /followups/from-report) */}
           <button
-            style={{ ...buttonStyle, backgroundColor: "#eb2f96" }}
+            style={{
+              ...buttonStyle,
+              backgroundColor: "var(--color-primary-800)",
+            }}
             onClick={openFromReport}
           >
             <FileText size={14} /> {t("followup.fromReport.button")}
           </button>
           <button
-            style={{ ...buttonStyle, backgroundColor: "#722ed1" }}
+            style={{
+              ...buttonStyle,
+              backgroundColor: "var(--color-primary-800)",
+            }}
             onClick={openTemplates}
           >
             <LayoutTemplate size={14} /> {t("followUp.templates")}
@@ -1664,7 +1695,7 @@ export default function FollowUpPage() {
           <div style={statLabelStyle}>{t("followUp.totalCount")}</div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#52c41a" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-success-fg)" }}>
             {displayStats.completionRate}%
           </div>
           <div style={statLabelStyle}>
@@ -1672,7 +1703,7 @@ export default function FollowUpPage() {
           </div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#ff4d4f" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-error-fg)" }}>
             {displayStats.missRate}%
           </div>
           <div style={statLabelStyle}>
@@ -1680,7 +1711,7 @@ export default function FollowUpPage() {
           </div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#ff4d4f" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-error-fg)" }}>
             {displayStats.abnormalRate}%
           </div>
           <div style={statLabelStyle}>
@@ -1688,25 +1719,25 @@ export default function FollowUpPage() {
           </div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#faad14" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-warning-fg)" }}>
             {displayStats.pending}
           </div>
           <div style={statLabelStyle}>{t("followUp.statusPending")}</div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#1677ff" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-primary-fg)" }}>
             {displayStats.reminded}
           </div>
           <div style={statLabelStyle}>{t("followUp.statusReminded")}</div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#1890ff" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-primary-fg)" }}>
             {displayStats.inProgress}
           </div>
           <div style={statLabelStyle}>{t("followUp.statusInProgress")}</div>
         </div>
         <div style={statCardStyle}>
-          <div style={{ ...statValueStyle, color: "#52c41a" }}>
+          <div style={{ ...statValueStyle, color: "var(--a11y-success-fg)" }}>
             {displayStats.completed}
           </div>
           <div style={statLabelStyle}>{t("followUp.statusCompleted")}</div>
@@ -1728,7 +1759,7 @@ export default function FollowUpPage() {
             style={{
               fontSize: 14,
               fontWeight: 600,
-              color: "#1a1a1a",
+              color: "var(--text-primary)",
               marginBottom: "var(--space-3, 12px)",
               display: "flex",
               alignItems: "center",
@@ -1807,7 +1838,7 @@ export default function FollowUpPage() {
                       <span
                         style={{
                           fontSize: 10,
-                          color: "#52c41a",
+                          color: "var(--a11y-success-fg)",
                           fontWeight: 600,
                         }}
                       >
@@ -1820,7 +1851,7 @@ export default function FollowUpPage() {
                           height: `${(b.total / maxTotal) * 80}px`,
                           minHeight: 5,
                           background:
-                            "linear-gradient(180deg, #1890ff, #69c0ff)",
+                            "linear-gradient(180deg, var(--color-primary-600), var(--color-primary-300))",
                         }}
                         title={t("secondaryC.followUp.chartTooltip", {
                           month: b.month,
@@ -1864,7 +1895,7 @@ export default function FollowUpPage() {
             style={{
               fontSize: 14,
               fontWeight: 600,
-              color: "#1a1a1a",
+              color: "var(--text-primary)",
               marginBottom: "var(--space-3, 12px)",
               display: "flex",
               alignItems: "center",
@@ -1889,13 +1920,22 @@ export default function FollowUpPage() {
                     }));
                   })();
             const maxCat = Math.max(1, ...cats.map((c) => c.count));
+            // [v3.0.6.37-1] 柱体用图表令牌; 数字文本用随主题切换的 AA 语义令牌
             const colors = [
-              "#1890ff",
-              "#722ed1",
-              "#52c41a",
-              "#fa8c16",
-              "#eb2f96",
-              "#13c2c2",
+              "var(--color-chart-1)",
+              "var(--color-chart-5)",
+              "var(--color-chart-2)",
+              "var(--color-chart-4)",
+              "var(--color-chart-8)",
+              "var(--color-chart-6)",
+            ];
+            const textColors = [
+              "var(--a11y-primary-fg)",
+              "var(--a11y-primary-fg)",
+              "var(--a11y-success-fg)",
+              "var(--a11y-warning-fg)",
+              "var(--a11y-error-fg)",
+              "var(--a11y-primary-fg)",
             ];
             return cats.length === 0 ? (
               <div
@@ -1931,7 +1971,7 @@ export default function FollowUpPage() {
                       </span>
                       <span
                         style={{
-                          color: colors[i % colors.length],
+                          color: textColors[i % textColors.length],
                           fontWeight: 700,
                         }}
                       >
@@ -1969,7 +2009,7 @@ export default function FollowUpPage() {
             style={{
               fontSize: 14,
               fontWeight: 600,
-              color: "#1a1a1a",
+              color: "var(--text-primary)",
               marginBottom: "var(--space-3, 12px)",
               display: "flex",
               alignItems: "center",
@@ -1991,7 +2031,7 @@ export default function FollowUpPage() {
                 gap: 6,
               }}
             >
-              <CheckCircle size={26} color="#52c41a" />
+              <CheckCircle size={26} color="var(--a11y-success-fg)" />
               {t("followUp.noDueIn7Days")}
             </div>
           ) : (
@@ -2013,7 +2053,7 @@ export default function FollowUpPage() {
                       width: 7,
                       height: 7,
                       borderRadius: "50%",
-                      background: "#fa8c16",
+                      background: "var(--color-warning-700)",
                       flexShrink: 0,
                     }}
                   />
@@ -2037,7 +2077,10 @@ export default function FollowUpPage() {
                   <span
                     style={{
                       fontSize: 11,
-                      color: p.status === "OVERDUE" ? "#ff4d4f" : "#faad14",
+                      color:
+                        p.status === "OVERDUE"
+                          ? "var(--a11y-error-fg)"
+                          : "var(--a11y-warning-fg)",
                       fontWeight: 600,
                     }}
                   >
@@ -2091,7 +2134,7 @@ export default function FollowUpPage() {
             style={{
               fontSize: 14,
               fontWeight: 600,
-              color: "#1a1a1a",
+              color: "var(--text-primary)",
               display: "flex",
               alignItems: "center",
               gap: 6,
@@ -2146,9 +2189,9 @@ export default function FollowUpPage() {
               padding: "12px 16px",
               borderRadius: 8,
               backgroundColor: "var(--color-error-bg)",
-              border: "1px solid #ffa39e",
+              border: "1px solid var(--color-error-border)",
               fontSize: 12,
-              color: "#cf1322",
+              color: "var(--color-error)",
               display: "flex",
               alignItems: "center",
               gap: "var(--space-2, 8px)",
@@ -2179,7 +2222,7 @@ export default function FollowUpPage() {
               gap: 6,
             }}
           >
-            <CheckCircle size={26} color="#52c41a" />
+            <CheckCircle size={26} color="var(--a11y-success-fg)" />
             {t("followup.reminderQueue.empty")}
           </div>
         ) : (
@@ -2196,14 +2239,14 @@ export default function FollowUpPage() {
                   key: "overdue",
                   label: t("followup.reminderQueue.overdue"),
                   count: reminderQueue.overdue,
-                  color: "#ff4d4f",
+                  color: "var(--a11y-error-fg)",
                   list: reminderGroups.overdue,
                 },
                 {
                   key: "dueToday",
                   label: t("followup.reminderQueue.dueToday"),
                   count: reminderQueue.dueToday,
-                  color: "#fa8c16",
+                  color: "var(--a11y-warning-fg)",
                   list: reminderGroups.dueToday,
                 },
                 {
@@ -2212,7 +2255,7 @@ export default function FollowUpPage() {
                     days: reminderQueue.days,
                   }),
                   count: reminderQueue.upcoming,
-                  color: "#1677ff",
+                  color: "var(--a11y-primary-fg)",
                   list: reminderGroups.upcoming,
                 },
               ] as Array<{
@@ -2366,7 +2409,10 @@ export default function FollowUpPage() {
           <RotateCcw size={14} /> {t("followUp.reset")}
         </button>
         <button
-          style={{ ...buttonStyle, backgroundColor: "#52c41a" }}
+          style={{
+            ...buttonStyle,
+            backgroundColor: "var(--color-success-700)",
+          }}
           onClick={() => setShowCreateModal(true)}
         >
           <Plus size={14} /> {t("followUp.create")}
@@ -2380,10 +2426,10 @@ export default function FollowUpPage() {
             marginBottom: "16px",
             padding: "12px 16px",
             borderRadius: "8px",
-            backgroundColor: "#f9731622",
-            border: "1px solid #ffd591",
+            backgroundColor: "var(--color-warning-bg)",
+            border: "1px solid var(--color-warning-border)",
             fontSize: "12px",
-            color: "#ad6800",
+            color: "var(--a11y-warning-fg)",
           }}
         >
           <strong>
@@ -2421,9 +2467,9 @@ export default function FollowUpPage() {
             padding: "12px 16px",
             borderRadius: "8px",
             backgroundColor: "var(--color-error-bg)",
-            border: "1px solid #ffa39e",
+            border: "1px solid var(--color-error-border)",
             fontSize: "12px",
-            color: "#cf1322",
+            color: "var(--color-error)",
           }}
         >
           <AlertTriangle size={14} style={{ verticalAlign: "text-bottom" }} />{" "}
@@ -2493,9 +2539,12 @@ export default function FollowUpPage() {
               cursor: "pointer",
               fontSize: 12,
               fontWeight: 600,
-              background: viewMode === key ? "#1890ff" : "var(--bg-card)",
+              background:
+                viewMode === key
+                  ? "var(--color-primary-700)"
+                  : "var(--bg-card)",
               color: viewMode === key ? "#fff" : "var(--text-secondary)",
-              border: `1px solid ${viewMode === key ? "#1890ff" : "var(--border-color)"}`,
+              border: `1px solid ${viewMode === key ? "var(--color-primary-700)" : "var(--border-color)"}`,
             }}
           >
             {label}
@@ -2532,7 +2581,13 @@ export default function FollowUpPage() {
               marginBottom: 14,
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#1a1a1a" }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+              }}
+            >
               {t("followUp.calendarTitle", { month: calendarMonth })}
             </div>
             <div style={{ display: "flex", gap: "var(--space-2, 8px)" }}>
@@ -2610,11 +2665,11 @@ export default function FollowUpPage() {
                       borderRadius: 8,
                       padding: 6,
                       background: isToday
-                        ? "#e6f4ff"
+                        ? "var(--color-info-bg)"
                         : day
                           ? "var(--bg-card)"
                           : "transparent",
-                      border: `1px solid ${isToday ? "#1890ff" : day ? "var(--border-color)" : "transparent"}`,
+                      border: `1px solid ${isToday ? "var(--color-primary-500)" : day ? "var(--border-color)" : "transparent"}`,
                       position: "relative",
                     }}
                   >
@@ -2628,7 +2683,7 @@ export default function FollowUpPage() {
                             fontSize: 11,
                             fontWeight: 600,
                             color: isToday
-                              ? "#1890ff"
+                              ? "var(--a11y-primary-fg)"
                               : "var(--text-secondary)",
                           }}
                         >
@@ -2665,7 +2720,8 @@ export default function FollowUpPage() {
                                 padding: "1px 4px",
                                 borderRadius: 3,
                                 cursor: "pointer",
-                                background: `${statusDotColor[p.status] || "#94a3b8"}22`,
+                                background:
+                                  statusDotBg[p.status] || "var(--bg-primary)",
                                 color:
                                   statusDotColor[p.status] ||
                                   "var(--text-secondary, #475569)",
@@ -2783,7 +2839,9 @@ export default function FollowUpPage() {
                     gap: "var(--space-3, 12px)",
                     padding: "14px 16px",
                     cursor: "pointer",
-                    background: expanded ? "#e6f4ff" : "var(--bg-card)",
+                    background: expanded
+                      ? "var(--color-info-bg)"
+                      : "var(--bg-card)",
                     borderBottom: expanded
                       ? "1px solid var(--border-color)"
                       : "none",
@@ -2795,7 +2853,8 @@ export default function FollowUpPage() {
                       height: 38,
                       borderRadius: "50%",
                       flexShrink: 0,
-                      background: "linear-gradient(135deg, #1890ff, #36cfc9)",
+                      background:
+                        "linear-gradient(135deg, var(--color-primary-700), var(--color-info-800))",
                       color: "#fff",
                       display: "flex",
                       alignItems: "center",
@@ -2862,7 +2921,7 @@ export default function FollowUpPage() {
                               borderRadius: 999,
                               fontSize: 11,
                               fontWeight: 600,
-                              background: `${statusDotColor[s] || "#94a3b8"}1f`,
+                              background: statusDotBg[s] || "var(--bg-primary)",
                               color:
                                 statusDotColor[s] ||
                                 "var(--text-secondary, #475569)",
@@ -2945,7 +3004,7 @@ export default function FollowUpPage() {
                         <button
                           style={{
                             ...actionButtonStyle,
-                            backgroundColor: "#1890ff",
+                            backgroundColor: "var(--color-primary-700)",
                           }}
                           onClick={() => {
                             setSelectedPatient(item);
@@ -3069,16 +3128,16 @@ export default function FollowUpPage() {
                         : selectedPatient.reaction === "轻度"
                           ? "var(--color-warning-bg, #fffbe6)"
                           : selectedPatient.reaction === "中度"
-                            ? "#fff7e6"
+                            ? "var(--color-warning-bg)"
                             : "var(--color-error-bg, #fff2f0)",
                     color:
                       selectedPatient.reaction === "无反应"
-                        ? "#52c41a"
+                        ? "var(--a11y-success-fg)"
                         : selectedPatient.reaction === "轻度"
-                          ? "#faad14"
+                          ? "var(--a11y-warning-fg)"
                           : selectedPatient.reaction === "中度"
-                            ? "#fa8c16"
-                            : "#ff4d4f",
+                            ? "var(--a11y-warning-fg)"
+                            : "var(--color-error)",
                   }}
                 >
                   {selectedPatient.reaction}
@@ -3265,8 +3324,8 @@ export default function FollowUpPage() {
                 <div
                   style={{
                     fontSize: "12px",
-                    color: "#1677ff",
-                    background: "#e6f4ff",
+                    color: "var(--a11y-primary-fg)",
+                    background: "var(--color-info-bg)",
                     padding: "8px 12px",
                     borderRadius: "4px",
                   }}
@@ -3281,8 +3340,8 @@ export default function FollowUpPage() {
                 <div
                   style={{
                     fontSize: "12px",
-                    color: "#1677ff",
-                    background: "#e6f4ff",
+                    color: "var(--a11y-primary-fg)",
+                    background: "var(--color-info-bg)",
                     padding: "8px 12px",
                     borderRadius: "4px",
                   }}
@@ -3343,7 +3402,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#52c41a" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-success-700)",
+                }}
                 onClick={() => void handleCreate()}
                 disabled={saving}
               >
@@ -3385,9 +3447,9 @@ export default function FollowUpPage() {
                   padding: "10px 14px",
                   borderRadius: "6px",
                   backgroundColor: "var(--color-error-bg)",
-                  border: "1px solid #ffa39e",
+                  border: "1px solid var(--color-error-border)",
                   fontSize: "12px",
-                  color: "#cf1322",
+                  color: "var(--color-error)",
                 }}
               >
                 <AlertTriangle
@@ -3545,7 +3607,7 @@ export default function FollowUpPage() {
                 <button
                   style={{
                     ...buttonStyle,
-                    backgroundColor: "#722ed1",
+                    backgroundColor: "var(--color-primary-800)",
                     padding: "8px 20px",
                   }}
                   onClick={() => void saveTemplate()}
@@ -3611,10 +3673,10 @@ export default function FollowUpPage() {
                             padding: "1px 8px",
                             borderRadius: 10,
                             background: tpl.active
-                              ? "rgba(16,185,129,0.15)"
-                              : "rgba(148,163,184,0.2)",
+                              ? "var(--color-success-bg)"
+                              : "var(--bg-primary)",
                             color: tpl.active
-                              ? "#059669"
+                              ? "var(--a11y-success-fg)"
                               : "var(--text-secondary, #475569)",
                             fontWeight: 600,
                           }}
@@ -3641,7 +3703,7 @@ export default function FollowUpPage() {
                     <button
                       style={{
                         ...actionButtonStyle,
-                        backgroundColor: "#52c41a",
+                        backgroundColor: "var(--color-success-700)",
                         display: "flex",
                         alignItems: "center",
                         gap: "var(--space-1, 4px)",
@@ -3659,7 +3721,7 @@ export default function FollowUpPage() {
                     <button
                       style={{
                         ...actionButtonStyle,
-                        backgroundColor: "#1677ff",
+                        backgroundColor: "var(--color-primary-700)",
                         display: "flex",
                         alignItems: "center",
                         gap: "var(--space-1, 4px)",
@@ -3671,7 +3733,7 @@ export default function FollowUpPage() {
                     <button
                       style={{
                         ...actionButtonStyle,
-                        backgroundColor: "#ff4d4f",
+                        backgroundColor: "var(--color-error-700)",
                         display: "flex",
                         alignItems: "center",
                         gap: "var(--space-1, 4px)",
@@ -3803,7 +3865,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#52c41a" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-success-700)",
+                }}
                 onClick={() => void applyTemplate()}
                 disabled={tplLoading}
               >
@@ -3882,7 +3947,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#1677ff" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-primary-700)",
+                }}
                 onClick={() => void handleFromExam()}
                 disabled={fromExamBusy}
               >
@@ -4025,7 +4093,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#1677ff" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-primary-700)",
+                }}
                 onClick={() => void handleEditPlan()}
                 disabled={editBusy}
               >
@@ -4109,7 +4180,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#eb2f96" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-primary-800)",
+                }}
                 onClick={() => void handleFromReport()}
                 disabled={fromReportBusy}
               >
@@ -4185,7 +4259,10 @@ export default function FollowUpPage() {
                 {t("followUp.cancel")}
               </button>
               <button
-                style={{ ...buttonStyle, backgroundColor: "#52c41a" }}
+                style={{
+                  ...buttonStyle,
+                  backgroundColor: "var(--color-success-700)",
+                }}
                 onClick={() => void confirmResult()}
                 disabled={resultBusy}
               >

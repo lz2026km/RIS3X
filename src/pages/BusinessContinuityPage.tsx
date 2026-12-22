@@ -636,7 +636,8 @@ export default function BusinessContinuityPage() {
               dataIndex: "attempts",
               key: "a",
               width: 80,
-              render: (n: number, r: any) => `${n} / ${r.maxAttempts}`,
+              render: (n: number, r: SyncQueueItem) =>
+                `${n} / ${r.maxAttempts}`,
             },
             {
               title: t("businessContinuity.status"),

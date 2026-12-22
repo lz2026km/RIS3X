@@ -196,7 +196,7 @@ export const DentalPhotoPage: React.FC = () => {
         label: uploadLabel,
         url: e.target?.result as string,
         takenAt: new Date().toISOString(),
-        category: uploadCategory as any,
+        category: uploadCategory as Photo["category"],
         patientId: selected,
       };
       setPhotos([newPhoto, ...photos]);

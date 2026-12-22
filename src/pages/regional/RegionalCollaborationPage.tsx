@@ -59,6 +59,8 @@ import {
   type RegionalSiteDto,
   type RegionalSiteSyncEventDto,
   type RegionalSiteRoutingRuleDto,
+  type DocumentRegistryEntryDto,
+  type AuditTrailEntryDto,
 } from "@/services/api/regionalApi";
 import { DataTable, StatCard, StatCardGrid } from "../../components/common";
 import { t } from "../../i18n/appI18n";
@@ -111,7 +113,7 @@ const RegionalCollaborationPage: React.FC = () => {
   // 数据
   const [institutions, setInstitutions] = useState<InstitutionDto[]>([]);
   const [accessRecords, setAccessRecords] = useState<AccessRecordDto[]>([]);
-  const [registry, setRegistry] = useState<any[]>([]);
+  const [registry, setRegistry] = useState<DocumentRegistryEntryDto[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRequestDto[]>(
     [],
   );
@@ -139,7 +141,7 @@ const RegionalCollaborationPage: React.FC = () => {
   const [applyForm] = Form.useForm();
   const [applying, setApplying] = useState(false);
 
-  const [auditTrail, setAuditTrail] = useState<any[]>([]);
+  const [auditTrail, setAuditTrail] = useState<AuditTrailEntryDto[]>([]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -290,11 +292,12 @@ const RegionalCollaborationPage: React.FC = () => {
       } else {
         throw new Error(t("regionalCollab.submitFailed"));
       }
-    } catch (e: any) {
-      if (e?.errorFields) return;
+    } catch (e) {
+      const err = e as { errorFields?: unknown; message?: string };
+      if (err?.errorFields) return;
       message.error(
         t("w9e.regionalCollab.applyFailed", {
-          msg: e?.message ?? t("w9e.regionalCollab.unknownError"),
+          msg: err?.message ?? t("w9e.regionalCollab.unknownError"),
         }),
       );
     } finally {
@@ -381,7 +384,7 @@ const RegionalCollaborationPage: React.FC = () => {
       title: t("regionalCollab.sharedStudies"),
       key: "shared",
       width: 90,
-      render: (_: any, r: InstitutionDto) => {
+      render: (_: unknown, r: InstitutionDto) => {
         const n = registry.filter((d) => d.institution === r.name).length;
         return <Tag color={n > 0 ? "cyan" : "default"}>{n}</Tag>;
       },
@@ -390,7 +393,7 @@ const RegionalCollaborationPage: React.FC = () => {
       title: t("regionalCollab.accessCount"),
       key: "access",
       width: 90,
-      render: (_: any, r: InstitutionDto) => {
+      render: (_: unknown, r: InstitutionDto) => {
         const n = accessRecords.filter((a) => a.hospital === r.name).length;
         return <Tag color={n > 0 ? "blue" : "default"}>{n}</Tag>;
       },
@@ -477,7 +480,7 @@ const RegionalCollaborationPage: React.FC = () => {
       title: t("regionalCollab.actions"),
       key: "action",
       width: 90,
-      render: (_: any, r: CrossInstitutionStudyDto) => (
+      render: (_: unknown, r: CrossInstitutionStudyDto) => (
         <Button
           size="small"
           type="primary"

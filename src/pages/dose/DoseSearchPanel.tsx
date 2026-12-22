@@ -5,7 +5,7 @@ import { AppSelectField } from "../../components/common/AppSelectField";
 
 interface DoseSearchPanelProps {
   view: string;
-  setView: (view: any) => void;
+  setView: (view: string) => void;
   searchText: string;
   setSearchText: (text: string) => void;
   modalityFilter: string;

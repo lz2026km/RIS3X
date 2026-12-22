@@ -45,6 +45,7 @@ import {
   initialPatients,
 } from "../data/initialData";
 import { consultationApi, type ConsultationDto } from "../services/api";
+import type { ConsultationStatsDto } from "../services/api/consultationApi";
 import { listItems } from "../services/api/client";
 import { filesApi, isSupportedFile, sha256Hex } from "../services/api/filesApi";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
@@ -423,7 +424,9 @@ export default function ConsultationPage() {
   const [reloadTick, setReloadTick] = useState(0);
 
   // [G005 2B] 会诊统计 (GET /consultations/stats, 失败回退本地计算)
-  const [consultStats, setConsultStats] = useState<any>(null);
+  const [consultStats, setConsultStats] = useState<ConsultationStatsDto | null>(
+    null,
+  );
   useEffect(() => {
     void consultationApi
       .getStats()

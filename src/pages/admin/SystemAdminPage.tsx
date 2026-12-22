@@ -579,7 +579,7 @@ export const SystemAdminPage: React.FC = () => {
                 <Card size="small" title={`配置项 (${configs.length})`}>
                   <List
                     dataSource={configs}
-                    renderItem={(c: any) => (
+                    renderItem={(c: SystemConfigDto) => (
                       <List.Item
                         actions={[
                           <Button

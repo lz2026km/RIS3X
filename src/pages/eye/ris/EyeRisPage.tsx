@@ -1,6 +1,7 @@
 import CriticalValueAlert from "@/components/eye/CriticalValueAlert";
 import { usePagination } from "../../../hooks/usePagination";
 import { eyeApi } from "../../../services/api/eyeApi";
+import type { Dayjs } from "dayjs";
 import type {
   EyeAppointment,
   SurgeryAppointment,
@@ -88,6 +89,17 @@ const stepIndex: Record<FlowStepKey, number> = {
   completed: 3,
 };
 
+// [v3.0.6.37] 手术排程表单 (Modal + Form.useForm)
+interface SurgeryFormValues {
+  patientName: string;
+  procedure: string;
+  surgeonName: string;
+  scheduledDate?: Dayjs;
+  eyeSide?: "OD" | "OS" | "OU";
+  orRoom?: string;
+  preOpDiagnosis?: string;
+}
+
 const EyeRisPage: React.FC = () => {
   const [appointments, setAppointments] = useState<EyeAppointment[]>([]);
   const [surgeryAppointments, setSurgeryAppointments] = useState<
@@ -107,7 +119,7 @@ const EyeRisPage: React.FC = () => {
     open: boolean;
     submitting: boolean;
   }>({ open: false, submitting: false });
-  const [surgeryForm] = Form.useForm();
+  const [surgeryForm] = Form.useForm<SurgeryFormValues>();
 
   const updateAppointmentStatus = (id: string, status: string) => {
     setAppointments((prev) =>
@@ -201,7 +213,7 @@ const EyeRisPage: React.FC = () => {
 
   // [G005 Wave1B] 预约手术: POST /eye/ris/surgeries
   const handleScheduleSurgery = async () => {
-    let values: any = {};
+    let values: SurgeryFormValues;
     try {
       values = await surgeryForm.validateFields();
     } catch {
@@ -241,8 +253,9 @@ const EyeRisPage: React.FC = () => {
         message.error(res.error?.message ?? t("eyeRis.scheduleFailed"));
         setSurgeryModal((prev) => ({ ...prev, submitting: false }));
       }
-    } catch (e: any) {
-      message.error(e?.message ?? t("eyeRis.scheduleFailed"));
+    } catch (e) {
+      const err = e as { message?: string };
+      message.error(err?.message ?? t("eyeRis.scheduleFailed"));
       setSurgeryModal((prev) => ({ ...prev, submitting: false }));
     }
   };

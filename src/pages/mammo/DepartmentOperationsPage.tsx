@@ -13,6 +13,7 @@ import {
   Bed,
   UserCheck,
   FileText,
+  type LucideIcon,
 } from "lucide-react";
 import { statsApi } from "../../services/api/statsApi";
 import { DataTable } from "../../components/common";
@@ -26,7 +27,7 @@ const statsData: Array<{
   value: string;
   unit?: string;
   unitKey?: string;
-  icon: any;
+  icon: LucideIcon;
   color: string;
   bg: string;
 }> = [

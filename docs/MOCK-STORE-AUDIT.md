@@ -1,6 +1,6 @@
 # 演示后端 Store 统一审计 (MOCK-STORE-AUDIT)
 
-> 版本: v3.0.6.36-1 · 范围: `src/services/mockBackend/**`
+> 版本: v3.0.6.37-1 (审计基线 v3.0.6.36-1) · 范围: `src/services/mockBackend/**`
 > 目的: 找出「模块内本地种子副本」与 canonical store 并存导致的读写分裂, 修复影响主流程的部分, 其余登记风险。
 
 ## 0. 结论摘要
@@ -18,6 +18,9 @@
 - 本轮 (v3.0.6.36-1) 修复: 8. **`w12PatientHandlers` 模块级演示种子**与**患者门户医生电话派生值**: 演示种子改为惰性初始化、患者池 canonical 优先; `DoctorMaster` 补 `phone` 字段, 门户直接读取 (见 §2.8)。
   9. **机房 CRUD 为会话级覆盖层**: 新增/修改/删除改为回写 canonical `devices`, 未知 id 返回 404 (见 §2.9)。
   10. **影像对比缺序列明细**: canonical 检查的 series 按检查字段确定性派生, 无依据时返回空数组并标注来源 (见 §2.9)。
+- 本轮 (v3.0.6.37-1) 收尾: 11. **抽取公共读取工具 `src/services/mockBackend/canonicalRead.ts`** (canonical 优先、seed 兜底、未知 id 可选 404), `w5MissingHandlers` 的内部读 helper 替换为公共实现, 行为不变 (见 §2.10)。
+  12. **w12 演示种子与 canonical 完全同步**: 首个请求先等待 IndexedDB 恢复再播种; 本地 20 人兜底池也改为惰性构建 (见 §2.10)。
+  13. **`toReportDto.examId` 折叠**已在 v3.0.6.36-1 修复 (`adapters.resolveReportExamId`), 本文档 §4.1 补标状态。
 - 仍存在风险的本地副本: 见 §3 表格中「状态=可接受」的行与 §4。
 
 ## 1. Canonical 集合职责 (与本审计相关的部分)
@@ -141,42 +144,55 @@
   - **无依据时**: 返回空数组, 并在 `seriesSource='none'` 显式标注来源 (`exam-series` / `dicom-fields` / `modality-derived` / `none`), 不硬编码假序列。全程只使用检查级字段, 不生成患者姓名/ID/生日等隐私信息。
 - **验证**: `__tests__/deviceImagingConsistency.test.ts` (机房新增后重新查询、模块重载 + IndexedDB 恢复仍可见; 修改/删除命中 canonical; 未知 id 404; 序列字段完整、实例数合计一致、重复查询结果相同、无依据为空)。
 
+### 2.10 公共读取工具与患者服务惰性同步 (v3.0.6.37-1)
+
+- **抽取 `canonicalRead.ts`** (`src/services/mockBackend/canonicalRead.ts`):
+  - 统一「canonical 优先、本地 seed 兜底」的读取语义: `canonicalRows` / `canonicalFind` / `seedFind` / `findCanonicalOrSeed`;
+  - `readCanonicalOrSeed(collection, id, seed, notFound?)`: 未知 id 默认返回 `null`, 传入 `notFound` 工厂时直接返回 404 响应 (重载保证返回类型 `StoreRow | Response`, 调用方 `instanceof Response` 转发);
+  - store 未就绪时读取返回空值而不抛错, 与各文件旧实现一致。
+- **`w5MissingHandlers.ts` 改用公共工具**: 删除文件内重复的 4 个读 helper, 时间线/报告关联等端点用 `readCanonicalOrSeed` 生成 404; 写路径 (`patchCanonicalOrSeed` / `removeCanonicalOrSeed`) 仍在文件内, 行为与响应体保持不变。
+- **`w12PatientHandlers.ts` 演示种子完全惰性且与 canonical 同步**:
+  - 模块加载时不构建任何患者演示数据; 首个请求 (`lazyResolver`) 先 `await ensureHydrated()`, 等 IndexedDB 恢复完成后再执行 `ensureDemoSeeded()`, 避免基于恢复前的基线快照播种后本会话不再重建;
+  - 本地 20 人兜底池由模块级常量改为 `seedPatients()` 惰性构建 (canonical 患者不足时才派生);
+  - 播种仍是一次性的: 之后不重建, 以免覆盖运行时产生的绑定/订单/退款/应答; 按条件查找的读路径继续实时查 canonical。
+- **验证**: `__tests__/canonicalRead.test.ts` (canonical 优先于同 id seed、seed 兜底与数字 id、未知 id 默认 null / 可选 404、notFound 命中时不执行); `__tests__/w12PatientLazyInit.test.ts` (写入患者并落盘 → 模块重载 → 首个请求不预先 initStore, 仍能在微信绑定用户中看到刷新前的患者; 播种后新增患者可被 identify 实时命中)。
+
 ## 3. 本地种子副本对照表
 
 状态说明: **已修复** = 已统一到 canonical (canonical 优先、seed 兜底); **可接受** = 仅缺省兜底且不影响主流程。
 
-| 文件                            | 本地副本                                                                 | 对应 canonical                      | 状态   | 风险                                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| `store.ts`                      | `memoryStore` (+ IDB)                                                    | 全部                                | 已修复 | 读路径竞态由 `ensureHydrated()` 消除; 写入持久化由 `flushPersistence()` 保证                               |
-| `handlers.ts`                   | — (直接读写 `exams`)                                                     | `exams` / `reports`                 | 已修复 | `toReportDto.examId` 恒等于报告 id, 丢失真实检查关联 (见 §4); `reports` 索引已由 store 正文写穿同步 (§2.6) |
-| `w5MissingHandlers.ts`          | `patientStore` `worklistStore` `examStore` `reportStore` `criticalStore` | `patients` `exams` `criticalEvents` | 已修复 | 统计端点已改 canonical 派生 (§2.5); `/critical-alert` 链路已统一 canonical 优先 (§2.7)                     |
-| `p0ReportDataConfigHandlers.ts` | `structuredFields` `comments` `channelConfigs` (Map)                     | 新增 3 个 canonical 集合            | 已修复 | 无                                                                                                         |
-| `w6RegHandlers.ts`              | `SEED_PATIENTS`                                                          | `patients`                          | 已修复 | 扫码/档案/登记名读 canonical 映射; 可登记检查由 canonical `exams` 派生; 临床档案 PATCH 仍为登记会话演示态  |
-| `shellBatch3Handlers.ts`        | `PATHWAY_PATIENTS`                                                       | `patients`                          | 已修复 | 入组数据存 canonical 患者 `pathwayEnrollment` 字段; 无匹配患者时写本地演示数组                             |
-| `w5ApptHandlers.ts`             | `seedRooms` `seedTechnicians`                                            | `devices` / `doctors`               | 已修复 | 机房/技师读 canonical; 机房 CRUD 回写 canonical `devices`, 未知 id 404 (见 §2.9)                           |
-| `imagingCompareHandlers.ts`     | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者下拉由 canonical 患者+检查聚合; 序列明细按检查字段确定性派生, 无依据为空 (见 §2.9)                     |
-| `occupancyHandlers.ts`          | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者名取自 canonical; 房间占用状态仍为本模块演示态                                                         |
-| `w12PatientHandlers.ts`         | `PATIENTS = PATIENT_MASTER.slice(0,20).map(...)`                         | `patients`                          | 已修复 | 请求读路径按条件查 canonical; 演示种子惰性初始化, 患者池 canonical 优先 (见 §2.8)                          |
-| `patientPortalHandlers.ts`      | `PORTAL_DOCTORS_SEED` `PORTAL_REPORTS_SEED`                              | `doctors` / `exams`                 | 已修复 | 医生/报告读 canonical; 医生电话读 `DoctorMaster.phone` 数据字段 (见 §2.8); 报告列表取演示规模 20 条        |
-| `kioskHandlers.ts`              | `FALLBACK_PATIENTS`                                                      | `patients`                          | 可接受 | 仅当 canonical 无 idCard 命中时兜底                                                                        |
-| `dataReportHandlers.ts`         | `examStatisticsSeed` `reportLogsSeed` `monthlyTrendsSeed`                | 统计派生 (无 canonical 表)          | 可接受 | 数据报表为演示统计, 与 canonical 实时值可能不同                                                            |
-| `examOrderHandlers.ts`          | `seedTemplates`                                                          | `writing_templates`                 | 可接受 | 模板为空时的演示兜底                                                                                       |
-| `iheHandlers.ts`                | `seedPix`                                                                | `patients` (交叉索引)               | 可接受 | PIX 演示映射, 非主流程                                                                                     |
-| `teachHandlers.ts`              | `seedLectures`                                                           | 无 (示教域)                         | 可接受 | 示教课程为自有演示域                                                                                       |
-| `typicalCaseHandlers.ts`        | `caseStore`                                                              | 无 (典型病例域)                     | 可接受 | 本地 CRUD, 刷新回种子                                                                                      |
-| `w3MissingHandlers.ts`          | `feedbackStore`                                                          | 无 (临床反馈域)                     | 可接受 | 本地 CRUD, 刷新回种子                                                                                      |
-| `eyeHandlers.ts`                | 眼科 `eye_reports` 集合                                                  | 无 (眼科域)                         | 可接受 | `/api/v1/eye/reports` 与放射报告命名空间分离, 不冲突                                                       |
+| 文件                            | 本地副本                                                                 | 对应 canonical                      | 状态   | 风险                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------ | ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `store.ts`                      | `memoryStore` (+ IDB)                                                    | 全部                                | 已修复 | 读路径竞态由 `ensureHydrated()` 消除; 写入持久化由 `flushPersistence()` 保证                                                     |
+| `handlers.ts`                   | — (直接读写 `exams`)                                                     | `exams` / `reports`                 | 已修复 | `toReportDto.examId` 恒等于报告 id, 丢失真实检查关联 (见 §4); `reports` 索引已由 store 正文写穿同步 (§2.6)                       |
+| `w5MissingHandlers.ts`          | `patientStore` `worklistStore` `examStore` `reportStore` `criticalStore` | `patients` `exams` `criticalEvents` | 已修复 | 统计端点已改 canonical 派生 (§2.5); `/critical-alert` 链路已统一 canonical 优先 (§2.7); 读 helper 已抽到 `canonicalRead` (§2.10) |
+| `p0ReportDataConfigHandlers.ts` | `structuredFields` `comments` `channelConfigs` (Map)                     | 新增 3 个 canonical 集合            | 已修复 | 无                                                                                                                               |
+| `w6RegHandlers.ts`              | `SEED_PATIENTS`                                                          | `patients`                          | 已修复 | 扫码/档案/登记名读 canonical 映射; 可登记检查由 canonical `exams` 派生; 临床档案 PATCH 仍为登记会话演示态                        |
+| `shellBatch3Handlers.ts`        | `PATHWAY_PATIENTS`                                                       | `patients`                          | 已修复 | 入组数据存 canonical 患者 `pathwayEnrollment` 字段; 无匹配患者时写本地演示数组                                                   |
+| `w5ApptHandlers.ts`             | `seedRooms` `seedTechnicians`                                            | `devices` / `doctors`               | 已修复 | 机房/技师读 canonical; 机房 CRUD 回写 canonical `devices`, 未知 id 404 (见 §2.9)                                                 |
+| `imagingCompareHandlers.ts`     | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者下拉由 canonical 患者+检查聚合; 序列明细按检查字段确定性派生, 无依据为空 (见 §2.9)                                           |
+| `occupancyHandlers.ts`          | `PATIENTS`                                                               | `patients`                          | 已修复 | 患者名取自 canonical; 房间占用状态仍为本模块演示态                                                                               |
+| `w12PatientHandlers.ts`         | `PATIENTS = PATIENT_MASTER.slice(0,20).map(...)`                         | `patients`                          | 已修复 | 请求读路径按条件查 canonical; 演示种子惰性初始化且在 IDB 恢复后播种, 患者池 canonical 优先 (§2.8/§2.10)                          |
+| `patientPortalHandlers.ts`      | `PORTAL_DOCTORS_SEED` `PORTAL_REPORTS_SEED`                              | `doctors` / `exams`                 | 已修复 | 医生/报告读 canonical; 医生电话读 `DoctorMaster.phone` 数据字段 (见 §2.8); 报告列表取演示规模 20 条                              |
+| `kioskHandlers.ts`              | `FALLBACK_PATIENTS`                                                      | `patients`                          | 可接受 | 仅当 canonical 无 idCard 命中时兜底                                                                                              |
+| `dataReportHandlers.ts`         | `examStatisticsSeed` `reportLogsSeed` `monthlyTrendsSeed`                | 统计派生 (无 canonical 表)          | 可接受 | 数据报表为演示统计, 与 canonical 实时值可能不同                                                                                  |
+| `examOrderHandlers.ts`          | `seedTemplates`                                                          | `writing_templates`                 | 可接受 | 模板为空时的演示兜底                                                                                                             |
+| `iheHandlers.ts`                | `seedPix`                                                                | `patients` (交叉索引)               | 可接受 | PIX 演示映射, 非主流程                                                                                                           |
+| `teachHandlers.ts`              | `seedLectures`                                                           | 无 (示教域)                         | 可接受 | 示教课程为自有演示域                                                                                                             |
+| `typicalCaseHandlers.ts`        | `caseStore`                                                              | 无 (典型病例域)                     | 可接受 | 本地 CRUD, 刷新回种子                                                                                                            |
+| `w3MissingHandlers.ts`          | `feedbackStore`                                                          | 无 (临床反馈域)                     | 可接受 | 本地 CRUD, 刷新回种子                                                                                                            |
+| `eyeHandlers.ts`                | 眼科 `eye_reports` 集合                                                  | 无 (眼科域)                         | 可接受 | `/api/v1/eye/reports` 与放射报告命名空间分离, 不冲突                                                                             |
 
 ## 4. 剩余风险 (未在本轮修复)
 
-1. **`toReportDto` 把 `examId` 折叠为报告 id** (`adapters.ts`): 报告详情拿不到真实检查号, 书写页 `examApi.getById(d.examId)` 实际读的是报告行本身, 性别/年龄等检查信息可能为空。影响面广 (多个页面把 examId 与 reportId 混用), 需单独任务评估后再改。
+1. ~~**`toReportDto` 把 `examId` 折叠为报告 id** (`adapters.ts`)~~: 已在 v3.0.6.36-1 修复 (本次 v3.0.6.37-1 补标): `resolveReportExamId` 按 `examId → sourceExamId → id → reportId` 取真实检查号, `id/reportId` 字段保持不变; 仅当演示数据确实没有检查号时兜底报告 id。影响面广的 examId/reportId 混用问题仍需各页面逐一体检, 但 DTO 不再主动折叠。
 2. ~~**`reports` 正文索引与 `exams` 报告主行双写不同步**~~: 已在 v3.0.6.35-1 修复 (§2.6): store 正文写穿 + 读路径 canonical 优先。
-3. ~~**w12PatientHandlers 的模块级演示种子**仍以本地 20 人池 (`SEED_PATIENTS`) 初始化~~: 已在 v3.0.6.36-1 修复 (§2.8): 种子改为惰性初始化, 患者池 canonical 最新在前、本地池补齐。
+3. ~~**w12PatientHandlers 的模块级演示种子**仍以本地 20 人池 (`SEED_PATIENTS`) 初始化~~: 已在 v3.0.6.36-1 修复 (§2.8): 种子改为惰性初始化, 患者池 canonical 最新在前、本地池补齐; v3.0.6.37-1 进一步改为首个请求等待 IndexedDB 恢复后再播种, 本地 20 人池也惰性构建 (§2.10)。
 4. ~~**患者门户医生电话为派生值**~~: 已在 v3.0.6.36-1 修复 (§2.8): `DoctorMaster` 新增 `phone` 数据字段, 门户直接读取。
 5. ~~**机房 CRUD 为会话级覆盖层**~~: 已在 v3.0.6.36-1 修复 (§2.9): 新增/修改/删除回写 canonical `devices`, 未知 id 404。
 6. ~~**影像对比缺序列明细**~~: 已在 v3.0.6.36-1 修复 (§2.9): canonical 检查的 series 由检查字段确定性派生, 无依据时为空数组; 种子患者 P1001-P1005 仍保留完整演示序列。
 7. ~~**`/critical-alert` 链路**仍主要使用 `criticalStore`~~: 已在 v3.0.6.35-1 修复 (§2.7): 列表/流程/统计/时间线统一 canonical 优先、seed 兜底, 未知 id 404。
-8. 建议后续给这些本地副本引入统一的 `readCanonicalOrSeed` 工具 (本轮已在 `w5MissingHandlers` 内实现, 可抽到公共模块), 并逐步删除纯本地 CRUD 的种子数组。
+8. ~~建议后续给这些本地副本引入统一的 `readCanonicalOrSeed` 工具~~: v3.0.6.37-1 已完成第一步 (§2.10): 公共工具 `canonicalRead.ts` 落地, `w5MissingHandlers` 的读 helper 已迁移。纯本地 CRUD 种子数组 (kiosk/dataReport/examOrder/ihe/teach/typicalCase/w3Missing/eye, 见 §3「可接受」行) 仍保留, 后续可逐个评估迁移; 这些域不影响主流程。
 
 ## 5. 复现与验证
 
@@ -185,12 +201,12 @@
 node scripts/serve-local.mjs   # PORT=9191
 
 # 2) 端到端 (含书写页打开断言)
-npx playwright test e2e/workflow-end-to-end.spec.ts --project=chromium --workers=1
+npx playwright test e2e/workflow-end-to-end.spec.ts e2e/critical-loop.spec.ts --project=chromium --workers=1
 
 # 3) 类型与守卫
 npx tsc --noEmit --pretty false
 pnpm guard:all
 
-# 4) mockBackend 单元测试 (含 storeUnification.test.ts / storeRiskUnification.test.ts / storeAuditRemainingRisk.test.ts)
+# 4) mockBackend 单元测试 (含 storeUnification / storeRiskUnification / storeAuditRemainingRisk / canonicalRead / w12PatientLazyInit)
 npx vitest run --reporter=dot src/services/mockBackend/__tests__ src/__tests__/p0Regression.test.tsx
 ```

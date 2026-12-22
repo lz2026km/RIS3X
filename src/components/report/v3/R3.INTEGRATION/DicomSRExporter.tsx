@@ -14,7 +14,10 @@ import {
   dumpDicomSr,
   validateDicomSr,
 } from "@services/integration/dicomSrService";
-import type { DicomSrDocument } from "@/types/R3/R3.INTEGRATION";
+import type {
+  DicomSrDocument,
+  DicomDataElement,
+} from "@/types/R3/R3.INTEGRATION";
 import {
   Card,
   Space,
@@ -573,7 +576,7 @@ export const DicomSRExporter: React.FC<Props> = ({
                           title: "Name",
                           dataIndex: "name",
                           key: "name",
-                          render: (v, r: any) => (
+                          render: (v, r: DicomDataElement) => (
                             <div>
                               <div className="text-xs">{v}</div>
                               <div className="text-[10px] text-slate-400">

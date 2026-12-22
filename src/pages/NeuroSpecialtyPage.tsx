@@ -504,7 +504,9 @@ const NeuroSpecialtyPage = () => {
         ].map((tabItem) => (
           <button
             key={tabItem.key}
-            onClick={() => setTab(tabItem.key as any)}
+            onClick={() =>
+              setTab(tabItem.key as "stroke" | "tumor" | "epilepsy" | "stats")
+            }
             style={{
               padding: "8px 16px",
               borderRadius: 8,

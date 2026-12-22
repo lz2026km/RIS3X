@@ -555,7 +555,7 @@ export const MultiChannelSender: React.FC<Props> = ({
       title: t("reportDist.col.action"),
       key: "action",
       width: 140,
-      render: (_: any, r: DeliveryTask) => (
+      render: (_: unknown, r: DeliveryTask) => (
         <Space size={4}>
           {r.status === "failed" && (
             <Button

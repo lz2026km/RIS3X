@@ -23,7 +23,11 @@ import {
 import { Calculator, Compass, TrendingUp } from "lucide-react";
 import { Inbox } from "lucide-react";
 import React, { useState, useCallback, useEffect } from "react";
-import { eyeApi } from "../../../services/api/eyeApi";
+import {
+  eyeApi,
+  type EyeToricCandidate,
+  type EyePostopPrediction,
+} from "../../../services/api/eyeApi";
 import { ErrorBanner } from "../../../components/feedback";
 import { t } from "../../../i18n/appI18n";
 
@@ -106,11 +110,12 @@ export const ToricPlannerPage: React.FC = () => {
   const [toricModel, setToricModel] = useState("SN6AT5");
   const [toricCylinder, setToricCylinder] = useState(2.25);
   const [toricPlan, setToricPlan] = useState<ToricPlan | null>(null);
-  const [candidates, setCandidates] = useState<any[]>([]);
+  const [candidates, setCandidates] = useState<EyeToricCandidate[]>([]);
 
   // 术后预测
   const [targetPower, setTargetPower] = useState(21.0);
-  const [postopPrediction, setPostopPrediction] = useState<any>(null);
+  const [postopPrediction, setPostopPrediction] =
+    useState<EyePostopPrediction | null>(null);
 
   // [v3.0.6.8-84] 加载 IOL 常数 (自动应用)
   useEffect(() => {

@@ -692,7 +692,8 @@ export default function DeviceFaultPage() {
       const raw = res.data as unknown;
       const items: DeviceFault[] = Array.isArray(raw)
         ? (raw as DeviceFault[])
-        : (((raw as any)?.items ?? []) as DeviceFault[]);
+        : (((raw as { items?: DeviceFault[] } | null)?.items ??
+            []) as DeviceFault[]);
       if (res.success && items.length > 0) {
         setApiFaults(items);
         setFaultRecords(items.map(mapApiFaultToRecord));

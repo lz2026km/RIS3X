@@ -74,9 +74,10 @@ function normalizeList(res: {
   data: unknown;
 }): ExportApprovalDto[] {
   if (!res.success) return [];
-  const d = res.data as any;
+  const d = res.data as
+    ExportApprovalDto[] | { items?: ExportApprovalDto[] } | null;
   if (Array.isArray(d)) return d as ExportApprovalDto[];
-  if (d && Array.isArray(d.items)) return d.items as ExportApprovalDto[];
+  if (d && Array.isArray(d.items)) return d.items;
   return [];
 }
 

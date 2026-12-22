@@ -236,7 +236,7 @@ export default function TeachLecturePage() {
             />
           </div>
           <Screencast
-            handleRef={screencastRef as any}
+            handleRef={screencastRef}
             onStateChange={setRecorderState}
           />
         </div>

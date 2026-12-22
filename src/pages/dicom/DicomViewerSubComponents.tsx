@@ -125,7 +125,7 @@ export function VRCanvas({
   opacity: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<any>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -193,9 +193,10 @@ export function VRCanvas({
 
   useEffect(() => {
     if (!sceneRef.current) return;
-    sceneRef.current.traverse((obj: any) => {
-      if (obj.material?.uniforms?.uOpacity)
-        obj.material.uniforms.uOpacity.value = opacity;
+    sceneRef.current.traverse((obj) => {
+      const mat = (obj as THREE.Mesh).material as
+        { uniforms?: { uOpacity?: THREE.IUniform } } | undefined;
+      if (mat?.uniforms?.uOpacity) mat.uniforms.uOpacity.value = opacity;
     });
   }, [opacity]);
 

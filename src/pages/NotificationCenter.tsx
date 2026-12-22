@@ -2226,7 +2226,12 @@ function PreferencesPanel({
         <AppSelectField
           value={preferences.digestMode}
           onChange={(v) =>
-            onUpdate({ ...preferences, digestMode: String(v ?? "") as any })
+            onUpdate({
+              ...preferences,
+              digestMode: String(
+                v ?? "",
+              ) as UserNotifyPreferences["digestMode"],
+            })
           }
           style={{
             width: "100%",

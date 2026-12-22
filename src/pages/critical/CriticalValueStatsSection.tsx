@@ -45,7 +45,10 @@ const StatCard = ({
 }: {
   label: string;
   value: number | string;
-  icon: React.ComponentType<any>;
+  icon: React.ComponentType<{
+    size?: number | string;
+    style?: React.CSSProperties;
+  }>;
   color: string;
   bgColor: string;
   trend?: string;

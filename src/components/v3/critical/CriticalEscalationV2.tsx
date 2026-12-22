@@ -9,4 +9,4 @@ export interface CriticalValueV2 {
   ackedAt?: string;
 }
 
-export const CriticalEscalationV2: React.FC<any> = () => null;
+export const CriticalEscalationV2: React.FC = () => null;

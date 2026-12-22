@@ -14,6 +14,7 @@ import {
   Descriptions,
 } from "antd";
 import { CalendarClock, Send, Eye, Code } from "lucide-react";
+import type { Dayjs } from "dayjs";
 import { hl7Api } from "../../services/api/hl7Api";
 import { PageHeader } from "../../components/common/PageHeader";
 import { t } from "../../i18n/appI18n";
@@ -29,8 +30,19 @@ interface SiuResult {
   bytes: number;
 }
 
+// [v3.0.6.37] SIU 预约表单值 (Form.useForm + 生成/发送共用)
+interface SiuFormValues {
+  patientId: string;
+  patientName: string;
+  sex?: string;
+  doctorId: string;
+  doctorName: string;
+  department: string;
+  timeRange?: [Dayjs | null, Dayjs | null];
+}
+
 const Hl7SiuPage: React.FC = () => {
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<SiuFormValues>();
   const [siuResult, setSiuResult] = useState<SiuResult | null>(null);
   const [parseRaw, setParseRaw] = useState("");
   const [parsedResult, setParsedResult] = useState<Record<
@@ -40,14 +52,14 @@ const Hl7SiuPage: React.FC = () => {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [parsing, setParsing] = useState(false);
-  const [lastValues, setLastValues] = useState<any>(null);
+  const [lastValues, setLastValues] = useState<SiuFormValues | null>(null);
 
   const handleGenerate = async () => {
     if (!form.getFieldValue("patientId")) {
       message.warning(t("hl7Siu.patientRequired"));
       return;
     }
-    let values: any;
+    let values: SiuFormValues;
     try {
       values = await form.validateFields();
     } catch {

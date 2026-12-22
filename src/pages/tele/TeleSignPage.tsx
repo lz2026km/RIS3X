@@ -72,9 +72,10 @@ const TeleSignPage: React.FC = () => {
             t("teleSign.createFail"),
         );
       }
-    } catch (e: any) {
-      if (e?.errorFields) return;
-      message.error((e as Error)?.message || t("teleSign.createFail"));
+    } catch (e) {
+      const err = e as { errorFields?: unknown; message?: string };
+      if (err?.errorFields) return;
+      message.error(err?.message || t("teleSign.createFail"));
     } finally {
       setCreateSaving(false);
     }

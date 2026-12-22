@@ -46,7 +46,7 @@ export const MprViewerPage: React.FC = () => {
   });
   const [ww, setWw] = useState(400);
   const [wc, setWc] = useState(40);
-  const [study, setStudy] = useState<any>(null);
+  const [study, setStudy] = useState<{ patientName?: string } | null>(null);
   // [G005 W8-Dose] MPR 元数据: 优先 dentalApi.getMpr, 端点不可用/返回空时回退本地合成 (100 层)
   const [mprMeta, setMprMeta] = useState<{
     sliceCount: number;

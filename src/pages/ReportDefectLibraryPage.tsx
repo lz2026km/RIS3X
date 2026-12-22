@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Activity,
   Save,
+  type LucideIcon,
 } from "lucide-react";
 import {
   DEFECT_LIBRARY,
@@ -76,7 +77,7 @@ const PAGE_TO_LIBRARY_SEVERITY: Record<
 // ============================================================
 const CATEGORY_CONFIG: Record<
   DefectCategory,
-  { labelKey: string; color: string; bg: string; icon: any }
+  { labelKey: string; color: string; bg: string; icon: LucideIcon }
 > = {
   description: {
     labelKey: "reportDefect.cat.description",

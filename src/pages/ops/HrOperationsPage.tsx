@@ -39,6 +39,19 @@ interface Staff {
   satisfaction: number;
 }
 
+// [v3.0.6.37] HR 列表行: 后端 UserDto + mock/旧字段兼容
+interface HrUserRow extends UserDto {
+  name?: string;
+  title?: string;
+  subspecialty?: string;
+  isActive?: boolean;
+  schedule?: string;
+  monthlyExamCount?: number;
+  monthlyReportCount?: number;
+  certifications?: string[];
+  annualQCScore?: number;
+}
+
 const ROLES = ["放射科医师", "技师", "护士", "行政人员"];
 
 const MOCK_STAFF: Staff[] = [
@@ -209,7 +222,7 @@ export default function HrOperationsPage() {
         return;
       }
       setDataSource("api");
-      const mapped: Staff[] = users.map((u: any) => ({
+      const mapped: Staff[] = users.map((u: HrUserRow) => ({
         id: u.id,
         name: u.name || u.fullName || u.username || "—",
         role: u.title || u.role || t("hrOps.physicianFallback"),
@@ -220,7 +233,7 @@ export default function HrOperationsPage() {
         overtimeHrs: 0,
         certification:
           Array.isArray(u.certifications) && u.certifications.length > 0
-            ? u.certifications[0]
+            ? u.certifications[0]!
             : "—",
         satisfaction: toNum(u.annualQCScore) || 80,
       }));

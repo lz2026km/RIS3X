@@ -31,7 +31,7 @@ import { DataTable } from "../components/common/DataTable";
 import { ActionButton } from "../components/common/ActionButton";
 import { qcextApi, type QcDefectDto } from "../services/api/qcextApi";
 import { api } from "../services/api/client";
-import { DEFECT_LIBRARY } from "../data/qualityScoreMock";
+import { DEFECT_LIBRARY, type DefectItem } from "../data/qualityScoreMock";
 import { t } from "../i18n/appI18n";
 import { severityToAntd, toneToAntd } from "../theme/statusTokens";
 
@@ -93,7 +93,7 @@ const DefectManagementPage: React.FC = () => {
 
   // 为 DEFECT_LIBRARY 注入本地衍生字段 (状态/严重度)
   const seedRecords = useMemo<DefectRecord[]>(() => {
-    return DEFECT_LIBRARY.map((d: any, i) => ({
+    return DEFECT_LIBRARY.map((d: DefectItem & { suggestion?: string }, i) => ({
       id: d.id ?? `DEF-${String(i + 1).padStart(3, "0")}`,
       category: d.category,
       name: d.name,

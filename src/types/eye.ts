@@ -536,11 +536,7 @@ export interface SurgeryAppointment {
   scheduledDate: string;
   orRoom: string;
   status:
-    | "scheduled"
-    | "pre_checked"
-    | "in_progress"
-    | "completed"
-    | "cancelled";
+    "scheduled" | "pre_checked" | "in_progress" | "completed" | "cancelled";
   preOpDiagnosis: string;
   implantInfo?: string;
   anesthesiaType: "local" | "topical" | "general" | "regional";
@@ -771,11 +767,7 @@ export interface AnnotationProject {
   description: string;
   condition: string;
   annotationType:
-    | "bounding_box"
-    | "segmentation"
-    | "landmark"
-    | "grade"
-    | "text";
+    "bounding_box" | "segmentation" | "landmark" | "grade" | "text";
   totalImages: number;
   annotatedImages: number;
   annotators: string[];
@@ -797,7 +789,7 @@ export interface EyeStatReport {
     | "productivity";
   dateRange: [string, string];
   metrics: Record<string, number>;
-  charts: { type: string; data: any[] }[];
+  charts: { type: string; data: unknown[] }[];
   generatedAt: string;
   generatedBy: string;
 }
@@ -1355,8 +1347,20 @@ export interface OphthalmicDrug {
   id: string;
   name: string;
   genericName: string;
-  category: 'antibiotic' | 'antiviral' | 'antiinflammatory' | 'antiglaucoma' | 'antiallergy' | 'antivegf' | 'immunosuppressant' | 'lubricant' | 'mydriatic' | 'anesthetic' | 'diagnostic' | 'other';
-  form: 'drops' | 'ointment' | 'gel' | 'injection' | 'tablet' | 'capsule';
+  category:
+    | "antibiotic"
+    | "antiviral"
+    | "antiinflammatory"
+    | "antiglaucoma"
+    | "antiallergy"
+    | "antivegf"
+    | "immunosuppressant"
+    | "lubricant"
+    | "mydriatic"
+    | "anesthetic"
+    | "diagnostic"
+    | "other";
+  form: "drops" | "ointment" | "gel" | "injection" | "tablet" | "capsule";
   concentration: string;
   volume: string;
   manufacturer: string;
@@ -1387,7 +1391,7 @@ export interface MedicationPrescription {
   prescribedAt: string;
   filledAt?: string;
   pharmacyName?: string;
-  status: 'prescribed' | 'filled' | 'active' | 'discontinued' | 'expired';
+  status: "prescribed" | "filled" | "active" | "discontinued" | "expired";
   notes?: string;
 }
 
@@ -1407,7 +1411,7 @@ export interface InsuranceClaim {
   patientResponsibility: number;
   deductibleApplied: number;
   coPayAmount: number;
-  status: 'submitted' | 'approved' | 'denied' | 'pending' | 'appealed';
+  status: "submitted" | "approved" | "denied" | "pending" | "appealed";
   denialReason?: string;
   submittedAt: string;
   processedAt?: string;
@@ -1424,7 +1428,7 @@ export interface ClinicalGuideline {
   modality: EyeModality[];
   recommendations: string[];
   evidenceLevel: string;
-  strength: 'strong' | 'moderate' | 'weak' | 'expert_opinion';
+  strength: "strong" | "moderate" | "weak" | "expert_opinion";
   url?: string;
 }
 
@@ -1435,7 +1439,7 @@ export interface DecisionSupportRule {
   condition: string;
   trigger: string;
   action: string;
-  priority: 'critical' | 'high' | 'medium' | 'low';
+  priority: "critical" | "high" | "medium" | "low";
   evidence: string;
   enabled: boolean;
 }
@@ -1443,12 +1447,13 @@ export interface DecisionSupportRule {
 /** 质量指标 */
 export interface QualityMetric {
   id: string;
-  category: 'productivity' | 'clinical' | 'operational' | 'financial' | 'satisfaction';
+  category:
+    "productivity" | "clinical" | "operational" | "financial" | "satisfaction";
   name: string;
   value: number;
   target: number;
   unit: string;
-  trend: 'up' | 'down' | 'stable';
+  trend: "up" | "down" | "stable";
   period: string;
   doctorId?: string;
   department?: string;
@@ -1462,7 +1467,8 @@ export interface DoctorSchedule {
   date: string;
   startTime: string;
   endTime: string;
-  type: 'clinic' | 'surgery' | 'consultation' | 'admin' | 'teaching' | 'on_call';
+  type:
+    "clinic" | "surgery" | "consultation" | "admin" | "teaching" | "on_call";
   location: string;
   maxPatients: number;
   bookedPatients: number;
@@ -1473,7 +1479,7 @@ export interface DoctorSchedule {
 export interface NotificationTemplate {
   id: string;
   name: string;
-  channel: 'sms' | 'email' | 'wechat' | 'app' | 'phone';
+  channel: "sms" | "email" | "wechat" | "app" | "phone";
   trigger: string;
   subject: string;
   body: string;
@@ -1486,10 +1492,10 @@ export interface PatientEducationMaterial {
   id: string;
   title: string;
   condition: string;
-  type: 'article' | 'video' | 'infographic' | 'handout' | 'faq';
+  type: "article" | "video" | "infographic" | "handout" | "faq";
   summary: string;
   content: string;
-  readingLevel: 'basic' | 'intermediate' | 'advanced';
+  readingLevel: "basic" | "intermediate" | "advanced";
   language: string;
   tags: string[];
   authoredBy: string;
@@ -1503,7 +1509,8 @@ export interface ContactLensFitting {
   patientId: string;
   patientName: string;
   eyeSide: EyeSide;
-  lensType: 'soft' | 'rgp' | 'scleral' | 'ortho_k' | 'hybrid' | 'toric' | 'multifocal';
+  lensType:
+    "soft" | "rgp" | "scleral" | "ortho_k" | "hybrid" | "toric" | "multifocal";
   brand: string;
   baseCurve: number;
   diameter: number;
@@ -1518,7 +1525,7 @@ export interface ContactLensFitting {
   wearingSchedule: string;
   fittingDate: string;
   followUpDate?: string;
-  fitAssessment: 'good' | 'acceptable' | 'poor';
+  fitAssessment: "good" | "acceptable" | "poor";
   complications?: string[];
   prescribedBy: string;
 }
@@ -1549,8 +1556,13 @@ export interface StrabismusExam {
   patientName: string;
   age: number;
   eyeSide: EyeSide;
-  type: 'esotropia' | 'exotropia' | 'hypertropia' | 'hypotropia' | 'dissociated_vertical';
-  pattern: 'constant' | 'intermittent' | 'alternating';
+  type:
+    | "esotropia"
+    | "exotropia"
+    | "hypertropia"
+    | "hypotropia"
+    | "dissociated_vertical";
+  pattern: "constant" | "intermittent" | "alternating";
   distanceDeviation: number;
   nearDeviation: number;
   acRatio: number;
@@ -1593,7 +1605,17 @@ export interface OcularOncologyRecord {
   id: string;
   patientId: string;
   patientName: string;
-  tumorType: 'uveal_melanoma' | 'retinoblastoma' | 'choroidal_nevus' | 'choroidal_hemangioma' | 'optic_nerve_glioma' | 'orbital_lymphoma' | 'basal_cell' | 'squamous_cell' | 'sebaceous_cell' | 'metastasis';
+  tumorType:
+    | "uveal_melanoma"
+    | "retinoblastoma"
+    | "choroidal_nevus"
+    | "choroidal_hemangioma"
+    | "optic_nerve_glioma"
+    | "orbital_lymphoma"
+    | "basal_cell"
+    | "squamous_cell"
+    | "sebaceous_cell"
+    | "metastasis";
   eyeSide: EyeSide;
   location: string;
   sizeMm: { length: number; width: number; height: number };
@@ -1605,7 +1627,12 @@ export interface OcularOncologyRecord {
   tnmStaging?: string;
   treatmentPlan: string;
   followUpInterval: string;
-  status: 'active_surveillance' | 'under_treatment' | 'remission' | 'recurrence' | 'metastatic';
+  status:
+    | "active_surveillance"
+    | "under_treatment"
+    | "remission"
+    | "recurrence"
+    | "metastatic";
   oncologist: string;
   lastReview: string;
 }
@@ -1614,7 +1641,14 @@ export interface OcularOncologyRecord {
 export interface SurgicalInstrument {
   id: string;
   name: string;
-  category: 'phaco' | 'vitrectomy' | 'glaucoma' | 'refractive' | 'corneal' | 'orbital' | 'general';
+  category:
+    | "phaco"
+    | "vitrectomy"
+    | "glaucoma"
+    | "refractive"
+    | "corneal"
+    | "orbital"
+    | "general";
   manufacturer: string;
   model: string;
   serialNumber: string;
@@ -1623,7 +1657,8 @@ export interface SurgicalInstrument {
   nextServiceDate: string;
   sterilizationCycles: number;
   maxCycles: number;
-  status: 'sterile' | 'in_use' | 'needs_sterilization' | 'in_repair' | 'retired';
+  status:
+    "sterile" | "in_use" | "needs_sterilization" | "in_repair" | "retired";
   location: string;
   notes?: string;
 }
@@ -1634,14 +1669,14 @@ export interface SterilizationRecord {
   instrumentId: string;
   instrumentName: string;
   cycleNumber: number;
-  method: 'autoclave' | 'ethylene_oxide' | 'plasma' | 'chemical';
+  method: "autoclave" | "ethylene_oxide" | "plasma" | "chemical";
   date: string;
   operator: string;
   temperature: number;
   duration: number;
   biologicalIndicator: boolean;
   chemicalIndicator: boolean;
-  result: 'passed' | 'failed';
+  result: "passed" | "failed";
   notes?: string;
 }
 
@@ -1685,9 +1720,10 @@ export interface ClinicalTrial {
   nctNumber: string;
   title: string;
   condition: string;
-  phase: '0' | 'I' | 'II' | 'III' | 'IV';
+  phase: "0" | "I" | "II" | "III" | "IV";
   enrollment: number;
-  status: 'not_yet_recruiting' | 'recruiting' | 'active' | 'completed' | 'terminated';
+  status:
+    "not_yet_recruiting" | "recruiting" | "active" | "completed" | "terminated";
   sponsor: string;
   interventions: string[];
   inclusionCriteria: string[];
@@ -1697,6 +1733,5 @@ export interface ClinicalTrial {
   completionDate?: string;
   results?: string;
 }
-
 
 export type EyeStudy = any;

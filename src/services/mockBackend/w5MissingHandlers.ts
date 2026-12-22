@@ -12,9 +12,16 @@ import {
   remove as storeRemove,
   flushPersistence,
 } from "./store";
-
-// store.list 的集合名类型 (与 fhirHandlers 相同的本地派生)
-type MockCollection = Parameters<typeof storeList>[0];
+// [v3.0.6.37-1] 读取语义收拢到公共工具 (canonical 优先、seed 兜底、未知 id 可选 404)
+import {
+  canonicalFind,
+  canonicalRows,
+  findCanonicalOrSeed,
+  readCanonicalOrSeed,
+  seedFind,
+  type MockCollection,
+  type StoreRow,
+} from "./canonicalRead";
 
 const API_BASE =
   typeof process !== "undefined" && process.env.VITEST
@@ -78,40 +85,9 @@ const clampDays = (raw: string | null, def = 30) => {
 //     - 读: canonical 命中即返回; 未命中回退本地 seed (seed id 仍可演示)
 //     - 写: 一律写 canonical, 并同步本地 seed (同会话内前后一致)
 //     - 两边都没有: 返回 404, 不再伪装成功
+// [v3.0.6.37-1] 读 helper (canonicalRows/canonicalFind/seedFind/findCanonicalOrSeed/
+//   readCanonicalOrSeed) 已抽到 ./canonicalRead, 本文件只保留写路径的 seed 同步。
 // ───────────────────────────────────────────────────────────────────────────
-type StoreRow = Record<string, unknown> & { id?: string };
-
-function canonicalRows(collection: MockCollection): StoreRow[] {
-  try {
-    return storeList<StoreRow>(collection);
-  } catch {
-    return [];
-  }
-}
-
-function canonicalFind(
-  collection: MockCollection,
-  id: string,
-): StoreRow | null {
-  try {
-    return storeGet<StoreRow>(collection, id) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function seedFind(seed: StoreRow[], id: string): StoreRow | null {
-  return seed.find((x) => String(x.id) === id) ?? null;
-}
-
-/** canonical 优先, 本地 seed 兜底 */
-function findCanonicalOrSeed(
-  collection: MockCollection,
-  id: string,
-  seed: StoreRow[],
-): StoreRow | null {
-  return canonicalFind(collection, id) ?? seedFind(seed, id);
-}
 
 /** canonical 写入优先, 未命中再写本地 seed */
 function patchCanonicalOrSeed(
@@ -1711,12 +1687,21 @@ const examHandlers = [
   http.get(`${API_BASE}/exams/timeline/:id`, ({ params }) => {
     const id = String(params.id);
     // [v3.0.6.33-1] canonical 'exams' 优先: 通过 API 新建的检查也能查到时间线
-    const e = findCanonicalOrSeed("exams" as MockCollection, id, examStore);
-    if (!e)
-      return HttpResponse.json(
-        { success: false, error: { code: "NOT_FOUND", message: "检查不存在" } },
-        { status: 404 },
-      );
+    // [v3.0.6.37-1] 未知 id 的 404 由公共工具生成 (canonicalRead.readCanonicalOrSeed)
+    const e = readCanonicalOrSeed(
+      "exams" as MockCollection,
+      id,
+      examStore,
+      () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: "检查不存在" },
+          },
+          { status: 404 },
+        ),
+    );
+    if (e instanceof Response) return e;
     const events = [
       { type: "created", label: "登记", timestamp: e.createdAt, actor: "系统" },
       {
@@ -2219,12 +2204,21 @@ const reportHandlers = [
     const id = String(params.id);
     // [v3.0.6.33-1] canonical 'exams' 优先 (通过 API 新建的报告), seed 兜底;
     //   未知 id 返回 404, 不再把 reportStore[0] 的错误患者/检查当成该报告返回。
-    const r = findCanonicalOrSeed("exams" as MockCollection, id, reportStore);
-    if (!r)
-      return HttpResponse.json(
-        { success: false, error: { code: "NOT_FOUND", message: "报告不存在" } },
-        { status: 404 },
-      );
+    // [v3.0.6.37-1] 404 由公共工具生成 (canonicalRead.readCanonicalOrSeed)
+    const r = readCanonicalOrSeed(
+      "exams" as MockCollection,
+      id,
+      reportStore,
+      () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: { code: "NOT_FOUND", message: "报告不存在" },
+          },
+          { status: 404 },
+        ),
+    );
+    if (r instanceof Response) return r;
     const patientId = String(r.patientId ?? "");
     const examId = String(r.examId ?? "");
     const p = patientId

@@ -85,6 +85,7 @@ import {
   TIER_METRICS,
   ARCHIVE_JOBS,
   COMPRESSION,
+  type StorageNode,
 } from "../services/storage";
 import { usePagination } from "../hooks/usePagination";
 import { t } from "../i18n/appI18n";
@@ -1037,7 +1038,7 @@ function StorageMonitorTab() {
                   dataIndex: "name",
                   key: "name",
                   width: 220,
-                  render: (n: string, r: any) => (
+                  render: (n: string, r: StorageNode) => (
                     <Space>
                       <Layers size={14} color={TIER_COLORS[r.tier]} />
                       <div>
@@ -1075,7 +1076,7 @@ function StorageMonitorTab() {
                   title: t("cloudStorage.monitor.thUsage"),
                   key: "usage",
                   width: 200,
-                  render: (_: any, r: any) => {
+                  render: (_: unknown, r: StorageNode) => {
                     const pct = (r.usedGb / r.capacityGb) * 100;
                     return (
                       <Progress
@@ -1092,7 +1093,7 @@ function StorageMonitorTab() {
                   title: t("cloudStorage.monitor.thOver"),
                   key: "over",
                   width: 90,
-                  render: (_: any, r: any) => {
+                  render: (_: unknown, r: StorageNode) => {
                     const pct = (r.usedGb / r.capacityGb) * 100;
                     if (pct >= criticalPct)
                       return (

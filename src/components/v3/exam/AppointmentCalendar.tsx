@@ -74,6 +74,20 @@ export interface Device {
   state: "IDLE" | "BUSY" | "MAINTENANCE";
 }
 
+// [v3.0.6.37] 新建预约表单值
+interface AppointmentFormValues {
+  patientName: string;
+  patientId: string;
+  modality: string;
+  bodyPart?: string;
+  date: Dayjs;
+  startTime: Dayjs;
+  endTime: Dayjs;
+  deviceId: string;
+  priority: Appointment["priority"];
+  note?: string;
+}
+
 const STATUS_META = {
   SCHEDULED: {
     color: "blue",
@@ -193,7 +207,7 @@ export const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
     };
   }, [filtered]);
 
-  const handleCreate = (values: any) => {
+  const handleCreate = (values: AppointmentFormValues) => {
     onCreate?.({
       patientName: values.patientName,
       patientId: values.patientId,

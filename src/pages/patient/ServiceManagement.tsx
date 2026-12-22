@@ -253,7 +253,7 @@ export default function ServiceManagement() {
       let live = false;
       if (apptRes.status === "fulfilled" && Array.isArray(apptRes.value.data)) {
         setAppointments(
-          apptRes.value.data.map((a: any) => ({
+          apptRes.value.data.map((a) => ({
             id: a.id,
             department: a.bodyPart || a.modality || "放射科",
             date: String(a.startAt || "").slice(0, 10),
@@ -274,7 +274,7 @@ export default function ServiceManagement() {
         snipRes.value.data.length > 0
       ) {
         setTemplates(
-          snipRes.value.data.map((t: any, i: number) => ({
+          snipRes.value.data.map((t, i: number) => ({
             id: t.id || `snp-${i}`,
             name: t.name || "未命名模板",
             content: t.content || "",

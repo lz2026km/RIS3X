@@ -613,7 +613,7 @@ function MonitorPanel({
               title: t("hl7Page.colRatio"),
               key: "pct",
               width: 200,
-              render: (_: unknown, r: any) => {
+              render: (_: unknown, r: (typeof errorTop)[number]) => {
                 const pct = Math.round(
                   (r.count / Math.max(1, errorTotal)) * 100,
                 );
@@ -665,7 +665,7 @@ function MonitorPanel({
             {
               title: t("hl7Page.colSamples"),
               key: "samples",
-              render: (_: unknown, r: any) => (
+              render: (_: unknown, r: (typeof errorTop)[number]) => (
                 <Space size={4} wrap>
                   {(r.samples || []).map((s: string, i: number) => (
                     <Tag key={i} style={{ fontSize: 11 }}>

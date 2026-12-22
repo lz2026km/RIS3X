@@ -74,8 +74,9 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
       if (res.success) {
         await downloadExport(res);
       }
-    } catch (err: any) {
-      setResult({ success: false, error: err?.message || "导出失败" });
+    } catch (err) {
+      const e = err as { message?: string };
+      setResult({ success: false, error: e?.message || "导出失败" });
     } finally {
       setExporting(false);
     }
@@ -131,8 +132,8 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
             style={{
               display: "flex",
               justifyContent: "center",
-              gap: 'var(--space-3, 12px)',
-              marginTop: 'var(--space-4, 16px)',
+              gap: "var(--space-3, 12px)",
+              marginTop: "var(--space-4, 16px)",
             }}
           >
             {result.success ? (
@@ -148,13 +149,13 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
         </>
       ) : (
         <>
-          <div style={{ marginBottom: 'var(--space-5, 20px)' }}>
+          <div style={{ marginBottom: "var(--space-5, 20px)" }}>
             <label
               htmlFor="exportFormat"
               aria-label={isZh ? "导出格式" : "Export Format"}
               style={{
                 display: "block",
-                marginBottom: 'var(--space-2, 8px)',
+                marginBottom: "var(--space-2, 8px)",
                 fontWeight: 500,
                 fontSize: 12,
               }}
@@ -195,13 +196,13 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
           {showOptions && (
             <>
               <Divider style={{ margin: "12px 0" }} />
-              <div style={{ marginBottom: 'var(--space-4, 16px)' }}>
+              <div style={{ marginBottom: "var(--space-4, 16px)" }}>
                 <label
                   htmlFor="paperSize"
                   aria-label={isZh ? "纸张大小" : "Paper Size"}
                   style={{
                     display: "block",
-                    marginBottom: 'var(--space-2, 8px)',
+                    marginBottom: "var(--space-2, 8px)",
                     fontWeight: 500,
                     fontSize: 12,
                   }}
@@ -221,13 +222,13 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
                 />
               </div>
 
-              <div style={{ marginBottom: 'var(--space-4, 16px)' }}>
+              <div style={{ marginBottom: "var(--space-4, 16px)" }}>
                 <label
                   htmlFor="orientation"
                   aria-label={isZh ? "方向" : "Orientation"}
                   style={{
                     display: "block",
-                    marginBottom: 'var(--space-2, 8px)',
+                    marginBottom: "var(--space-2, 8px)",
                     fontWeight: 500,
                     fontSize: 12,
                   }}
@@ -250,7 +251,13 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
                 </Radio.Group>
               </div>
 
-              <div style={{ display: "flex", gap: 'var(--space-6, 24px)', marginBottom: 'var(--space-2, 8px)' }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "var(--space-6, 24px)",
+                  marginBottom: "var(--space-2, 8px)",
+                }}
+              >
                 <div>
                   <label
                     htmlFor="includeImages"
@@ -295,7 +302,13 @@ export function ExportDialog({ reportId, open, onCancel }: ExportDialogProps) {
 
           <Divider style={{ margin: "16px 0" }} />
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 'var(--space-2, 8px)' }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: "var(--space-2, 8px)",
+            }}
+          >
             <Button onClick={handleClose} disabled={exporting}>
               {isZh ? "取消" : "Cancel"}
             </Button>

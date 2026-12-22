@@ -183,7 +183,7 @@ const ReportEditor: React.FC<ReportEditorProps> = ({
             {reportStatusLabel(status)}
           </Tag>
           <Tag color="blue">v{report.version}</Tag>
-          <EyeLateralityBadge eyeSide={report.eyeSide as any} size="small" />
+          <EyeLateralityBadge eyeSide={report.eyeSide} size="small" />
           <div style={{ flex: 1 }} />
           <Button
             size="small"
@@ -632,10 +632,7 @@ const ReportEditor: React.FC<ReportEditorProps> = ({
                 <Tag>{modalityLabel(report.modality)}</Tag>
                 <br />
                 {t("eyeReport.eyeSideLabel")}{" "}
-                <EyeLateralityBadge
-                  eyeSide={report.eyeSide as any}
-                  size="small"
-                />
+                <EyeLateralityBadge eyeSide={report.eyeSide} size="small" />
                 <br />
                 {t("eyeReport.createdLabel")} {report.createdBy}{" "}
                 {new Date(report.createdAt).toLocaleString()}

@@ -5,11 +5,12 @@ import { PermissionGate } from "../../components/common/PermissionGate";
 import { toEnState } from "../../components/report/statusMeta";
 import { PRIMARY, WHITE } from "./reportUtils";
 import { t } from "../../i18n/appI18n";
+import type { RadiologyReport } from "../../types";
 
 export interface ReportPageHeaderProps {
   selectedIds: Set<string>;
-  allReports: { id: string; status: string }[];
-  setReviewReport: (r: any) => void;
+  allReports: RadiologyReport[];
+  setReviewReport: (r: RadiologyReport | null) => void;
   showToast: (msg: string, type: "success" | "error" | "info") => void;
 }
 

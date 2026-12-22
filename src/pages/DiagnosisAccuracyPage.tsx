@@ -19,6 +19,7 @@ import {
   Calendar,
   DatabaseZap,
   Download,
+  type LucideIcon,
 } from "lucide-react";
 import {
   diagnosisAccuracyApi,
@@ -714,7 +715,7 @@ export default function DiagnosisAccuracyPage() {
 // 大字 KPI
 // ============================================================
 const BigKpi: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number;
   suffix: string;

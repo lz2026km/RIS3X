@@ -164,6 +164,15 @@ const CORE_ROUTES = [
   { name: "教学讲座", path: "/teaching/lecture" },
   { name: "科室委员会", path: "/committee-room" },
   { name: "教学病例库", path: "/teaching/cases" },
+  // [v3.0.6.37-1] Round C 新增 7 页 (+ 随访页在 A 项重构后加入)
+  { name: "不良事件", path: "/safety/adverse-events" },
+  { name: "持续质量改进", path: "/safety/cqi" },
+  { name: "患者安全目标", path: "/safety/patient-safety-goals" },
+  { name: "根因分析", path: "/safety/rca-analysis" },
+  { name: "患者移动端", path: "/mobile/patient" },
+  { name: "医生移动端", path: "/mobile/doctor" },
+  { name: "护士移动端", path: "/mobile/nurse" },
+  { name: "随访管理", path: "/follow-up" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

@@ -38,6 +38,7 @@ import {
   ArrowLeft,
   List,
   Grid,
+  type LucideIcon,
 } from "lucide-react";
 import {
   TEMPLATE_CATEGORY_TREE,
@@ -1844,7 +1845,7 @@ export default function TemplateCategoryPage() {
 // 统计卡片
 // ============================================================
 const StatCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

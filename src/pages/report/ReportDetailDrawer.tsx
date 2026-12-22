@@ -799,7 +799,7 @@ export default function ReportDetailDrawer({
           ].map((tb) => (
             <button
               key={tb.key}
-              onClick={() => setTab(tb.key as any)}
+              onClick={() => setTab(tb.key as typeof tab)}
               style={{
                 padding: "10px 16px",
                 border: "none",

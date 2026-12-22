@@ -15,6 +15,7 @@ import {
   Brain,
   Bone,
   AlertOctagon,
+  type LucideIcon,
 } from "lucide-react";
 import type { CriticalValue } from "./types";
 import { PRIMARY_COLOR, PRIMARY_LIGHT } from "./types";
@@ -26,7 +27,7 @@ const NATIONAL_CRITICAL_ITEMS: Record<
   {
     code: string;
     name: string;
-    icon: any;
+    icon: LucideIcon;
     color: string;
     description: string;
   }[]
@@ -159,7 +160,7 @@ const CriticalItemsDirectory = () => {
   );
   const [showModal, setShowModal] = useState(false);
 
-  const categoryIcons: Record<string, any> = {
+  const categoryIcons: Record<string, LucideIcon> = {
     "CT/MR": Activity,
     "DR/CR": FileText,
     "DSA/介入": Workflow,

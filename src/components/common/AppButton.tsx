@@ -12,7 +12,13 @@
  * eslint rule: 全项目优先使用 AppButton 替代原生 <button>，以统一样式/权限/无障碍支持。
  * 新增按钮请直接引用 AppButton，禁止内联 style 手写 <button>。
  */
-import { forwardRef, type ReactNode, type CSSProperties, type MouseEvent } from "react";
+import {
+  forwardRef,
+  type ReactNode,
+  type CSSProperties,
+  type MouseEvent,
+  type ComponentRef,
+} from "react";
 import { Button as AntButton } from "antd";
 import { Tooltip } from "antd";
 import type { ButtonProps as AntButtonProps } from "antd";
@@ -20,12 +26,7 @@ import { useRBAC, type Permission } from "../../hooks/useRBAC";
 
 export type AppButtonSize = "compact" | "default" | "tall";
 export type AppButtonVariant =
-  | "primary"
-  | "default"
-  | "danger"
-  | "dashed"
-  | "link"
-  | "text";
+  "primary" | "default" | "danger" | "dashed" | "link" | "text";
 
 const SIZE_MAP: Record<AppButtonSize, AntButtonProps["size"]> = {
   compact: "small",
@@ -45,8 +46,10 @@ const FONT_SIZE_MAP: Record<AppButtonSize, number> = {
   tall: 14,
 };
 
-export interface AppButtonProps
-  extends Omit<AntButtonProps, "size" | "type" | "danger" | "variant" | "htmlType"> {
+export interface AppButtonProps extends Omit<
+  AntButtonProps,
+  "size" | "type" | "danger" | "variant" | "htmlType"
+> {
   variant?: AppButtonVariant;
   size?: AppButtonSize;
   /** 权限码; 不通过则整按钮隐藏 (PermissionGate 行为) */
@@ -70,7 +73,7 @@ export interface AppButtonProps
   /** 为什么决定默认渲染? Tooltip 中重新说明为何闭合 */
   disabledReason?: string;
   /** HTML button type (form submit/reset) - 将 variant 的 type 策略映射 */
-  htmlType?: 'button' | 'submit' | 'reset';
+  htmlType?: "button" | "submit" | "reset";
   /** 测试 ID */
   testId?: string;
 }
@@ -123,100 +126,101 @@ function resolveVariantStyle(variant: AppButtonVariant): CSSProperties {
   }
 }
 
-export const AppButton = forwardRef<HTMLElement, AppButtonProps>(
-  function AppButton(props, ref) {
-    const {
-      variant = "default",
-      size = "default",
-      permission,
-      permissionFallback = null,
-      loading = false,
-      icon,
-      block = false,
-      style,
-      className,
-      children,
-      disabled,
-      onClick,
-      htmlType: type,
-      testId,
-      disabledReason,
-      ...rest
-    } = props;
+export const AppButton = forwardRef<
+  ComponentRef<typeof AntButton>,
+  AppButtonProps
+>(function AppButton(props, ref) {
+  const {
+    variant = "default",
+    size = "default",
+    permission,
+    permissionFallback = null,
+    loading = false,
+    icon,
+    block = false,
+    style,
+    className,
+    children,
+    disabled,
+    onClick,
+    htmlType: type,
+    testId,
+    disabledReason,
+    ...rest
+  } = props;
 
-    const { can } = useRBAC();
+  const { can } = useRBAC();
 
-    if (permission && !can(permission as Permission)) {
-      return <>{permissionFallback}</>;
-    }
+  if (permission && !can(permission as Permission)) {
+    return <>{permissionFallback}</>;
+  }
 
-    const sizeKey = SIZE_MAP[size];
-    const isLink = variant === "link";
-    const isText = variant === "text";
-    const isDanger = variant === "danger";
-    const isPrimary = variant === "primary";
+  const sizeKey = SIZE_MAP[size];
+  const isLink = variant === "link";
+  const isText = variant === "text";
+  const isDanger = variant === "danger";
+  const isPrimary = variant === "primary";
 
-    const antType: AntButtonProps["type"] = isPrimary
-      ? "primary"
-      : isLink
-        ? "link"
-        : isText
-          ? "text"
-          : isDanger
-            ? "primary"
-            : variant === "dashed"
-              ? "dashed"
-              : "default";
+  const antType: AntButtonProps["type"] = isPrimary
+    ? "primary"
+    : isLink
+      ? "link"
+      : isText
+        ? "text"
+        : isDanger
+          ? "primary"
+          : variant === "dashed"
+            ? "dashed"
+            : "default";
 
-    const variantStyle = resolveVariantStyle(variant);
-    const mergedStyle: CSSProperties = {
-      padding: PADDING_MAP[size],
-      fontSize: FONT_SIZE_MAP[size],
-      fontWeight: 600,
-      borderRadius: 8,
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 6,
-      cursor: disabled || loading ? "not-allowed" : "pointer",
-      width: block ? "100%" : undefined,
-      justifyContent: block ? "center" : "center",
-      transition: "background 0.15s, border-color 0.15s, color 0.15s",
-      ...variantStyle,
-      ...style,
-    };
+  const variantStyle = resolveVariantStyle(variant);
+  const mergedStyle: CSSProperties = {
+    padding: PADDING_MAP[size],
+    fontSize: FONT_SIZE_MAP[size],
+    fontWeight: 600,
+    borderRadius: 8,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    cursor: disabled || loading ? "not-allowed" : "pointer",
+    width: block ? "100%" : undefined,
+    justifyContent: block ? "center" : "center",
+    transition: "background 0.15s, border-color 0.15s, color 0.15s",
+    ...variantStyle,
+    ...style,
+  };
 
-    const isDisabled = !!(disabled || loading);
-    const showDisabledTip = isDisabled && !!disabledReason;
+  const isDisabled = !!(disabled || loading);
+  const showDisabledTip = isDisabled && !!disabledReason;
 
-    const innerButton = (
-      <AntButton
-        ref={ref as any}
-        type={antType}
-        size={sizeKey}
-        danger={isDanger}
-        loading={loading}
-        icon={icon}
-        disabled={isDisabled}
-        block={block}
-        htmlType={(type ?? "button")}
-        onClick={onClick}
-        style={mergedStyle}
-        className={className}
-        data-testid={testId}
-        {...rest}
-      >
-        {children}
-      </AntButton>
-    );
+  const innerButton = (
+    <AntButton
+      ref={ref}
+      type={antType}
+      size={sizeKey}
+      danger={isDanger}
+      loading={loading}
+      icon={icon}
+      disabled={isDisabled}
+      block={block}
+      htmlType={type ?? "button"}
+      onClick={onClick}
+      style={mergedStyle}
+      className={className}
+      data-testid={testId}
+      {...rest}
+    >
+      {children}
+    </AntButton>
+  );
 
-    return showDisabledTip ? (
-      <Tooltip title={disabledReason}>
-        <span style={ { display: "inline-flex" } }>{innerButton}</span>
-      </Tooltip>
-    ) : (
-      innerButton
-    );
-  },
-);
+  return showDisabledTip ? (
+    <Tooltip title={disabledReason}>
+      <span style={{ display: "inline-flex" }}>{innerButton}</span>
+    </Tooltip>
+  ) : (
+    innerButton
+  );
+});
 
 export default AppButton;

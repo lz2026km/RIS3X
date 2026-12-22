@@ -299,8 +299,8 @@ function drawOverlayLabel(
 
 interface ViewportCanvasProps {
   plane: ViewPlane;
-  primaryModality: string;
-  fusionModality: string;
+  primaryModality: "ct" | "pet" | "mr" | "dwi";
+  fusionModality: "ct" | "pet" | "mr" | "dwi";
   fusionAlpha: number;
   sliceIndex: number;
   wwl: WWWL;
@@ -355,13 +355,9 @@ const ViewportCanvas: React.FC<ViewportCanvasProps> = ({
     const primaryData = generateFallbackSlice(
       plane,
       sliceIndex,
-      primaryModality as any,
+      primaryModality,
     );
-    const fusionData = generateFallbackSlice(
-      plane,
-      sliceIndex,
-      fusionModality as any,
-    );
+    const fusionData = generateFallbackSlice(plane, sliceIndex, fusionModality);
 
     let imgData: ImageData;
     if (fusionAlpha > 0) {

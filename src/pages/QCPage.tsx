@@ -1287,7 +1287,8 @@ export default function QCPage() {
         const raw = imageRes.value.data as unknown;
         const items: Record<string, unknown>[] = Array.isArray(raw)
           ? (raw as Record<string, unknown>[])
-          : (((raw as any)?.items ?? []) as Record<string, unknown>[]);
+          : (((raw as { items?: Record<string, unknown>[] } | null)?.items ??
+              []) as Record<string, unknown>[]);
         setQcImages(items.map(mapQcImage));
         setQcImageError(null);
       } else {

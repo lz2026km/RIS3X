@@ -3552,7 +3552,9 @@ export default function TypicalCasesPage() {
               <AppSelectField
                 aria-label={t("sortBy")}
                 value={sortBy}
-                onChange={(v) => setSortBy(v as any)}
+                onChange={(v) =>
+                  setSortBy(v as "latest" | "hottest" | "mostLiked")
+                }
                 style={{
                   padding: "6px 10px",
                   borderRadius: 6,

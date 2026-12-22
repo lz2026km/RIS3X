@@ -26,6 +26,7 @@ import {
   BarChart3,
   Activity,
   FileCode,
+  type LucideIcon,
 } from "lucide-react";
 import { templatesApi, type TemplateDto } from "../services/api/templatesApi";
 import { listItems } from "../services/api/client";
@@ -1825,7 +1826,7 @@ export default function TemplateInheritancePage() {
 // 统计卡片
 // ============================================================
 const StatCard: React.FC<{
-  icon: any;
+  icon: LucideIcon;
   label: string;
   value: number | string;
   color: string;

@@ -34,10 +34,13 @@ function normalizeItems(res: {
   data: unknown;
 }): ChargeItemDto[] {
   if (!res.success) return [];
-  const d = res.data as any;
+  const d = res.data as
+    | ChargeItemDto[]
+    | { items?: ChargeItemDto[]; data?: ChargeItemDto[] }
+    | null;
   if (Array.isArray(d)) return d as ChargeItemDto[];
-  if (d && Array.isArray(d.items)) return d.items as ChargeItemDto[];
-  if (d && Array.isArray(d.data)) return d.data as ChargeItemDto[];
+  if (d && Array.isArray(d.items)) return d.items;
+  if (d && Array.isArray(d.data)) return d.data;
   return [];
 }
 

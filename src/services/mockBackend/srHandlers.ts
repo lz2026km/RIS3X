@@ -16,6 +16,19 @@ import type {
 } from "../api/srReportApi";
 import { uniqueId } from "../../utils/uniqueId";
 
+// [v3.0.6.37] exams store 报告行 (SR 生成来源) 的最小读取面
+interface SrSourceReport {
+  id: string;
+  reportId?: string;
+  patientId: string;
+  patientID?: string;
+  patientName: string;
+  modality: string;
+  findings?: string;
+  impression: string;
+  diagnosis?: string;
+}
+
 const API_BASE = (() => {
   try {
     return window.location.origin + "/api/v1";
@@ -107,7 +120,7 @@ const TEMPLATES = [
 ];
 
 // 内置报告池(供"从报告生成 SR"选择)
-const MOCK_SR_SOURCE_REPORTS = [
+const MOCK_SR_SOURCE_REPORTS: SrSourceReport[] = [
   {
     id: "RPT-2026001",
     patientName: "张伟",
@@ -719,7 +732,7 @@ export const srHandlers = [
       impression?: string;
     };
     // 优先从共享 store 取真实报告(与 /reports 一致), 兜底内置报告池
-    const stored = get<any>("exams", body.reportId);
+    const stored = get<SrSourceReport>("exams", body.reportId);
     const fallback = MOCK_SR_SOURCE_REPORTS.find((r) => r.id === body.reportId);
     const source = stored ?? fallback;
     if (!source) {
@@ -944,7 +957,7 @@ export const srHandlers = [
     }
     const reportId = body.reportId ?? `RPT-${body.studyId}`;
     const source =
-      get<any>("exams", body.reportId ?? "") ??
+      get<SrSourceReport>("exams", body.reportId ?? "") ??
       MOCK_SR_SOURCE_REPORTS.find((r) => r.id === reportId);
     let pdfEmbedded = "";
     let generatedFrom: "input" | "url" | "report-text" = "input";

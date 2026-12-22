@@ -63,22 +63,38 @@ export default function TermSynonymGraphPage() {
       const res = await termApi.list();
       const list = listItems<TermDto>(res);
       if (list.length > 0) {
-        const mapped: TermEntry[] = list.map((item: any, i: number) => ({
-          id: item.id ?? `term-${i}`,
-          term: String(item.term ?? item.name ?? t("termSyn.unnamedTerm")),
-          pinyin: String(item.pinyin ?? ""),
-          category: MSW_CATEGORY_MAP[String(item.category ?? "")] ?? "anatomy",
-          modality: Array.isArray(item.modality) ? item.modality : [],
-          bodyPart: Array.isArray(item.bodyPart) ? item.bodyPart : [],
-          definition: String(item.definition ?? item.description ?? ""),
-          synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
-          relatedTerms: Array.isArray(item.relatedTerms)
-            ? item.relatedTerms
-            : [],
-          icd10: item.icd10 ? String(item.icd10) : undefined,
-          snomed: item.snomed ? String(item.snomed) : undefined,
-          usageCount: Number(item.usageCount ?? item.usage ?? 0),
-        }));
+        const mapped: TermEntry[] = list.map(
+          (
+            item: TermDto & {
+              name?: string;
+              modality?: unknown;
+              bodyPart?: unknown;
+              description?: unknown;
+              relatedTerms?: unknown;
+              icd10?: unknown;
+              snomed?: unknown;
+              usageCount?: unknown;
+              usage?: unknown;
+            },
+            i: number,
+          ) => ({
+            id: item.id ?? `term-${i}`,
+            term: String(item.term ?? item.name ?? t("termSyn.unnamedTerm")),
+            pinyin: String(item.pinyin ?? ""),
+            category:
+              MSW_CATEGORY_MAP[String(item.category ?? "")] ?? "anatomy",
+            modality: Array.isArray(item.modality) ? item.modality : [],
+            bodyPart: Array.isArray(item.bodyPart) ? item.bodyPart : [],
+            definition: String(item.definition ?? item.description ?? ""),
+            synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
+            relatedTerms: Array.isArray(item.relatedTerms)
+              ? item.relatedTerms
+              : [],
+            icd10: item.icd10 ? String(item.icd10) : undefined,
+            snomed: item.snomed ? String(item.snomed) : undefined,
+            usageCount: Number(item.usageCount ?? item.usage ?? 0),
+          }),
+        );
         if (mapped.length > 0) {
           setTerms(mapped);
           setSelectedTermId(mapped[0]?.id ?? "t-001");

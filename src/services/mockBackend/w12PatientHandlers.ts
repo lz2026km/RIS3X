@@ -15,6 +15,7 @@ import {
   findOne as storeFindOne,
   get as storeGet,
   list as storeList,
+  ensureHydrated,
 } from "./store";
 import type {
   DeliveryLogDto,
@@ -35,11 +36,15 @@ const API = "/api/v1";
 // [v3.0.6.36-1] 惰性演示种子入口
 //   与 msw 的 http 同名同签名, 只在解析请求前保证演示种子已按 canonical 现状构建。
 //   调用点保持 http.get/post/... 写法不变; 种子本身由 ensureDemoSeeded 幂等执行。
+// [v3.0.6.37-1] 首次请求先 await ensureHydrated(): 刷新后的 IndexedDB 恢复可能仍在
+//   进行, 若此时同步构建种子, 患者池会读到恢复前的基线数据, 且本会话不再重建。
+//   等待恢复完成后再播种, 演示域才真正与 canonical 同源。
 // ─────────────────────────────────────────────────────────────────────────────
 type LazyResolver = Parameters<typeof mswHttp.get>[1];
 
 function lazyResolver(resolver: LazyResolver): LazyResolver {
-  return (info) => {
+  return async (info) => {
+    await ensureHydrated();
     ensureDemoSeeded();
     return resolver(info);
   };
@@ -87,23 +92,36 @@ const bad = (message: string, status = 400) =>
 // ─────────────────────────────────────────────────────────────────────────────
 // 通用患者 seed — 20 人, patientId 直接取自主数据 PATIENT_MASTER (P000001-P049700),
 // 姓名/手机号/身份证与患者主档一致, 保证支付/微信/通知/满意度/自助登记与全院档案交叉引用自洽。
+// [v3.0.6.37-1] 改为惰性构建: 模块加载时不再生成数组, 只在 canonical 患者不足时按需派生。
 // ─────────────────────────────────────────────────────────────────────────────
-const SEED_PATIENTS = PATIENT_MASTER.slice(0, 20).map((p) => ({
-  patientId: p.id,
-  name: p.name,
-  phone: p.phone,
-  idCard: p.idCard,
-  empiId: `EMPI-${p.id.slice(1)}`,
-}));
+interface PatientLite {
+  patientId: string;
+  name: string;
+  phone: string;
+  idCard: string;
+  empiId: string;
+}
+
+let localSeedPatients: PatientLite[] | null = null;
+
+function seedPatients(): PatientLite[] {
+  localSeedPatients ??= PATIENT_MASTER.slice(0, 20).map((p) => ({
+    patientId: p.id,
+    name: p.name,
+    phone: p.phone,
+    idCard: p.idCard,
+    empiId: `EMPI-${p.id.slice(1)}`,
+  }));
+  return localSeedPatients;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
-// [v3.0.6.34-1] 患者池统一: canonical 'patients' 优先, 上面的 SEED_PATIENTS 兜底。
+// [v3.0.6.34-1] 患者池统一: canonical 'patients' 优先, 本地 20 人池兜底。
 //   读路径按需映射 (列表取前 N 条, 单条查找走 findOne/get), 不整表复制对象。
 //   本模块对患者只读; 支付/微信/通知/满意度/自助登记的演示态仍由各自 Map 维护。
 // [v3.0.6.36-1] 演示种子改为惰性初始化 (ensureDemoSeeded), 患者池取 canonical
 //   最新在前并在不足时用本地池补齐, 因此 canonical 增删患者后刷新即同步。
 // ─────────────────────────────────────────────────────────────────────────────
-type PatientLite = (typeof SEED_PATIENTS)[number];
 type PatientQuery = {
   patientId?: string;
   phone?: string;
@@ -157,12 +175,12 @@ function matchesCanonicalQuery(
 }
 
 /**
- * [v3.0.6.36-1] 演示患者池: canonical 'patients' 优先, 本地 SEED_PATIENTS 兜底/补齐。
+ * [v3.0.6.36-1] 演示患者池: canonical 'patients' 优先, 本地 20 人池兜底/补齐。
  * - canonical 按「最新在前」取最多 limit 条: 新登记/新导入的患者立即进入演示域,
  *   删除患者后下一次 (刷新) 初始化也会随之消失, 与 canonical 保持同源。
  * - canonical 不足 limit 条时用本地池按 id 去重补齐, 保证各演示种子的下标不越界。
  */
-function patientPool(limit = SEED_PATIENTS.length): PatientLite[] {
+function patientPool(limit = 20): PatientLite[] {
   const out: PatientLite[] = [];
   try {
     const rows = storeList<Record<string, unknown>>("patients");
@@ -173,7 +191,7 @@ function patientPool(limit = SEED_PATIENTS.length): PatientLite[] {
   } catch {
     /* store 未就绪: 回退种子 */
   }
-  for (const p of SEED_PATIENTS) {
+  for (const p of seedPatients()) {
     if (out.length >= limit) break;
     if (!out.some((x) => x.patientId === p.patientId)) out.push(p);
   }
@@ -192,7 +210,7 @@ function findPoolPatient(
   } catch {
     /* store 未就绪 */
   }
-  const seed = SEED_PATIENTS.find((p) => matchesQuery(p, q));
+  const seed = seedPatients().find((p) => matchesQuery(p, q));
   return seed ? { patient: seed, source: "seed" } : null;
 }
 
@@ -204,7 +222,7 @@ function poolPatientById(patientId: string): PatientLite | null {
   } catch {
     /* store 未就绪 */
   }
-  return SEED_PATIENTS.find((p) => p.patientId === patientId) ?? null;
+  return seedPatients().find((p) => p.patientId === patientId) ?? null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -213,6 +231,8 @@ function poolPatientById(patientId: string): PatientLite | null {
 //   患者池取自 canonical 'patients' (最新在前) + 本地池补齐, 因此刷新后演示域与
 //   canonical 的患者增删一致。支付/微信/通知/满意度/自助登记为只读演示域:
 //   运行时产生的绑定/订单/退款/应答只写各自 Map, 不回写 canonical 'patients'。
+// [v3.0.6.37-1] 首次调用发生在 ensureHydrated() 之后 (见 lazyResolver), 患者池基于
+//   完整的 IndexedDB 恢复结果; 之后保持一次性 (不重建), 避免覆盖运行时演示态变更。
 // ─────────────────────────────────────────────────────────────────────────────
 let demoSeeded = false;
 

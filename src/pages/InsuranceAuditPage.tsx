@@ -2361,7 +2361,7 @@ export default function InsuranceAuditPage() {
         });
       }
       if (insuranceRes.success && Array.isArray(insuranceRes.data)) {
-        (insuranceRes.data as any[]).forEach((d, index) => {
+        (insuranceRes.data as InsuranceAuditDto[]).forEach((d, index) => {
           if (d.status === "pending") {
             mapped.push({
               id: d.id,

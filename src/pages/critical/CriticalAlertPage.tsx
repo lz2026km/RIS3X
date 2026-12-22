@@ -34,6 +34,7 @@ import {
   Steps,
   Radio,
 } from "antd";
+import type { BadgeProps } from "antd";
 import { EmptyState } from "../../components/common/EmptyState";
 import {
   DataTable,
@@ -1121,7 +1122,9 @@ const CriticalAlertPage: React.FC = () => {
                   </Tag>
                   <Tag>{typLabel(selected.alertType)}</Tag>
                   <Badge
-                    status={statusColor[selected.status] as any}
+                    status={
+                      statusColor[selected.status] as BadgeProps["status"]
+                    }
                     text={statLabel(selected.status)}
                   />
                   {selected.flowStatus && (

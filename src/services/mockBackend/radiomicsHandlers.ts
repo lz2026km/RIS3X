@@ -37,10 +37,18 @@ const jitter = (v: number) =>
     ).toFixed(3),
   );
 
+// [v3.0.6.37] 组学请求体
+interface RadiomicsExtractBody {
+  instanceId?: string;
+}
+interface RadiomicsCompareBody {
+  instanceIds?: string[];
+}
+
 export const radiomicsHandlers = [
   http.post(`${API}/extract`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as RadiomicsExtractBody;
     return HttpResponse.json({
       success: true,
       data: {
@@ -65,8 +73,8 @@ export const radiomicsHandlers = [
 
   http.post(`${API}/compare`, async ({ request }) => {
     await delay(delayMs(120, 350));
-    const body = (await request.json()) as any;
-    const ids = (body?.instanceIds ?? []) as string[];
+    const body = (await request.json()) as RadiomicsCompareBody;
+    const ids: string[] = body?.instanceIds ?? [];
     return HttpResponse.json({
       success: true,
       data: ids.map((id, i) => ({

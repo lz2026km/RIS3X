@@ -178,7 +178,7 @@ export default function SectionTemplateEngine({
     setError("");
     templatesApi
       .list({ status: "approved" })
-      .then((res: any) => {
+      .then((res) => {
         if (cancelled) return;
         if (res.success && Array.isArray(res.data)) {
           const all = res.data as TemplateDto[];

@@ -347,7 +347,7 @@ export const MOCK_DENTAL_STUDIES: DentalStudyDto[] = (() => {
           "Mild",
           "Moderate",
           "Severe",
-        ]) as any,
+        ]) as "None" | "Mild" | "Moderate" | "Severe",
         periapicalLesions: ri(r, 0, 2),
         confidence: rf(r, 0.7, 0.95),
         modelVersion: "YOLOv8n-dental-v1.2",

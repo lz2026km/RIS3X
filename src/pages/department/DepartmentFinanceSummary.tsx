@@ -681,7 +681,7 @@ export default function DepartmentFinanceSummary({
               {["cards", "charts"].map((v) => (
                 <button
                   key={v}
-                  onClick={() => setKpiView(v as any)}
+                  onClick={() => setKpiView(v as "cards" | "charts")}
                   style={{
                     padding: "4px 12px",
                     background: kpiView === v ? C.primary : C.white,

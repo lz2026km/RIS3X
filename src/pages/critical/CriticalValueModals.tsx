@@ -15,6 +15,7 @@ import {
   Settings,
   Plus,
   Edit3,
+  type LucideIcon,
 } from "lucide-react";
 import { Button, Spin, Switch } from "antd";
 import type { CriticalValue } from "./types";
@@ -360,7 +361,11 @@ export const NotifyModal = ({
     return () => window.removeEventListener("keydown", handleKey);
   }, [cv, onCancel]);
   if (!cv) return null;
-  const options: { value: NotificationMethod; label: string; icon: any }[] = [
+  const options: {
+    value: NotificationMethod;
+    label: string;
+    icon: LucideIcon;
+  }[] = [
     { value: "PHONE", label: t("cvModals.methodPhone"), icon: Phone },
     { value: "SMS", label: t("cvModals.methodSms"), icon: MessageSquare },
     { value: "SYSTEM", label: t("cvModals.methodSystem"), icon: Bell },
@@ -1321,6 +1326,21 @@ interface EscalationRule {
   enabled: boolean;
 }
 
+// [v3.0.6.37] /critical-values/rules 原始行 (新旧字段名并存)
+interface RawEscalationRule {
+  id?: string;
+  level?: number;
+  triggerCondition?: string;
+  trigger?: string;
+  escalateTo?: string;
+  role?: string;
+  escalateMethod?: string[];
+  methods?: string[];
+  timeoutMinutes?: number;
+  timeout?: number;
+  enabled?: boolean;
+}
+
 export const RulesSettingsModal = ({
   onClose,
   showToast,
@@ -1603,15 +1623,17 @@ export const RulesSettingsModal = ({
           ? res.data
           : (res.data?.items ?? []);
         if (!cancelled && res.success) {
-          const mapped = (ruleList as unknown[]).map((r: any, i: number) => ({
-            id: r.id || `ES${String(i + 1).padStart(3, "0")}`,
-            level: r.level || i + 1,
-            triggerCondition: r.triggerCondition || r.trigger || "",
-            escalateTo: r.escalateTo || r.role || "",
-            escalateMethod: r.escalateMethod || r.methods || ["系统通知"],
-            timeoutMinutes: r.timeoutMinutes || r.timeout || 30,
-            enabled: r.enabled ?? true,
-          }));
+          const mapped = (ruleList as RawEscalationRule[]).map(
+            (r, i: number) => ({
+              id: r.id || `ES${String(i + 1).padStart(3, "0")}`,
+              level: r.level || i + 1,
+              triggerCondition: r.triggerCondition || r.trigger || "",
+              escalateTo: r.escalateTo || r.role || "",
+              escalateMethod: r.escalateMethod || r.methods || ["系统通知"],
+              timeoutMinutes: r.timeoutMinutes || r.timeout || 30,
+              enabled: r.enabled ?? true,
+            }),
+          );
           setEscalationRules(mapped);
         }
       } catch {

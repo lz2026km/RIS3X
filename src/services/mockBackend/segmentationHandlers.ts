@@ -144,10 +144,41 @@ function hash01(key: string): number {
 }
 
 const STATS_CACHE: Record<string, Stats> = {};
-const HISTORY: Record<string, any[]> = {};
+// [v3.0.6.37] 分割历史条目 / 手动标注条目
+interface SegmentationHistoryItem {
+  id: string;
+  seriesUID: string;
+  target: Target;
+  source: string;
+  approved: boolean;
+  createdAt: string;
+  volumeCm3: number;
+  meanHu: number;
+  maxHu: number;
+  minHu: number;
+  voxelCount: number;
+  surfaceAreaCm2: number;
+  features: Array<{
+    category: string;
+    name: string;
+    value: number;
+    unit: string;
+  }>;
+}
+interface ManualSegmentationItem {
+  id: string;
+  seriesUid: string;
+  label: string;
+  color: string;
+  volume: number;
+  voxelCount: number;
+  createdBy: string;
+  createdAt: string;
+}
+const HISTORY: Record<string, SegmentationHistoryItem[]> = {};
 const APPROVED = new Set<string>();
 // [W2-C] 手动标注管理 (SegmentationPage: 参数化创建 / 列表 / 删除)
-const MANUAL_SEGMENTATIONS: Record<string, any[]> = {};
+const MANUAL_SEGMENTATIONS: Record<string, ManualSegmentationItem[]> = {};
 
 const delayMs = (min = 40, max = 120) =>
   Math.floor(

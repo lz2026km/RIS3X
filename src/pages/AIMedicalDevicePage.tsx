@@ -361,7 +361,7 @@ export default function AIMedicalDevicePage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
 
-  const deviceColumns: TableColumnsType<any> = [
+  const deviceColumns: TableColumnsType<AiPlatformMedicalDevice> = [
     {
       title: t("aiMedicalDevice.colDeviceCode"),
       dataIndex: "code",

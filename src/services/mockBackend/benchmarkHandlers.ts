@@ -43,6 +43,18 @@ const rand = (min: number, max: number) =>
       100,
   ) / 100;
 
+// [v3.0.6.37] 基准对比请求体
+interface BenchmarkCompareBody {
+  metricCode?: string;
+  dimension?: string;
+}
+
+// [v3.0.6.37] 跨院区对比请求体
+interface BenchmarkCrossSiteBody {
+  siteIds?: string[];
+  metricCodes?: string[];
+}
+
 export const benchmarkHandlers = [
   http.get(`${API}/list`, async () => {
     await delay(delayMs());
@@ -51,7 +63,7 @@ export const benchmarkHandlers = [
 
   http.post(`${API}/compare`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
+    const body = (await request.json()) as BenchmarkCompareBody;
     const metric =
       METRICS.find((m) => m.code === body?.metricCode) ?? METRICS[0]!;
     const current = rand(60, 98);
@@ -90,12 +102,14 @@ export const benchmarkHandlers = [
 
   http.post(`${API}/cross-site`, async ({ request }) => {
     await delay(delayMs());
-    const body = (await request.json()) as any;
-    const siteIds: string[] = Array.isArray(body?.siteIds)
-      ? body.siteIds
+    const body = (await request.json()) as BenchmarkCrossSiteBody;
+    const rawSiteIds = body?.siteIds;
+    const siteIds: string[] = Array.isArray(rawSiteIds)
+      ? rawSiteIds
       : ["SITE-1"];
-    const metricCodes: string[] = Array.isArray(body?.metricCodes)
-      ? body.metricCodes
+    const rawMetricCodes = body?.metricCodes;
+    const metricCodes: string[] = Array.isArray(rawMetricCodes)
+      ? rawMetricCodes
       : ["exam_count"];
     const data = siteIds.map((siteId: string, i: number) => ({
       siteId,

@@ -88,9 +88,10 @@ export const DicomSrTemplatePage: React.FC = () => {
       }
       setModalOpen(false);
       await fetchTemplates();
-    } catch (err: any) {
-      if (err?.errorFields) return;
-      message.error((err as Error)?.message ?? t("srTpl.saveFailed"));
+    } catch (err) {
+      const e = err as { errorFields?: unknown; message?: string };
+      if (e?.errorFields) return;
+      message.error(e?.message ?? t("srTpl.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -136,7 +137,7 @@ export const DicomSrTemplatePage: React.FC = () => {
       title: t("srTpl.colAction"),
       key: "action",
       width: 180,
-      render: (_: any, r: DicomSrTemplate) => (
+      render: (_: unknown, r: DicomSrTemplate) => (
         <Space size="small">
           <Button
             size="small"

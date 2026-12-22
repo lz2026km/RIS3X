@@ -183,6 +183,29 @@ const AI_QC_DATA = generateAIQCData();
 
 type AssessRow = QcAiAssessResult & { verdict?: string };
 
+// [v3.0.6.37] auditLog.detail JSON 负载 (字段名存在新旧两套)
+interface AIQCDetail {
+  aiScore?: number;
+  score?: number;
+  result?: AIQCRecord["result"];
+  instanceId?: string;
+  imageId?: string;
+  deviceType?: string;
+  device?: string;
+  modality?: string;
+  bodyPart?: string;
+  bodyPartName?: string;
+  patientName?: string;
+  patient?: string;
+  technician?: string;
+  operatorName?: string;
+  date?: string;
+  time?: string;
+  confirmed?: boolean;
+  confirmedTime?: string | null;
+  issues?: string | null;
+}
+
 // [v3.0.6.11-75] 归一化后端 /ai-platform/qc 记录 (auditLog: detail 为 JSON 负载)
 const normalizeQcRow = (item: {
   id?: string;
@@ -191,7 +214,7 @@ const normalizeQcRow = (item: {
 }) => {
   const d = (
     item?.detail && typeof item.detail === "object" ? item.detail : {}
-  ) as Record<string, any>;
+  ) as AIQCDetail;
   const createdAt = item?.createdAt ? String(item.createdAt) : "";
   const aiScore = Number(d.aiScore ?? d.score ?? 90);
   const result =

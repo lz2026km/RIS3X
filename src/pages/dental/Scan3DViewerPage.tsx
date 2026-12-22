@@ -16,6 +16,7 @@ import {
 } from "antd";
 import { RotateCcw, ZoomIn, ZoomOut, Boxes, RefreshCw } from "lucide-react";
 import { dentalApi } from "@/services/api/dentalApi";
+import type { Mesh } from "three";
 import { t } from "../../i18n/appI18n";
 
 interface ScanStudy {
@@ -152,7 +153,7 @@ export const Scan3DViewerPage: React.FC = () => {
         const jaw = new THREE.Mesh(geo, mat);
         scene.add(jaw);
 
-        const teeth: any[] = [];
+        const teeth: Mesh[] = [];
         const teethPos = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2];
         for (const x of teethPos) {
           const tGeo = new THREE.BoxGeometry(0.3, 0.5, 0.3);

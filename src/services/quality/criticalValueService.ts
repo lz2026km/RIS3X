@@ -18,6 +18,7 @@ import {
   CRITICAL_KPI,
 } from "../../data/criticalValueMock";
 import { list } from "../mockBackend/store";
+import type { CriticalValue } from "../../pages/critical/types";
 import { mapUnifiedToCriticalEvents } from "../../data/criticalValueAdapter";
 import { ESCALATION_CHAINS } from "../../data/notificationProviders";
 import { onCallResolver } from "../critical/oncall/OnCallResolver";
@@ -43,7 +44,7 @@ import type { CriticalValueDto, NotificationMethod } from "../api/criticalApi";
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 const inMemoryEvents: CriticalEvent[] = mapUnifiedToCriticalEvents(
-  list<any>("criticalEvents"),
+  list<CriticalValue>("criticalEvents"),
 );
 const inMemoryRules: CriticalRule[] = clone(CRITICAL_RULES);
 
@@ -484,9 +485,7 @@ export const criticalValueService = {
   },
 
   /** 升级链:优先调用后端 API,不可用时降级到 Mock */
-  async runEscalationChain(
-    eventId: string,
-  ): Promise<{
+  async runEscalationChain(eventId: string): Promise<{
     chain: EscalationChain;
     nodesTriggered: Array<{
       level: number;
@@ -519,9 +518,7 @@ export const criticalValueService = {
   },
 
   /** Mock 实现的升级链(后端不可用时经短信/语音网关本地编排) */
-  async _mockRunEscalationChain(
-    eventId: string,
-  ): Promise<{
+  async _mockRunEscalationChain(eventId: string): Promise<{
     chain: EscalationChain;
     nodesTriggered: Array<{
       level: number;
