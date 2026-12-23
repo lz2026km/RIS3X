@@ -1148,7 +1148,6 @@ export const VoiceDictation: React.FC<Props> = ({
                     dataSource={VOICE_COMMAND_TABLE_DATA}
                     columns={VOICE_COMMAND_TABLE_COLUMNS}
                     pagination={false}
-                    scroll={{ x: "max-content" }}
                     rowKey="command"
                   />
                   <div className="mt-2 pt-2 border-t border-slate-100">
@@ -1257,15 +1256,13 @@ export const VoiceDictation: React.FC<Props> = ({
               },
             ]}
             pagination={{ pageSize: 10, showSizeChanger: false }}
-            scroll={{ x: "max-content" }}
             rowKey="id"
           />
         ) : (
           <DataTable
             dataSource={MEDICAL_VOCAB}
             columns={VOCAB_COLUMNS}
-            pagination={false}
-            scroll={{ x: "max-content" }}
+            pagination={{ pageSize: 10, showSizeChanger: false }}
             rowKey="term"
           />
         )}

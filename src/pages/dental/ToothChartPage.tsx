@@ -200,14 +200,14 @@ export const ToothChartPage: React.FC = () => {
                           alignItems: "center",
                           justifyContent: "center",
                           cursor: "pointer",
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 600,
                           color: tooth?.status === "Missing" ? "#999" : "#fff",
                         }}
                       >
                         <div>{toothNo}</div>
                         {hasCaries && (
-                          <div style={{ fontSize: 10, color: "#f5222d" }}>
+                          <div style={{ fontSize: 12, color: "#f5222d" }}>
                             <span
                               style={{
                                 display: "inline-block",

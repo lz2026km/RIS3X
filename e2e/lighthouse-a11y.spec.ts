@@ -182,6 +182,15 @@ const CORE_ROUTES = [
   { name: "关键词检查", path: "/keyword-check" },
   { name: "AI 报告草稿", path: "/ai-report-draft" },
   { name: "危急值统计", path: "/critical-value-stats" },
+  // [v3.0.6.39-1] Round E 新增 8 页
+  { name: "耗材管理", path: "/materials" },
+  { name: "患者自助服务", path: "/patient/self-service" },
+  { name: "患者服务管理", path: "/patient/service-management" },
+  { name: "DIMSE 集成", path: "/integration/dimse" },
+  { name: "MLLP 配置", path: "/integration/mllp-config" },
+  { name: "术语服务器", path: "/terminology-server" },
+  { name: "术语同义图", path: "/term-synonym-graph" },
+  { name: "技师移动端", path: "/mobile/tech" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

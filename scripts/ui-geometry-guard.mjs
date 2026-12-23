@@ -64,9 +64,9 @@ for (const key of Object.keys(findings)) {
 
 const BUDGET = {
   // 基线只减不增: 随整改逐步下调
-  viewportCalcUsage: Number(process.env['GUARD_VIEWPORT_CALC'] ?? 39),
-  hiddenOverflowClip: Number(process.env['GUARD_HIDDEN_CLIP'] ?? 201),
-  tinyFontUsage: Number(process.env['GUARD_TINY_FONT'] ?? 1311),
+  viewportCalcUsage: Number(process.env['GUARD_VIEWPORT_CALC'] ?? 11),
+  hiddenOverflowClip: Number(process.env['GUARD_HIDDEN_CLIP'] ?? 158),
+  tinyFontUsage: Number(process.env['GUARD_TINY_FONT'] ?? 888),
 };
 
 console.log('[ui-geometry-guard] UI 几何防回归检查');

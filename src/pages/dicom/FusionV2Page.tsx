@@ -754,7 +754,7 @@ export default function FusionV2Page() {
     color: "var(--text-muted, #94a3b8)",
     borderRadius: 4,
     padding: "4px 8px",
-    fontSize: 11,
+    fontSize: 12,
     cursor: "pointer",
     display: "inline-flex",
     alignItems: "center",
@@ -837,7 +837,7 @@ export default function FusionV2Page() {
         <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
           <span
             style={{
-              fontSize: 10,
+              fontSize: 12,
               color: "var(--text-muted, #64748b)",
               whiteSpace: "nowrap",
             }}
@@ -998,7 +998,7 @@ export default function FusionV2Page() {
         <Layers size={14} color={BLUE} />
         <label
           htmlFor="fusion-v2-alpha"
-          style={{ fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}
+          style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}
         >
           {t("fusion.opacity")}
         </label>
@@ -1014,7 +1014,7 @@ export default function FusionV2Page() {
         />
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             color: "#facc15",
             minWidth: 40,
@@ -1023,7 +1023,7 @@ export default function FusionV2Page() {
         >
           {Math.round(fusionAlpha * 100)}%
         </span>
-        <span style={{ fontSize: 10, color: "var(--text-muted, #64748b)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
           {primaryLabel} 0%{" "}
           <Layers
             size={8}
@@ -1038,7 +1038,7 @@ export default function FusionV2Page() {
         style={{
           display: "flex",
           gap: "var(--space-2, 8px)",
-          height: "calc(100vh - 180px)",
+          height: "calc(100dvh - 180px)",
           minHeight: 400,
         }}
       >
@@ -1127,7 +1127,7 @@ export default function FusionV2Page() {
                 {studies.length === 0 ? (
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #64748b)",
                       padding: "8px 0",
                       textAlign: "center",
@@ -1160,10 +1160,10 @@ export default function FusionV2Page() {
                             selectedStudy?.id === s.id ? "#fff" : "#cbd5e1",
                         }}
                       >
-                        <span style={{ fontSize: 11 }}>{s.patientName}</span>
+                        <span style={{ fontSize: 12 }}>{s.patientName}</span>
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             opacity: 0.8,
                             marginLeft: "auto",
                           }}
@@ -1178,7 +1178,7 @@ export default function FusionV2Page() {
                   <div
                     style={{
                       marginTop: "var(--space-2, 8px)",
-                      fontSize: 10,
+                      fontSize: 12,
                       color: "var(--text-muted, #64748b)",
                       lineHeight: 1.7,
                     }}
@@ -1216,7 +1216,7 @@ export default function FusionV2Page() {
             </div>
             {!registration ? (
               <div
-                style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}
+                style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}
               >
                 {t("w9d.fusionV2.notRegistered")}
               </div>
@@ -1267,7 +1267,7 @@ export default function FusionV2Page() {
                       </div>
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: "var(--text-muted, #64748b)",
                         }}
                       >
@@ -1278,7 +1278,7 @@ export default function FusionV2Page() {
                 </div>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-muted, #64748b)",
                     marginBottom: 6,
                   }}
@@ -1356,7 +1356,7 @@ export default function FusionV2Page() {
             }}
           >
             <Sun size={10} color={BLUE} />
-            <span style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
               {primaryLabel}
             </span>
             <Minus size={8} />
@@ -1372,7 +1372,7 @@ export default function FusionV2Page() {
             />
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 minWidth: 58,
                 textAlign: "right",
@@ -1395,7 +1395,7 @@ export default function FusionV2Page() {
             >
               <Sun size={10} color="#facc15" />
               <span
-                style={{ fontSize: 10, color: "var(--text-muted, #94a3b8)" }}
+                style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
               >
                 {fusionLabel}
               </span>
@@ -1412,7 +1412,7 @@ export default function FusionV2Page() {
               />
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-muted, #94a3b8)",
                   minWidth: 58,
                   textAlign: "right",
@@ -1433,7 +1433,7 @@ export default function FusionV2Page() {
               padding: "3px 8px",
             }}
           >
-            <span style={{ fontSize: 10, color: "var(--text-muted, #64748b)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
               {t("fusion.slice")}
             </span>
             <Minus size={8} />
@@ -1447,7 +1447,7 @@ export default function FusionV2Page() {
             />
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 minWidth: 28,
                 textAlign: "right",
@@ -1468,7 +1468,7 @@ export default function FusionV2Page() {
                 display: "flex",
                 gap: "var(--space-3, 12px)",
                 flexWrap: "wrap",
-                fontSize: 10,
+                fontSize: 12,
               }}
             >
               <span style={{ color: "var(--text-muted, #94a3b8)" }}>
@@ -1495,7 +1495,7 @@ export default function FusionV2Page() {
       <div
         style={{
           marginTop: "var(--space-1, 4px)",
-          fontSize: 10,
+          fontSize: 12,
           color: "var(--text-secondary, #475569)",
           textAlign: "center",
         }}

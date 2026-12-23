@@ -545,6 +545,13 @@ export default function TimeoutVerifyModal({
                       type="primary"
                       loading={cosignSubmitting}
                       disabled={sameAsPrimary || !user}
+                      title={
+                        sameAsPrimary
+                          ? t("w6Workflow.timeout.cosignSameUser")
+                          : !user
+                            ? t("w6Workflow.timeout.currentIdentity")
+                            : undefined
+                      }
                       onClick={() => void submitCosign()}
                       data-testid="timeout-cosign-confirm"
                     >
@@ -640,6 +647,15 @@ export default function TimeoutVerifyModal({
                     <Checkbox
                       checked={allowed && checks[item.key] === true}
                       disabled={!allowed}
+                      title={
+                        !allowed
+                          ? `${t("w6Workflow.timeout.fixHint")}: ${
+                              fixKey
+                                ? t(fixKey)
+                                : t("w6Workflow.timeout.notPassed")
+                            }`
+                          : undefined
+                      }
                       onChange={(e) =>
                         setChecks((prev) => ({
                           ...prev,

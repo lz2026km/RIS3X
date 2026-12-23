@@ -408,8 +408,8 @@ export const DentalBillingPage: React.FC = () => {
         : t("secondaryF.dentalBilling.statusUnpaid");
     win.document
       .write(`<!doctype html><html><head><meta charset="utf-8"><title>${t("secondaryF.dentalBilling.printDocTitle", { id: invoice.id })}</title>
-      <style>body{font-family:SimSun,serif;color:#000;padding:24px}h2{margin:0 0 16px}.meta{font-size:13px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #333;padding:6px 8px;font-size:13px}th{background:#eee}@media print{body{margin:0}}</style></head>
-      <body><h2>${t("secondaryF.dentalBilling.printHeading")}</h2>
+      <style>body{font-family:SimSun,serif;color:#000;padding:24px}.print-title{font-size:20px;font-weight:700;margin:0 0 16px}.meta{font-size:12px;line-height:1.8}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #333;padding:6px 8px;font-size:12px}th{background:#eee}@media print{body{margin:0}}</style></head>
+      <body><div class="print-title">${t("secondaryF.dentalBilling.printHeading")}</div>
       <div class="meta">${t("secondaryF.dentalBilling.printMeta", { id: invoice.id, date: invoice.date || "" })}<br/>${t("secondaryF.dentalBilling.printPatient", { patient: invoice.patientId || "", status })}</div>
       <table><thead><tr><th>${t("secondaryF.dentalBilling.printColItem")}</th><th>${t("secondaryF.dentalBilling.printColQty")}</th><th>${t("secondaryF.dentalBilling.printColUnitPrice")}</th><th>${t("secondaryF.dentalBilling.printColSubtotal")}</th></tr></thead><tbody>${rows || `<tr><td colspan="4">${t("secondaryF.dentalBilling.printNoDetail")}</td></tr>`}</tbody></table>
       <div style="margin-top:16px;font-size:14px">${t("secondaryF.dentalBilling.printTotals", { total: invoice.total ?? 0, insurance: invoice.insuranceCover ?? 0, selfPay: invoice.selfPay ?? 0 })}</div>

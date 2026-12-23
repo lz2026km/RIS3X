@@ -487,7 +487,7 @@ export default function RadiologyQCDashboardPage() {
           style={{
             padding: "2px 8px",
             borderRadius: 999,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             background:
               reportTrendSource === "real"
@@ -510,7 +510,7 @@ export default function RadiologyQCDashboardPage() {
             style={{
               padding: "2px 8px",
               borderRadius: 999,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               background: "var(--color-success-bg)",
               color: "var(--color-success)",
@@ -585,7 +585,7 @@ export default function RadiologyQCDashboardPage() {
                 {...chartDefaults.axis}
               />
               <Tooltip contentStyle={trendChartStyle} />
-              <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Bar
                 yAxisId="left"
                 dataKey="质量分"
@@ -630,7 +630,7 @@ export default function RadiologyQCDashboardPage() {
               <YAxis yAxisId="l" {...chartDefaults.axis} />
               <YAxis yAxisId="r" orientation="right" {...chartDefaults.axis} />
               <Tooltip contentStyle={trendChartStyle} />
-              <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Line
                 yAxisId="l"
                 type="monotone"
@@ -656,7 +656,7 @@ export default function RadiologyQCDashboardPage() {
               <span
                 key={d.name}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   padding: "2px 10px",
                   borderRadius: 999,
                   background: "var(--color-error-bg)",
@@ -715,7 +715,7 @@ export default function RadiologyQCDashboardPage() {
               <XAxis dataKey="month" {...chartDefaults.axis} />
               <YAxis {...chartDefaults.axis} />
               <Tooltip contentStyle={trendChartStyle} />
-              <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Area
                 type="monotone"
                 dataKey="examCount"
@@ -775,7 +775,7 @@ export default function RadiologyQCDashboardPage() {
           <div
             style={{
               marginTop: "var(--space-2, 8px)",
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--text-secondary)",
             }}
           >
@@ -794,7 +794,7 @@ export default function RadiologyQCDashboardPage() {
       </div>
       {reportTrendError && (
         <div
-          style={{ marginTop: 10, fontSize: 11, color: "var(--color-warning)" }}
+          style={{ marginTop: 10, fontSize: 12, color: "var(--color-warning)" }}
         >
           {reportTrendError}
         </div>
@@ -837,7 +837,7 @@ export default function RadiologyQCDashboardPage() {
           style={{
             padding: "2px 8px",
             borderRadius: 999,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             background: "var(--color-warning-bg)",
             color: "var(--color-warning)",
@@ -892,12 +892,12 @@ export default function RadiologyQCDashboardPage() {
                 <PolarGrid stroke="var(--border-color)" />
                 <PolarAngleAxis
                   dataKey="dept"
-                  tick={{ fontSize: 10, fill: "#64748b" }}
+                  tick={{ fontSize: 12, fill: "#64748b" }}
                 />
                 <PolarRadiusAxis
                   angle={30}
                   domain={[0, 100]}
-                  tick={{ fontSize: 10, fill: "#94a3b8" }}
+                  tick={{ fontSize: 12, fill: "#94a3b8" }}
                 />
                 <Radar
                   name="质控分"
@@ -920,7 +920,7 @@ export default function RadiologyQCDashboardPage() {
                   fill="var(--color-warning-500)"
                   fillOpacity={0.25}
                 />
-                <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+                <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
                 <Tooltip contentStyle={trendChartStyle} />
               </RadarChart>
             </ChartContainer>
@@ -986,7 +986,7 @@ export default function RadiologyQCDashboardPage() {
                     height: 8,
                     background: "var(--content-bg)",
                     borderRadius: 4,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -1128,7 +1128,7 @@ export default function RadiologyQCDashboardPage() {
           style={{
             padding: "2px 8px",
             borderRadius: 999,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             background: "var(--color-warning-bg)",
             color: "var(--color-warning)",
@@ -1212,7 +1212,7 @@ export default function RadiologyQCDashboardPage() {
                 >
                   {r.doctorName}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {r.title} {t("qcDashboard.dashReports")} {r.reportCount}{" "}
                   {t("qcDashboard.dashDefectRate")} {r.defectRate}%
                 </div>
@@ -1233,7 +1233,7 @@ export default function RadiologyQCDashboardPage() {
               </span>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
                   padding: "1px 8px",
                   borderRadius: 4,
@@ -1312,7 +1312,7 @@ export default function RadiologyQCDashboardPage() {
                 >
                   {r.doctorName}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {r.title} {t("qcDashboard.dashReports")} {r.reportCount}{" "}
                   {t("qcDashboard.dashDefectRate")} {r.defectRate}%
                 </div>
@@ -1331,7 +1331,7 @@ export default function RadiologyQCDashboardPage() {
               </span>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 700,
                   padding: "1px 8px",
                   borderRadius: 4,
@@ -1398,7 +1398,7 @@ export default function RadiologyQCDashboardPage() {
           style={{
             padding: "2px 8px",
             borderRadius: 999,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             background:
               imageTrendSource === "real"
@@ -1426,7 +1426,7 @@ export default function RadiologyQCDashboardPage() {
             contentStyle={trendChartStyle}
             formatter={(v: number) => [`${v} 分`, ""]}
           />
-          <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+          <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
           <Line
             type="monotone"
             dataKey="伪影"
@@ -1492,7 +1492,7 @@ export default function RadiologyQCDashboardPage() {
               }}
             >
               {dim}: {last ? Number(last[dim]).toFixed(1) : "—"}
-              <span style={{ marginLeft: 6, fontSize: 11 }}>
+              <span style={{ marginLeft: 6, fontSize: 12 }}>
                 {delta >= 0 ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}
               </span>
             </span>
@@ -1503,7 +1503,7 @@ export default function RadiologyQCDashboardPage() {
         <div
           style={{
             marginTop: "var(--space-2, 8px)",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--color-warning)",
           }}
         >
@@ -1570,7 +1570,7 @@ export default function RadiologyQCDashboardPage() {
               style={{
                 padding: "2px 8px",
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 background: "var(--color-warning-bg)",
                 color: "var(--color-warning)",
@@ -1589,7 +1589,7 @@ export default function RadiologyQCDashboardPage() {
                 contentStyle={trendChartStyle}
                 formatter={(v: number) => [`${v}%`, ""]}
               />
-              <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               <Line
                 type="monotone"
                 dataKey="准确率"
@@ -1624,7 +1624,7 @@ export default function RadiologyQCDashboardPage() {
             {aiTrend.map((t) => (
               <span
                 key={t.month}
-                style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                style={{ fontSize: 12, color: "var(--text-secondary)" }}
               >
                 {t.month}:{" "}
                 <strong style={{ color: "#7c3aed" }}>{t.准确率}%</strong> / 误报{" "}
@@ -1668,7 +1668,7 @@ export default function RadiologyQCDashboardPage() {
               style={{
                 padding: "2px 8px",
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 background: "var(--color-warning-bg)",
                 color: "var(--color-warning)",
@@ -1706,7 +1706,7 @@ export default function RadiologyQCDashboardPage() {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 700,
                         flexShrink: 0,
                         background:
@@ -1724,7 +1724,7 @@ export default function RadiologyQCDashboardPage() {
                     </span>
                     {d.model || d.id}
                     <span
-                      style={{ fontSize: 10, color: "var(--text-secondary)" }}
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
                     >
                       {d.brand}
                     </span>
@@ -1740,7 +1740,7 @@ export default function RadiologyQCDashboardPage() {
                     height: 8,
                     background: "var(--content-bg)",
                     borderRadius: 4,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -1792,7 +1792,7 @@ export default function RadiologyQCDashboardPage() {
               style={{
                 padding: "2px 8px",
                 borderRadius: 999,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 background: "var(--color-warning-bg)",
                 color: "var(--color-warning)",
@@ -1869,7 +1869,7 @@ export default function RadiologyQCDashboardPage() {
                     height: 10,
                     background: "var(--content-bg)",
                     borderRadius: 5,
-                    overflow: "hidden",
+                    overflow: "clip",
                     marginBottom: "var(--space-2, 8px)",
                   }}
                 >
@@ -1883,13 +1883,13 @@ export default function RadiologyQCDashboardPage() {
                     }}
                   />
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {item.desc}
                 </div>
                 <div
                   style={{
                     marginTop: 6,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                     color: "#059669",
                   }}
@@ -2634,7 +2634,7 @@ export default function RadiologyQCDashboardPage() {
                 style={{
                   padding: "2px 8px",
                   borderRadius: 999,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   background: "var(--color-warning-bg)",
                   color: "var(--color-warning)",
@@ -3241,7 +3241,7 @@ export default function RadiologyQCDashboardPage() {
                     </div>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: g.color,
                         marginTop: "var(--space-1, 4px)",
                       }}
@@ -3348,7 +3348,7 @@ export default function RadiologyQCDashboardPage() {
               <div
                 style={{
                   marginTop: "var(--space-2, 8px)",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                 }}
               >
@@ -3412,7 +3412,7 @@ export default function RadiologyQCDashboardPage() {
                   >
                     {personnelQC.doctorCount}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {t("qcDashboard.physician")}
                   </div>
                 </div>
@@ -3427,7 +3427,7 @@ export default function RadiologyQCDashboardPage() {
                   >
                     {personnelQC.techCount}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {t("qcDashboard.technician")}
                   </div>
                 </div>
@@ -3446,7 +3446,7 @@ export default function RadiologyQCDashboardPage() {
                   >
                     {personnelQC.nurseCount}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {t("qcDashboard.nurse")}
                   </div>
                 </div>
@@ -3485,7 +3485,7 @@ export default function RadiologyQCDashboardPage() {
                   style={{
                     padding: "2px 8px",
                     borderRadius: 999,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                     background: "var(--color-warning-bg)",
                     color: "var(--color-warning)",
@@ -3526,7 +3526,7 @@ export default function RadiologyQCDashboardPage() {
                       title={`${d.date}: ${d.examCount} 例`}
                     />
                     <span
-                      style={{ fontSize: 10, color: "var(--text-secondary)" }}
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
                     >
                       {d.date.slice(5)}
                     </span>
@@ -3618,7 +3618,7 @@ export default function RadiologyQCDashboardPage() {
                   title: t("qcDashboard.device"),
                   dataIndex: "id",
                   render: (value: string) => (
-                    <span style={{ fontFamily: "monospace", fontSize: 11 }}>
+                    <span style={{ fontFamily: "monospace", fontSize: 12 }}>
                       {value}
                     </span>
                   ),
@@ -3803,7 +3803,7 @@ export default function RadiologyQCDashboardPage() {
                   style={{
                     padding: "2px 8px",
                     borderRadius: 999,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                     background: "var(--color-warning-bg)",
                     color: "var(--color-warning)",

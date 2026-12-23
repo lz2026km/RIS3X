@@ -53,7 +53,7 @@ const ImageComparePage: React.FC = () => {
         style={{
           padding: "var(--space-4, 16px)",
           background: "var(--bg-card)",
-          minHeight: "calc(100vh - 56px)",
+          minHeight: "calc(100dvh - 56px)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -96,7 +96,7 @@ const ImageComparePage: React.FC = () => {
     <PageContainer
       maxWidth="full"
       padding="var(--space-4, 16px)"
-      minHeight="calc(100vh - 56px)"
+      minHeight="calc(100dvh - 56px)"
       style={{ background: "var(--bg-card)" }}
     >
       <Row gutter={12}>

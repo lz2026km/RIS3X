@@ -1232,7 +1232,7 @@ const SegmentationPage: React.FC = () => {
                 {algorithm === "region_grow" && (
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "#999",
                       marginTop: "var(--space-1, 4px)",
                     }}
@@ -1584,7 +1584,7 @@ const SegmentationPage: React.FC = () => {
                       {h.voxelCount.toLocaleString()} vox ·{" "}
                       {h.volumeCm3.toFixed(2)} cm³
                     </div>
-                    <div style={{ color: "#999", fontSize: 11 }}>
+                    <div style={{ color: "#999", fontSize: 12 }}>
                       {new Date(h.createdAt).toLocaleString()}
                     </div>
                   </div>
@@ -1762,7 +1762,7 @@ const SegmentationPage: React.FC = () => {
                             label: t(`segmentationV2.plane.${p.value}`),
                           }))}
                         />
-                        <span style={{ fontSize: 11, color: "#999" }}>
+                        <span style={{ fontSize: 12, color: "#999" }}>
                           {t("segmentationV2.slice")}
                         </span>
                         <Slider
@@ -1772,7 +1772,7 @@ const SegmentationPage: React.FC = () => {
                           value={clampedIndex}
                           onChange={setSliceIndex}
                         />
-                        <span style={{ fontSize: 11, color: "#999" }}>
+                        <span style={{ fontSize: 12, color: "#999" }}>
                           {clampedIndex + 1}/{planeTotal}
                         </span>
                       </Space>
@@ -1803,7 +1803,7 @@ const SegmentationPage: React.FC = () => {
                       />
                     </div>
                     <Space style={{ marginTop: 6 }} size="large" wrap>
-                      <span style={{ fontSize: 11 }}>
+                      <span style={{ fontSize: 12 }}>
                         WW{" "}
                         <Slider
                           style={{ width: 110, display: "inline-block" }}
@@ -1813,7 +1813,7 @@ const SegmentationPage: React.FC = () => {
                           onChange={setWw}
                         />
                       </span>
-                      <span style={{ fontSize: 11 }}>
+                      <span style={{ fontSize: 12 }}>
                         WL{" "}
                         <Slider
                           style={{ width: 110, display: "inline-block" }}

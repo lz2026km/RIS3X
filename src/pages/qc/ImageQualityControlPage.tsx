@@ -367,7 +367,7 @@ export default function ImageQualityControlPage() {
       ellipsis: true,
       render: (v: string, r: QcImageAiResult) =>
         v ? (
-          <code style={{ fontSize: 11 }} title={r.instanceId}>
+          <code style={{ fontSize: 12 }} title={r.instanceId}>
             {r.accessionNumber ?? v}
           </code>
         ) : (
@@ -813,7 +813,7 @@ export default function ImageQualityControlPage() {
               dataIndex: "id",
               key: "id",
               render: (v: string) => (
-                <span style={{ fontFamily: "monospace", fontSize: 11 }}>
+                <span style={{ fontFamily: "monospace", fontSize: 12 }}>
                   {v}
                 </span>
               ),
@@ -841,7 +841,7 @@ export default function ImageQualityControlPage() {
                   style={{
                     padding: "3px 10px",
                     borderRadius: 4,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     background:
                       v === "A"
@@ -875,7 +875,7 @@ export default function ImageQualityControlPage() {
                       height: 6,
                       background: "var(--border-color)",
                       borderRadius: 3,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div
@@ -893,7 +893,7 @@ export default function ImageQualityControlPage() {
                   </div>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary, #475569)",
                     }}
                   >

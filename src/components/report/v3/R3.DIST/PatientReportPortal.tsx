@@ -507,8 +507,7 @@ export const PatientReportPortal: React.FC<Props> = ({
           <DataTable
             rowKey="id"
             dataSource={views}
-            pagination={false}
-            scroll={{ x: "max-content" }}
+            pagination={{ pageSize: 10, showSizeChanger: false }}
             columns={[
               {
                 title: t("reportDist.portal.col.time"),

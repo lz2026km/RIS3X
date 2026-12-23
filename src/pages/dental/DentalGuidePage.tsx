@@ -378,7 +378,7 @@ export const DentalGuidePage: React.FC = () => {
                           </Space>
                           <div
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               color: "var(--text-secondary)",
                               marginTop: "var(--space-1, 4px)",
                             }}
@@ -523,7 +523,7 @@ export const DentalGuidePage: React.FC = () => {
                               </span>
                               <span
                                 style={{
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: "var(--text-secondary)",
                                 }}
                               >

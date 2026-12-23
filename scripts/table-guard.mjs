@@ -83,7 +83,7 @@ for (const f of files) {
 const BUDGET = {
   bareTableOutsideInfra: Number(process.env['GUARD_TABLE_BARE'] ?? 0),
   virtualTableUnnormalized: Number(process.env['GUARD_TABLE_VIRTUAL'] ?? 0),
-  numericScrollX: Number(process.env['GUARD_TABLE_NUM_X'] ?? 46),
+  numericScrollX: Number(process.env['GUARD_TABLE_NUM_X'] ?? 43),
 };
 
 console.log('[table-guard] 表格比例失衡检查');

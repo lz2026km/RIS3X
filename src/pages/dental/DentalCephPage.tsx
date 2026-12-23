@@ -734,7 +734,7 @@ export const DentalCephPage: React.FC = () => {
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   marginBottom: "var(--space-1, 4px)",
                 }}
@@ -870,7 +870,7 @@ export const DentalCephPage: React.FC = () => {
                   render: (v: string[]) => (
                     <Space wrap size={4}>
                       {(v ?? []).map((k) => (
-                        <Tag key={k} style={{ fontSize: 11 }}>
+                        <Tag key={k} style={{ fontSize: 12 }}>
                           {k}
                         </Tag>
                       ))}

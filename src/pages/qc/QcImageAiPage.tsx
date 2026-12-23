@@ -921,7 +921,7 @@ export default function QcImageAiPage() {
                             height: 12,
                             background: "var(--border-color)",
                             borderRadius: 6,
-                            overflow: "hidden",
+                            overflow: "clip",
                           }}
                         >
                           <div
@@ -937,7 +937,7 @@ export default function QcImageAiPage() {
                         <span
                           style={{
                             width: 30,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 700,
                             color: "var(--text-secondary, #475569)",
                             textAlign: "right",
@@ -1000,7 +1000,7 @@ export default function QcImageAiPage() {
                       >
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--text-secondary, #475569)",
                             fontWeight: 600,
                           }}
@@ -1015,7 +1015,7 @@ export default function QcImageAiPage() {
                             background: "var(--border-color)",
                             borderRadius: "4px 4px 0 0",
                             position: "relative",
-                            overflow: "hidden",
+                            overflow: "clip",
                           }}
                         >
                           <div
@@ -1034,7 +1034,7 @@ export default function QcImageAiPage() {
                         </div>
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--text-muted, #94a3b8)",
                             transform: "rotate(-45deg)",
                             whiteSpace: "nowrap",
@@ -1093,7 +1093,7 @@ export default function QcImageAiPage() {
                     dataIndex: "instanceId",
                     key: "instanceId",
                     render: (v: string) => (
-                      <span style={{ fontFamily: "monospace", fontSize: 11 }}>
+                      <span style={{ fontFamily: "monospace", fontSize: 12 }}>
                         {v}
                       </span>
                     ),
@@ -1250,7 +1250,7 @@ function ScoreBlock({
             >
               {s.toFixed(1)}
             </div>
-            <div style={{ fontSize: 11, color: colors[i] }}>{labels[i]}</div>
+            <div style={{ fontSize: 12, color: colors[i] }}>{labels[i]}</div>
           </div>
         ))}
       </div>
@@ -1285,7 +1285,7 @@ function SubBarChart({
           <span
             key={l}
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               color: colors[i],
               display: "flex",
@@ -1335,7 +1335,7 @@ function SubBarChart({
                   background: "var(--border-color)",
                   borderRadius: "2px",
                   position: "relative",
-                  overflow: "hidden",
+                  overflow: "clip",
                 }}
               >
                 {vals.map((v, vi) => {

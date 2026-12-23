@@ -150,7 +150,7 @@ const MprPage: React.FC = () => {
     color: "var(--text-muted, #94a3b8)",
     borderRadius: 4,
     padding: "4px 8px",
-    fontSize: 11,
+    fontSize: 12,
     cursor: "pointer",
     display: "inline-flex",
     alignItems: "center",
@@ -190,7 +190,7 @@ const MprPage: React.FC = () => {
           <Tag color="orange">{t("enhE.needRealVolume")}</Tag>
         )}
         {seriesInfo && (
-          <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
             {seriesInfo}
           </span>
         )}
@@ -214,7 +214,7 @@ const MprPage: React.FC = () => {
           style={{ width: 200 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {sliceIndex}/{maxSlice}
         </span>
         <div style={{ width: 1, height: 20, background: "#334155" }} />
@@ -229,7 +229,7 @@ const MprPage: React.FC = () => {
           style={{ width: 120 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {ww}
         </span>
         <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
@@ -243,7 +243,7 @@ const MprPage: React.FC = () => {
           style={{ width: 120 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {wl}
         </span>
         <div style={{ width: 1, height: 20, background: "#334155" }} />
@@ -271,7 +271,7 @@ const MprPage: React.FC = () => {
           display: "grid",
           gridTemplateColumns: "1fr 1fr 1fr",
           gap: "var(--space-2, 8px)",
-          height: "calc(100vh - 140px)",
+          height: "calc(100dvh - 140px)",
         }}
       >
         {(["axial", "coronal", "sagittal"] as ViewPlane[]).map((plane) => (

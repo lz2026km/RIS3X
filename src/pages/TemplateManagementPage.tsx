@@ -1307,7 +1307,7 @@ export default function TemplateManagementPage() {
           </span>
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "2px 8px",
               borderRadius: 10,
               background: "var(--color-warning-bg)",
@@ -1646,7 +1646,7 @@ export default function TemplateManagementPage() {
                         minHeight: 4,
                       }}
                     />
-                    <span style={{ fontSize: 10, color: C.textLight }}>
+                    <span style={{ fontSize: 12, color: C.textLight }}>
                       {i + 1}
                       {t9("templateMgmt.monthSuffix")}
                     </span>
@@ -1976,7 +1976,7 @@ export default function TemplateManagementPage() {
           </span>
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               padding: "2px 8px",
               borderRadius: 10,
               background: "var(--color-warning-bg)",
@@ -2616,7 +2616,7 @@ export default function TemplateManagementPage() {
                   background: C.warning,
                   color: "#fff",
                   borderRadius: 10,
-                  fontSize: 10,
+                  fontSize: 12,
                   padding: "0 6px",
                 }}
               >
@@ -2879,7 +2879,7 @@ export default function TemplateManagementPage() {
                               color: "var(--color-warning-600)",
                               border: "none",
                               borderRadius: 4,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 600,
                               cursor: "pointer",
                             }}
@@ -2891,7 +2891,7 @@ export default function TemplateManagementPage() {
                         {tpl.status === "pending" && !canApprove && (
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               color: "var(--color-warning-600)",
                               fontWeight: 600,
                               display: "flex",
@@ -2916,7 +2916,7 @@ export default function TemplateManagementPage() {
                                 color: "#059669",
                                 border: "none",
                                 borderRadius: 4,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 600,
                                 cursor: "pointer",
                               }}
@@ -2938,7 +2938,7 @@ export default function TemplateManagementPage() {
                                 color: "var(--color-error-600)",
                                 border: "none",
                                 borderRadius: 4,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 600,
                                 cursor: "pointer",
                               }}
@@ -2950,7 +2950,7 @@ export default function TemplateManagementPage() {
                         {tpl.status === "rejected" && tpl.rejectedReason && (
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               color: "var(--color-error-600)",
                             }}
                             title={tpl.rejectedReason}
@@ -3640,7 +3640,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   nameCell: { display: "flex", flexDirection: "column", gap: "2px" },
   name: { fontWeight: 500 },
-  version: { fontSize: "11px", color: C.textLight },
+  version: { fontSize: "12px", color: C.textLight },
   modalityCell: { display: "flex", alignItems: "center", gap: "6px" },
   modalityText: { fontWeight: 500 },
   categoryText: { fontWeight: 500 },
@@ -3652,7 +3652,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: C.primaryLighter,
     color: C.primary,
     borderRadius: "10px",
-    fontSize: "11px",
+    fontSize: "12px",
   },
   tagMore: {
     display: "inline-block",
@@ -3660,7 +3660,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: C.bgLight,
     color: C.textLight,
     borderRadius: "10px",
-    fontSize: "11px",
+    fontSize: "12px",
   },
   usageCount: { fontWeight: 500, color: C.accent },
   statusBadge: {
@@ -3733,7 +3733,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: "var(--bg-card)",
     borderRadius: "12px",
     boxShadow: "0 4px 20px rgba(0, 0, 0, 0.15)",
-    overflow: "hidden",
+    overflow: "clip",
     display: "flex",
     flexDirection: "column",
   },
@@ -3743,7 +3743,7 @@ const styles: Record<string, React.CSSProperties> = {
     backgroundColor: "var(--bg-card)",
     borderRadius: "12px",
     boxShadow: "0 4px 20px rgba(0, 0, 0, 0.15)",
-    overflow: "hidden",
+    overflow: "clip",
     display: "flex",
     flexDirection: "column",
   },

@@ -846,7 +846,7 @@ const DicomViewerProPage: React.FC = () => {
                             position: "absolute",
                             bottom: 8,
                             right: 10,
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--a11y-on-dark-muted)",
                           }}
                         >

@@ -284,7 +284,7 @@ export default function RadiologistAnnualQCPage() {
                   marginLeft: "var(--space-2, 8px)",
                   padding: "2px 8px",
                   borderRadius: 999,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   background: "var(--color-warning-bg)",
                   color: "#92400e",
@@ -371,7 +371,7 @@ export default function RadiologistAnnualQCPage() {
                           style={{
                             padding: "2px 10px",
                             borderRadius: 999,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: 600,
                             background: better
                               ? "var(--color-success-bg)"
@@ -607,7 +607,7 @@ export default function RadiologistAnnualQCPage() {
                     marginLeft: "var(--space-2, 8px)",
                     padding: "2px 8px",
                     borderRadius: 999,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                     background: "var(--color-warning-bg)",
                     color: "#92400e",
@@ -640,7 +640,7 @@ export default function RadiologistAnnualQCPage() {
                       >
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--text-primary)",
                             fontWeight: 700,
                           }}
@@ -663,7 +663,7 @@ export default function RadiologistAnnualQCPage() {
                         />
                         <div
                           style={{
-                            fontSize: 10,
+                            fontSize: 12,
                             color: "var(--text-muted, #94a3b8)",
                           }}
                         >

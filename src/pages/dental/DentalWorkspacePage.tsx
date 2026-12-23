@@ -203,7 +203,7 @@ export const DentalWorkspacePage: React.FC = () => {
                     <div style={{ fontSize: 12, fontWeight: 600 }}>
                       {t(q.titleKey)}
                     </div>
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       {t(q.descKey)}
                     </Typography.Text>
                   </div>
@@ -268,7 +268,7 @@ export const DentalWorkspacePage: React.FC = () => {
                         </div>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                           }}
                         >
@@ -341,7 +341,7 @@ export const DentalWorkspacePage: React.FC = () => {
                         </span>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                           }}
                         >

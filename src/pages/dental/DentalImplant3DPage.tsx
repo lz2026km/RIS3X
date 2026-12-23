@@ -689,10 +689,10 @@ export const DentalImplant3DPage: React.FC = () => {
                         </span>
                       </Space>
                       <div
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {im.diameter}×{im.length}mm ·{" "}
-                        <Tag style={{ fontSize: 10, margin: 0 }}>
+                        <Tag style={{ fontSize: 12, margin: 0 }}>
                           {im.status ?? "PLANNED"}
                         </Tag>
                       </div>
@@ -769,7 +769,7 @@ export const DentalImplant3DPage: React.FC = () => {
                   </Space>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                       marginTop: "var(--space-1, 4px)",
                     }}
@@ -868,7 +868,7 @@ export const DentalImplant3DPage: React.FC = () => {
           >
             <Form.Item label={t("w3b.implantTooth")}>
               {" "}
-              <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                 (FDI)
               </span>
               <InputNumber
@@ -1255,7 +1255,7 @@ export const DentalImplant3DPage: React.FC = () => {
                     >
                       <div
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                         }}
                       >
@@ -1278,7 +1278,7 @@ export const DentalImplant3DPage: React.FC = () => {
                 />
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-secondary)",
                     marginTop: 2,
                   }}

@@ -986,7 +986,6 @@ export const CosignSchedule: React.FC = () => {
                   />
                 )}
                 <DataTable
-                  scroll={{ x: "max-content" }}
                   loading={loading}
                   rowKey="recordId"
                   dataSource={slaMetrics}
@@ -1111,7 +1110,6 @@ export const CosignSchedule: React.FC = () => {
                 }
               >
                 <DataTable
-                  scroll={{ x: "max-content" }}
                   loading={loading}
                   rowKey="id"
                   dataSource={conflicts}
@@ -1395,7 +1393,6 @@ export const CosignSchedule: React.FC = () => {
                   })}
                 />
                 <DataTable
-                  scroll={{ x: "max-content" }}
                   loading={loading}
                   rowKey="id"
                   dataSource={skipConfig.conditions}
@@ -1499,7 +1496,6 @@ export const CosignSchedule: React.FC = () => {
                 }
               >
                 <DataTable
-                  scroll={{ x: "max-content" }}
                   loading={loading}
                   rowKey="id"
                   dataSource={tempAuths}

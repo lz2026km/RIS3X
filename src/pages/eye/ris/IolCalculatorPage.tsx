@@ -113,7 +113,7 @@ const IolCalculatorPage: React.FC = () => {
       style={{
         padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "calc(100dvh - 56px)",
       }}
       data-testid="iol-calculator-page"
     >

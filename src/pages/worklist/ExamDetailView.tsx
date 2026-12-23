@@ -708,6 +708,7 @@ export function ExamDetailView({
       | "pause"
       | "resume"
       | "retake",
+    reason?: string,
   ) => {
     if (!exam) return;
     // [v3.0.6.11-103 Wave 11] 完成检查 → 强制检查项 (图像合格/剂量/技师备注)
@@ -751,7 +752,7 @@ export function ExamDetailView({
                       reason: "other",
                       note: "详情抽屉提交重拍申请",
                     })
-                  : await worklistApi.cancel(exam.id, "详情抽屉取消");
+                  : await worklistApi.cancel(exam.id, reason ?? "详情抽屉取消");
       if (res.success) {
         if (action === "retake") setRetakeStatus("pending");
         const actionMessages: Record<string, string> = {
@@ -1000,6 +1001,47 @@ export function ExamDetailView({
   // [v3.0.6.11-98 Wave3B P2] 操作日志: 改用 worklistApi.getById 返回的 ops[] (空 → 空态)
   const examLogs = opsLog;
 
+  // [v3.0.6.39-1] 禁用态可读原因: 忙碌中 / 当前状态不允许该流转
+  const disabledActionTitle = (allowed: boolean): string | undefined =>
+    statusBusy !== null
+      ? t("examDetail.saving")
+      : allowed
+        ? undefined
+        : t("worklistActions.noActions");
+
+  // [v3.0.6.39-1] 取消检查为不可逆危险动作: 二次确认并收集取消原因
+  const confirmCancelStatus = () => {
+    let reason = "";
+    Modal.confirm({
+      title: t("worklistActions.cancel.title"),
+      content: (
+        <div style={{ marginTop: "var(--space-2, 8px)" }}>
+          <div style={{ fontSize: 12, marginBottom: "var(--space-1, 4px)" }}>
+            {t("worklistActions.cancel.message", { patient: exam.patientName })}
+          </div>
+          <Input.TextArea
+            rows={2}
+            maxLength={500}
+            placeholder={t("worklistActions.cancel.reasonPlaceholder")}
+            onChange={(e) => {
+              reason = e.target.value;
+            }}
+          />
+        </div>
+      ),
+      okText: t("worklistActions.cancel.confirm"),
+      cancelText: t("w6Workflow.timeout.cancel"),
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        if (!reason.trim()) {
+          message.warning(t("worklistActions.cancel.reasonRequired"));
+          return Promise.reject();
+        }
+        await handleStatusAction("cancel", reason.trim());
+      },
+    });
+  };
+
   const DrawerTab = ({
     label,
     tabKey,
@@ -1011,6 +1053,7 @@ export function ExamDetailView({
   }) => (
     <button
       onClick={() => setActiveTab(tabKey)}
+      aria-current={activeTab === tabKey ? "page" : undefined}
       style={{
         padding: "8px 14px",
         border: "none",
@@ -1398,30 +1441,41 @@ export function ExamDetailView({
               >
                 {t("examDetail.laterality")}
               </div>
-              <AppSelectField
-                value={laterality || undefined}
-                onChange={(v) => void handleLateralityChange(String(v ?? ""))}
-                placeholder={t("examDetail.lateralityPlaceholder")}
-                disabled={!canEditLaterality || lateralitySaving}
-                options={[
-                  { value: "LEFT", label: t("examDetail.laterality.LEFT") },
-                  { value: "RIGHT", label: t("examDetail.laterality.RIGHT") },
-                  {
-                    value: "BILATERAL",
-                    label: t("examDetail.laterality.BILATERAL"),
-                  },
-                  { value: "NONE", label: t("examDetail.laterality.NONE") },
-                ]}
-                style={{
-                  width: "100%",
-                  padding: "6px 10px",
-                  borderRadius: 6,
-                  border: "1px solid var(--border-default, #30363d)",
-                  background: "var(--bg-primary, #0d1117)",
-                  color: "var(--text-primary, #f0f6fc)",
-                  fontSize: 12,
-                }}
-              />
+              <span
+                style={{ display: "block" }}
+                title={
+                  lateralitySaving
+                    ? t("examDetail.saving")
+                    : !canEditLaterality
+                      ? t("examDetail.lateralityReadonly")
+                      : undefined
+                }
+              >
+                <AppSelectField
+                  value={laterality || undefined}
+                  onChange={(v) => void handleLateralityChange(String(v ?? ""))}
+                  placeholder={t("examDetail.lateralityPlaceholder")}
+                  disabled={!canEditLaterality || lateralitySaving}
+                  options={[
+                    { value: "LEFT", label: t("examDetail.laterality.LEFT") },
+                    { value: "RIGHT", label: t("examDetail.laterality.RIGHT") },
+                    {
+                      value: "BILATERAL",
+                      label: t("examDetail.laterality.BILATERAL"),
+                    },
+                    { value: "NONE", label: t("examDetail.laterality.NONE") },
+                  ]}
+                  style={{
+                    width: "100%",
+                    padding: "6px 10px",
+                    borderRadius: 6,
+                    border: "1px solid var(--border-default, #30363d)",
+                    background: "var(--bg-primary, #0d1117)",
+                    color: "var(--text-primary, #f0f6fc)",
+                    fontSize: 12,
+                  }}
+                />
+              </span>
               {!canEditLaterality && (
                 <div
                   style={{
@@ -1716,6 +1770,7 @@ export function ExamDetailView({
                       )}
                     </div>
                     <InputNumber
+                      aria-label="DLP (mGy·cm)"
                       style={{ width: "100%" }}
                       min={0}
                       max={100000}
@@ -1744,6 +1799,7 @@ export function ExamDetailView({
                       )}
                     </div>
                     <InputNumber
+                      aria-label="CTDIvol (mGy)"
                       style={{ width: "100%" }}
                       min={0}
                       max={10000}
@@ -1778,6 +1834,7 @@ export function ExamDetailView({
                   <button
                     onClick={() => void handleSaveDose()}
                     disabled={doseSaving}
+                    title={doseSaving ? t("examDetail.saving") : undefined}
                     style={{
                       padding: "6px 16px",
                       borderRadius: 6,
@@ -1890,6 +1947,7 @@ export function ExamDetailView({
                   <button
                     onClick={() => void handleSaveNotes()}
                     disabled={notesSaving}
+                    title={notesSaving ? t("examDetail.saving") : undefined}
                     style={{
                       padding: "6px 16px",
                       borderRadius: 6,
@@ -2480,6 +2538,9 @@ export function ExamDetailView({
               normalizeExamStatus(exam.status) !== "SCHEDULED" ||
               statusBusy !== null
             }
+            title={disabledActionTitle(
+              normalizeExamStatus(exam.status) === "SCHEDULED",
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2510,6 +2571,9 @@ export function ExamDetailView({
               normalizeExamStatus(exam.status) !== "ARRIVED" ||
               statusBusy !== null
             }
+            title={disabledActionTitle(
+              normalizeExamStatus(exam.status) === "ARRIVED",
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2540,6 +2604,9 @@ export function ExamDetailView({
               normalizeExamStatus(exam.status) !== "IN_PROGRESS" ||
               statusBusy !== null
             }
+            title={disabledActionTitle(
+              normalizeExamStatus(exam.status) === "IN_PROGRESS",
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2565,12 +2632,17 @@ export function ExamDetailView({
             {t("examDetail.complete")}
           </button>
           <button
-            onClick={() => void handleStatusAction("cancel")}
+            onClick={confirmCancelStatus}
             disabled={
               !["SCHEDULED", "ARRIVED", "IN_PROGRESS", "PAUSED"].includes(
                 normalizeExamStatus(exam.status),
               ) || statusBusy !== null
             }
+            title={disabledActionTitle(
+              ["SCHEDULED", "ARRIVED", "IN_PROGRESS", "PAUSED"].includes(
+                normalizeExamStatus(exam.status),
+              ),
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2607,6 +2679,9 @@ export function ExamDetailView({
               normalizeExamStatus(exam.status) !== "IN_PROGRESS" ||
               statusBusy !== null
             }
+            title={disabledActionTitle(
+              normalizeExamStatus(exam.status) === "IN_PROGRESS",
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2638,6 +2713,9 @@ export function ExamDetailView({
               normalizeExamStatus(exam.status) !== "PAUSED" ||
               statusBusy !== null
             }
+            title={disabledActionTitle(
+              normalizeExamStatus(exam.status) === "PAUSED",
+            )}
             style={{
               padding: "10px 16px",
               background: "var(--bg-card)",
@@ -2709,6 +2787,7 @@ export function ExamDetailView({
                 })()
               }
               disabled={statusBusy !== null}
+              title={statusBusy !== null ? t("examDetail.saving") : undefined}
               style={{
                 marginTop: 10,
                 width: "100%",
@@ -2733,6 +2812,7 @@ export function ExamDetailView({
             <button
               onClick={() => void handleStatusAction("retake")}
               disabled={statusBusy !== null}
+              title={statusBusy !== null ? t("examDetail.saving") : undefined}
               style={{
                 marginTop: 10,
                 width: "100%",
@@ -3052,6 +3132,7 @@ export function ExamDetailView({
                       DLP (mGy·cm)
                     </div>
                     <InputNumber
+                      aria-label="DLP (mGy·cm)"
                       style={{ width: "100%" }}
                       min={0}
                       max={100000}
@@ -3086,6 +3167,7 @@ export function ExamDetailView({
                       CTDIvol (mGy)
                     </div>
                     <InputNumber
+                      aria-label="CTDIvol (mGy)"
                       style={{ width: "100%" }}
                       min={0}
                       max={10000}

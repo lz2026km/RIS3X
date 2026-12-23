@@ -615,7 +615,7 @@ export default function HrOperationsPage() {
                   {dataSource === "api" && (
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--color-success-500)",
                       }}
                     >
@@ -686,7 +686,7 @@ export default function HrOperationsPage() {
                   <TrendingUp size={16} color="#8b5cf6" />
                   {t("hrOps.satisfactionTrend")}{" "}
                   <span
-                    style={{ fontSize: 11, color: "var(--color-warning-500)" }}
+                    style={{ fontSize: 12, color: "var(--color-warning-500)" }}
                   >
                     {t("hrOps.demoTag")}
                   </span>
@@ -821,7 +821,7 @@ export default function HrOperationsPage() {
               }}
             >
               {t("hrOps.weeklyShift")}{" "}
-              <span style={{ fontSize: 11, color: "var(--color-warning-500)" }}>
+              <span style={{ fontSize: 12, color: "var(--color-warning-500)" }}>
                 {t("hrOps.demoTag")}
               </span>
             </div>
@@ -893,7 +893,7 @@ export default function HrOperationsPage() {
               {t("hrOps.certExpiry")}{" "}
               {dataSource === "api" && (
                 <span
-                  style={{ fontSize: 11, color: "var(--color-success-500)" }}
+                  style={{ fontSize: 12, color: "var(--color-success-500)" }}
                 >
                   {t("hrOps.certExpiryTag")}
                 </span>

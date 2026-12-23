@@ -137,7 +137,7 @@ const formInputStyle: React.CSSProperties = {
   padding: "7px 10px",
   border: `1px solid ${BORDER}`,
   borderRadius: 8,
-  fontSize: 13,
+  fontSize: 12,
   fontWeight: 400,
   color: PRIMARY,
   background: WHITE,
@@ -2166,7 +2166,7 @@ export default function QCPage() {
             height: 6,
             background: "var(--border-color)",
             borderRadius: 3,
-            overflow: "hidden",
+            overflow: "clip",
           }}
         >
           <div
@@ -10245,7 +10245,7 @@ export default function QCPage() {
                         y="70"
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fontSize="28"
+                        fontSize="24"
                         fontWeight="800"
                         fill={
                           readinessScore >= 80

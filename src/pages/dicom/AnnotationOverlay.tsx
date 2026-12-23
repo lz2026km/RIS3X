@@ -268,7 +268,7 @@ export default function AnnotationOverlay(props: Props) {
                 {icon}
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color:
                       activeAnnotationType === type
                         ? "rgba(255,255,255,0.8)"

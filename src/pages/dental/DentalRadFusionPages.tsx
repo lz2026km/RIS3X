@@ -590,10 +590,10 @@ export const CBCTUnifiedReportPage: React.FC = () => {
                   <div style={{ fontSize: 12, fontWeight: 600 }}>
                     {r.patientName}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {r.id} · {r.acquisitionDate?.slice(0, 10) ?? "-"}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {r.deviceModel ?? ""}
                   </div>
                 </div>
@@ -857,7 +857,7 @@ export const DentalRadFusionPage: React.FC = () => {
                           </div>
                           <div
                             style={{
-                              fontSize: 11,
+                              fontSize: 12,
                               color: "var(--text-secondary)",
                             }}
                           >

@@ -672,7 +672,7 @@ const KpiWallPage: React.FC = () => {
               >
                 <div
                   style={{
-                    fontSize: 120,
+                    fontSize: "clamp(48px, 12vw, 120px)",
                     fontWeight: 800,
                     color: "#f87171",
                     lineHeight: 1.1,
@@ -874,7 +874,7 @@ const KpiWallPage: React.FC = () => {
               >
                 <div
                   style={{
-                    fontSize: 110,
+                    fontSize: "clamp(48px, 11vw, 110px)",
                     fontWeight: 800,
                     color: "#2dd4bf",
                     lineHeight: 1.1,
@@ -1091,7 +1091,7 @@ const KpiWallPage: React.FC = () => {
               >
                 <div
                   style={{
-                    fontSize: 110,
+                    fontSize: "clamp(48px, 11vw, 110px)",
                     fontWeight: 800,
                     color: "var(--color-warning-400)",
                     lineHeight: 1.1,

@@ -971,7 +971,7 @@ function DemoBadge({ label }: { label?: string }) {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 12,
         padding: "2px 8px",
         borderRadius: 10,
         background: C.warningBg,
@@ -1485,7 +1485,7 @@ function ExamVolumeTab() {
                         height: 6,
                         background: C.background,
                         borderRadius: 3,
-                        overflow: "hidden",
+                        overflow: "clip",
                       }}
                     >
                       <div
@@ -2403,7 +2403,7 @@ function RevenueTab({ onExport }: { onExport?: () => void }) {
                     height: 8,
                     background: C.background,
                     borderRadius: 4,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -2633,7 +2633,7 @@ function QualityControlTab() {
                     height: 6,
                     background: C.background,
                     borderRadius: 3,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -2989,7 +2989,7 @@ function DeviceEfficiencyTab() {
               height: 6,
               background: C.background,
               borderRadius: 3,
-              overflow: "hidden",
+              overflow: "clip",
             }}
           >
             <div
@@ -3438,7 +3438,7 @@ function DeviceEfficiencyTab() {
                           height: 6,
                           background: C.background,
                           borderRadius: 3,
-                          overflow: "hidden",
+                          overflow: "clip",
                         }}
                       >
                         <div
@@ -4316,7 +4316,7 @@ function PatientAnalysisTab() {
                         height: 6,
                         background: C.background,
                         borderRadius: 3,
-                        overflow: "hidden",
+                        overflow: "clip",
                       }}
                     >
                       <div
@@ -4899,7 +4899,7 @@ function PositiveRateTab() {
                       height: 6,
                       background: C.background,
                       borderRadius: 3,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div
@@ -5997,7 +5997,7 @@ const DeepAnalysisTab: React.FC = () => {
               display: "flex",
               height: 10,
               borderRadius: 5,
-              overflow: "hidden",
+              overflow: "clip",
               background: "var(--bg-deep)",
             }}
           >
@@ -6080,12 +6080,12 @@ const DeepAnalysisTab: React.FC = () => {
                 <PolarGrid stroke="var(--border-color)" />
                 <PolarAngleAxis
                   dataKey="dept"
-                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 />
                 <PolarRadiusAxis
                   angle={90}
                   domain={[0, 100]}
-                  tick={{ fontSize: 10 }}
+                  tick={{ fontSize: 12 }}
                 />
                 {radarSeries.map((label, i) => (
                   <Radar
@@ -6097,7 +6097,7 @@ const DeepAnalysisTab: React.FC = () => {
                     fillOpacity={0.12}
                   />
                 ))}
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Tooltip />
               </RadarChart>
             </ChartContainer>
@@ -6143,7 +6143,7 @@ const DeepAnalysisTab: React.FC = () => {
                     </div>
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-secondary)",
                         marginTop: 2,
                       }}
@@ -6185,13 +6185,13 @@ const DeepAnalysisTab: React.FC = () => {
                   <XAxis
                     type="number"
                     domain={[0, 100]}
-                    tick={{ fontSize: 10 }}
+                    tick={{ fontSize: 12 }}
                   />
                   <YAxis
                     type="category"
                     dataKey="name"
                     width={110}
-                    tick={{ fontSize: 10 }}
+                    tick={{ fontSize: 12 }}
                     tickFormatter={(v: string) =>
                       v && v.length > 7 ? `${v.slice(0, 7)}…` : v
                     }
@@ -6216,7 +6216,7 @@ const DeepAnalysisTab: React.FC = () => {
                   marginTop: 6,
                   display: "flex",
                   justifyContent: "space-between",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                 }}
               >
@@ -6251,12 +6251,12 @@ const DeepAnalysisTab: React.FC = () => {
                   data={deviceVolumeRank.slice(0, 8)}
                   margin={{ left: 20, right: 24, top: 4, bottom: 4 }}
                 >
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <XAxis type="number" tick={{ fontSize: 12 }} />
                   <YAxis
                     type="category"
                     dataKey="name"
                     width={110}
-                    tick={{ fontSize: 10 }}
+                    tick={{ fontSize: 12 }}
                     tickFormatter={(v: string) =>
                       v && v.length > 7 ? `${v.slice(0, 7)}…` : v
                     }
@@ -6279,7 +6279,7 @@ const DeepAnalysisTab: React.FC = () => {
               <div
                 style={{
                   marginTop: 6,
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary)",
                   display: "flex",
                   justifyContent: "space-between",
@@ -6315,19 +6315,19 @@ const DeepAnalysisTab: React.FC = () => {
               >
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 10 }}
+                  tick={{ fontSize: 12 }}
                   interval={autoInterval(doctorStack.length)}
                   tickFormatter={(v: string) =>
                     v && v.length > 4 ? `${v.slice(0, 4)}…` : v
                   }
                 />
-                <YAxis tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 12 }} />
                 <CartesianGrid
                   strokeDasharray="3 3"
                   stroke="var(--border-color)"
                 />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar
                   dataKey="初核"
                   name={appT("statsPage.initialReviewLabel")}
@@ -6353,7 +6353,7 @@ const DeepAnalysisTab: React.FC = () => {
                 display: "flex",
                 gap: "var(--space-4, 16px)",
                 marginTop: "var(--space-2, 8px)",
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-secondary)",
                 flexWrap: "wrap",
               }}
@@ -6402,8 +6402,8 @@ const DeepAnalysisTab: React.FC = () => {
               data={criticalDist}
               margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
             >
-              <XAxis dataKey="bucket" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 10 }} />
+              <XAxis dataKey="bucket" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
               <CartesianGrid
                 strokeDasharray="3 3"
                 stroke="var(--border-color)"
@@ -6489,7 +6489,7 @@ const DeepAnalysisTab: React.FC = () => {
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-secondary)",
                 lineHeight: 1.6,
               }}
@@ -6539,7 +6539,7 @@ const DeepAnalysisTab: React.FC = () => {
                   <code
                     style={{
                       fontFamily: "monospace",
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                     }}
                   >
@@ -6549,7 +6549,7 @@ const DeepAnalysisTab: React.FC = () => {
                     style={{
                       padding: "1px 8px",
                       borderRadius: 999,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: 700,
                       background:
                         o.severity === "危急"
@@ -6576,7 +6576,7 @@ const DeepAnalysisTab: React.FC = () => {
                     {o.responseMinutes}min
                   </span>
                   <span
-                    style={{ color: "var(--text-secondary)", fontSize: 11 }}
+                    style={{ color: "var(--text-secondary)", fontSize: 12 }}
                   >
                     {String(o.createdAt ?? "").slice(0, 16)}
                   </span>
@@ -6625,19 +6625,19 @@ const DeepAnalysisTab: React.FC = () => {
             >
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 10 }}
+                tick={{ fontSize: 12 }}
                 interval={autoInterval(5)}
                 tickFormatter={(v: string) =>
                   v && v.length > 4 ? `${v.slice(0, 4)}…` : v
                 }
               />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
               <CartesianGrid
                 strokeDasharray="3 3"
                 stroke="var(--border-color)"
               />
               <Tooltip formatter={(v) => [`${v}%`, "OEE"]} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
               {[
                 "第1天",
                 "第2天",
@@ -6686,7 +6686,7 @@ const DeepAnalysisTab: React.FC = () => {
           background: "var(--content-bg)",
           borderRadius: 8,
           border: "1px solid var(--border-color)",
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--text-secondary)",
           lineHeight: 1.7,
         }}

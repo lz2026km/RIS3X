@@ -493,7 +493,7 @@ const CrossModalSearchPage: React.FC = () => {
                     </div>
                     <div style={{ fontWeight: 600, fontSize: 12 }}>
                       {r.patientName}{" "}
-                      <Text type="secondary" style={{ fontSize: 11 }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
                         {r.patientId}
                       </Text>
                     </div>
@@ -509,7 +509,7 @@ const CrossModalSearchPage: React.FC = () => {
                     >
                       {r.studyDescription}
                     </Text>
-                    <Text type="secondary" style={{ fontSize: 11 }}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
                       {r.studyDate}
                     </Text>
                   </Card>

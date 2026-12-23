@@ -44,7 +44,7 @@ const s = {
     justifyContent: "center",
     transition: "all 0.15s",
     marginBottom: 2,
-    fontSize: 11,
+    fontSize: 12,
   } as React.CSSProperties,
   toolBtnActive: {
     background: "rgba(255,255,255,0.2)",
@@ -268,7 +268,7 @@ export default function ToolbarSection(props: Props) {
           </button>
         </Tooltip>
         {invert && (
-          <span style={{ fontSize: 10, color: "var(--color-warning-400)" }}>
+          <span style={{ fontSize: 12, color: "var(--color-warning-400)" }}>
             {t("w9d.toolbar.inverted")}
           </span>
         )}

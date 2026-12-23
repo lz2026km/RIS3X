@@ -907,7 +907,7 @@ const EyeRisPage: React.FC = () => {
             title={
               <Space>
                 {t("eyeRis.criticalValueLoop")}
-                <Tag color="orange" style={{ fontSize: 11 }}>
+                <Tag color="orange" style={{ fontSize: 12 }}>
                   {t("eyeRis.demoProcessTag")}
                 </Tag>
               </Space>

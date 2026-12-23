@@ -3950,7 +3950,7 @@ export default function InsuranceAuditPage() {
                     background: "var(--content-bg)",
                     borderRadius: 8,
                     height: 24,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -3989,7 +3989,7 @@ export default function InsuranceAuditPage() {
                     background: "var(--content-bg)",
                     borderRadius: 8,
                     height: 24,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -4028,7 +4028,7 @@ export default function InsuranceAuditPage() {
                     background: "var(--content-bg)",
                     borderRadius: 8,
                     height: 24,
-                    overflow: "hidden",
+                    overflow: "clip",
                   }}
                 >
                   <div
@@ -4111,7 +4111,7 @@ export default function InsuranceAuditPage() {
                       background: "var(--content-bg)",
                       borderRadius: 6,
                       height: 20,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div

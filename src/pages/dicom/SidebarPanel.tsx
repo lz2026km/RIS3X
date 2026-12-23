@@ -55,7 +55,7 @@ const s = {
     borderLeft: "1px solid var(--border-color)",
     display: "flex",
     flexDirection: "column" as const,
-    overflow: "hidden",
+    overflow: "clip",
     flexShrink: 0,
     minWidth: 0,
     minHeight: 0,

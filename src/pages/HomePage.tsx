@@ -3266,7 +3266,7 @@ const HomePage: FC = () => {
                       height: 6,
                       background: COLORS.background,
                       borderRadius: 3,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div
@@ -3391,7 +3391,7 @@ const HomePage: FC = () => {
                 height: 4,
                 background: COLORS.border,
                 borderRadius: 2,
-                overflow: "hidden",
+                overflow: "clip",
               }}
             >
               <div

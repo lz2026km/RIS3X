@@ -451,7 +451,7 @@ export const DentalStudiesPage: React.FC = () => {
                       alignItems: "center",
                       justifyContent: "center",
                       color: "var(--text-secondary)",
-                      fontSize: 10,
+                      fontSize: 12,
                     }}
                   >
                     {s.modality === "CBCT"
@@ -478,7 +478,7 @@ export const DentalStudiesPage: React.FC = () => {
                 }
                 description={
                   <Space
-                    style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                    style={{ fontSize: 12, color: "var(--text-secondary)" }}
                   >
                     <span>{s.deviceModel}</span>
                     <span>|</span>
@@ -487,7 +487,7 @@ export const DentalStudiesPage: React.FC = () => {
                     <span>{s.acquisitionDate}</span>
                     <span>
                       {s.segments && (
-                        <Tag color="purple" style={{ fontSize: 10 }}>
+                        <Tag color="purple" style={{ fontSize: 12 }}>
                           {s.segments.length} {t("dentalStudies.segments")}
                         </Tag>
                       )}
@@ -500,7 +500,7 @@ export const DentalStudiesPage: React.FC = () => {
                             ? "blue"
                             : "orange"
                       }
-                      style={{ fontSize: 10 }}
+                      style={{ fontSize: 12 }}
                     >
                       {t(QUALITY_LABELS[s.quality] ?? s.quality)}
                     </Tag>

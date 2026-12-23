@@ -390,7 +390,7 @@ export const PanoramicAnnotatorPage: React.FC = () => {
                 <div style={{ fontSize: 12, fontWeight: 600 }}>
                   {a.tool} - {a.label ? t(a.label) : "-"}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {a.tool === "ruler"
                     ? Math.round(Math.sqrt(a.w * a.w + a.h * a.h)) + "mm"
                     : `${a.w}×${a.h}`}

@@ -852,7 +852,6 @@ const DualReadPage: React.FC = () => {
           dataSource={batches}
           loading={samplingLoading}
           pagination={{ pageSize: 5, showSizeChanger: false }}
-          scroll={{ x: 960 }}
         />
       </Card>
 
@@ -874,7 +873,6 @@ const DualReadPage: React.FC = () => {
           columns={columns}
           pagination={assignPagination.pagination}
           loading={loading}
-          scroll={{ x: "max-content" }}
         />
       </Card>
       {selectedAssignment && (

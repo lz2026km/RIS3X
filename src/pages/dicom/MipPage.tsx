@@ -109,7 +109,7 @@ const MipPage: React.FC = () => {
     color: "var(--text-muted, #94a3b8)",
     borderRadius: 4,
     padding: "4px 8px",
-    fontSize: 11,
+    fontSize: 12,
     cursor: "pointer",
     display: "inline-flex",
     alignItems: "center",
@@ -143,7 +143,7 @@ const MipPage: React.FC = () => {
           <Tag color="orange">{t("enhE.needRealVolume")}</Tag>
         )}
         {seriesInfo && (
-          <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
             {seriesInfo}
           </span>
         )}
@@ -168,7 +168,7 @@ const MipPage: React.FC = () => {
           style={{ width: 200 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {thickness}
         </span>
         <div style={{ width: 1, height: 20, background: "#334155" }} />
@@ -183,7 +183,7 @@ const MipPage: React.FC = () => {
           style={{ width: 120 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {ww}
         </span>
         <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
@@ -197,7 +197,7 @@ const MipPage: React.FC = () => {
           style={{ width: 120 }}
           disabled={mode !== "real"}
         />
-        <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
           {wl}
         </span>
         <div style={{ width: 1, height: 20, background: "#334155" }} />
@@ -218,8 +218,8 @@ const MipPage: React.FC = () => {
           background: CARD_BG,
           borderRadius: 6,
           border: "1px solid #1e293b",
-          overflow: "hidden",
-          height: "calc(100vh - 140px)",
+          overflow: "clip",
+          height: "calc(100dvh - 140px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",

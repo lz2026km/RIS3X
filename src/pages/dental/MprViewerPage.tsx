@@ -298,7 +298,7 @@ export const MprViewerPage: React.FC = () => {
           {mprSource === "demo" && (
             <Tag color="orange">{t("demoDataUi.dentalDemoImage")}</Tag>
           )}
-          <span style={{ color: "var(--text-secondary)", fontSize: 11 }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>
             {study?.patientName || studyId}
           </span>
         </Space>
@@ -340,7 +340,7 @@ export const MprViewerPage: React.FC = () => {
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
           gridTemplateRows: "1fr 1fr",
-          height: "calc(100vh - 50px)",
+          height: "calc(100dvh - 50px)",
         }}
       >
         {(["Axial", "Sagittal", "Coronal"] as const).map((plane) => (
@@ -514,7 +514,7 @@ export const MprViewerPage: React.FC = () => {
                 <div
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
@@ -585,7 +585,7 @@ export const MprViewerPage: React.FC = () => {
                 <div
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >

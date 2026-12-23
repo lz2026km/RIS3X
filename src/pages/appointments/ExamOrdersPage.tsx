@@ -616,6 +616,7 @@ export default function ExamOrdersPage() {
           <Button
             size="small"
             icon={<Eye size={12} />}
+            loading={detailLoading && detail?.id === r.id}
             onClick={() => void openDetail(r)}
           >
             {t("examOrder.view")}
@@ -635,6 +636,7 @@ export default function ExamOrdersPage() {
               type="primary"
               ghost
               icon={<CalendarClock size={12} />}
+              loading={deviceLoading && scheduleOrder?.id === r.id}
               onClick={() => void openSchedule(r)}
             >
               {t("examOrder.schedule")}
@@ -703,7 +705,7 @@ export default function ExamOrdersPage() {
           style={{ marginBottom: "var(--space-4, 16px)" }}
           message={error}
           action={
-            <Button size="small" onClick={() => void load()}>
+            <Button size="small" loading={loading} onClick={() => void load()}>
               <RefreshCw size={14} /> {t("examOrder.refresh")}
             </Button>
           }
@@ -759,6 +761,7 @@ export default function ExamOrdersPage() {
             options={MODALITY_OPTIONS}
           />
           <DatePicker.RangePicker
+            aria-label={t("examOrder.filterDate")}
             value={dateRange}
             onChange={(v) =>
               setDateRange(
@@ -793,7 +796,11 @@ export default function ExamOrdersPage() {
           >
             {t("examOrder.reset")}
           </Button>
-          <Button icon={<RefreshCw size={14} />} onClick={() => void load()}>
+          <Button
+            icon={<RefreshCw size={14} />}
+            loading={loading}
+            onClick={() => void load()}
+          >
             {t("examOrder.refresh")}
           </Button>
           <Button type="primary" icon={<Plus size={14} />} onClick={openCreate}>

@@ -915,7 +915,7 @@ export const RealDicomViewerPage: React.FC = () => {
                 />
               ))}
           </div>
-          <div style={{ fontSize: 11, marginTop: "var(--space-1, 4px)" }}>
+          <div style={{ fontSize: 12, marginTop: "var(--space-1, 4px)" }}>
             mean={histogram.mean} std={histogram.stdDev}
           </div>
         </div>
@@ -966,7 +966,7 @@ export const RealDicomViewerPage: React.FC = () => {
                     display: "flex",
                     height: 14,
                     borderRadius: 3,
-                    overflow: "hidden",
+                    overflow: "clip",
                     border: "1px solid #333",
                   }}
                 >
@@ -984,7 +984,7 @@ export const RealDicomViewerPage: React.FC = () => {
                 </div>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     marginTop: 2,
                     color: "var(--text-secondary)",
                   }}

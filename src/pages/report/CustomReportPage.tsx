@@ -944,7 +944,7 @@ export default function CustomReportPage() {
             loading={loading}
             showToolbar={false}
             pagination={{ pageSize: 10, showSizeChanger: false }}
-            scroll={{ x: "max-content", y: "min(52vh,420px)" }}
+            scroll={{ y: "min(52vh,420px)" }}
             size="small"
           />
         </Card>
@@ -1300,7 +1300,7 @@ export default function CustomReportPage() {
               rowKey={(r) => String(r["周期"] ?? "")}
               showToolbar={false}
               pagination={{ pageSize: 10, showSizeChanger: false }}
-              scroll={{ x: "max-content", y: "min(40vh,320px)" }}
+              scroll={{ y: "min(40vh,320px)" }}
               size="small"
             />
             <Space>

@@ -906,7 +906,7 @@ export default function QcPdcaPage() {
                           <div
                             style={{
                               color: "var(--text-secondary)",
-                              fontSize: 11,
+                              fontSize: 12,
                               marginTop: 2,
                             }}
                           >

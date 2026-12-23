@@ -254,6 +254,7 @@ const RegistrationWorkstationPage: React.FC = () => {
     null,
   );
   const [triaging, setTriaging] = useState(false);
+  const [esiBusy, setEsiBusy] = useState(false);
 
   const visitId = examId ?? appointmentId ?? "";
   const selectedExam = candidates?.exams.find((e) => e.id === examId);
@@ -765,6 +766,7 @@ const RegistrationWorkstationPage: React.FC = () => {
             <Button
               size="small"
               disabled={chargeBusy}
+              title={chargeBusy ? t("examDetail.saving") : undefined}
               onClick={() =>
                 setQtyEditing({ code: row.code, quantity: row.quantity })
               }
@@ -777,7 +779,12 @@ const RegistrationWorkstationPage: React.FC = () => {
                 void updateChargeItem(row.code, { voided: true })
               }
             >
-              <Button size="small" danger disabled={chargeBusy}>
+              <Button
+                size="small"
+                danger
+                disabled={chargeBusy}
+                title={chargeBusy ? t("examDetail.saving") : undefined}
+              >
                 {t("w6RegFlow.chargeVoid")}
               </Button>
             </Popconfirm>
@@ -1382,6 +1389,13 @@ const RegistrationWorkstationPage: React.FC = () => {
                         onClick={submitConsent}
                         loading={consentSaving}
                         disabled={consentSaving || !examId}
+                        title={
+                          !examId
+                            ? t("w6RegFlow.consentExamRequired")
+                            : consentSaving
+                              ? t("examDetail.saving")
+                              : undefined
+                        }
                         data-testid="consent-submit-btn"
                       >
                         {t("w6Reg.consent.submit")}
@@ -1624,7 +1638,15 @@ const RegistrationWorkstationPage: React.FC = () => {
                             setAllergyDisplayInput(e.target.value)
                           }
                         />
-                        <Button onClick={addAllergy}>
+                        <Button
+                          onClick={addAllergy}
+                          disabled={!allergyDisplayInput.trim()}
+                          title={
+                            !allergyDisplayInput.trim()
+                              ? t("w6RegFlow.allergyDisplay")
+                              : undefined
+                          }
+                        >
                           {t("w6RegFlow.allergyAdd")}
                         </Button>
                       </Space.Compact>
@@ -1910,6 +1932,11 @@ const RegistrationWorkstationPage: React.FC = () => {
                         type="primary"
                         loading={paying}
                         disabled={charge.balance <= 0}
+                        title={
+                          charge.balance <= 0
+                            ? t("w6Reg.charge.paid")
+                            : undefined
+                        }
                         onClick={pay}
                         data-testid="charge-pay-btn"
                       >
@@ -1991,9 +2018,15 @@ const RegistrationWorkstationPage: React.FC = () => {
                         data-testid="triage-nurse-select"
                       />
                       <Button
+                        loading={esiBusy}
                         onClick={async () => {
-                          const r = await suggestEsi();
-                          if (r) message.info(esiLabel(r.esiLevel));
+                          setEsiBusy(true);
+                          try {
+                            const r = await suggestEsi();
+                            if (r) message.info(esiLabel(r.esiLevel));
+                          } finally {
+                            setEsiBusy(false);
+                          }
                         }}
                         data-testid="triage-esi-btn"
                       >
@@ -2081,6 +2114,7 @@ const RegistrationWorkstationPage: React.FC = () => {
               <div style={{ textAlign: "right" }}>
                 <Button
                   icon={<RefreshCw size={14} />}
+                  loading={candidatesLoading}
                   onClick={() => patient && selectPatient(patient)}
                 >
                   {t("w6Reg.refresh")}
@@ -2106,6 +2140,7 @@ const RegistrationWorkstationPage: React.FC = () => {
       >
         <Text>{t("w6RegFlow.chargeQty")}</Text>
         <InputNumber
+          aria-label={t("w6RegFlow.chargeQty")}
           style={{ width: "100%" }}
           min={1}
           max={99}
@@ -2138,6 +2173,7 @@ const RegistrationWorkstationPage: React.FC = () => {
           />
           <Text>{t("w6RegFlow.chargeRefundReason")}</Text>
           <Input
+            aria-label={t("w6RegFlow.chargeRefundReason")}
             value={refundReason}
             onChange={(e) => setRefundReason(e.target.value)}
           />

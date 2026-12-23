@@ -311,7 +311,7 @@ const SrReportPage: React.FC = () => {
       key: "sop",
       ellipsis: true,
       render: (v: string) => (
-        <Text style={{ fontSize: 11, fontFamily: "monospace" }}>{v}</Text>
+        <Text style={{ fontSize: 12, fontFamily: "monospace" }}>{v}</Text>
       ),
     },
     {
@@ -374,7 +374,7 @@ const SrReportPage: React.FC = () => {
   const renderConcept = (c: SrConceptName) => (
     <Text
       style={{
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: "monospace",
         color: "var(--text-muted, #64748b)",
       }}
@@ -391,7 +391,7 @@ const SrReportPage: React.FC = () => {
       <Space align="start" size={6}>
         <Tag
           color={valueTypeTag[item.valueType] ?? "default"}
-          style={{ fontSize: 10, marginRight: 0 }}
+          style={{ fontSize: 12, marginRight: 0 }}
         >
           {item.valueType}
         </Tag>
@@ -402,7 +402,7 @@ const SrReportPage: React.FC = () => {
             </Text>
             {renderConcept(item.conceptName)}
             {item.relationshipType !== "CONTAINS" && (
-              <Tag style={{ fontSize: 10 }}>{item.relationshipType}</Tag>
+              <Tag style={{ fontSize: 12 }}>{item.relationshipType}</Tag>
             )}
           </Space>
           {item.value && (
@@ -412,7 +412,7 @@ const SrReportPage: React.FC = () => {
           )}
           {item.valueType === "CODE" && item.code && (
             <div style={{ marginTop: 2 }}>
-              <Tag color="geekblue" style={{ fontSize: 10 }}>
+              <Tag color="geekblue" style={{ fontSize: 12 }}>
                 {item.code.scheme}: {item.code.code} {item.code.meaning}
               </Tag>
             </div>
@@ -608,12 +608,12 @@ const SrReportPage: React.FC = () => {
                   {detail.modality}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("srReport.sopClassUid")} span={2}>
-                  <Text style={{ fontSize: 11, fontFamily: "monospace" }}>
+                  <Text style={{ fontSize: 12, fontFamily: "monospace" }}>
                     {detail.sopClassUid}
                   </Text>
                 </Descriptions.Item>
                 <Descriptions.Item label={t("srReport.studyUid")} span={2}>
-                  <Text style={{ fontSize: 11, fontFamily: "monospace" }}>
+                  <Text style={{ fontSize: 12, fontFamily: "monospace" }}>
                     {detail.studyInstanceUid}
                   </Text>
                 </Descriptions.Item>
@@ -622,7 +622,7 @@ const SrReportPage: React.FC = () => {
                     label={t("srReport.hl7ControlId")}
                     span={2}
                   >
-                    <Text style={{ fontSize: 11, fontFamily: "monospace" }}>
+                    <Text style={{ fontSize: 12, fontFamily: "monospace" }}>
                       {detail.hl7ControlId}
                     </Text>
                   </Descriptions.Item>
@@ -691,7 +691,7 @@ const SrReportPage: React.FC = () => {
                   </Divider>
                   <pre
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       fontFamily: "monospace",
                       background: "var(--bg-card)",
                       padding: "var(--space-3, 12px)",
@@ -711,7 +711,7 @@ const SrReportPage: React.FC = () => {
               </Divider>
               <Paragraph
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontFamily: "monospace",
                   background: "var(--bg-card)",
                   padding: "var(--space-3, 12px)",

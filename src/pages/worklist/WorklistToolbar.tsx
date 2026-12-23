@@ -166,6 +166,7 @@ export function FilterBar({
   }) => (
     <button
       onClick={onClick}
+      aria-pressed={active}
       style={{
         padding: "6px 14px",
         borderRadius: 8,
@@ -300,6 +301,7 @@ export function FilterBar({
 
         <button
           onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
           style={{
             padding: "6px 12px",
             background: "var(--bg-card)",
@@ -471,6 +473,8 @@ export function FilterBar({
             <div style={{ position: "relative" }}>
               <button
                 onClick={() => setShowDoctorDropdown(!showDoctorDropdown)}
+                aria-expanded={showDoctorDropdown}
+                aria-haspopup="listbox"
                 style={{
                   padding: "6px 12px",
                   background: "var(--bg-card)",
@@ -500,6 +504,8 @@ export function FilterBar({
               </button>
               {showDoctorDropdown && (
                 <div
+                  role="listbox"
+                  aria-label={t("worklistToolbar.examDoctor")}
                   style={{
                     position: "absolute",
                     top: "100%",
@@ -516,7 +522,8 @@ export function FilterBar({
                   }}
                 >
                   <div
-                    role="button"
+                    role="option"
+                    aria-selected={!filters.doctorId}
                     tabIndex={0}
                     onClick={() => {
                       updateFilter("doctorId", "");
@@ -554,7 +561,8 @@ export function FilterBar({
                     .map((doc) => (
                       <div
                         key={doc.id}
-                        role="button"
+                        role="option"
+                        aria-selected={filters.doctorId === doc.id}
                         tabIndex={0}
                         onClick={() => {
                           updateFilter("doctorId", doc.id);
@@ -708,6 +716,12 @@ export function FilterBar({
             />
             <button
               onClick={onSavePreset}
+              disabled={!savePresetName?.trim()}
+              title={
+                !savePresetName?.trim()
+                  ? t("worklistToolbar.presetNamePlaceholder")
+                  : undefined
+              }
               style={{
                 padding: "6px 14px",
                 borderRadius: 6,
@@ -804,6 +818,8 @@ export function BatchToolbar({
       <div style={{ position: "relative" }}>
         <button
           onClick={() => setShowPriorityDropdown(!showPriorityDropdown)}
+          aria-expanded={showPriorityDropdown}
+          aria-haspopup="menu"
           style={{
             padding: "6px 12px",
             background: "rgba(255,255,255,0.15)",
@@ -823,6 +839,8 @@ export function BatchToolbar({
         </button>
         {showPriorityDropdown && (
           <div
+            role="menu"
+            aria-label={t("worklistToolbar.batchChangePriority")}
             style={{
               position: "absolute",
               top: "100%",
@@ -840,7 +858,7 @@ export function BatchToolbar({
             {PRIORITY_LIST.map((p) => (
               <div
                 key={p}
-                role="button"
+                role="menuitem"
                 tabIndex={0}
                 onClick={() => {
                   onChange({
@@ -904,6 +922,8 @@ export function BatchToolbar({
       <div style={{ position: "relative" }}>
         <button
           onClick={() => setShowRoomDropdown(!showRoomDropdown)}
+          aria-expanded={showRoomDropdown}
+          aria-haspopup="menu"
           style={{
             padding: "6px 12px",
             background: "rgba(255,255,255,0.15)",
@@ -923,6 +943,8 @@ export function BatchToolbar({
         </button>
         {showRoomDropdown && (
           <div
+            role="menu"
+            aria-label={t("worklistToolbar.batchAssignRoom")}
             style={{
               position: "absolute",
               top: "100%",
@@ -940,7 +962,7 @@ export function BatchToolbar({
             {roomList.map((room) => (
               <div
                 key={room.id}
-                role="button"
+                role="menuitem"
                 tabIndex={0}
                 onClick={() => {
                   onChange({ ...batch, roomValue: room.id, operation: "room" });
@@ -1137,6 +1159,7 @@ export function QuickFilters({ currentFilters, onApply }: QuickFilterProps) {
           <button
             key={i}
             onClick={() => onApply(qv.filter)}
+            aria-pressed={Boolean(isActive)}
             style={{
               padding: "5px 12px",
               borderRadius: 6,
@@ -1226,6 +1249,13 @@ export function CheckInBar({
       <button
         onClick={handleSubmit}
         disabled={isProcessing || !input.trim()}
+        title={
+          isProcessing
+            ? t("worklistToolbar.processing")
+            : !input.trim()
+              ? t("worklistToolbar.scanPlaceholder")
+              : undefined
+        }
         style={{
           padding: "8px 16px",
           borderRadius: 8,

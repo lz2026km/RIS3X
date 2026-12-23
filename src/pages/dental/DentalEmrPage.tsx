@@ -355,7 +355,7 @@ export const DentalEmrPage: React.FC = () => {
                     <Space size={2}>
                       <Phone size={10} color="var(--text-secondary)" />
                       <span
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {overview.phone}
                       </span>
@@ -420,7 +420,7 @@ export const DentalEmrPage: React.FC = () => {
                 </Space>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-secondary)",
                     marginTop: "var(--space-1, 4px)",
                   }}

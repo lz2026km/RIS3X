@@ -624,7 +624,7 @@ const EyeAiPage: React.FC = () => {
                             {t("eyeAi.diseaseDistributionTitle")}{" "}
                             <Tag
                               color={distSource === "api" ? "green" : "orange"}
-                              style={{ fontSize: 10 }}
+                              style={{ fontSize: 12 }}
                             >
                               {distSource === "api" ? "API" : t("eyeAi.demo")}
                             </Tag>
@@ -668,7 +668,7 @@ const EyeAiPage: React.FC = () => {
                             />
                             <XAxis
                               dataKey="day"
-                              tick={{ fontSize: 11, fill: "#64748b" }}
+                              tick={{ fontSize: 12, fill: "#64748b" }}
                               stroke="#cbd5e1"
                               tickFormatter={(v: string) =>
                                 t(
@@ -677,7 +677,7 @@ const EyeAiPage: React.FC = () => {
                               }
                             />
                             <YAxis
-                              tick={{ fontSize: 11, fill: "#64748b" }}
+                              tick={{ fontSize: 12, fill: "#64748b" }}
                               stroke="#cbd5e1"
                               domain={[40, 100]}
                               tickFormatter={(v: number) => `${v}%`}
@@ -722,7 +722,7 @@ const EyeAiPage: React.FC = () => {
                           <span>
                             {t("eyeAi.rocComparison")}{" "}
                             {rocMeta && (
-                              <Tag color="green" style={{ fontSize: 10 }}>
+                              <Tag color="green" style={{ fontSize: 12 }}>
                                 API AUC {rocMeta.auc.toFixed(3)}
                               </Tag>
                             )}
@@ -744,13 +744,13 @@ const EyeAiPage: React.FC = () => {
                             />
                             <XAxis
                               dataKey="fpr"
-                              tick={{ fontSize: 11, fill: "#64748b" }}
+                              tick={{ fontSize: 12, fill: "#64748b" }}
                               stroke="#cbd5e1"
                               domain={[0, 1]}
                               tickFormatter={(v: number) => v.toFixed(1)}
                             />
                             <YAxis
-                              tick={{ fontSize: 11, fill: "#64748b" }}
+                              tick={{ fontSize: 12, fill: "#64748b" }}
                               stroke="#cbd5e1"
                               domain={[0, 1]}
                               tickFormatter={(v: number) => v.toFixed(1)}
@@ -762,7 +762,7 @@ const EyeAiPage: React.FC = () => {
                                 border: "1px solid var(--border-color)",
                               }}
                             />
-                            <Legend wrapperStyle={{ fontSize: 11 }} />
+                            <Legend wrapperStyle={{ fontSize: 12 }} />
                             <Line
                               type="monotone"
                               dataKey="auc_dr"

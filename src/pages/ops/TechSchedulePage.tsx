@@ -847,7 +847,7 @@ export default function TechSchedulePage() {
                         textAlign: "center",
                       }}
                     >
-                      <div style={{ fontSize: 11, color: C.textMid }}>
+                      <div style={{ fontSize: 12, color: C.textMid }}>
                         {day.weekday}
                       </div>
                       <div
@@ -869,7 +869,7 @@ export default function TechSchedulePage() {
                           title={`${day.date}: ${day.value} (${day.lower}~${day.upper})`}
                         />
                       </div>
-                      <div style={{ fontSize: 11, color: C.textMid }}>
+                      <div style={{ fontSize: 12, color: C.textMid }}>
                         {Math.round(day.value)}
                       </div>
                     </div>
@@ -1277,7 +1277,7 @@ export default function TechSchedulePage() {
                             </div>
                             <div
                               style={{
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: 400,
                                 color: d.isToday ? C.blue : C.textMid,
                               }}
@@ -1309,7 +1309,7 @@ export default function TechSchedulePage() {
                           <div style={{ fontWeight: 500, color: C.text }}>
                             {tech.name}
                           </div>
-                          <div style={{ fontSize: 11, color: C.textLight }}>
+                          <div style={{ fontSize: 12, color: C.textLight }}>
                             {tech.group}
                           </div>
                         </td>
@@ -1363,7 +1363,7 @@ export default function TechSchedulePage() {
                                     color={SHIFT_CONFIG[item.shift].color}
                                     style={{
                                       margin: 0,
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       borderRadius: 4,
                                     }}
                                   >
@@ -1372,7 +1372,7 @@ export default function TechSchedulePage() {
                                   </Tag>
                                   <span
                                     style={{
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       color: STATUS_CONFIG[item.status].color,
                                       fontWeight: 500,
                                     }}
@@ -1382,7 +1382,7 @@ export default function TechSchedulePage() {
                                   {item.roomName && (
                                     <span
                                       style={{
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         color: C.textLight,
                                       }}
                                     >
@@ -1392,7 +1392,7 @@ export default function TechSchedulePage() {
                                 </div>
                               ) : (
                                 <span
-                                  style={{ color: C.textLight, fontSize: 11 }}
+                                  style={{ color: C.textLight, fontSize: 12 }}
                                 >
                                   -
                                 </span>
@@ -1478,7 +1478,7 @@ export default function TechSchedulePage() {
             </span>
           ))}
           <span
-            style={{ marginLeft: "auto", fontSize: 11, color: C.textLight }}
+            style={{ marginLeft: "auto", fontSize: 12, color: C.textLight }}
           >
             {t("techSchedule.cellHint")}
           </span>
@@ -1644,7 +1644,7 @@ export default function TechSchedulePage() {
                 { label: t("techSchedule.notes"), value: detail.notes ?? "-" },
               ].map((f) => (
                 <div key={f.label} style={{ minWidth: 140 }}>
-                  <div style={{ fontSize: 11, color: C.textMid }}>
+                  <div style={{ fontSize: 12, color: C.textMid }}>
                     {f.label}
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 500 }}>{f.value}</div>
@@ -1652,7 +1652,7 @@ export default function TechSchedulePage() {
               ))}
               {detail.swapReason && (
                 <div style={{ minWidth: 200 }}>
-                  <div style={{ fontSize: 11, color: C.textMid }}>
+                  <div style={{ fontSize: 12, color: C.textMid }}>
                     {t("techSchedule.swapReason")}
                   </div>
                   <div style={{ fontSize: 12, color: C.orange }}>
@@ -1662,7 +1662,7 @@ export default function TechSchedulePage() {
               )}
               {detail.leaveReason && (
                 <div style={{ minWidth: 200 }}>
-                  <div style={{ fontSize: 11, color: C.textMid }}>
+                  <div style={{ fontSize: 12, color: C.textMid }}>
                     {t("techSchedule.leaveReason")}
                   </div>
                   <div style={{ fontSize: 12, color: C.red }}>
@@ -1901,7 +1901,7 @@ export default function TechSchedulePage() {
               );
             })}
           </div>
-          <div style={{ fontSize: 11, color: C.textLight }}>
+          <div style={{ fontSize: 12, color: C.textLight }}>
             {t("techSchedule.batchHint")}
           </div>
         </div>

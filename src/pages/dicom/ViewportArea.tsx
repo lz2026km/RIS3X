@@ -511,7 +511,7 @@ const s = {
     gap: 6,
   },
   gsofDoc: {
-    fontSize: 11,
+    fontSize: 12,
     color: "var(--text-muted)",
     lineHeight: 1.6,
     marginTop: "var(--space-2, 8px)",
@@ -566,7 +566,7 @@ const s = {
     color: "#fff",
   },
   annotationTypeBtnLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: "var(--text-muted)",
     textAlign: "center" as const,
   },
@@ -672,7 +672,7 @@ const s = {
     alignItems: "center",
     justifyContent: "center",
     color: "#fff",
-    fontSize: 10,
+    fontSize: 12,
   },
 };
 
@@ -1865,7 +1865,7 @@ export default function ViewportArea(props: Props) {
                             x={arcX}
                             y={arcY - 6}
                             fill={color}
-                            fontSize={13}
+                            fontSize={12}
                             fontWeight={700}
                             fontFamily="monospace"
                             textAnchor="middle"
@@ -1905,7 +1905,7 @@ export default function ViewportArea(props: Props) {
                             x={cx}
                             y={cy}
                             fill={color}
-                            fontSize={13}
+                            fontSize={12}
                             fontWeight={700}
                             fontFamily="monospace"
                             textAnchor="middle"
@@ -2356,7 +2356,7 @@ export default function ViewportArea(props: Props) {
             </span>
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--a11y-on-dark-muted, #94a3b8)",
               }}
             >

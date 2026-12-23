@@ -1119,7 +1119,7 @@ export default function DeviceOpsPage() {
             <Clock size={16} color="#8b5cf6" />
             {t("deviceOps.maintRecords")}{" "}
             {dataSource === "api" && (
-              <span style={{ fontSize: 11, color: "var(--color-success-500)" }}>
+              <span style={{ fontSize: 12, color: "var(--color-success-500)" }}>
                 {t("deviceOps.maintRealtime")}
               </span>
             )}
@@ -1196,7 +1196,7 @@ export default function DeviceOpsPage() {
           >
             <Gauge size={16} color="#22d3ee" />
             {t("deviceOps.doseTracking")}{" "}
-            <span style={{ fontSize: 11, color: "#22d3ee" }}>
+            <span style={{ fontSize: 12, color: "#22d3ee" }}>
               {t("deviceOps.doseRealtime")}
             </span>
             <button

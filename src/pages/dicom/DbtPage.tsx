@@ -352,7 +352,7 @@ function SliceCanvas({
             left: 4,
             background: "rgba(249,115,22,0.85)",
             color: "#fff",
-            fontSize: 11,
+            fontSize: 12,
             padding: "2px 6px",
             borderRadius: 3,
           }}
@@ -955,8 +955,8 @@ const DbtPage: React.FC = () => {
                     background: CARD_BG,
                     borderRadius: 6,
                     border: "1px solid #1e293b",
-                    overflow: "hidden",
-                    height: "calc(100vh - 300px)",
+                    overflow: "clip",
+                    height: "calc(100dvh - 300px)",
                   }}
                 >
                   {slicesLoading && (
@@ -1033,7 +1033,7 @@ const DbtPage: React.FC = () => {
                   />
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #94a3b8)",
                     }}
                   >
@@ -1094,7 +1094,7 @@ const DbtPage: React.FC = () => {
                   />
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #94a3b8)",
                     }}
                   >
@@ -1202,7 +1202,7 @@ const DbtPage: React.FC = () => {
                         style={{
                           ...btnStyle,
                           padding: "2px 6px",
-                          fontSize: 11,
+                          fontSize: 12,
                         }}
                         onClick={() =>
                           setMarkersBySlice((prev) => ({
@@ -1219,7 +1219,7 @@ const DbtPage: React.FC = () => {
                   ))}
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #64748b)",
                       marginTop: "var(--space-2, 8px)",
                     }}
@@ -1294,8 +1294,8 @@ const DbtPage: React.FC = () => {
                         background: CARD_BG,
                         borderRadius: 6,
                         border: "1px solid #1e293b",
-                        overflow: "hidden",
-                        height: "calc(100vh - 380px)",
+                        overflow: "clip",
+                        height: "calc(100dvh - 380px)",
                       }}
                     >
                       <SliceCanvas
@@ -1335,8 +1335,8 @@ const DbtPage: React.FC = () => {
                         background: CARD_BG,
                         borderRadius: 6,
                         border: "1px solid #1e293b",
-                        overflow: "hidden",
-                        height: "calc(100vh - 380px)",
+                        overflow: "clip",
+                        height: "calc(100dvh - 380px)",
                       }}
                     >
                       <SliceCanvas
@@ -1384,7 +1384,7 @@ const DbtPage: React.FC = () => {
                   >
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted, #94a3b8)",
                         whiteSpace: "nowrap",
                       }}
@@ -1400,7 +1400,7 @@ const DbtPage: React.FC = () => {
                     />
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted, #94a3b8)",
                       }}
                     >

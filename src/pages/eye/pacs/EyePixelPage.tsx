@@ -658,7 +658,7 @@ const EyePixelPage: React.FC = () => {
       style={{
         padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "calc(100dvh - 56px)",
       }}
     >
       {/* 页头 */}
@@ -858,7 +858,7 @@ const EyePixelPage: React.FC = () => {
                     <div style={{ marginTop: "var(--space-2, 8px)" }}>
                       <div
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                           marginBottom: 6,
                         }}
@@ -953,7 +953,7 @@ const EyePixelPage: React.FC = () => {
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                     }}
                   >
@@ -976,7 +976,7 @@ const EyePixelPage: React.FC = () => {
                       background: "#0f172a",
                     }}
                   />
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {applyLut
                       ? t("w9d.eyePixel.applyLutPreview", {
                           name: colormap?.name ?? colormapId,
@@ -1309,7 +1309,7 @@ const EyePixelPage: React.FC = () => {
                   <Alert
                     type="info"
                     showIcon
-                    style={{ fontSize: 11, padding: "4px 10px" }}
+                    style={{ fontSize: 12, padding: "4px 10px" }}
                     message={t("eyePixel.webglNote")}
                   />
                 </Space>
@@ -1328,7 +1328,7 @@ const EyePixelPage: React.FC = () => {
                 </Space>
               }
               extra={
-                <span style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   SOP: {pixelInfo.sopInstanceUID}
                 </span>
               }

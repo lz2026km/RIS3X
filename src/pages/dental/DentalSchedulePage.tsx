@@ -476,7 +476,7 @@ export const DentalSchedulePage: React.FC = () => {
                 <span style={{ fontSize: 12 }}>{c.name}</span>
               </Space>
               <Tag
-                style={{ fontSize: 10, margin: 0 }}
+                style={{ fontSize: 12, margin: 0 }}
                 color={chairColors[c.status ?? ""]}
               >
                 {(
@@ -509,7 +509,7 @@ export const DentalSchedulePage: React.FC = () => {
             </Space>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-secondary)",
                 marginTop: "var(--space-1, 4px)",
               }}
@@ -723,7 +723,7 @@ export const DentalSchedulePage: React.FC = () => {
                         </Row>
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                             marginTop: "var(--space-1, 4px)",
                           }}
@@ -864,7 +864,7 @@ export const DentalSchedulePage: React.FC = () => {
                               </Tag>
                               <span
                                 style={{
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: "var(--text-secondary)",
                                 }}
                               >
@@ -877,7 +877,7 @@ export const DentalSchedulePage: React.FC = () => {
                               <div
                                 style={{
                                   marginTop: "var(--space-1, 4px)",
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: "var(--text-secondary)",
                                 }}
                               >

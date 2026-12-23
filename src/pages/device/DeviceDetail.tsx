@@ -457,7 +457,7 @@ export function DeviceDetailPanel({
                   <div style={{ textAlign: "center" }}>
                     <QrCode size={48} style={{ color: C.primary }} />
                     <div
-                      style={{ fontSize: 10, color: C.textLight, marginTop: 2 }}
+                      style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}
                     >
                       {t("deviceDetail.qrCode")}
                     </div>
@@ -656,7 +656,7 @@ export function DeviceDetailPanel({
                     }}
                   />
                   {i % 4 === 0 && (
-                    <span style={{ fontSize: 10, color: C.textLight }}>
+                    <span style={{ fontSize: 12, color: C.textLight }}>
                       {th.hour}
                     </span>
                   )}
@@ -841,7 +841,7 @@ export function DeviceDetailPanel({
                     >
                       {device.healthScore}
                     </span>
-                    <span style={{ fontSize: 10, color: C.textLight }}>
+                    <span style={{ fontSize: 12, color: C.textLight }}>
                       {t("deviceDetail.healthScoreShort")}
                     </span>
                   </div>

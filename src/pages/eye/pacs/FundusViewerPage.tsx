@@ -168,7 +168,7 @@ const FundusViewerPage: React.FC = () => {
         style={{
           padding: "var(--space-4, 16px)",
           background: "var(--bg-card)",
-          minHeight: "calc(100vh - 56px)",
+          minHeight: "calc(100dvh - 56px)",
           textAlign: "center",
           paddingTop: 60,
         }}
@@ -184,7 +184,7 @@ const FundusViewerPage: React.FC = () => {
         style={{
           padding: "var(--space-4, 16px)",
           background: "var(--bg-card)",
-          minHeight: "calc(100vh - 56px)",
+          minHeight: "calc(100dvh - 56px)",
         }}
       >
         {loadError && (
@@ -214,7 +214,7 @@ const FundusViewerPage: React.FC = () => {
       style={{
         padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "calc(100dvh - 56px)",
       }}
     >
       <Row gutter={12}>

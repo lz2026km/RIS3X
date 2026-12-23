@@ -743,7 +743,6 @@ const TemplateLibraryPanelV2: React.FC<TemplateLibraryPanelV2Props> = ({
                   showTotal: (total) =>
                     t("templateLibrary.showTotal", { count: total }),
                 }}
-                scroll={{ x: "max-content" }}
                 locale={{
                   emptyText: (
                     <Empty description={t("templateLibrary.noTemplates")} />
@@ -771,7 +770,6 @@ const TemplateLibraryPanelV2: React.FC<TemplateLibraryPanelV2Props> = ({
             dataSource={favorites}
             columns={columns}
             pagination={{ pageSize: 8, showSizeChanger: false }}
-            scroll={{ x: "max-content" }}
             locale={{
               emptyText: (
                 <Empty description={t("templateLibrary.noFavorites")} />

@@ -345,24 +345,18 @@ export const CriticalEscalationV2: React.FC = () => {
 
   const load = useCallback(async () => {
     const [cfg, chainRes, statRes] = await Promise.all([
-      criticalEscalationApi
-        .getConfig()
-        .catch(() => ({
-          success: false as const,
-          data: null as unknown as EscalationConfig,
-        })),
-      criticalEscalationApi
-        .listChains()
-        .catch(() => ({
-          success: false as const,
-          data: null as unknown as EscalationChain[],
-        })),
-      criticalEscalationApi
-        .getStats()
-        .catch(() => ({
-          success: false as const,
-          data: null as unknown as EscalationStats,
-        })),
+      criticalEscalationApi.getConfig().catch(() => ({
+        success: false as const,
+        data: null as unknown as EscalationConfig,
+      })),
+      criticalEscalationApi.listChains().catch(() => ({
+        success: false as const,
+        data: null as unknown as EscalationChain[],
+      })),
+      criticalEscalationApi.getStats().catch(() => ({
+        success: false as const,
+        data: null as unknown as EscalationStats,
+      })),
     ]);
     if (cfg.success) {
       setConfig(cfg.data);
@@ -385,13 +379,11 @@ export const CriticalEscalationV2: React.FC = () => {
   }, [load]);
 
   const runTick = async (id: string) => {
-    const res = await criticalEscalationApi
-      .tick(id)
-      .catch(() => ({
-        success: false as const,
-        data: null as unknown as EscalationChain,
-        error: undefined,
-      }));
+    const res = await criticalEscalationApi.tick(id).catch(() => ({
+      success: false as const,
+      data: null as unknown as EscalationChain,
+      error: undefined,
+    }));
     if (res.success) {
       const updated = res.data;
       if (
@@ -889,7 +881,6 @@ export const CriticalEscalationV2: React.FC = () => {
             columns={columns}
             dataSource={chains}
             pagination={{ pageSize: 6, showSizeChanger: false }}
-            scroll={{ x: "max-content" }}
           />
         )}
       </Card>

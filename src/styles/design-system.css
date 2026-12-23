@@ -2414,6 +2414,16 @@ div[style*="color: rgba(255, 255, 255, 0.7)"] {
   color: var(--color-primary-700) !important;
 }
 
+/* --- [v3.0.6.39-1] Round E 二轮: 表格空行占位文字 --- */
+.ant-table-tbody > tr > td[colspan] {
+  color: var(--text-secondary) !important;
+}
+
+/* --- [v3.0.6.39-1] Round E: 开关关闭态轨道加深 (白字不达标) --- */
+.ant-switch:not(.ant-switch-checked) {
+  background: var(--a11y-on-dark-raised, #1e293b) !important;
+}
+
 /* --- [v3.0.6.38-1] Round B: 400 阶语义色文字在浅底不达标 --- */
 [style*="color: rgb(74, 222, 128)"] {
   color: var(--color-success-800) !important;

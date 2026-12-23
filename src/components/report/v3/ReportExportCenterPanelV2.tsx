@@ -764,7 +764,6 @@ const ReportExportCenterPanelV2: React.FC<ReportExportCenterPanelV2Props> = ({
                 dataSource={tasks}
                 columns={taskColumns}
                 pagination={{ pageSize: 5, showSizeChanger: false }}
-                scroll={{ x: "max-content" }}
                 locale={{
                   emptyText: <Empty description={t("reportExport.noTasks")} />,
                 }}
@@ -790,7 +789,6 @@ const ReportExportCenterPanelV2: React.FC<ReportExportCenterPanelV2Props> = ({
             dataSource={history}
             columns={historyColumns}
             pagination={{ pageSize: 8, showSizeChanger: false }}
-            scroll={{ x: "max-content" }}
             locale={{
               emptyText: <Empty description={t("reportExport.noHistory")} />,
             }}

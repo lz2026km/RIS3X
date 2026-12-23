@@ -232,21 +232,21 @@ function PhaseCurveChart(props: {
       <text
         x={w - 2}
         y={10}
-        fontSize={8}
+        fontSize={10}
         fill="var(--color-error-500)"
         textAnchor="end"
       >
         cardiac
       </text>
       {showRespiratory && (
-        <text x={w - 2} y={20} fontSize={8} fill="#60a5fa" textAnchor="end">
+        <text x={w - 2} y={20} fontSize={10} fill="#60a5fa" textAnchor="end">
           respiratory
         </text>
       )}
-      <text x={pad} y={h - 2} fontSize={8} fill="#64748b">
+      <text x={pad} y={h - 2} fontSize={10} fill="#64748b">
         0
       </text>
-      <text x={w - pad - 18} y={h - 2} fontSize={8} fill="#64748b">
+      <text x={w - pad - 18} y={h - 2} fontSize={10} fill="#64748b">
         {Math.round(((n - 1) / frameRate) * 1000)}ms
       </text>
     </svg>
@@ -272,10 +272,10 @@ function PhaseDistributionBars(props: {
           marginBottom: 2,
         }}
       >
-        <span style={{ fontSize: 10, color: "var(--text-muted, #64748b)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
           {label}
         </span>
-        <span style={{ fontSize: 10, color: "var(--text-secondary, #475569)" }}>
+        <span style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}>
           {t("w9d.dicom4d.phaseCount", { count: bins.length })}
         </span>
       </div>
@@ -713,13 +713,13 @@ export default function Dicom4dPage() {
             />
           </div>
           {selectedSeries && (
-            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
               {selectedSeries.patientName} | {selectedSeries.modality} |{" "}
               {selectedSeries.frameCount}f
             </span>
           )}
           {seriesLoadError && (
-            <span style={{ fontSize: 11, color: "#f87171" }}>
+            <span style={{ fontSize: 12, color: "#f87171" }}>
               {seriesLoadError}
             </span>
           )}
@@ -733,7 +733,7 @@ export default function Dicom4dPage() {
               background: CARD_BG,
               borderRadius: 6,
               border: "1px solid #1e293b",
-              overflow: "hidden",
+              overflow: "clip",
               position: "relative",
               aspectRatio: "1 / 1",
               maxHeight: "60vh",
@@ -805,7 +805,7 @@ export default function Dicom4dPage() {
             <Clock size={12} color="#64748b" />
             <span
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 minWidth: 60,
               }}
@@ -821,7 +821,7 @@ export default function Dicom4dPage() {
 
             {/* [G005 v3.0.6.11-91 Wave 4B (PACS P1 G-07)] 播放速度 fps 滑杆 (1-8) */}
             <Zap size={12} color="#64748b" />
-            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
               {fps} fps
             </span>
             <Slider
@@ -842,7 +842,7 @@ export default function Dicom4dPage() {
               size={12}
               color={loopMode === "loop" ? BLUE : "#64748b"}
             />
-            <span style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>
               {t("dicom4d.loop")}:
             </span>
             {(["once", "loop", "pingpong"] as LoopMode[]).map((m) => (
@@ -870,7 +870,7 @@ export default function Dicom4dPage() {
           >
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--text-muted, #64748b)",
                 minWidth: 30,
               }}
@@ -893,7 +893,7 @@ export default function Dicom4dPage() {
             />
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 minWidth: 40,
                 textAlign: "right",
@@ -905,7 +905,7 @@ export default function Dicom4dPage() {
             {currentFrameData && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-muted, #64748b)",
                   minWidth: 60,
                   textAlign: "right",
@@ -939,14 +939,14 @@ export default function Dicom4dPage() {
               >
                 <TrendingUp size={11} color="#facc15" />
                 <span
-                  style={{ fontSize: 10, color: "var(--text-muted, #64748b)" }}
+                  style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}
                 >
                   {t("w9d.dicom4d.phaseCurve")}
                 </span>
                 {movieData && (
                   <span
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       color: "var(--text-secondary, #475569)",
                       marginLeft: "auto",
                     }}
@@ -993,7 +993,7 @@ export default function Dicom4dPage() {
               >
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-muted, #64748b)",
                     display: "flex",
                     alignItems: "center",
@@ -1007,7 +1007,7 @@ export default function Dicom4dPage() {
                   style={{
                     display: "flex",
                     gap: 10,
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-muted, #94a3b8)",
                   }}
                 >
@@ -1088,7 +1088,7 @@ export default function Dicom4dPage() {
               >
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-muted, #64748b)",
                     display: "flex",
                     alignItems: "center",
@@ -1102,7 +1102,7 @@ export default function Dicom4dPage() {
                   style={{
                     display: "flex",
                     gap: 10,
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-muted, #94a3b8)",
                   }}
                 >
@@ -1201,7 +1201,7 @@ export default function Dicom4dPage() {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-muted, #64748b)",
                   marginBottom: 2,
                 }}
@@ -1216,7 +1216,7 @@ export default function Dicom4dPage() {
                   background: "#1e293b",
                   borderRadius: 4,
                   height: 12,
-                  overflow: "hidden",
+                  overflow: "clip",
                   position: "relative",
                 }}
               >
@@ -1233,7 +1233,7 @@ export default function Dicom4dPage() {
               </div>
             </div>
             <div
-              style={{ fontSize: 10, color: "var(--text-secondary, #475569)" }}
+              style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
             >
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{t("dicom4d.systole")}</span>
@@ -1294,7 +1294,7 @@ export default function Dicom4dPage() {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-muted, #64748b)",
                   marginBottom: 2,
                 }}
@@ -1309,7 +1309,7 @@ export default function Dicom4dPage() {
                   background: "#1e293b",
                   borderRadius: 4,
                   height: 12,
-                  overflow: "hidden",
+                  overflow: "clip",
                   position: "relative",
                 }}
               >
@@ -1326,7 +1326,7 @@ export default function Dicom4dPage() {
               </div>
             </div>
             <div
-              style={{ fontSize: 10, color: "var(--text-secondary, #475569)" }}
+              style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
             >
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{t("dicom4d.inspiration")}</span>
@@ -1401,7 +1401,7 @@ export default function Dicom4dPage() {
                 )}
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--text-secondary, #475569)",
                     marginTop: 6,
                   }}
@@ -1420,7 +1420,7 @@ export default function Dicom4dPage() {
             ) : (
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-secondary, #475569)",
                 }}
               >
@@ -1459,7 +1459,7 @@ export default function Dicom4dPage() {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-muted, #94a3b8)",
                   marginBottom: 6,
                 }}
@@ -1506,7 +1506,7 @@ export default function Dicom4dPage() {
               </div>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-secondary, #475569)",
                 }}
               >

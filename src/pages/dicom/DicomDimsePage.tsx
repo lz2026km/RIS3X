@@ -1782,7 +1782,7 @@ export const DicomDimsePage: React.FC = () => {
                   key: "id",
                   width: 90,
                   render: (v: string) => (
-                    <code style={{ fontSize: 11 }}>{v}</code>
+                    <code style={{ fontSize: 12 }}>{v}</code>
                   ),
                 },
                 {
@@ -1795,7 +1795,7 @@ export const DicomDimsePage: React.FC = () => {
                       {v}
                       <Tag
                         color={r.source === "seed" ? "orange" : "blue"}
-                        style={{ fontSize: 10 }}
+                        style={{ fontSize: 12 }}
                       >
                         {r.source === "seed"
                           ? t("dicomDimse.sourceSeed")
@@ -1832,7 +1832,7 @@ export const DicomDimsePage: React.FC = () => {
                   key: "targetAe",
                   width: 150,
                   render: (v: string) => (
-                    <code style={{ fontSize: 11 }}>{v}</code>
+                    <code style={{ fontSize: 12 }}>{v}</code>
                   ),
                 },
                 {
@@ -2054,7 +2054,7 @@ export const DicomDimsePage: React.FC = () => {
                   key: "transactionUid",
                   width: 220,
                   render: (v: string) => (
-                    <code style={{ fontSize: 11 }}>{v}</code>
+                    <code style={{ fontSize: 12 }}>{v}</code>
                   ),
                 },
                 {
@@ -2471,7 +2471,7 @@ export const DicomDimsePage: React.FC = () => {
                   {item.status === "fail" && item.error && (
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--color-error-600)",
                         marginTop: "var(--space-1, 4px)",
                       }}

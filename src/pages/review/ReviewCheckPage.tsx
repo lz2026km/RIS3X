@@ -305,7 +305,6 @@ export const ReviewCheckPage: React.FC = () => {
             }
           >
             <DataTable
-              scroll={{ x: "max-content" }}
               dataSource={filteredInitial}
               rowKey={(r) => r.id ?? r.reportId ?? ""}
               pagination={{
@@ -405,7 +404,6 @@ export const ReviewCheckPage: React.FC = () => {
             }
           >
             <DataTable
-              scroll={{ x: "max-content" }}
               dataSource={finalItems}
               rowKey={(r) => r.id ?? r.reportId ?? ""}
               pagination={{
@@ -494,7 +492,6 @@ export const ReviewCheckPage: React.FC = () => {
             }
           >
             <DataTable
-              scroll={{ x: "max-content" }}
               dataSource={reviews}
               rowKey={(r) => r.id ?? r.reportId ?? ""}
               pagination={{

@@ -455,7 +455,6 @@ export const ReportTemplateManagerPage: React.FC = () => {
       >
         <Spin spinning={loading}>
           <DataTable
-            scroll={{ x: "max-content" }}
             dataSource={templatePageData}
             rowKey="id"
             pagination={templatePagination}
@@ -491,7 +490,6 @@ export const ReportTemplateManagerPage: React.FC = () => {
       >
         <Spin spinning={snippetLoading}>
           <DataTable
-            scroll={{ x: "max-content" }}
             dataSource={snippetPageData}
             rowKey="id"
             pagination={snippetPagination}

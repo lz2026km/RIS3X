@@ -285,7 +285,7 @@ export const StrabismusPage: React.FC = () => {
                 />
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-secondary)",
                     marginTop: "var(--space-2, 8px)",
                   }}

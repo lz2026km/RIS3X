@@ -1148,12 +1148,6 @@ export default function DepartmentPage() {
     alignItems: "center",
     gap: "var(--space-1, 4px)",
   });
-  const thStyle = {
-    padding: "8px 10px",
-    borderBottom: `1px solid ${C.border}`,
-    color: C.textMid,
-    fontWeight: 500,
-  };
 
   const toggleOrg = (id: string) =>
     setExpandedOrgs((p) =>
@@ -2120,7 +2114,7 @@ export default function DepartmentPage() {
                             style={{
                               width: 18,
                               color: C.textLight,
-                              fontSize: 11,
+                              fontSize: 12,
                             }}
                           >
                             {idx + 1}.
@@ -2653,7 +2647,7 @@ export default function DepartmentPage() {
                       background: C.white,
                       height: 4,
                       borderRadius: 2,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div
@@ -2768,7 +2762,7 @@ export default function DepartmentPage() {
                           style={{
                             padding: "1px 8px",
                             borderRadius: 4,
-                            fontSize: 11,
+                            fontSize: 12,
                             background:
                               a.category === "urgent" ? C.dangerBg : C.infoBg,
                             color: a.category === "urgent" ? C.danger : C.info,
@@ -2789,7 +2783,7 @@ export default function DepartmentPage() {
                             style={{
                               padding: "1px 8px",
                               borderRadius: 4,
-                              fontSize: 11,
+                              fontSize: 12,
                               background: C.warningBg,
                               color: C.warning,
                             }}
@@ -2910,38 +2904,29 @@ export default function DepartmentPage() {
               </div>
             </div>
             <div style={pB}>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: 12,
-                }}
-              >
-                <thead>
-                  <tr style={{ background: "var(--bg-card)" }}>
-                    <th style={{ ...thStyle, textAlign: "left" }}>
-                      {t("deptPage.date")}
-                    </th>
-                    <th style={thStyle}>{t("deptPage.dayShift")}</th>
-                    <th style={thStyle}>{t("deptPage.nightShift")}</th>
-                    <th style={thStyle}>{t("deptPage.weekendShift")}</th>
-                    <th style={thStyle}>{t("deptPage.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {onCallCalendar.days.map((d) => (
-                    <tr
-                      key={d.date}
-                      style={{
-                        background: d.isToday
-                          ? "var(--color-info-bg)"
-                          : "transparent",
-                      }}
-                    >
-                      <td
+              <DataTable<OnCallCalendarDay>
+                rowKey="date"
+                dataSource={onCallCalendar.days}
+                pagination={false}
+                hideToolbar
+                disableColumnConfig
+                disableAutoSort
+                zebra={false}
+                cellWrap="wrap"
+                emptyText={t("deptPage.noSchedule")}
+                onRow={(d) => ({
+                  style: {
+                    background: d.isToday ? "var(--color-info-bg)" : undefined,
+                  },
+                })}
+                columns={[
+                  {
+                    title: t("deptPage.date"),
+                    dataIndex: "date",
+                    width: 180,
+                    render: (_: unknown, d: OnCallCalendarDay) => (
+                      <span
                         style={{
-                          padding: "8px 10px",
-                          borderBottom: `1px solid ${C.borderLight}`,
                           color: d.isToday ? C.primary : C.textDark,
                           fontWeight: d.isToday ? 700 : 400,
                           whiteSpace: "nowrap",
@@ -2949,122 +2934,105 @@ export default function DepartmentPage() {
                       >
                         {d.date} {d.weekday}
                         {d.isToday ? ` (${t("deptPage.today")})` : ""}
-                      </td>
-                      {["DAY", "NIGHT", "WEEKEND"].map((shift) => {
+                      </span>
+                    ),
+                  },
+                  ...(["DAY", "NIGHT", "WEEKEND"] as OnCallShiftType[]).map(
+                    (shift) => ({
+                      title: t(
+                        shift === "DAY"
+                          ? "deptPage.dayShift"
+                          : shift === "NIGHT"
+                            ? "deptPage.nightShift"
+                            : "deptPage.weekendShift",
+                      ),
+                      key: shift,
+                      align: "center" as const,
+                      render: (_: unknown, d: OnCallCalendarDay) => {
                         const list = d.schedules.filter(
-                          (s) => s.shift === shift,
+                          (s: OnCallSchedule) => s.shift === shift,
                         );
-                        return (
-                          <td
-                            key={shift}
+                        return list.length === 0 ? (
+                          <button
+                            onClick={() => openOnCallAdd(d.date, shift)}
+                            title={`${d.date} 添加${shift}`}
+                            style={{ ...miniBtn(C.textLight), fontSize: 12 }}
+                          >
+                            +
+                          </button>
+                        ) : (
+                          <div
                             style={{
-                              padding: "6px 10px",
-                              borderBottom: `1px solid ${C.borderLight}`,
-                              textAlign: "center",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "var(--space-1, 4px)",
+                              alignItems: "center",
                             }}
                           >
-                            {list.length === 0 ? (
-                              <button
-                                onClick={() => openOnCallAdd(d.date, shift)}
-                                title={`${d.date} 添加${shift}`}
+                            {list.map((s: OnCallSchedule) => (
+                              <span
+                                key={s.id}
                                 style={{
-                                  ...miniBtn(C.textLight),
-                                  fontSize: 11,
-                                }}
-                              >
-                                +
-                              </button>
-                            ) : (
-                              <div
-                                style={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "var(--space-1, 4px)",
+                                  display: "inline-flex",
                                   alignItems: "center",
+                                  gap: 6,
+                                  padding: "2px 8px",
+                                  borderRadius: 4,
+                                  background: C.primaryLighter,
+                                  fontSize: 12,
+                                  color: C.textDark,
                                 }}
                               >
-                                {list.map((s) => (
-                                  <span
-                                    key={s.id}
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 6,
-                                      padding: "2px 8px",
-                                      borderRadius: 4,
-                                      background: C.primaryLighter,
-                                      fontSize: 12,
-                                      color: C.textDark,
-                                    }}
-                                  >
-                                    {s.doctorName} ({s.role})
-                                    <button
-                                      onClick={() => openOnCallEdit(s)}
-                                      title={t("deptPage.edit")}
-                                      style={{
-                                        border: "none",
-                                        background: "none",
-                                        cursor: "pointer",
-                                        color: C.info,
-                                        padding: 0,
-                                      }}
-                                    >
-                                      <Edit3 size={11} />
-                                    </button>
-                                    <button
-                                      onClick={() =>
-                                        void handleOnCallDelete(s.id)
-                                      }
-                                      title={t("deptPage.delete")}
-                                      style={{
-                                        border: "none",
-                                        background: "none",
-                                        cursor: "pointer",
-                                        color: C.danger,
-                                        padding: 0,
-                                      }}
-                                    >
-                                      <Trash2 size={11} />
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </td>
+                                {s.doctorName} ({s.role})
+                                <button
+                                  onClick={() => openOnCallEdit(s)}
+                                  title={t("deptPage.edit")}
+                                  style={{
+                                    border: "none",
+                                    background: "none",
+                                    cursor: "pointer",
+                                    color: C.info,
+                                    padding: 0,
+                                  }}
+                                >
+                                  <Edit3 size={11} />
+                                </button>
+                                <button
+                                  onClick={() => void handleOnCallDelete(s.id)}
+                                  title={t("deptPage.delete")}
+                                  style={{
+                                    border: "none",
+                                    background: "none",
+                                    cursor: "pointer",
+                                    color: C.danger,
+                                    padding: 0,
+                                  }}
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
                         );
-                      })}
-                      <td
-                        style={{
-                          padding: "6px 10px",
-                          borderBottom: `1px solid ${C.borderLight}`,
-                          textAlign: "center",
-                        }}
+                      },
+                    }),
+                  ),
+                  {
+                    title: t("deptPage.actions"),
+                    key: "actions",
+                    align: "center" as const,
+                    width: 120,
+                    render: (_: unknown, d: OnCallCalendarDay) => (
+                      <button
+                        onClick={() => openOnCallAdd(d.date)}
+                        style={miniBtn(C.primary)}
                       >
-                        <button
-                          onClick={() => openOnCallAdd(d.date)}
-                          style={miniBtn(C.primary)}
-                        >
-                          <Plus size={11} /> {t("deptPage.add")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {onCallCalendar.days.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        style={{
-                          textAlign: "center",
-                          padding: "var(--space-10, 40px)",
-                          color: C.textLight,
-                        }}
-                      >
-                        {t("deptPage.noSchedule")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                        <Plus size={11} /> {t("deptPage.add")}
+                      </button>
+                    ),
+                  },
+                ]}
+              />
             </div>
           </div>
         </div>

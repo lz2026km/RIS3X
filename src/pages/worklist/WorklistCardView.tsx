@@ -641,7 +641,7 @@ export const CardView = React.memo(function CardView({
             padding: "12px 0",
           }}
         >
-          <button
+          <Button
             onClick={() => setVisibleCount((c) => c + 20)}
             style={{
               padding: "8px 24px",
@@ -649,13 +649,13 @@ export const CardView = React.memo(function CardView({
               color: "var(--color-primary-800)",
               border: "1px solid var(--color-primary-800)",
               borderRadius: 8,
-              cursor: "pointer",
+              height: "auto",
               fontSize: 12,
               fontWeight: 600,
             }}
           >
             {t("worklistCard.loadMore", { count: exams.length - visibleCount })}
-          </button>
+          </Button>
         </div>
       )}
     </div>

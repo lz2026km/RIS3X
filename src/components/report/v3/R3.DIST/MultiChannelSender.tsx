@@ -851,7 +851,6 @@ export const MultiChannelSender: React.FC<Props> = ({
             columns={columns}
             dataSource={filteredTasks.slice(0, 30)}
             pagination={{ pageSize: 10, size: "small" }}
-            scroll={{ x: 800 }}
           />
         ) : (
           <Empty

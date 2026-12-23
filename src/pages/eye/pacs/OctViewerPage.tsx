@@ -296,7 +296,7 @@ const OctViewerPage: React.FC = () => {
       style={{
         padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "calc(100dvh - 56px)",
       }}
     >
       <div
@@ -402,15 +402,15 @@ const OctViewerPage: React.FC = () => {
                   >
                     <div style={{ fontSize: 12, fontWeight: 600 }}>
                       {s.patientName}{" "}
-                      <Tag style={{ margin: 0, fontSize: 10 }}>{s.eyeSide}</Tag>
+                      <Tag style={{ margin: 0, fontSize: 12 }}>{s.eyeSide}</Tag>
                     </div>
                     <div
-                      style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
                     >
                       {s.id} · {s.studyDate ? s.studyDate.slice(0, 10) : "-"}
                     </div>
                     <div
-                      style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                      style={{ fontSize: 12, color: "var(--text-secondary)" }}
                     >
                       {t("octViewer.frameCount", {
                         count: s.images?.length ?? 0,
@@ -555,14 +555,14 @@ const OctViewerPage: React.FC = () => {
                     background: "var(--bg-card)",
                     borderRadius: 6,
                     textAlign: "center",
-                    fontSize: 11,
+                    fontSize: 12,
                     border:
                       i === 0
                         ? "2px solid var(--color-info-600)"
                         : "1px solid var(--border-color, #e2e8f0)",
                   }}
                 >
-                  <div style={{ color: "var(--text-secondary)", fontSize: 11 }}>
+                  <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
                     {t(e.zoneKey)}
                   </div>
                   <div
@@ -574,7 +574,7 @@ const OctViewerPage: React.FC = () => {
                   >
                     {e.od}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     OS {e.os}
                   </div>
                 </div>

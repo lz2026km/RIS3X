@@ -836,11 +836,20 @@ export function ListView({
           exam.criticalFinding ? (
             <Tag
               color="error"
+              role="button"
+              tabIndex={0}
               style={{ cursor: "pointer", marginInlineEnd: 0, fontWeight: 600 }}
               icon={<AlertOctagon size={12} />}
               onClick={(e) => {
                 e.stopPropagation();
                 onCriticalValueClick?.(exam);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onCriticalValueClick?.(exam);
+                }
               }}
             >
               {t("wl.criticalValue")}

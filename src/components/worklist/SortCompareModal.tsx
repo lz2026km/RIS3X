@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { X, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import type { RadiologyExam } from "../../types";
 
@@ -15,6 +16,16 @@ interface SortCompareModalProps {
 }
 
 export function SortCompareModal({ items, onClose }: SortCompareModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // 打开后聚焦对话框 (焦点不留在遮罩后的页面), Escape 用文档级监听保证任何焦点位置都能关闭
+  useEffect(() => {
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const changed = items.filter((i) => i.beforeRank !== i.afterRank);
   const improved = changed.filter((i) => i.afterRank < i.beforeRank);
   const declined = changed.filter((i) => i.afterRank > i.beforeRank);
@@ -34,17 +45,16 @@ export function SortCompareModal({ items, onClose }: SortCompareModalProps) {
         justifyContent: "center",
         zIndex: 1000,
       }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="排序前后对比"
+        tabIndex={-1}
         style={{
           background: "var(--bg-card)",
           borderRadius: 12,

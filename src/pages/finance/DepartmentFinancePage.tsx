@@ -206,7 +206,7 @@ function DemoBadge() {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 12,
         padding: "2px 8px",
         borderRadius: 10,
         background: "var(--color-warning-bg, #fffbeb)",
@@ -590,7 +590,7 @@ export default function DepartmentFinancePage() {
         return (
           <div>
             <div>{inv.examItem}</div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
               {fmtDate(inv.issuedAt)}
             </div>
           </div>
@@ -675,7 +675,7 @@ export default function DepartmentFinancePage() {
                 {t("deptFinance.pay")}
               </button>
             ) : (
-              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                 —
               </span>
             )}
@@ -1026,7 +1026,7 @@ export default function DepartmentFinancePage() {
                   >
                     <div>
                       <div
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {t("w1Controls.deptFinance.revenue")}
                       </div>
@@ -1042,7 +1042,7 @@ export default function DepartmentFinancePage() {
                     </div>
                     <div>
                       <div
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {t("w1Controls.deptFinance.cost")}
                       </div>
@@ -1058,7 +1058,7 @@ export default function DepartmentFinancePage() {
                     </div>
                     <div>
                       <div
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {t("w1Controls.deptFinance.profit")}
                       </div>
@@ -1074,7 +1074,7 @@ export default function DepartmentFinancePage() {
                     </div>
                     <div>
                       <div
-                        style={{ fontSize: 11, color: "var(--text-secondary)" }}
+                        style={{ fontSize: 12, color: "var(--text-secondary)" }}
                       >
                         {t("deptFinance.profitMargin")}
                       </div>
@@ -1595,7 +1595,7 @@ export default function DepartmentFinancePage() {
                       height: 8,
                       background: "var(--bg-secondary,#f8fafc)",
                       borderRadius: 4,
-                      overflow: "hidden",
+                      overflow: "clip",
                     }}
                   >
                     <div
@@ -1815,7 +1815,7 @@ export default function DepartmentFinancePage() {
                         padding: "8px 12px",
                         background: "var(--bg-primary)",
                         color: "var(--text-secondary)",
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: 600,
                       }}
                     >

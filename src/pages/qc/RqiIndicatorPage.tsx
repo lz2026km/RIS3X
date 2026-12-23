@@ -972,7 +972,7 @@ export default function RqiIndicatorPage() {
                       <span
                         style={{
                           color: "var(--text-muted, #94a3b8)",
-                          fontSize: 11,
+                          fontSize: 12,
                           marginLeft: "var(--space-1, 4px)",
                         }}
                       >
@@ -1575,7 +1575,7 @@ export default function RqiIndicatorPage() {
                   <span
                     style={{
                       color: "var(--text-muted, #94a3b8)",
-                      fontSize: 11,
+                      fontSize: 12,
                       marginLeft: "var(--space-1, 4px)",
                     }}
                   >

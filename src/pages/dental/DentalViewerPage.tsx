@@ -326,7 +326,7 @@ export const DentalViewerPage: React.FC = () => {
                 <div
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >
@@ -418,7 +418,7 @@ export const DentalViewerPage: React.FC = () => {
                 <div
                   style={{
                     color: "var(--text-secondary)",
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: "var(--space-1, 4px)",
                   }}
                 >

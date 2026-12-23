@@ -263,7 +263,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                 <div style={{ fontSize: 12, fontWeight: 600 }}>
                   {s.patientName}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {s.device} | {s.fov} | {s.slices}
                   {t("dvv.slicesSuffix")}
                 </div>
@@ -402,7 +402,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                 <div style={{ textAlign: "center" }}>
                   <div>{t("dvv.curveExpand")}</div>
                   <div
-                    style={{ fontSize: 11, marginTop: "var(--space-1, 4px)" }}
+                    style={{ fontSize: 12, marginTop: "var(--space-1, 4px)" }}
                   >
                     {t("dvv.curveInfo")}
                   </div>
@@ -453,7 +453,7 @@ export const DentalVolumeViewerPage: React.FC = () => {
                               <div style={{ fontWeight: 600 }}>{p.name}</div>
                               <div
                                 style={{
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: "var(--text-secondary)",
                                 }}
                               >

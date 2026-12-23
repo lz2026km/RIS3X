@@ -274,7 +274,7 @@ const PostProcessingPage: React.FC = () => {
     color: "var(--text-muted, #94a3b8)",
     borderRadius: 4,
     padding: "4px 8px",
-    fontSize: 11,
+    fontSize: 12,
     cursor: "pointer",
     display: "inline-flex",
     alignItems: "center",
@@ -330,7 +330,7 @@ const PostProcessingPage: React.FC = () => {
         <span
           style={{
             marginLeft: "auto",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--text-muted, #64748b)",
           }}
         >
@@ -348,8 +348,8 @@ const PostProcessingPage: React.FC = () => {
               background: CARD_BG,
               borderRadius: 6,
               border: "1px solid #1e293b",
-              overflow: "hidden",
-              height: "calc(100vh - 140px)",
+              overflow: "clip",
+              height: "calc(100dvh - 140px)",
             }}
           >
             <canvas
@@ -458,7 +458,7 @@ const PostProcessingPage: React.FC = () => {
               <div
                 style={{
                   marginTop: "var(--space-2, 8px)",
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-muted, #94a3b8)",
                 }}
               >

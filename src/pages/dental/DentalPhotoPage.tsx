@@ -315,7 +315,7 @@ export const DentalPhotoPage: React.FC = () => {
                       role="presentation"
                       style={{
                         height: 140,
-                        overflow: "hidden",
+                        overflow: "clip",
                         borderRadius: "4px 4px 0 0",
                         background: "#1a1a2e",
                       }}
@@ -347,7 +347,7 @@ export const DentalPhotoPage: React.FC = () => {
                   </div>
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       color: "var(--text-secondary)",
                       marginTop: 2,
                     }}

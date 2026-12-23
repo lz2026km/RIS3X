@@ -587,13 +587,13 @@ export const DentalTelePage: React.FC = () => {
                 <div
                   style={{
                     marginTop: 6,
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-primary)",
                   }}
                 >
                   {p.name}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {p.sizeKB} KB · {p.uploadedAt}
                 </div>
                 <Button

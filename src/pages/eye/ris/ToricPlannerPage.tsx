@@ -426,7 +426,7 @@ export const ToricPlannerPage: React.FC = () => {
                                   >
                                     {r.power}
                                   </div>
-                                  <div style={{ fontSize: 10 }}>D</div>
+                                  <div style={{ fontSize: 12 }}>D</div>
                                 </div>
                               }
                               title={
@@ -438,7 +438,7 @@ export const ToricPlannerPage: React.FC = () => {
                               description={
                                 <div
                                   style={{
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: "var(--text-secondary)",
                                   }}
                                 >
@@ -654,7 +654,7 @@ export const ToricPlannerPage: React.FC = () => {
                                       description={
                                         <span
                                           style={{
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: "var(--text-secondary)",
                                           }}
                                         >

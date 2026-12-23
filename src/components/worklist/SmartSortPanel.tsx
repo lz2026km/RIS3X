@@ -14,6 +14,7 @@ import {
   worklistSmartApi,
   type SmartWeightConfig,
 } from "../../services/api/worklistSmartApi";
+import { t } from "../../i18n/appI18n";
 
 const WEIGHT_KEYS = [
   "urgencyWeight",
@@ -124,6 +125,7 @@ export function SmartSortPanel({
 
         <button
           onClick={() => onToggle(!enabled)}
+          aria-pressed={enabled}
           style={{
             padding: "5px 14px",
             borderRadius: 20,
@@ -146,6 +148,7 @@ export function SmartSortPanel({
         {enabled && explanations.length > 0 && (
           <button
             onClick={() => setShowExplanations(!showExplanations)}
+            aria-expanded={showExplanations}
             style={{
               padding: "5px 12px",
               borderRadius: 6,
@@ -191,6 +194,7 @@ export function SmartSortPanel({
         {isAdmin && (
           <button
             onClick={() => setShowWeights(!showWeights)}
+            aria-expanded={showWeights}
             style={{
               padding: "5px 12px",
               borderRadius: 6,
@@ -325,6 +329,7 @@ export function SmartSortPanel({
                 </span>
                 <input
                   type="range"
+                  aria-label={weightLabels[key]}
                   min={0}
                   max={1}
                   step={0.05}
@@ -336,6 +341,7 @@ export function SmartSortPanel({
                 />
                 <input
                   type="number"
+                  aria-label={weightLabels[key]}
                   min={0}
                   max={1}
                   step={0.05}
@@ -358,6 +364,13 @@ export function SmartSortPanel({
           <button
             onClick={handleSaveWeights}
             disabled={saving || Math.abs(totalWeight - 1) > 0.01}
+            title={
+              Math.abs(totalWeight - 1) > 0.01
+                ? t("smartMwl.weightTotalHint")
+                : saving
+                  ? t("examDetail.saving")
+                  : undefined
+            }
             style={{
               marginTop: "var(--space-3, 12px)",
               padding: "6px 16px",

@@ -1699,7 +1699,7 @@ export default function DeviceOpsCenterPage() {
     <PageContainer
       maxWidth="full"
       padding="var(--space-6, 24px)"
-      minHeight="calc(100vh - 56px)"
+      minHeight="calc(100dvh - 56px)"
       style={{ background: "var(--bg-card)" }}
     >
       <Card

@@ -333,7 +333,7 @@ export default function DeviceScheduleGanttPage() {
       border: `1px solid ${meta.border}`,
       borderLeft: `3px solid ${meta.color}`,
       color: meta.color,
-      fontSize: 10,
+      fontSize: 12,
       padding: "2px 4px",
       overflow: "hidden",
       cursor: b.type === "IDLE" ? "default" : "grab",
@@ -479,12 +479,12 @@ export default function DeviceScheduleGanttPage() {
             ? `${view.weekStart} ~ ${dayjs(view.weekStart).add(6, "day").format("YYYY-MM-DD")}`
             : weekStart}
         </span>
-        <Tag color="blue" style={{ fontSize: 11 }}>
+        <Tag color="blue" style={{ fontSize: 12 }}>
           {t("weekHint", "周一 ~ 周日")}
         </Tag>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--text-muted, #94a3b8)",
             marginLeft: "var(--space-2, 8px)",
           }}
@@ -585,7 +585,7 @@ export default function DeviceScheduleGanttPage() {
                             color="blue"
                             style={{
                               marginLeft: "var(--space-1, 4px)",
-                              fontSize: 10,
+                              fontSize: 12,
                             }}
                           >
                             今
@@ -595,7 +595,7 @@ export default function DeviceScheduleGanttPage() {
                       <div
                         style={{
                           color: "var(--text-muted, #94a3b8)",
-                          fontSize: 11,
+                          fontSize: 12,
                         }}
                       >
                         {d.date.slice(5)}
@@ -638,11 +638,11 @@ export default function DeviceScheduleGanttPage() {
                       </div>
                       <div
                         style={{
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-muted, #94a3b8)",
                         }}
                       >
-                        <Tag style={{ fontSize: 10, marginInlineEnd: 4 }}>
+                        <Tag style={{ fontSize: 12, marginInlineEnd: 4 }}>
                           {dev.modality}
                         </Tag>
                         {t("utilization", "利用率")} {utilization}%
@@ -653,7 +653,7 @@ export default function DeviceScheduleGanttPage() {
                           background: "var(--border-default, rgba(0,0,0,0.12))",
                           borderRadius: 2,
                           marginTop: "var(--space-1, 4px)",
-                          overflow: "hidden",
+                          overflow: "clip",
                         }}
                       >
                         <div
@@ -673,7 +673,7 @@ export default function DeviceScheduleGanttPage() {
                         <div
                           style={{
                             color: "#f5222d",
-                            fontSize: 11,
+                            fontSize: 12,
                             marginTop: 2,
                           }}
                         >
@@ -731,7 +731,7 @@ export default function DeviceScheduleGanttPage() {
                                     position: "absolute",
                                     left: 3,
                                     top: -8,
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     color: "#cbd5e1",
                                   }}
                                 >

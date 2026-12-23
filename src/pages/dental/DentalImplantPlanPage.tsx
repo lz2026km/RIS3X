@@ -531,7 +531,7 @@ export const DentalImplantPlanPage: React.FC = () => {
             </div>
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-secondary)",
                 marginTop: 6,
               }}

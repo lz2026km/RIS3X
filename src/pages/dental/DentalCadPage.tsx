@@ -657,7 +657,7 @@ export const DentalCadPage: React.FC = () => {
             />
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-secondary)",
                 marginTop: "var(--space-1, 4px)",
               }}
@@ -906,7 +906,7 @@ export const DentalCadPage: React.FC = () => {
                       textAlign: "center",
                       padding: "4px 0",
                       borderRadius: 4,
-                      fontSize: 10,
+                      fontSize: 12,
                       background:
                         i <= idx ? "var(--color-primary-600)" : "#e8e8e8",
                       color: i <= idx ? "#fff" : "#999",

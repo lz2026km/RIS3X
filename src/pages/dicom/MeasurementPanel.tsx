@@ -480,7 +480,7 @@ const s = {
     border: "1px solid var(--border-default, rgba(0,0,0,0.12))",
     background: "var(--bg-card, #ffffff)",
     color: "var(--text-secondary, #475569)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     cursor: "pointer",
     display: "flex",
@@ -514,7 +514,7 @@ const s = {
     color: "var(--color-primary-800)",
   } as React.CSSProperties,
   badge: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 700,
     padding: "1px 6px",
     borderRadius: 8,
@@ -525,7 +525,7 @@ const s = {
     borderRadius: 5,
     border: "1px solid var(--border-color)",
     background: "var(--bg-card)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     cursor: "pointer",
     color: "var(--text-secondary, #475569)",
@@ -559,7 +559,7 @@ const s = {
     background: "var(--bg-primary)",
     borderRadius: 6,
     marginBottom: "var(--space-1, 4px)",
-    fontSize: 11,
+    fontSize: 12,
   } as React.CSSProperties,
   annItem: {
     display: "flex",
@@ -570,7 +570,7 @@ const s = {
     borderRadius: 6,
     marginBottom: "var(--space-1, 4px)",
     border: "1px solid var(--border-color)",
-    fontSize: 11,
+    fontSize: 12,
   } as React.CSSProperties,
 };
 
@@ -1246,7 +1246,7 @@ export default function MeasurementPanel(props: Props) {
         >
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--text-secondary, #475569)",
               flex: 1,
             }}
@@ -1316,7 +1316,7 @@ export default function MeasurementPanel(props: Props) {
               <span style={s.propLabel}>{t("measPanel.formula")}</span>
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   color: "var(--text-secondary, #475569)",
                 }}
               >
@@ -1353,7 +1353,7 @@ export default function MeasurementPanel(props: Props) {
               <span style={s.propLabel}>{t("measPanel.worldCoords")}</span>
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   color: "var(--text-secondary, #475569)",
                 }}
               >
@@ -1411,7 +1411,7 @@ export default function MeasurementPanel(props: Props) {
               <div style={{ marginTop: 6, maxHeight: 120, overflowY: "auto" }}>
                 <div
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: "var(--text-muted, #94a3b8)",
                     marginBottom: "var(--space-1, 4px)",
                   }}
@@ -1421,7 +1421,7 @@ export default function MeasurementPanel(props: Props) {
                 {v2Versions.length === 0 && (
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-muted, #94a3b8)",
                     }}
                   >
@@ -1485,7 +1485,7 @@ export default function MeasurementPanel(props: Props) {
           {v2Records.length === 0 ? (
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 textAlign: "center",
                 padding: "8px 0",
@@ -1537,7 +1537,7 @@ export default function MeasurementPanel(props: Props) {
                   </div>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-secondary, #475569)",
                     }}
                   >
@@ -1699,7 +1699,7 @@ export default function MeasurementPanel(props: Props) {
         {annRecords.length === 0 ? (
           <div
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: "var(--text-muted, #94a3b8)",
               textAlign: "center",
               padding: "8px 0",
@@ -1817,7 +1817,7 @@ export default function MeasurementPanel(props: Props) {
           >
             <div
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 marginBottom: "var(--space-1, 4px)",
               }}
@@ -1826,7 +1826,7 @@ export default function MeasurementPanel(props: Props) {
             </div>
             {annVersions.length === 0 && (
               <div
-                style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}
+                style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}
               >
                 {t("measPanel.noVersions")}
               </div>
@@ -1898,7 +1898,7 @@ export default function MeasurementPanel(props: Props) {
         {/* 8 工具类型元数据 (GET /measurement-v2/types) */}
         <div
           style={{
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--text-secondary, #475569)",
             marginBottom: 6,
           }}
@@ -1937,7 +1937,7 @@ export default function MeasurementPanel(props: Props) {
                 gap: 6,
                 padding: "3px 0",
                 borderBottom: "1px solid #f0fdfa",
-                fontSize: 11,
+                fontSize: 12,
               }}
             >
               <span style={{ fontWeight: 700, color: "#0f766e", width: 90 }}>
@@ -1991,7 +1991,7 @@ export default function MeasurementPanel(props: Props) {
           }}
         >
           <span
-            style={{ fontSize: 11, color: "var(--text-secondary, #475569)" }}
+            style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
           >
             {t("measurementV2.serverCompute") || "服务端计算"}:
           </span>
@@ -2021,7 +2021,7 @@ export default function MeasurementPanel(props: Props) {
             </span>
           )}
           {serverComputeBusy && (
-            <span style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
               POST /measurement-v2/compute...
             </span>
           )}
@@ -2038,7 +2038,7 @@ export default function MeasurementPanel(props: Props) {
           }}
         >
           <span
-            style={{ fontSize: 11, color: "var(--text-secondary, #475569)" }}
+            style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
           >
             {t("measurementV2.coordConvert") || "坐标换算"}:
           </span>
@@ -2064,7 +2064,7 @@ export default function MeasurementPanel(props: Props) {
             {t("measurementV2.convertBtn") || "换算"}
           </button>
           {convResult && (
-            <span style={{ fontSize: 11, color: "#0f766e" }}>
+            <span style={{ fontSize: 12, color: "#0f766e" }}>
               {convResult.points
                 .map(
                   (p) =>
@@ -2085,7 +2085,7 @@ export default function MeasurementPanel(props: Props) {
           }}
         >
           <span
-            style={{ fontSize: 11, color: "var(--text-secondary, #475569)" }}
+            style={{ fontSize: 12, color: "var(--text-secondary, #475569)" }}
           >
             {t("measurementV2.seedTitle") || "后端 Seed 检查"}:
           </span>
@@ -2106,7 +2106,7 @@ export default function MeasurementPanel(props: Props) {
           {seedUids.length > 0 && (
             <span
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--text-muted, #94a3b8)",
                 fontFamily: "monospace",
                 maxWidth: "100%",
@@ -2202,7 +2202,7 @@ export default function MeasurementPanel(props: Props) {
                   </span>
                   <span
                     style={{
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: 700,
                       padding: "1px 6px",
                       borderRadius: 8,
@@ -2227,7 +2227,7 @@ export default function MeasurementPanel(props: Props) {
                   {measure.location && (
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: "var(--text-muted, #94a3b8)",
                       }}
                     >

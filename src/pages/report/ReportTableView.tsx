@@ -933,7 +933,6 @@ export default function ReportTableView({
         ),
       }}
       pagination={listPagination.pagination}
-      scroll={{ x: 1250 }}
       columnConfigKey="report-table"
       alwaysVisibleColumns={["actions"]}
       contextMenuTestId="report-context-menu"

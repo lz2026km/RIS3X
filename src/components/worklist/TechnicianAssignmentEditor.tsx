@@ -154,6 +154,7 @@ export default function TechnicianAssignmentEditor({
             </div>
             <Select
               style={{ width: "100%" }}
+              aria-label="主技师"
               placeholder="选择主技师"
               allowClear
               options={options}
@@ -177,6 +178,7 @@ export default function TechnicianAssignmentEditor({
             </div>
             <Select
               style={{ width: "100%" }}
+              aria-label="备技师"
               placeholder="选择备技师 (可空)"
               allowClear
               options={options}
@@ -210,6 +212,7 @@ export default function TechnicianAssignmentEditor({
             </div>
             <Select
               style={{ width: "100%" }}
+              aria-label="交接人 (当前)"
               placeholder="选择交接人"
               options={options}
               value={fromId}
@@ -232,6 +235,7 @@ export default function TechnicianAssignmentEditor({
             </div>
             <Select
               style={{ width: "100%" }}
+              aria-label="接收人"
               placeholder="选择接收技师"
               options={options}
               value={toId}

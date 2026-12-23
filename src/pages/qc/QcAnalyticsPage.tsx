@@ -1730,7 +1730,7 @@ export default function QcAnalyticsPage() {
                           <div
                             style={{
                               color: "var(--text-muted, #94a3b8)",
-                              fontSize: 11,
+                              fontSize: 12,
                               marginTop: 2,
                             }}
                           >
@@ -1740,7 +1740,7 @@ export default function QcAnalyticsPage() {
                         <span
                           style={{
                             color: "var(--text-muted, #94a3b8)",
-                            fontSize: 11,
+                            fontSize: 12,
                             flexShrink: 0,
                           }}
                         >

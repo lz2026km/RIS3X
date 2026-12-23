@@ -2,6 +2,8 @@ import { AppDrawer } from "../../components/common/AppDrawer";
 import { initialUsers } from "../../data/initialData";
 import type { RadiologyExam } from "../../types";
 import { Printer } from "lucide-react";
+import { Button, message } from "antd";
+import { t } from "../../i18n/appI18n";
 
 // ============================================================
 // 申请单 (Requisition) Drawer — 患者/检查/临床信息/申请医生
@@ -85,7 +87,10 @@ function buildRequisitionHtml(exam: RadiologyExam): string {
 
 function handlePrint(exam: RadiologyExam) {
   const win = window.open("", "_blank", "width=820,height=900");
-  if (!win) return;
+  if (!win) {
+    message.error(t("printExport.printFailed"));
+    return;
+  }
   win.document.write(buildRequisitionHtml(exam));
   win.document.close();
   win.focus();
@@ -108,40 +113,14 @@ export function RequisitionDrawer({ exam, onClose }: RequisitionDrawerProps) {
       title="检查申请单"
       footer={
         <>
-          <button
-            onClick={onClose}
-            style={{
-              padding: "8px 16px",
-              border: "1px solid var(--border-color)",
-              borderRadius: 8,
-              background: "var(--bg-card)",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "var(--text-secondary)",
-              cursor: "pointer",
-            }}
-          >
-            关闭
-          </button>
-          <button
+          <Button onClick={onClose}>关闭</Button>
+          <Button
+            type="primary"
+            icon={<Printer size={12} />}
             onClick={() => handlePrint(exam)}
-            style={{
-              padding: "8px 16px",
-              border: "none",
-              borderRadius: 8,
-              background: "var(--color-primary-800)",
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#fff",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-            }}
           >
-            <Printer size={12} />
             打印申请单
-          </button>
+          </Button>
         </>
       }
     >

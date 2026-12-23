@@ -805,7 +805,7 @@ export const AiReportWriterPage: React.FC = () => {
                       description={
                         <div
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             color: "var(--text-secondary)",
                           }}
                         >

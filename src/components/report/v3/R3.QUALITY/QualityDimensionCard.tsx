@@ -1036,7 +1036,6 @@ const HistoryTab: React.FC = () => {
         })}
       >
         <DataTable
-          scroll={{ x: "max-content" }}
           rowKey="id"
           columns={columns}
           dataSource={history}
@@ -1177,7 +1176,6 @@ const HistoryTab: React.FC = () => {
                 <DataTable
                   rowKey="key"
                   pagination={false}
-                  scroll={{ x: "max-content" }}
                   dataSource={Object.entries(detail.result.dimensionScores).map(
                     ([key, score]) => ({ key, score }),
                   )}
@@ -2036,8 +2034,6 @@ const TemplateTab: React.FC<{
             />
             {result.details.length > 0 && (
               <DataTable
-                scroll={{ x: "max-content" }}
-
                 style={{ marginTop: "var(--space-3, 12px)" }}
                 rowKey="dimension"
                 pagination={false}

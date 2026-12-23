@@ -147,7 +147,7 @@ export function ProgressBar({
         height: 6,
         background: C.border,
         borderRadius: 3,
-        overflow: "hidden",
+        overflow: "clip",
       }}
     >
       <div

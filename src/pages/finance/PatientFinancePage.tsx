@@ -401,7 +401,7 @@ export default function PatientFinancePage() {
       render: (_: unknown, p) => (
         <div>
           <div style={{ fontSize: 12, fontWeight: 600 }}>{p.transactionId}</div>
-          <div style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+          <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
             {p.billId}
           </div>
         </div>
@@ -456,7 +456,7 @@ export default function PatientFinancePage() {
       render: (_: unknown, r) => (
         <div>
           <div style={{ fontSize: 12 }}>{r.patientName ?? r.patientId}</div>
-          <div style={{ fontSize: 11, color: "var(--text-muted, #94a3b8)" }}>
+          <div style={{ fontSize: 12, color: "var(--text-muted, #94a3b8)" }}>
             {r.examItem}
           </div>
         </div>

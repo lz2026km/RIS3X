@@ -115,7 +115,7 @@ const VisualFieldPage: React.FC = () => {
       style={{
         padding: "var(--space-4, 16px)",
         background: "var(--bg-card)",
-        minHeight: "calc(100vh - 56px)",
+        minHeight: "calc(100dvh - 56px)",
       }}
     >
       <div
@@ -193,7 +193,7 @@ const VisualFieldPage: React.FC = () => {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 10,
+                        fontSize: 12,
                         color: "var(--text-secondary)",
                       }}
                     >
@@ -247,7 +247,7 @@ const VisualFieldPage: React.FC = () => {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: 10,
+                        fontSize: 12,
                         color: "#fff",
                       }}
                     >

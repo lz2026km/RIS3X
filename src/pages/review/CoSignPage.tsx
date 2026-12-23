@@ -438,7 +438,6 @@ const CoSignPage: React.FC = () => {
                     showSizeChanger: false,
                     showTotal: (total) => t("coSign.totalCount", { total }),
                   }}
-                  scroll={{ x: "max-content" }}
                 />
               ),
             },
@@ -463,7 +462,6 @@ const CoSignPage: React.FC = () => {
                     showSizeChanger: false,
                     showTotal: (total) => t("coSign.totalCount", { total }),
                   }}
-                  scroll={{ x: "max-content" }}
                   locale={{ emptyText: v3t("historyEmpty") }}
                   columns={[
                     {
@@ -651,7 +649,6 @@ const CoSignPage: React.FC = () => {
           dataSource={rules}
           loading={rulesLoading}
           pagination={false}
-          scroll={{ x: "max-content" }}
           locale={{ emptyText: t("coSign.noRules") }}
           columns={[
             { title: t("coSign.ruleName"), dataIndex: "name", key: "name" },

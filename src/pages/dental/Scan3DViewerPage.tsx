@@ -374,10 +374,10 @@ export const Scan3DViewerPage: React.FC = () => {
                     status={s.status === "archived" ? "default" : "processing"}
                   />
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {s.id} · {s.scanType ?? s.modality}
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                   {s.acquisitionDate ? s.acquisitionDate.slice(0, 10) : "-"} ·{" "}
                   {s.deviceModel ?? ""}
                 </div>

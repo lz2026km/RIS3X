@@ -124,6 +124,13 @@ function applyNames(): void {
     el.setAttribute(MARK, "1");
   }
   applyScrollRegions();
+  // [v3.0.6.39-1] antd Tabs 溢出的「更多」按钮位于 role=tablist 内却无 tab 角色,
+  // 触发 axe aria-required-children; 补 role=tab (仍是隐藏 tab 的入口)。
+  document
+    .querySelectorAll<HTMLElement>(".ant-tabs-nav-more")
+    .forEach((btn) => {
+      if (!btn.hasAttribute("role")) btn.setAttribute("role", "tab");
+    });
 }
 
 export function useAutoA11yNames(): void {

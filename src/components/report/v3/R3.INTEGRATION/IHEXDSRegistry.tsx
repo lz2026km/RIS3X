@@ -442,7 +442,7 @@ export const IHEXDSRegistry: React.FC<Props> = ({
                         rowKey="entryUUID"
                         dataSource={selected.documentEntries}
                         pagination={false}
-                        scroll={{ x: "max-content", y: "min(25vh,200px)" }}
+                        scroll={{ y: "min(25vh,200px)" }}
                         columns={[
                           {
                             title: "Title",
@@ -590,8 +590,7 @@ export const IHEXDSRegistry: React.FC<Props> = ({
                         <DataTable
                           rowKey="entryUUID"
                           dataSource={queryResults}
-                          pagination={false}
-                          scroll={{ x: "max-content" }}
+                          pagination={{ pageSize: 10, showSizeChanger: false }}
                           columns={[
                             {
                               title: "EntryUUID",

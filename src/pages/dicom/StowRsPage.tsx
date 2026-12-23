@@ -123,7 +123,7 @@ const StowRsPage: React.FC = () => {
       dataIndex: "studyInstanceUid",
       key: "uid",
       render: (v: string) => (
-        <Text copyable style={{ fontSize: 11, fontFamily: "monospace" }}>
+        <Text copyable style={{ fontSize: 12, fontFamily: "monospace" }}>
           {v}
         </Text>
       ),

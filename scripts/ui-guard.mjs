@@ -98,17 +98,17 @@ const BUDGET = {
   antdTable: 0,
   outlineNone: 0,
   viewportHeight: 0,
-  hexTotal: 5279, // 只减不增 (已排除 var() 回退值; 真正的硬编码 hex)
+  hexTotal: 5163, // 只减不增 (已排除 var() 回退值; 真正的硬编码 hex)
   mojibake: 0,
-  clickableNoRole: 38, // 只减不增 (行级统计; 剩余多为遮罩/包装)
-  nativeTable: 24, // 只减不增 (剩余为打印/热力图/日历模板)
-  offScaleFont: 38, // 只减不增 (仅允许设计刻度 10/11/12/14/16/18/20/24/30/36/48)
-  rawHeading: 12, // 只减不增 (剩余为打印 HTML 模板串)
+  clickableNoRole: 0, // 只减不增 (行级统计; 剩余多为遮罩/包装)
+  nativeTable: 23, // 只减不增 (剩余为打印/热力图/日历模板)
+  offScaleFont: 34, // 只减不增 (仅允许设计刻度 10/11/12/14/16/18/20/24/30/36/48)
+  rawHeading: 11, // 只减不增 (剩余为打印 HTML 模板串)
   spacingTokens: 0, // 只减不增 (已刻度的数字间距应全部令牌化为 var(--space-N))
   tableComponentsBare: 0, // 只减不增 (src/components 内禁止裸 <Table>; v3.0.6.15-5 已清零)
-  maxContentScroll: 279, // 只减不增 (scroll.x='max-content'; 运行时已被归一列宽替换, 逐页清理)
+  maxContentScroll: 244, // 只减不增 (scroll.x='max-content'; 运行时已被归一列宽替换, 逐页清理)
   scrollYNumeric: 28, // 只减不增 (scroll.y 固定像素; 应改为容器自适应)
-  nativeButton: 1829, // 只减不增 (原生 <button>; 已由 design-system.css 统一 hover/active/disabled/focus 语义)
+  nativeButton: 1825, // 只减不增 (原生 <button>; 已由 design-system.css 统一 hover/active/disabled/focus 语义)
 };
 
 const checks = [

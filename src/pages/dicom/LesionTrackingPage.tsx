@@ -452,7 +452,7 @@ const LesionTrackingPage: React.FC = () => {
             </Tag>
             {r.reportId && (
               <span
-                style={{ fontSize: 11, color: "var(--text-muted, #64748b)" }}
+                style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}
               >
                 {r.reportId}
               </span>
@@ -1165,7 +1165,7 @@ const LesionTrackingPage: React.FC = () => {
                         {t(`lesionTrack.response.${compareResult.response}`)}
                       </Tag>
                       {compareResult.deterministic && (
-                        <Text type="secondary" style={{ fontSize: 11 }}>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
                           {t("lesionTrack.deterministic")}
                         </Text>
                       )}
