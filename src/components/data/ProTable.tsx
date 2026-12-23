@@ -8,12 +8,8 @@ import {
   Table,
   Button,
   Statistic as AntStatistic,
-  Descriptions,
-  Tabs,
-  Collapse,
   Input,
   Space,
-  Segmented,
   Empty,
   type TableProps,
   type TablePaginationConfig,
@@ -46,7 +42,7 @@ const StatisticWithChildren = AntStatistic as unknown as ComponentType<
 export const DEFAULT_TABLE_PAGE_SIZE = 20;
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 
-export interface ProTableProps<
+interface ProTableProps<
   T extends object = Record<string, unknown>,
 > extends Omit<TableProps<T>, "dataSource" | "columns" | "rowKey"> {
   dataSource: T[];
@@ -345,7 +341,7 @@ export function ProTable<T extends object = Record<string, unknown>>({
 }
 
 // ============= Statistic 业务封装 =============
-export interface AppStatisticProps {
+interface AppStatisticProps {
   title: ReactNode;
   value: number | string;
   precision?: number;
@@ -402,146 +398,7 @@ export function AppStatistic({
       )}
     </StatisticWithChildren>
   );
-}
-
-// ============= Descriptions 业务封装 =============
-export interface AppDescriptionsProps {
-  title?: ReactNode;
-  items: Array<{
-    key: string;
-    label: ReactNode;
-    value: ReactNode;
-    span?: number;
-  }>;
-  column?: number;
-  bordered?: boolean;
-  size?: "default" | "middle" | "small";
-}
-
-export function AppDescriptions({
-  title,
-  items,
-  column = 2,
-  bordered = true,
-  size = "default",
-}: AppDescriptionsProps) {
-  return (
-    <Descriptions
-      title={title}
-      column={column}
-      bordered={bordered}
-      size={size}
-      items={items.map((item) => ({
-        key: item.key,
-        label: item.label,
-        children: item.value,
-        span: item.span,
-      }))}
-    />
-  );
-}
-
-// ============= Tabs 业务封装 =============
-export interface AppTabsProps {
-  items: Array<{
-    key: string;
-    label: ReactNode;
-    children: ReactNode;
-    disabled?: boolean;
-  }>;
-  defaultActiveKey?: string;
-  onChange?: (key: string) => void;
-  type?: "line" | "card" | "editable-card";
-  size?: "default" | "small" | "large";
-  position?: "top" | "right" | "bottom" | "left";
-  tabBarExtraContent?: ReactNode;
-}
-
-export function AppTabs({
-  items,
-  defaultActiveKey,
-  onChange,
-  type = "line",
-  size = "default",
-  position = "top",
-  tabBarExtraContent,
-}: AppTabsProps) {
-  return (
-    <Tabs
-      items={items.map((item) => ({
-        key: item.key,
-        label: item.label,
-        children: item.children,
-        disabled: item.disabled,
-      }))}
-      defaultActiveKey={defaultActiveKey}
-      onChange={onChange}
-      type={type}
-      size={size as unknown as ComponentProps<typeof Tabs>["size"]}
-      tabPosition={position}
-      tabBarExtraContent={tabBarExtraContent}
-    />
-  );
-}
-
-// ============= Collapse 业务封装 =============
-export interface AppCollapseProps {
-  items: Array<{
-    key: string;
-    label: ReactNode;
-    children: ReactNode;
-    extra?: ReactNode;
-    disabled?: boolean;
-  }>;
-  defaultActiveKey?: string | string[];
-  accordion?: boolean;
-  bordered?: boolean;
-}
-
-export function AppCollapse({
-  items,
-  defaultActiveKey,
-  accordion = false,
-  bordered = true,
-}: AppCollapseProps) {
-  return (
-    <Collapse
-      items={items.map((item) => ({
-        key: item.key,
-        label: item.label,
-        children: item.children,
-        extra: item.extra,
-        disabled: item.disabled,
-      }))}
-      defaultActiveKey={defaultActiveKey as never}
-      accordion={accordion}
-      bordered={bordered}
-    />
-  );
-}
-
-// ============= Segmented Filter(业务) =============
-export interface AppSegmentedFilterProps<T extends string> {
-  options: Array<{ label: string; value: T }>;
-  value: T;
-  onChange: (value: T) => void;
-}
-
-export function AppSegmentedFilter<T extends string>({
-  options,
-  value,
-  onChange,
-}: AppSegmentedFilterProps<T>) {
-  return (
-    <Segmented
-      options={options}
-      value={value}
-      onChange={(v) => onChange(v as T)}
-    />
-  );
-}
-
-// ============= PageContainer(页面容器) =============
+} // ============= PageContainer(页面容器) =============
 export interface PageContainerProps {
   title?: ReactNode;
   extra?: ReactNode;

@@ -3,17 +3,21 @@
  * 100 点升级 - InteleRAD Clario 等价智能工作列表
  */
 
-import type { RadiologyExam } from '../../types';
-import type { PriorityScore } from '../../types/workflow';
-import { AIPriorityScorer, aiPriorityScorer, type ScoringStudyInput } from './AIPriorityScorer';
+import type { RadiologyExam } from "../../types";
+import type { PriorityScore } from "../../types/workflow";
+import {
+  AIPriorityScorer,
+  aiPriorityScorer,
+  type ScoringStudyInput,
+} from "./AIPriorityScorer";
 
-export interface RankedStudy {
+interface RankedStudy {
   exam: RadiologyExam;
   score: PriorityScore;
   rank: number;
 }
 
-export interface SmartWorklistOptions {
+interface SmartWorklistOptions {
   weights?: {
     acuity?: number;
     sla?: number;
@@ -27,7 +31,9 @@ export interface SmartWorklistOptions {
 
 export class SmartWorklistEngine {
   private readonly scorer: AIPriorityScorer;
-  private readonly weights: Required<NonNullable<SmartWorklistOptions['weights']>>;
+  private readonly weights: Required<
+    NonNullable<SmartWorklistOptions["weights"]>
+  >;
 
   constructor(scorer: AIPriorityScorer = aiPriorityScorer) {
     this.scorer = scorer;
@@ -39,7 +45,9 @@ export class SmartWorklistEngine {
     };
   }
 
-  configureWeights(weights: NonNullable<SmartWorklistOptions['weights']>): void {
+  configureWeights(
+    weights: NonNullable<SmartWorklistOptions["weights"]>,
+  ): void {
     this.weights.acuity = weights.acuity ?? this.weights.acuity;
     this.weights.sla = weights.sla ?? this.weights.sla;
     this.weights.wait = weights.wait ?? this.weights.wait;
@@ -63,7 +71,7 @@ export class SmartWorklistEngine {
       historyCount: 0,
       workloadRatio: 0.55,
       slaRemainingMinutes: Math.max(0, 60 - waitingMinutes),
-      isInpatient: exam.patientType === '住院',
+      isInpatient: exam.patientType === "住院",
       scheduledTime: exam.examTime,
     };
   }
@@ -76,10 +84,17 @@ export class SmartWorklistEngine {
     return exams.map((exam) => this.score(exam));
   }
 
-  getRanked(exams: RadiologyExam[], options: SmartWorklistOptions = {}): RankedStudy[] {
+  getRanked(
+    exams: RadiologyExam[],
+    options: SmartWorklistOptions = {},
+  ): RankedStudy[] {
     let working = exams;
-    if (options.siteId) working = working.filter((e) => (e.roomId ?? '').startsWith(options.siteId!));
-    if (options.modality) working = working.filter((e) => e.modality === options.modality);
+    if (options.siteId)
+      working = working.filter((e) =>
+        (e.roomId ?? "").startsWith(options.siteId!),
+      );
+    if (options.modality)
+      working = working.filter((e) => e.modality === options.modality);
 
     const ranked: RankedStudy[] = working.map((exam) => {
       const raw = this.score(exam);
@@ -88,7 +103,10 @@ export class SmartWorklistEngine {
         raw.features.slaScore * this.weights.sla +
         raw.features.waitScore * this.weights.wait +
         raw.features.workloadScore * this.weights.workload;
-      const score: PriorityScore = { ...raw, score: Math.round(adjustedScore * 10) / 10 };
+      const score: PriorityScore = {
+        ...raw,
+        score: Math.round(adjustedScore * 10) / 10,
+      };
       return { exam, score, rank: 0 };
     });
 
@@ -96,7 +114,8 @@ export class SmartWorklistEngine {
     ranked.forEach((item, idx) => {
       item.rank = idx + 1;
     });
-    if (options.limit && options.limit > 0) return ranked.slice(0, options.limit);
+    if (options.limit && options.limit > 0)
+      return ranked.slice(0, options.limit);
     return ranked;
   }
 }

@@ -439,7 +439,7 @@ const SPECS = [
     units: [
       {
         exportName: 'INITIAL_DATA',
-        dataType: 'Record<string, any>',
+        dataType: 'Record<string, unknown>',
         preserveUndefined: true,
         header: '源: src/data/initialData.ts (静态字面量导出逐键值等价; 计算型导出保留在源模块)',
         moduleExports: [
@@ -475,7 +475,7 @@ const SPECS = [
     units: [
       {
         exportName: 'REPORT_WRITING_DATA',
-        dataType: 'Record<string, any>',
+        dataType: 'Record<string, unknown>',
         preserveUndefined: true,
         header: '源: src/data/reportWritingMock.ts (静态 mock 字面量逐键值等价; 虚拟列表与模板函数保留在源模块)',
         moduleExports: [
@@ -537,7 +537,7 @@ const SPECS = [
     units: [
       {
         exportName: 'REPORT_SUBSYSTEM_DATA',
-        dataType: 'Record<string, any>',
+        dataType: 'Record<string, unknown>',
         preserveUndefined: true,
         header: '源: src/data/reportSubsystemMock.ts (报告子系统 mock 数据集, 逐键值等价)',
         moduleExports: [
@@ -557,7 +557,7 @@ const SPECS = [
     units: [
       {
         exportName: 'RADIOLOGY_TERMINOLOGY_DATA',
-        dataType: 'Record<string, any>',
+        dataType: 'Record<string, unknown>',
         preserveUndefined: true,
         header: '源: src/data/radiologyTerminology.ts (影像征象/病变描述/报告短语词典, 逐条等价)',
         moduleExports: ['IMAGING_SIGNS', 'LESION_DESCRIPTORS', 'REPORT_PHRASES'],

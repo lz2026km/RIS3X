@@ -4,13 +4,13 @@
 export type EyeSide = "OD" | "OS" | "OU";
 
 /** 视力记法 */
-export type VisionNotation = "snellen" | "decimal" | "five" | "logmar";
+type VisionNotation = "snellen" | "decimal" | "five" | "logmar";
 
 /** 视力类型 */
-export type VisionType = "ucva" | "bcva" | "phva";
+type VisionType = "ucva" | "bcva" | "phva";
 
 /** 视力距离 */
-export type VisionDistance = "far" | "near";
+type VisionDistance = "far" | "near";
 
 /** 视力记录 */
 export interface VisionRecord {
@@ -22,7 +22,7 @@ export interface VisionRecord {
 }
 
 /** 眼压测量方式 */
-export type IopDevice = "nct" | "goldmann" | "icare" | "diaton" | "tonopen";
+type IopDevice = "nct" | "goldmann" | "icare" | "diaton" | "tonopen";
 
 /** 眼压记录 */
 export interface IopRecord {
@@ -91,7 +91,7 @@ export interface IolResult {
 }
 
 /** 裂隙灯 7 段记录 */
-export interface SlitLampRecord {
+interface SlitLampRecord {
   lid: string;
   conjunctiva: string;
   cornea: string;
@@ -102,42 +102,13 @@ export interface SlitLampRecord {
 }
 
 /** 眼底 4 段记录 */
-export interface FundusRecord {
+interface FundusRecord {
   disc: string;
   macula: string;
   vessel: string;
   periphery: string;
-}
-
-/** 糖尿病视网膜病变分级（国际临床分级 0-4） */
-export type DrGrade = 0 | 1 | 2 | 3 | 4;
-
-/** 青光眼类型 */
-export type GlaucomaType =
-  | "primary_open"
-  | "primary_close"
-  | "secondary_open"
-  | "secondary_close"
-  | "acute"
-  | "chronic";
-
-/** 白内障分级 LOCS III */
-export interface CataractGradeLOCS3 {
-  nuclear: number;
-  cortical: number;
-  posteriorSubcapsular: number;
-}
-
-/** 糖网分级 */
-export interface DrGrading {
-  left: DrGrade;
-  right: DrGrade;
-  hasDiabeticMacularEdema: boolean;
-  hasHighRisk: boolean;
-}
-
-/** 扩展检查类型 (新增 OCT-A / ERG / VEP / 角膜内皮 / 泪液 / 眼前节 / 立体照 / 多焦ERG) */
-export type EyeModality =
+} /** 扩展检查类型 (新增 OCT-A / ERG / VEP / 角膜内皮 / 泪液 / 眼前节 / 立体照 / 多焦ERG) */
+type EyeModality =
   | "fundus_photo"
   | "oct"
   | "oct_a"
@@ -164,18 +135,6 @@ export type EyeModality =
   | "gonioscopy"
   | "refraction"
   | "specular_microscopy";
-
-/** 检查状态 */
-export type StudyStatus =
-  | "ordered"
-  | "scheduled"
-  | "arrived"
-  | "in_progress"
-  | "completed"
-  | "verified"
-  | "published"
-  | "cancelled";
-
 /** 影像系列 */
 export interface EyeImageSeries {
   id: string;
@@ -201,7 +160,7 @@ export interface EyeImageSeries {
 }
 
 /** 影像实例 */
-export interface EyeImageInstance {
+interface EyeImageInstance {
   id: string;
   seriesId: string;
   studyId: string;
@@ -235,31 +194,6 @@ export interface WindowLevel {
   description: string;
   presetName: string;
 }
-
-/** 影像标注 */
-export interface EyeImageAnnotation {
-  id: string;
-  instanceId: string;
-  type:
-    | "point"
-    | "line"
-    | "circle"
-    | "ellipse"
-    | "rectangle"
-    | "polygon"
-    | "freehand"
-    | "angle"
-    | "text";
-  coordinates: number[];
-  label: string;
-  color: string;
-  measurement?: number;
-  unit?: string;
-  createdBy: string;
-  createdAt: string;
-  visibility: boolean;
-}
-
 /** 关键影像标记 */
 export interface KeyImage {
   id: string;
@@ -437,7 +371,7 @@ export interface StructuredReport {
 }
 
 /** 报告所见 */
-export interface ReportFinding {
+interface ReportFinding {
   id: string;
   category: string;
   laterality: EyeSide;
@@ -450,7 +384,7 @@ export interface ReportFinding {
 }
 
 /** 报告分级量表 */
-export interface ReportGrading {
+interface ReportGrading {
   id: string;
   scale:
     | "locs3"
@@ -636,7 +570,7 @@ export interface SurgicalRecord {
 }
 
 /** 知情同意 */
-export interface InformedConsent {
+interface InformedConsent {
   documentId: string;
   procedureName: string;
   risks: string[];
@@ -670,7 +604,7 @@ export interface ComparisonPair {
 }
 
 /** 对比测量 */
-export interface ComparisonMeasurement {
+interface ComparisonMeasurement {
   parameter: string;
   priorValue: number;
   currentValue: number;
@@ -688,19 +622,6 @@ export interface TimeSeriesPoint {
   unit: string;
   note?: string;
 }
-
-/** 变化趋势 */
-export interface EvolutionCurve {
-  parameter: string;
-  modality: EyeModality;
-  eyeSide: EyeSide;
-  series: TimeSeriesPoint[];
-  trend: "stable" | "improving" | "worsening" | "fluctuating";
-  slope?: number;
-  significantChange: boolean;
-  lastChangeDays: number;
-}
-
 /** 随访提醒 */
 export interface FollowUpReminder {
   id: string;
@@ -735,78 +656,6 @@ export interface EyeReferral {
   completedAt?: string;
   response?: string;
 }
-
-/** 科研病例 */
-export interface ResearchCase {
-  id: string;
-  patientId: string;
-  studyIds: string[];
-  cohort: string;
-  condition: string;
-  inclusionCriteria: string[];
-  biomarkers: Record<string, number>;
-  imageUrls: string[];
-  annotations: string[];
-  annotationsProjectId?: string;
-  enrolledAt: string;
-  enrolledBy: string;
-  phase:
-    | "screening"
-    | "baseline"
-    | "follow_up_1"
-    | "follow_up_2"
-    | "endpoint"
-    | "completed";
-  status: "active" | "withdrawn" | "completed";
-}
-
-/** 科研标注项目 */
-export interface AnnotationProject {
-  id: string;
-  name: string;
-  description: string;
-  condition: string;
-  annotationType:
-    "bounding_box" | "segmentation" | "landmark" | "grade" | "text";
-  totalImages: number;
-  annotatedImages: number;
-  annotators: string[];
-  reviewers: string[];
-  status: "setup" | "in_progress" | "review" | "completed";
-  createdAt: string;
-  ioaScore?: number;
-}
-
-/** 统计报告 */
-export interface EyeStatReport {
-  id: string;
-  type:
-    | "volume"
-    | "diagnosis"
-    | "modality"
-    | "surgery"
-    | "quality"
-    | "productivity";
-  dateRange: [string, string];
-  metrics: Record<string, number>;
-  charts: { type: string; data: unknown[] }[];
-  generatedAt: string;
-  generatedBy: string;
-}
-
-/** DICOM 节点配置 */
-export interface DicomNodeConfig {
-  aeTitle: string;
-  hostname: string;
-  port: number;
-  type: "scu" | "scp" | "storescp" | "storescu";
-  description: string;
-  status: "online" | "offline" | "error";
-  lastHeartbeat?: string;
-  vendor: string;
-  version: string;
-}
-
 /** 路由规则 */
 export interface RoutingRule {
   id: string;
@@ -836,72 +685,7 @@ export interface IolItem {
   location: string;
   quantity: number;
   status: "in_stock" | "reserved" | "implanted" | "expired" | "damaged";
-}
-
-/** 拼接/拼图配置 */
-export interface MontageConfig {
-  type: "panoramic" | "mosaic" | "widefield";
-  images: string[];
-  overlapPercent: number;
-  blending: "linear" | "multi_band" | "feathering";
-  autoCrop: boolean;
-  quality: "draft" | "standard" | "high";
-}
-
-/** 血管追踪 */
-export interface VesselTracking {
-  id: string;
-  studyId: string;
-  eyeSide: EyeSide;
-  source: "fundus_photo" | "ffa" | "oct_a";
-  vessels: VesselSegment[];
-  arteryCount: number;
-  veinCount: number;
-  avRatio: number;
-  tortuosityIndex: number;
-  fractalDimension: number;
-}
-
-export interface VesselSegment {
-  id: string;
-  type: "artery" | "vein" | "capillary";
-  caliber: number;
-  length: number;
-  tortuosity: number;
-  points: number[][];
-  branchLevel: number;
-}
-
-/** 病灶分割 */
-export interface LesionSegmentation {
-  id: string;
-  studyId: string;
-  instanceId: string;
-  type:
-    | "microaneurysm"
-    | "hemorrhage"
-    | "exudate"
-    | "cotton_wool"
-    | "drusen"
-    | "geographic_atrophy"
-    | "cnv"
-    | "retinal_tear"
-    | "retinal_detachment"
-    | "lattice"
-    | "nevus"
-    | "melanoma";
-  eyeSide: EyeSide;
-  area: number;
-  diameter: number;
-  distanceFromFovea: number;
-  quadrant: string;
-  confidence: number;
-  contour: number[][];
-  automated: boolean;
-  validatedBy?: string;
-}
-
-// ===== v3.0.6.8-22 报告/征象/量表/OCT/QC/设备/教学/满意度 =====
+} // ===== v3.0.6.8-22 报告/征象/量表/OCT/QC/设备/教学/满意度 =====
 
 /** 报告状态 */
 export type ReportStatus =
@@ -926,7 +710,7 @@ export interface ReportTemplate {
   author: string;
 }
 
-export interface ReportTemplateSection {
+interface ReportTemplateSection {
   key: string;
   title: string;
   type:
@@ -993,7 +777,7 @@ export interface OphthalmologyReport {
   notes?: string;
 }
 
-export interface ReportSectionData {
+interface ReportSectionData {
   key: string;
   content: string;
   findings: string[];
@@ -1012,7 +796,7 @@ export interface GradingScaleDefinition {
   description: string;
 }
 
-export interface GradingScaleOption {
+interface GradingScaleOption {
   grade: string;
   value: number;
   label: string;
@@ -1020,100 +804,14 @@ export interface GradingScaleOption {
   imageUrl?: string;
 }
 
-export interface GradingResult {
+interface GradingResult {
   scaleId: string;
   scaleName: string;
   eyeSide: EyeSide;
   grade: string;
   value: number;
   laterality: "OD" | "OS" | "OU";
-}
-
-/** OCT B-scan 切片 */
-export interface OctBscanSlice {
-  id: string;
-  seriesId: string;
-  studyId: string;
-  sliceNumber: number;
-  bscanIndex: number;
-  url: string;
-  thumbnail: string;
-  description: string;
-  eyeSide: EyeSide;
-  rows: number;
-  columns: number;
-  pixelSpacing: [number, number];
-  sliceLocation: number;
-  scanPosition: string;
-  bscanType: string;
-  qualityScore: number;
-  segmentationValid: boolean;
-}
-
-/** OCT B-scan 系列 */
-export interface OctBscanSeries {
-  id: string;
-  studyId: string;
-  seriesNumber: number;
-  scanPattern: string;
-  slices: OctBscanSlice[];
-  totalSlices: number;
-  acquisitionDateTime: string;
-  device: string;
-  eyeSide: EyeSide;
-  manufacturer: string;
-  softwareVersion: string;
-}
-
-/** 眼底彩照全景方位 */
-export type FundusViewPosition =
-  | "posterior_pole"
-  | "temporal_superior"
-  | "temporal_inferior"
-  | "nasal_superior"
-  | "nasal_inferior"
-  | "macula_center"
-  | "optic_disc_center";
-
-/** 完整 DICOM 头 */
-export interface DicomImageMetadata {
-  sopClassUid: string;
-  sopInstanceUid: string;
-  studyInstanceUid: string;
-  seriesInstanceUid: string;
-  transferSyntaxUid: string;
-  institutionName: string;
-  institutionAddress: string;
-  referringPhysician: string;
-  modality: EyeModality;
-  manufacturer: string;
-  deviceSerialNumber: string;
-  softwareVersion: string;
-  pixelSpacing: [number, number];
-  sliceThickness: number;
-  rows: number;
-  columns: number;
-  bitsAllocated: number;
-  pixelRepresentation: number;
-  windowCenter: number;
-  windowWidth: number;
-  rescaleIntercept: number;
-  rescaleSlope: number;
-  imageLaterality: string;
-  imageType: string[];
-  bodyPartExamined: string;
-  patientOrientation: string;
-  acquisitionDateTime: string;
-  contentDate: string;
-  contentTime: string;
-  accessionNumber: string;
-  requestedProcedureId: string;
-  scheduledProcedureStepId: string;
-  operatorsName: string[];
-  performersName: string[];
-}
-
-/** 影像 QC 报告 */
+} /** 影像 QC 报告 */
 export interface ImageQualityQc {
   id: string;
   studyId: string;
@@ -1138,52 +836,7 @@ export interface ImageQualityQc {
   qcReviewedAt?: string;
   qcNotes: string;
   automated: boolean;
-}
-
-/** 视野随访点 */
-export interface VfTrendPoint {
-  date: string;
-  md: number;
-  psd: number;
-  vfi: number;
-  fovealThreshold: number;
-  reliability: string;
-}
-
-/** 视野随访趋势 */
-export interface VisualFieldTrend {
-  patientId: string;
-  eyeSide: EyeSide;
-  points: VfTrendPoint[];
-  mdSlope: number;
-  mdSlopeSignificant: boolean;
-  vfiSlope: number;
-  vfiSlopeSignificant: boolean;
-  progressionAlert: boolean;
-}
-
-/** 设备工作量 */
-export interface DeviceWorkload {
-  date: string;
-  deviceId: string;
-  deviceName: string;
-  totalExams: number;
-  completedExams: number;
-  failedExams: number;
-  avgDuration: number;
-  patientCount: number;
-  uptimePercent: number;
-}
-
-/** 设备-检查类型映射 */
-export interface DeviceModalityMap {
-  deviceId: string;
-  deviceName: string;
-  modalities: EyeModality[];
-  defaultTemplateId?: string;
-}
-
-/** 报告会诊 */
+} /** 报告会诊 */
 export interface ReportConsultation {
   id: string;
   reportId: string;
@@ -1257,59 +910,12 @@ export interface TypicalCase {
   difficulty: "basic" | "intermediate" | "advanced";
 }
 
-export interface TypicalCaseImage {
+interface TypicalCaseImage {
   url: string;
   caption: string;
   annotation?: string;
   key: boolean;
 }
-
-/** 教学培训 */
-export interface TrainingSession {
-  id: string;
-  title: string;
-  type:
-    | "case_discussion"
-    | "lecture"
-    | "journal_club"
-    | "morbidity_mortality"
-    | "hands_on";
-  date: string;
-  duration: number;
-  presenter: string;
-  attendees: string[];
-  topics: string[];
-  caseIds: string[];
-  status: "scheduled" | "completed" | "cancelled";
-  notes?: string;
-}
-
-/** 患者满意度 */
-export interface PatientSatisfaction {
-  id: string;
-  patientId: string;
-  patientName: string;
-  visitDate: string;
-  overallScore: number;
-  communicationScore: number;
-  waitTimeScore: number;
-  facilityScore: number;
-  recommendationScore: number;
-  comments?: string;
-  complaints?: string;
-  submittedAt: string;
-}
-
-/** 设备-检查类型映射 */
-export interface EyeModalityDeviceMap {
-  deviceName: string;
-  aeTitle: string;
-  type: string;
-  modality: EyeModality;
-  defaultTemplate: string;
-  room: string;
-}
-
 // ===== v3.0.6.8-23 患者综合/药物/保险/质控/排班/教育/亚专科 =====
 
 /** 患者档案（扩充版） */
@@ -1695,43 +1301,26 @@ export interface ProcedureCode {
   preOpPrep: string;
   postOpCare: string;
 }
-
-/** 文献引用 */
-export interface JournalReference {
+/**
+ * 眼科检查 (PACS mock 形状)。
+ * 旧版为 any; 现按 mock 实际字段声明, 并保留开放索引兼容历史数据。
+ */
+export interface EyeStudy {
   id: string;
-  title: string;
-  authors: string[];
-  journal: string;
-  year: number;
-  volume: string;
-  issue: string;
-  pages: string;
-  pmid: string;
-  doi: string;
-  keywords: string[];
-  abstract: string;
-  evidenceLevel: string;
-  citedBy: number;
+  patientId: string;
+  studyId?: string;
+  studyUID?: string;
+  seriesUIDs?: string[];
+  legacyPatientId?: string;
+  patientName?: string;
+  eyeSide?: string;
+  modality?: string;
+  studyDate?: string;
+  device?: string;
+  status?: string;
+  images?: unknown[];
+  measurements?: Record<string, unknown>;
+  report?: string;
+  criticalFlag?: boolean;
+  [key: string]: unknown;
 }
-
-/** 临床试验 */
-export interface ClinicalTrial {
-  id: string;
-  nctNumber: string;
-  title: string;
-  condition: string;
-  phase: "0" | "I" | "II" | "III" | "IV";
-  enrollment: number;
-  status:
-    "not_yet_recruiting" | "recruiting" | "active" | "completed" | "terminated";
-  sponsor: string;
-  interventions: string[];
-  inclusionCriteria: string[];
-  exclusionCriteria: string[];
-  locations: string[];
-  startDate: string;
-  completionDate?: string;
-  results?: string;
-}
-
-export type EyeStudy = any;

@@ -231,7 +231,7 @@ export function AppModal({
 }
 
 // ============= Skeleton 业务封装 =============
-export interface AppSkeletonProps {
+interface AppSkeletonProps {
   rows?: number;
   columns?: number;
   active?: boolean;

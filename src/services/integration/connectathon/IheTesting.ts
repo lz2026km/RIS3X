@@ -101,7 +101,7 @@ export function endSession(): IheConnectathonSession | null {
 // ============================================================
 // 2. 测试用例模板
 // ============================================================
-export function createTestCase(opts: {
+function createTestCase(opts: {
   profile: IheProfileId;
   category: IheTestCategory;
   actor: string;
@@ -143,9 +143,7 @@ export function addStep(
 // ============================================================
 export async function runTestCase(
   testCase: IheTestCase,
-  runner: (
-    step: IheTestStep,
-  ) => Promise<{
+  runner: (step: IheTestStep) => Promise<{
     message?: string;
     expected?: string;
     actual?: string;
@@ -191,9 +189,7 @@ export async function runTestCase(
 
 export async function runSession(
   tests: IheTestCase[],
-  runner: (
-    step: IheTestStep,
-  ) => Promise<{
+  runner: (step: IheTestStep) => Promise<{
     message?: string;
     expected?: string;
     actual?: string;

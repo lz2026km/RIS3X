@@ -28,7 +28,7 @@ import {
 import { Inbox } from "lucide-react";
 import { t } from "../../../i18n/appI18n";
 
-export interface CriticalStatsDashboardProps {
+interface CriticalStatsDashboardProps {
   values: CriticalValueV2[];
   days?: number;
 }

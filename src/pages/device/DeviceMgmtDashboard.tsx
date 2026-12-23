@@ -53,7 +53,7 @@ function fmtDate(v?: string | null): string {
   return String(v).replace("T", " ").slice(0, 16);
 }
 
-export interface DeviceMgmtDashboardProps {
+interface DeviceMgmtDashboardProps {
   /** 使用趋势天数 (默认 30) */
   defaultDays?: number;
 }

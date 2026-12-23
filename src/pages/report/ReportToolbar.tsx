@@ -20,7 +20,7 @@ import { t } from "../../i18n/appI18n";
 import { buildReportPrintHtml } from "../../components/report/print/reportPrintHtml";
 import { printHtml, printSections } from "../../utils/printDocument";
 
-export interface ReportToolbarProps {
+interface ReportToolbarProps {
   viewMode: "list" | "kanban";
   setViewMode: (v: "list" | "kanban") => void;
   avgQuality: number;

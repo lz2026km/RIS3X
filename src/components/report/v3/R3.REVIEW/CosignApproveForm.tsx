@@ -21,7 +21,7 @@ import { describeReportError } from "./reportErrorText";
 
 type DoctorOption = UserDto & { title?: string; seniority?: string };
 
-export interface CosignApproveFormProps {
+interface CosignApproveFormProps {
   reportId: string;
   onDone?: (approved: boolean) => void;
 }

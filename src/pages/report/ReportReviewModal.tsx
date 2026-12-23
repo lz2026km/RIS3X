@@ -13,7 +13,7 @@ import { StatusBadge } from "../../components/report";
 import { PRIMARY, GRAY, DANGER, SUCCESS, WHITE } from "./reportUtils";
 import { t } from "../../i18n/appI18n";
 
-export interface ReportReviewModalProps {
+interface ReportReviewModalProps {
   report: RadiologyReport;
   onClose: () => void;
   onSubmit: (

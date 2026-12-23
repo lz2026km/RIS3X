@@ -95,7 +95,7 @@ const STATE_META: Record<
   },
 };
 
-export interface DeviceManagementProps {
+interface DeviceManagementProps {
   devices: DeviceAccount[];
   onCreate?: (
     d: Omit<DeviceAccount, "id" | "totalExams" | "todayExams">,

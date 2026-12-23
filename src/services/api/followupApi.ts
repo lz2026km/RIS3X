@@ -1,6 +1,4 @@
 import { api, invalidateApiCacheByPrefix } from "./client";
-import type { NormalizedList } from "./client";
-
 // [v3.0.6.11-99 Wave3B] 状态机扩展: 计划/已提醒/进行中/已完成/已失访/已取消 (OVERDUE 派生态)
 export type FollowUpStatus =
   | "PENDING"
@@ -54,7 +52,7 @@ export const FOLLOWUP_RESULT_OPTIONS: Array<{
   { label: "未知", value: "unknown" },
 ];
 
-export interface CreateFollowUpPlanDto {
+interface CreateFollowUpPlanDto {
   patientId: string;
   patientName: string;
   reportId?: string;
@@ -67,7 +65,7 @@ export interface CreateFollowUpPlanDto {
   reminderEnabled?: boolean;
 }
 
-export type UpdateFollowUpPlanDto = Partial<CreateFollowUpPlanDto>;
+type UpdateFollowUpPlanDto = Partial<CreateFollowUpPlanDto>;
 
 // [v3.0.6.11-99 Wave3B] 统计 DTO (完成率/失访率/异常率/按类别/按时段)
 export interface FollowUpStats {
@@ -103,7 +101,7 @@ export interface FollowUpReminderQueue {
 }
 
 // [v3.0.6.11-104 Wave 2C] 报告→随访返回结构 (POST /followups/from-report)
-export interface FollowUpFromReportResult {
+interface FollowUpFromReportResult {
   created: number;
   items: FollowUpPlan[];
   matched: string[];
@@ -253,11 +251,8 @@ export const followupApi = {
   getTriggerMode: () =>
     api.get<{ mode: "auto" | "hint" }>("/followup-trigger-rules/mode"),
 };
-
-export type FollowUpListResult = NormalizedList<FollowUpPlan>;
-
 // [v3.0.6.11-100 Wave2C P3] 报告→随访触发规则 DTO (对齐后端 followup-trigger-rules)
-export interface FollowUpTriggerRuleDto {
+interface FollowUpTriggerRuleDto {
   id: string;
   keyword: string;
   label: string;

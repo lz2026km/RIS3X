@@ -14,7 +14,7 @@ import {
 type KpiHistory = typeof import("../../data/kpiHistory").KPI_HISTORY;
 let kpiHistoryCache: KpiHistory | null = null;
 let kpiHistoryPromise: Promise<KpiHistory> | null = null;
-export function loadKpiHistory(): Promise<KpiHistory> {
+function loadKpiHistory(): Promise<KpiHistory> {
   if (!kpiHistoryPromise) {
     kpiHistoryPromise = import("../../data/kpiHistory").then((m) => {
       kpiHistoryCache = m.KPI_HISTORY;
@@ -273,16 +273,16 @@ const MEASURE_TO_KPI: Record<string, MeasureCfg> = {
 // ============================================================
 // Aggregation engine (pure functions, 可测试)
 // ============================================================
-export type Granularity = "daily" | "weekly" | "monthly" | "yearly";
+type Granularity = "daily" | "weekly" | "monthly" | "yearly";
 
-export interface AggregationOptions {
+interface AggregationOptions {
   measures: string[];
   dimensions?: string[];
   granularity?: Granularity;
   filters?: Array<{ dimension: string; operator: string; value: unknown }>;
 }
 
-export interface AggregationResult {
+interface AggregationResult {
   rows: Record<string, unknown>[];
   source: "kpiHistory" | "collection-fallback";
 }
@@ -447,7 +447,7 @@ export function aggregateFromKpiHistory(
 // ============================================================
 // 兜底聚合: 从 store 其他集合聚合
 // ============================================================
-export interface CollectionFallbackSources {
+interface CollectionFallbackSources {
   exams?: unknown[];
   reports?: unknown[];
   criticals?: unknown[];

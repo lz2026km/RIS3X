@@ -32,6 +32,8 @@ export default function TeachLecturePage() {
   const [title, setTitle] = useState("");
   const [search, setSearch] = useState("");
   const [playingBlob, setPlayingBlob] = useState<string | null>(null);
+  // 讲座字幕轨: 由 lecture 的 .vtt 字幕块派生; 无字幕时保持 null (不伪造字幕内容)。
+  const [captionsUrl, setCaptionsUrl] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const screencastRef = useRef<ScreencastHandle | undefined>(undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -116,6 +118,12 @@ export default function TeachLecturePage() {
       if (first?.filename) {
         const blobUrl = `${API_BASE}/teach/lecture/${lecture.id}/blob/${first.filename}`;
         setPlayingBlob(blobUrl);
+        const captions = data?.blobs?.find((b) => /\.vtt$/i.test(b.filename));
+        setCaptionsUrl(
+          captions
+            ? `${API_BASE}/teach/lecture/${lecture.id}/blob/${captions.filename}`
+            : null,
+        );
         if (videoRef.current) {
           videoRef.current.src = blobUrl;
           videoRef.current.play();
@@ -276,7 +284,15 @@ export default function TeachLecturePage() {
             className="max-w-full max-h-full"
             controls
             autoPlay
-          />
+          >
+            {/* 有 .vtt 字幕块时挂载真实字幕轨; 无字幕时 track 为空, 不虚构字幕内容 */}
+            <track
+              kind="captions"
+              srcLang="zh"
+              label={t("captions", "中文字幕")}
+              src={captionsUrl ?? undefined}
+            />
+          </video>
           <button
             onClick={toggleFullscreen}
             className="absolute top-4 right-4 p-2 bg-white/20 rounded text-white"

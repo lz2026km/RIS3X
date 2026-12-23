@@ -5,7 +5,7 @@ import { UserCog, ArrowRightLeft } from "lucide-react";
 import { userApi } from "../../services/api/userApi";
 import { worklistApi } from "../../services/api/worklistApi";
 
-export interface TechnicianOption {
+interface TechnicianOption {
   id: string;
   fullName: string;
 }

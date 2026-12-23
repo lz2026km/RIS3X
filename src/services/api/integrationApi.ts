@@ -407,7 +407,7 @@ export const hl7Api = {
 // ─── IHE API ────────────────────────────────────────────────────────────────
 
 /** GET /ihe/mock/documents 返回的文档条目 (演示数据) */
-export interface IheMockDocumentEntry {
+interface IheMockDocumentEntry {
   documentId: string;
   patientId: string;
   repositoryUniqueId: string;
@@ -418,14 +418,14 @@ export interface IheMockDocumentEntry {
 }
 
 /** GET /ihe/mock/documents 响应 */
-export interface IheMockDocumentsResponse {
+interface IheMockDocumentsResponse {
   patientId: string;
   domain: string;
   documents: IheMockDocumentEntry[];
 }
 
 /** GET /ihe/mock/pdq 响应 (患者主索引查询演示数据) */
-export interface IheMockPdqResponse {
+interface IheMockPdqResponse {
   patientId: string;
   assigningAuthority: string;
   identifiers: Array<{ domain: string; value: string }>;
@@ -604,7 +604,7 @@ export interface XdsQueryResult {
   documents: XdsDocumentEntry[];
 }
 
-export interface XdsStatsResponse {
+interface XdsStatsResponse {
   transaction: string;
   communities: Array<{ homeCommunityId: string; count: number }>;
   stats: {
@@ -928,38 +928,3 @@ export interface OruPublishRecord {
   createdAt: string;
   updatedAt: string;
 }
-
-export const hl7OruApi = {
-  publish: (reportId: string, examId?: string) =>
-    api.post<OruPublishRecord>("/hl7/oru/publish", { reportId, examId }),
-
-  list: (params?: {
-    reportId?: string;
-    status?: string;
-    ackStatus?: string;
-    limit?: number;
-  }) => {
-    const sp = new URLSearchParams();
-    if (params?.reportId) sp.set("reportId", params.reportId);
-    if (params?.status) sp.set("status", params.status);
-    if (params?.ackStatus) sp.set("ackStatus", params.ackStatus);
-    if (params?.limit) sp.set("limit", String(params.limit));
-    return api.get<{ total: number; entries: OruPublishRecord[] }>(
-      `/hl7/oru/messages?${sp.toString()}`,
-    );
-  },
-
-  resend: (id: string) =>
-    api.post<OruPublishRecord>(`/hl7/oru/messages/${id}/resend`),
-
-  getEndpoint: () =>
-    api.get<{ host: string; port: number; enabled: boolean }>(
-      "/hl7/oru/endpoint",
-    ),
-
-  setEndpoint: (data: { host?: string; port?: number; enabled?: boolean }) =>
-    api.post<{ host: string; port: number; enabled: boolean }>(
-      "/hl7/oru/endpoint",
-      data,
-    ),
-};

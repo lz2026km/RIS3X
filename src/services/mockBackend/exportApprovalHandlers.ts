@@ -14,7 +14,7 @@ const delayMs = (min = 50, max = 150) =>
       min,
   );
 
-export interface ExportApprovalRecord {
+interface ExportApprovalRecord {
   id: string;
   resource: string;
   resourceId?: string;

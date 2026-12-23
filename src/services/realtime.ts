@@ -34,8 +34,8 @@ export interface RealtimePayload {
   [key: string]: unknown;
 }
 
-export type RealtimeHandler = (payload: RealtimePayload) => void;
-export type RealtimeStateHandler = (payload?: RealtimePayload) => void;
+type RealtimeHandler = (payload: RealtimePayload) => void;
+type RealtimeStateHandler = (payload?: RealtimePayload) => void;
 
 const RECONNECT_DELAY_MS = 1000;
 const RECONNECT_DELAY_MAX_MS = 30_000;

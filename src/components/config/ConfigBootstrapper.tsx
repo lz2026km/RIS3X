@@ -11,7 +11,6 @@ import { THEME_TOKENS } from "../common/ThemeTokens";
 import {
   loadAll,
   getBootError,
-  reloadModule,
   listModules,
 } from "@/config/clinicalConfig/bootstrap";
 
@@ -142,12 +141,3 @@ const ConfigurationErrorPage: React.FC<{
     </div>
   );
 };
-
-/** Admin UI 保存配置后调用，重新加载某个模块 */
-export async function reloadConfigModule(
-  id: keyof typeof listModules extends () => infer _R ? string : string,
-): Promise<void> {
-  void id;
-  // 阶段 1 仅支持 gradingScales
-  await reloadModule("gradingScales");
-}

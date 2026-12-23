@@ -18,9 +18,9 @@ export type TreatmentType =
   | "Extraction"
   | "Surgery"
   | "Pediatric";
-export type TreatmentStatus =
+type TreatmentStatus =
   "Planned" | "InProgress" | "Completed" | "Cancelled" | "Deferred";
-export type ToothSurface = "O" | "M" | "D" | "B" | "L";
+type ToothSurface = "O" | "M" | "D" | "B" | "L";
 
 export interface DentalTreatment {
   id: string;

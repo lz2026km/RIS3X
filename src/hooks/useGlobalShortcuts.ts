@@ -7,13 +7,7 @@
  *   本 hook 仅在未匹配到页面局部处理时生效, 不应注册冲突组合
  * - 提供 helpOpen 状态 + 排序分组, 供 ShortcutHelpModal 渲染
  */
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type ShortcutGroup = "navigation" | "actions" | "view" | "help";
 
@@ -37,7 +31,7 @@ export interface GlobalShortcutDef {
   run: () => void;
 }
 
-export interface GlobalShortcutOptions {
+interface GlobalShortcutOptions {
   navigate?: (path: string) => void;
   /** Ctrl+K 全局搜索; 缺省跳转 /enterprise-search */
   onSearch?: () => void;
@@ -164,7 +158,7 @@ export function buildGlobalShortcuts(
   ];
 }
 
-export interface UseGlobalShortcutsResult {
+interface UseGlobalShortcutsResult {
   shortcuts: GlobalShortcutDef[];
   helpOpen: boolean;
   setHelpOpen: (open: boolean) => void;
@@ -183,12 +177,7 @@ export function useGlobalShortcuts(
   const shortcuts = useMemo(
     () => buildGlobalShortcuts(opts),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      opts.navigate,
-      opts.onSearch,
-      opts.onRefresh,
-      opts.onToggleTheme,
-    ],
+    [opts.navigate, opts.onSearch, opts.onRefresh, opts.onToggleTheme],
   );
 
   const shortcutsRef = useRef(shortcuts);

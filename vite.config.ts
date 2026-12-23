@@ -278,6 +278,11 @@ export default defineConfig({
             return "api-services";
           // node_modules 内的模块按包名分组
           if (id.includes("node_modules")) {
+            // [v3.0.6.38-1] MSW 与 DICOM worker 曾被合并进同一个 worker-*.js (2MB),
+            // 首屏启动演示后端时把整个 DICOM 解码 worker 也拉了下来。单独分包。
+            if (id.includes("/msw/") || id.includes("/@mswjs/")) {
+              return "msw-vendor";
+            }
             // 核心 React 栈
             if (
               id.includes("/react/") ||

@@ -93,7 +93,7 @@ function localizeDetail(key: string, detail: string): string {
   return detail;
 }
 
-export interface TimeoutVerifyModalProps {
+interface TimeoutVerifyModalProps {
   open: boolean;
   examId: string | null;
   onCancel: () => void;

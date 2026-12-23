@@ -464,7 +464,6 @@ function Breadcrumb({ pathname }: { pathname: string }) {
           ) : (
             <a
               href={c.path}
-              role="link"
               tabIndex={0}
               onClick={(e) => {
                 e.preventDefault();
@@ -516,7 +515,6 @@ const NavItem = React.memo(function NavItem({
   return (
     <a
       href={path}
-      role="link"
       tabIndex={0}
       data-testid={`nav-${path}`}
       aria-current={active ? "page" : undefined}
@@ -1080,7 +1078,15 @@ export function AppLayout() {
                       key={r.path}
                       role="option"
                       aria-selected={false}
+                      tabIndex={0}
                       onMouseDown={(e) => {
+                        e.preventDefault();
+                        navigate(r.path);
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" && e.key !== " ") return;
                         e.preventDefault();
                         navigate(r.path);
                         setSearchOpen(false);

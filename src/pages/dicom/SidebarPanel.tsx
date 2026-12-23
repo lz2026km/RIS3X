@@ -487,7 +487,7 @@ export interface CompareExamSummary {
 }
 
 /** 对比差异条目 (getCompareDiffInfo 返回值) */
-export interface CompareDiffItem {
+interface CompareDiffItem {
   label: string;
   oldVal: string;
   newVal: string;
@@ -516,7 +516,7 @@ export interface ExternalExam {
 }
 
 /** 跨院区 PACS 机构 (EXTERNAL_INSTITUTIONS 条目) */
-export interface ExternalInstitution {
+interface ExternalInstitution {
   id: string;
   name: string;
   address?: string;
@@ -526,7 +526,7 @@ export interface ExternalInstitution {
 }
 
 /** 阅片检查对象: 复用 RadiologyExam, status 兼容后端返回的更多状态文案 */
-export type ViewerExam = Omit<RadiologyExam, "status"> & { status: string };
+type ViewerExam = Omit<RadiologyExam, "status"> & { status: string };
 
 interface Props {
   exam: ViewerExam;

@@ -114,7 +114,7 @@ const ROLE_OPTIONS: Array<{
   },
 ];
 
-export interface CriticalValueEscalationProps {
+interface CriticalValueEscalationProps {
   onRuleChange?: (rule: CriticalEscalationRule) => void;
 }
 

@@ -15,37 +15,20 @@ import type {
   DeliveryStatus,
   DeliveryQueue,
   DeliveryReceipt,
-  DeliveryEvent,
   DeliveryHistoryFilter,
   PatientPortalLink,
-  PatientPortalStatus,
   PatientReportView,
   PatientPortalLang,
-  DeliveryPolicy,
-  DeliveryKpi,
-  DeliveryMonitor,
-  DeliveryError,
   ReceiptSignatureVerification,
 } from "../../types/R3/R3.DIST";
 import {
   DELIVERY_CHANNELS_CONFIG,
   DELIVERY_TASKS_MOCK,
   DELIVERY_QUEUE_MOCK,
-  DELIVERY_KPI_HISTORY,
-  DELIVERY_MONITOR_MOCK,
   DELIVERY_RECEIPTS_MOCK,
-  DELIVERY_POLICIES_MOCK,
-  PATIENT_PORTAL_LINKS_MOCK,
   PATIENT_REPORT_VIEWS_MOCK,
-  DELIVERY_ERROR_CODES,
 } from "../../data/reportDistributionMock";
-import {
-  distApi,
-  type DistChannelConfigDto,
-  type DistReceiptDto,
-} from "../api/distApi";
-import { hl7Api, type Hl7Report } from "../api/integrationApi";
-import { reportApi } from "../api/reportApi";
+import { distApi, type DistChannelConfigDto } from "../api/distApi";
 import type { ApiResponse } from "../api/types";
 
 const CHANNEL_ALIASES: Record<string, DeliveryChannel> = {
@@ -211,14 +194,6 @@ export async function listChannels(): Promise<DeliveryChannelConfig[]> {
     }));
   }
 }
-
-export async function getChannelConfig(
-  channel: DeliveryChannel,
-): Promise<DeliveryChannelConfig | null> {
-  const all = await listChannels();
-  return all.find((c) => c.channel === channel) ?? null;
-}
-
 export async function updateChannelConfig(
   channel: string,
   patch: {
@@ -363,7 +338,7 @@ export async function cancelDeliveryTask(
   };
 }
 
-export async function createDeliveryTask(input: {
+async function createDeliveryTask(input: {
   reportId: string;
   patientId: string;
   channel: DeliveryChannel;
@@ -423,49 +398,6 @@ export async function listDeliveryReceipts(
     : DELIVERY_RECEIPTS_MOCK;
   return list.map((r) => ({ ...r, source: "demo" as const }));
 }
-
-// [v3.0.6.16-7] 真实回执: GET /dist/tasks/:id/receipt (后端无回执来源时 receiptStatus=UNKNOWN)
-function mapDistReceipt(taskId: string, dto: DistReceiptDto): DeliveryReceipt {
-  const status = normalizeStatus(dto.status);
-  return {
-    id: `RCPT-${taskId}`,
-    taskId,
-    reportId: "",
-    channel: "inApp",
-    recipient: dto.provider ?? "",
-    status,
-    statusLabel: dto.receiptStatus,
-    statusLabelEn: dto.receiptStatus,
-    events: [],
-    retryCount: dto.attempts ?? 0,
-    finalAt: dto.sentAt ?? dto.updatedAt,
-    cost: 0,
-    throughputKb: 0,
-    verified: false,
-    source: "live",
-  };
-}
-
-export async function getDeliveryReceipt(
-  taskId: string,
-): Promise<DeliveryReceipt | null> {
-  try {
-    const res = await distApi.getReceipt(taskId);
-    if (!res.success) return null;
-    const dto = unwrapObject<DistReceiptDto>(res);
-    return dto ? mapDistReceipt(taskId, dto) : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function addDeliveryEvent(
-  taskId: string,
-  event: Omit<DeliveryEvent, "id" | "taskId">,
-): Promise<DeliveryEvent> {
-  return { ...event, id: `e-${Date.now()}`, taskId };
-}
-
 export async function verifyReceiptSignature(
   taskId: string,
 ): Promise<ReceiptSignatureVerification> {
@@ -477,26 +409,6 @@ export async function verifyReceiptSignature(
     source: "demo",
   };
 }
-
-// ============================================================
-// 4. 患者端
-// ============================================================
-export async function listPatientLinks(
-  status?: PatientPortalStatus,
-): Promise<PatientPortalLink[]> {
-  const list = status
-    ? PATIENT_PORTAL_LINKS_MOCK.filter((l) => l.status === status)
-    : PATIENT_PORTAL_LINKS_MOCK;
-  return list.map((l) => ({ ...l, source: "demo" as const }));
-}
-
-export async function getPatientLink(
-  id: string,
-): Promise<PatientPortalLink | null> {
-  const demo = PATIENT_PORTAL_LINKS_MOCK.find((l) => l.id === id) ?? null;
-  return demo ? { ...demo, source: "demo" } : null;
-}
-
 export async function createPatientLink(input: {
   reportId: string;
   patientId: string;
@@ -561,116 +473,4 @@ export async function listPatientViews(
   return PATIENT_REPORT_VIEWS_MOCK.filter((v) => v.linkId === linkId).map(
     (v) => ({ ...v, source: "demo" as const }),
   );
-}
-
-// ============================================================
-// 5. 监控 / 策略 / KPI
-// ============================================================
-export async function getDeliveryMonitor(): Promise<DeliveryMonitor> {
-  return { ...DELIVERY_MONITOR_MOCK, source: "demo" };
-}
-
-export async function getDeliveryKpi(days = 30): Promise<DeliveryKpi[]> {
-  return DELIVERY_KPI_HISTORY.slice(0, days).map((k) => ({
-    ...k,
-    source: "demo" as const,
-  }));
-}
-
-export async function listDeliveryPolicies(): Promise<DeliveryPolicy[]> {
-  return DELIVERY_POLICIES_MOCK.map((p) => ({ ...p, source: "demo" as const }));
-}
-
-export async function getDeliveryPolicy(
-  id: string,
-): Promise<DeliveryPolicy | null> {
-  const demo = DELIVERY_POLICIES_MOCK.find((p) => p.id === id) ?? null;
-  return demo ? { ...demo, source: "demo" } : null;
-}
-
-export async function upsertDeliveryPolicy(
-  policy: DeliveryPolicy,
-): Promise<DeliveryPolicy> {
-  const idx = DELIVERY_POLICIES_MOCK.findIndex((p) => p.id === policy.id);
-  if (idx >= 0) DELIVERY_POLICIES_MOCK[idx] = policy;
-  else DELIVERY_POLICIES_MOCK.push(policy);
-  return { ...policy, source: "demo" };
-}
-
-export async function getDeliveryError(
-  code: keyof typeof DELIVERY_ERROR_CODES,
-): Promise<DeliveryError> {
-  return DELIVERY_ERROR_CODES[code];
-}
-
-// ============================================================
-// 6. HL7 ORU^R01 / MLLP
-// ============================================================
-export async function buildHL7ORU(reportId: string): Promise<string> {
-  // [v3.0.6.16-7] 由真实报告构建 ORU, 不再硬编码患者 (张三/右肺上叶周围型肺癌)
-  const res = await reportApi.getById(reportId);
-  if (!res.success || !res.data) {
-    throw new Error(
-      `无法构建 HL7 ORU: 报告 ${reportId} 不存在 (${res.error?.message ?? "未知错误"})`,
-    );
-  }
-  const r = res.data;
-  const created = r.createdTime ? new Date(r.createdTime) : new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const build: Hl7Report = {
-    accessionNumber: r.examId ?? r.reportId ?? reportId,
-    patientName: r.patientName ?? "",
-    patientId: r.patientId ?? "",
-    patientSex: "",
-    modality: r.modality ?? "",
-    studyDate: Number.isNaN(created.getTime())
-      ? ""
-      : `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}`,
-    studyTime: Number.isNaN(created.getTime())
-      ? ""
-      : `${pad(created.getHours())}:${pad(created.getMinutes())}:${pad(created.getSeconds())}`,
-    findings: r.findings ?? "",
-    conclusion: r.impression ?? r.diagnosis ?? "",
-    authorName: r.doctorId ?? "",
-    authorId: r.doctorId ?? "",
-    reportId,
-  };
-  const oru = await hl7Api.buildOru(build);
-  if (!oru.success || !oru.data?.message) {
-    throw new Error(
-      `构建 HL7 ORU 失败: ${oru.error?.message ?? "后端未返回消息"}`,
-    );
-  }
-  return oru.data.message;
-}
-
-export async function sendViaMLLP(
-  _message: string,
-  _host: string,
-  _port: number,
-): Promise<{
-  ack: "AA" | "AE" | "AR";
-  ackMessage: string;
-  durationMs: number;
-  implemented?: boolean;
-}> {
-  // [v3.0.6.16-7] 后端无"原始报文 MLLP 发送"端点 -> 返回 AE 失败, 绝不伪造 AA
-  return {
-    ack: "AE",
-    ackMessage:
-      "MLLP 直连发送未实现: 后端未提供原始 HL7 报文发送端点 (请使用 /hl7/oru/publish 按报告投递)",
-    durationMs: 0,
-    implemented: false,
-  };
-}
-
-// ============================================================
-// 7. 二维码 (确定性短链, 非占位)
-// ============================================================
-export function buildReportQRCode(reportId: string, patientId: string): string {
-  const code = `${reportId}${patientId}`
-    .replace(/[^A-Za-z0-9]/g, "")
-    .slice(-8)
-    .toUpperCase();
-  return `https://r.hospital.cn/r/${code || reportId}`;
 }

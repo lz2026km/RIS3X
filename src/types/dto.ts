@@ -272,11 +272,11 @@ export interface WorkflowStepDto {
 }
 
 // ============ [G005 W6] 登记工作站 / 结构化患者档案 ============
-export type PatientIdType =
+type PatientIdType =
   "ID_CARD" | "PASSPORT" | "OFFICER_CARD" | "BIRTH_CERT" | "OTHER";
-export type PatientIsolationFlag =
+type PatientIsolationFlag =
   "NONE" | "CONTACT" | "DROPLET" | "AIRBORNE" | "PROTECTIVE";
-export type PatientPregnancyStatus =
+type PatientPregnancyStatus =
   "NONE" | "PREGNANT" | "UNKNOWN" | "NOT_APPLICABLE" | "POSTPARTUM";
 export type EgfrSource = "LIS" | "MANUAL" | "CALCULATED";
 

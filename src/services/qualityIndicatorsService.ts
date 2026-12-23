@@ -12,33 +12,33 @@ import {
   QUALITY_INDICATORS,
   filterIndicatorsByCategory,
   searchQualityIndicators,
-} from '../data/qualityIndicators';
-import type { QICategory, QualityIndicator } from '../data/qualityIndicators';
+} from "../data/qualityIndicators";
+import type { QICategory, QualityIndicator } from "../data/qualityIndicators";
 import {
   IMAGE_QUALITY_DIMENSIONS,
   REPORT_QUALITY_STANDARDS,
   WORKFLOW_QC_POINTS,
   QUALITY_STANDARDS,
-} from '../data/qualityStandards';
+} from "../data/qualityStandards";
 
 /** 指标类别英文键 (API 同口径) */
-export type QICategoryKey = 'structure' | 'process' | 'outcome';
+export type QICategoryKey = "structure" | "process" | "outcome";
 
 const CATEGORY_LABELS: Record<QICategoryKey, QICategory> = {
-  structure: '结构',
-  process: '过程',
-  outcome: '结果',
+  structure: "结构",
+  process: "过程",
+  outcome: "结果",
 };
 
 /** 目标值解析结果 */
 export interface ParsedTarget {
-  direction: 'higher' | 'lower';
+  direction: "higher" | "lower";
   value: number;
   unit: string;
 }
 
 /** 达标判定结果 */
-export interface TargetEvaluation {
+interface TargetEvaluation {
   code: string;
   name: string;
   category: QICategory;
@@ -46,13 +46,13 @@ export interface TargetEvaluation {
   target: string;
   targetValue: number;
   unit: string;
-  direction: 'higher' | 'lower';
+  direction: "higher" | "lower";
   passed: boolean;
   comparison: string;
 }
 
 /** 质控标准聚合 */
-export interface QualityStandardsBundle {
+interface QualityStandardsBundle {
   imageQualityDimensions: typeof IMAGE_QUALITY_DIMENSIONS;
   reportQualityStandards: typeof REPORT_QUALITY_STANDARDS;
   workflowQcPoints: typeof WORKFLOW_QC_POINTS;
@@ -63,31 +63,35 @@ export interface QualityStandardsBundle {
  */
 export function parseTarget(target: string): ParsedTarget {
   const text = target.trim();
-  let direction: 'higher' | 'lower' = 'higher';
-  if (text.startsWith('≤') || text.startsWith('<') || text.startsWith('＜')) {
-    direction = 'lower';
-  } else if (text.startsWith('≥') || text.startsWith('>') || text.startsWith('＞')) {
-    direction = 'higher';
+  let direction: "higher" | "lower" = "higher";
+  if (text.startsWith("≤") || text.startsWith("<") || text.startsWith("＜")) {
+    direction = "lower";
+  } else if (
+    text.startsWith("≥") ||
+    text.startsWith(">") ||
+    text.startsWith("＞")
+  ) {
+    direction = "higher";
   }
   const match = /(-?\d+(?:\.\d+)?)/.exec(text);
   const value = match ? Number(match[1]) : 0;
-  const unit = text.includes('‰')
-    ? '‰'
-    : text.includes('%')
-      ? '%'
-      : text.includes('小时')
-        ? '小时'
-        : text.includes('/万')
-          ? '/万'
-          : text.includes('起')
-            ? '起'
-            : '';
-  if (unit === '起') direction = 'lower';
+  const unit = text.includes("‰")
+    ? "‰"
+    : text.includes("%")
+      ? "%"
+      : text.includes("小时")
+        ? "小时"
+        : text.includes("/万")
+          ? "/万"
+          : text.includes("起")
+            ? "起"
+            : "";
+  if (unit === "起") direction = "lower";
   return { direction, value, unit };
 }
 
 /** 全量 40 条指标 */
-export function getAllIndicators(): QualityIndicator[] {
+function getAllIndicators(): QualityIndicator[] {
   return QUALITY_INDICATORS.slice();
 }
 
@@ -99,7 +103,7 @@ export function getByCategory(category: QICategoryKey): QualityIndicator[] {
 }
 
 /** 按关键词检索指标 (编码/名称/责任人/公式) */
-export function searchIndicators(keyword: string): QualityIndicator[] {
+function searchIndicators(keyword: string): QualityIndicator[] {
   return searchQualityIndicators(keyword).slice();
 }
 
@@ -110,11 +114,17 @@ export function getIndicator(code: string): QualityIndicator | null {
 }
 
 /** 达标判定 (边界: 等于目标值算达标) */
-export function evaluateAgainstTarget(code: string, value: number): TargetEvaluation | null {
+function evaluateAgainstTarget(
+  code: string,
+  value: number,
+): TargetEvaluation | null {
   const indicator = getIndicator(code);
   if (!indicator) return null;
   const parsed = parseTarget(indicator.target);
-  const passed = parsed.direction === 'higher' ? value >= parsed.value : value <= parsed.value;
+  const passed =
+    parsed.direction === "higher"
+      ? value >= parsed.value
+      : value <= parsed.value;
   return {
     code: indicator.code,
     name: indicator.name,
@@ -126,7 +136,7 @@ export function evaluateAgainstTarget(code: string, value: number): TargetEvalua
     direction: parsed.direction,
     passed,
     comparison:
-      parsed.direction === 'higher'
+      parsed.direction === "higher"
         ? `实测 ${value} ≥ 目标 ${parsed.value}`
         : `实测 ${value} ≤ 目标 ${parsed.value}`,
   };
@@ -144,7 +154,7 @@ export function getQualityStandards(): QualityStandardsBundle {
 /** 原始聚合常量 (与数据文件 QUALITY_STANDARDS 一致) */
 export { QUALITY_STANDARDS };
 
-export const qualityIndicatorsService = {
+const qualityIndicatorsService = {
   getAllIndicators,
   getByCategory,
   searchIndicators,

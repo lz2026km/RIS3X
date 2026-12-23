@@ -97,7 +97,7 @@ function ToolIcon({
 }
 
 /** useViewport onMount 回调暴露的 Cornerstone viewport 句柄 (与 hooks/useCornerstone 的 ViewportLike 同构) */
-export interface DicomViewportHandle {
+interface DicomViewportHandle {
   destroy?: () => void;
   render?: () => void;
   resize?: () => void;
@@ -121,7 +121,7 @@ export interface DicomViewportHandle {
   getScalarData?: () => unknown;
 }
 
-export interface DicomViewerProProps {
+interface DicomViewerProProps {
   studyId?: string;
   sample?: DicomSample;
   imageIds?: string[]; // wadouri:/https URL 列表

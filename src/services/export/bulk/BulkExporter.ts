@@ -327,8 +327,4 @@ function crc32(data: Uint8Array, table: Uint32Array): number {
 }
 
 export const BulkExporter = new BulkExporterImpl();
-export function getBulkExporter(): BulkExporterImpl {
-  return BulkExporter;
-}
-
 export type { ExportStatus };

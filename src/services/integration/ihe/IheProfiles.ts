@@ -4,7 +4,7 @@
  *      PAM 患者管理 / ATNA 审计发送
  */
 // [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
-import { seededUnit, sequentialId } from "../../../utils/deterministicSeed";
+import { sequentialId } from "../../../utils/deterministicSeed";
 
 import type {
   IheAffinityDomain,
@@ -46,71 +46,10 @@ const xdsStore: Map<string, IheXdsDocument> = new Map<string, IheXdsDocument>();
 const pixStore: Map<string, IhePixFeed> = new Map<string, IhePixFeed>();
 const pamLog: { ts: string; msg: IhePamMessage; ack: "AA" | "AE" | "AR" }[] =
   [];
-
-function oid(): string {
-  return `1.2.840.113556.1.8000.2554.${Date.now()}.${Math.floor(seededUnit("a2:src/services/integration/ihe/IheProfiles.ts:1") * 1e6)}`;
-}
-
 function genUuid(): string {
   return `urn:uuid:${sequentialId("ihe-uuid")}`;
 }
-
-function nowHl7(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
-}
-
-// ============================================================
-// 3. XDS.b 集成
-// ============================================================
-export interface RegisterDocumentOptions {
-  patientId: string;
-  title: string;
-  titleEn?: string;
-  comments?: string;
-  classCode: { code: string; display: string };
-  typeCode: { code: string; display: string };
-  formatCode: { code: string; display: string };
-  mimeType: string;
-  content?: ArrayBuffer | string;
-  sourceId?: string;
-  repositoryUniqueId?: string;
-}
-
-export async function registerDocument(
-  opts: RegisterDocumentOptions,
-  domain: IheAffinityDomain = DEFAULT_AFFINITY_DOMAIN,
-): Promise<IheXdsDocument> {
-  await delay(300);
-  const size =
-    typeof opts.content === "string"
-      ? new Blob([opts.content]).size
-      : opts.content instanceof ArrayBuffer
-        ? opts.content.byteLength
-        : 0;
-  const doc: IheXdsDocument = {
-    entryUUID: genUuid(),
-    uniqueId: oid(),
-    patientId: opts.patientId,
-    repositoryUniqueId:
-      opts.repositoryUniqueId ?? domain.repositoryUniqueIds[0] ?? oid(),
-    classCode: opts.classCode.code,
-    typeCode: opts.typeCode.code,
-    formatCode: opts.formatCode.code,
-    size,
-    hash: "2jmj7l5rSw0yVb/vlWAYkK/YBwk=",
-    mimeType: opts.mimeType,
-    title: opts.titleEn ?? opts.title,
-    creationTime: nowHl7(),
-    status: "approved",
-    availability: "Online",
-  };
-  xdsStore.set(doc.entryUUID, doc);
-  return doc;
-}
-
-export interface ProvideAndRegisterResult {
+interface ProvideAndRegisterResult {
   success: boolean;
   submissionSetId: string;
   documentEntries: IheXdsDocument[];
@@ -188,9 +127,7 @@ export async function queryRegistry(
   };
 }
 
-export async function retrieveDocument(
-  entryUUID: string,
-): Promise<{
+export async function retrieveDocument(entryUUID: string): Promise<{
   document: IheXdsDocument;
   contentType: string;
   content: string;
@@ -206,25 +143,6 @@ export async function retrieveDocument(
     retrievedAt: new Date().toISOString(),
   };
 }
-
-export function buildFindDocumentsQueryXml(
-  patientId: string,
-  status = "approved",
-): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<query:AdhocQueryRequest xmlns:query="urn:oasis:names:tc:ebxml-regrep:xsd:query:3.0">
-  <query:ResponseOption returnComposedObjects="true" returnType="LeafClass"/>
-  <query:AdhocQuery id="urn:uuid:14d4debf-8f97-4251-9a74-fb0b3b2c4f7a">
-    <query:Slot name="$XDSDocumentEntryPatientId">
-      <query:ValueList><query:Value>'${patientId}'</query:Value></query:ValueList>
-    </query:Slot>
-    <query:Slot name="$XDSDocumentEntryStatus">
-      <query:ValueList><query:Value>'${status}'</query:Value></query:ValueList>
-    </query:Slot>
-  </query:AdhocQuery>
-</query:AdhocQueryRequest>`;
-}
-
 // ============================================================
 // 4. PIX Manager
 // ============================================================
@@ -367,35 +285,10 @@ export async function sendPamMessage(
   pamLog.push({ ts: r.timestamp, msg, ack: r.ack });
   return r;
 }
-
-export function getPamLog() {
-  return [...pamLog];
-}
-
-// ============================================================
-// 7. ATNA(导出,见 audit/AtnaLogger.ts)
-// ============================================================
-export async function atnaAudit(
-  _event: {
-    eventId: string;
-    sourceId: string;
-    userId: string;
-    action: "C" | "R" | "U" | "D" | "E";
-  },
-  domain: IheAffinityDomain = DEFAULT_AFFINITY_DOMAIN,
-): Promise<{ sent: boolean; endpoint: string; ts: string }> {
-  await delay(80);
-  return {
-    sent: true,
-    endpoint: domain.atnaEndpoint ?? "audit://unknown",
-    ts: new Date().toISOString(),
-  };
-}
-
 // ============================================================
 // 8. IHE Profile 元信息
 // ============================================================
-export interface IheProfileMeta {
+interface IheProfileMeta {
   id: IheProfileId;
   name: string;
   nameEn: string;
@@ -633,15 +526,6 @@ export const IHE_PROFILES: IheProfileMeta[] = [
 export function getProfile(id: IheProfileId): IheProfileMeta | null {
   return IHE_PROFILES.find((p) => p.id === id) ?? null;
 }
-
-export function getDefaultAffinityDomain(): IheAffinityDomain {
-  return DEFAULT_AFFINITY_DOMAIN;
-}
-
-export function setDefaultAffinityDomain(d: IheAffinityDomain): void {
-  Object.assign(DEFAULT_AFFINITY_DOMAIN, d);
-}
-
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }

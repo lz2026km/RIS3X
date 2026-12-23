@@ -25,7 +25,7 @@ import {
   type Metric,
 } from "web-vitals";
 
-export type WebVitalReporter = (metric: Metric) => void;
+type WebVitalReporter = (metric: Metric) => void;
 
 const THRESHOLDS = {
   LCP: { good: 2500, needsImprovement: 4000 },
@@ -37,7 +37,7 @@ const THRESHOLDS = {
 } as const;
 
 /** 评级 */
-export function getVitalRating(
+function getVitalRating(
   name: keyof typeof THRESHOLDS,
   value: number,
 ): "good" | "needs-improvement" | "poor" {

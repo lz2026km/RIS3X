@@ -753,7 +753,7 @@ export default function QcPdcaPage() {
             >
               {/* [v3.0.6.16-1] 责任人改接真实人员清单 (原写死 3 人, 提交的
                   ownerId='u-001' 等在系统中并不存在, 质控 PDCA 责任链失真) */}
-              <AppStaffField role="ALL" allowClear />
+              <AppStaffField staffRole="ALL" allowClear />
             </Form.Item>
             <Form.Item
               name="dueDate"

@@ -23,12 +23,6 @@ export interface DefectCategory {
   sortOrder: number;
   source?: "demo" | "database";
 }
-
-export interface DefectCategoryNode extends DefectCategory {
-  children: DefectCategoryNode[];
-  defects: DefectDetail[];
-}
-
 export interface DefectDetail {
   id: string;
   code: string;
@@ -59,10 +53,7 @@ export interface DefectDetail {
   pdcaStage?: "plan" | "do" | "check" | "act";
   source?: "demo" | "database";
 }
-
-export type DefectRemediationRecord = DefectRemediation;
-
-export interface DefectTrend {
+interface DefectTrend {
   code: string;
   name: string;
   category: DefectCategoryCode;
@@ -73,7 +64,7 @@ export interface DefectTrend {
   trend: "up" | "down" | "stable";
 }
 
-export interface DefectStats {
+interface DefectStats {
   totalDefects: number;
   byCategory: Record<DefectCategoryCode, number>;
   bySeverity: Record<DefectSeverityLevel, number>;

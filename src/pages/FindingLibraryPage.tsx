@@ -5182,14 +5182,6 @@ const MODALITY_LIST = [
   "DSA",
   "MG",
 ];
-export const DISEASE_TYPE_KEYS = [
-  "all",
-  "tumor",
-  "inflammation",
-  "trauma",
-  "vascularDisease",
-  "congenital",
-] as const;
 const BODY_PART_COLORS: Record<string, string> = {
   头部: "#8b5cf6",
   颈部: "var(--color-info-500)",

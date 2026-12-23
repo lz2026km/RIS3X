@@ -33,7 +33,7 @@ const anesthesiaLabel = (v: string) =>
   t(ANESTHESIA_OPTIONS.find((o) => o.value === v)?.key ?? v);
 
 // 确定性 seed 回退 (API 不可用时展示, 与 MSW 字段对齐)
-const SEED_TREATMENTS: any[] = [
+const SEED_TREATMENTS: DentalTreatment[] = [
   {
     id: "SEED-SURG-001",
     patientId: "P93001",

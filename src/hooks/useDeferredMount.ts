@@ -2,7 +2,7 @@
 // 避免首页一次同步挂载全部图表/长列表阻塞首屏。
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-export interface UseDeferredMountOptions {
+interface UseDeferredMountOptions {
   /** 提前挂载距离, 例如 "480px 0px" (视口外 480px 即开始挂载) */
   rootMargin?: string;
   /** 兜底: 浏览器空闲或超时后强制挂载 (ms); <= 0 关闭兜底 */
@@ -11,7 +11,7 @@ export interface UseDeferredMountOptions {
   enabled?: boolean;
 }
 
-export interface UseDeferredMountResult<T extends HTMLElement> {
+interface UseDeferredMountResult<T extends HTMLElement> {
   ref: RefObject<T | null>;
   mounted: boolean;
 }

@@ -60,7 +60,7 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
 };
 
 // ---- Props ----
-export interface CommandPaletteProps {
+interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   /** Map of action name -> handler. Only commands with handlers show up. */

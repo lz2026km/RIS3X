@@ -4,9 +4,6 @@ import type {
   FollowUpReminder,
   EyeReferral,
   VisionRecord,
-  IopRecord,
-  Iop24hCurve,
-  RefractionPrescription,
   SurgeryAppointment,
 } from "../types/eye";
 
@@ -18,81 +15,6 @@ export const MOCK_VISION: VisionRecord[] = [
   { od: 0.8, os: 0.7, notation: "decimal", type: "bcva", distance: "far" },
   { od: 0.7, os: 0.6, notation: "decimal", type: "phva", distance: "far" },
 ];
-
-/** 眼压记录 */
-export const MOCK_IOP: IopRecord[] = [
-  {
-    od: 18,
-    os: 19,
-    device: "nct",
-    timestamp: new Date(NOW - 86400000).toISOString(),
-  },
-  {
-    od: 17,
-    os: 20,
-    device: "goldmann",
-    timestamp: new Date(NOW - 86400000 * 30).toISOString(),
-  },
-];
-
-/** 眼压 24h 曲线 */
-export const MOCK_IOP_24H: Iop24hCurve = {
-  patientId: "p-1002",
-  date: new Date(NOW - 86400000 * 7).toISOString(),
-  sleepPeriod: { start: "22:00", end: "06:00" },
-  records: [
-    {
-      od: 22,
-      os: 24,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7).toISOString(),
-    },
-    {
-      od: 20,
-      os: 23,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 2).toISOString(),
-    },
-    {
-      od: 18,
-      os: 19,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 6).toISOString(),
-    },
-    {
-      od: 21,
-      os: 22,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 10).toISOString(),
-    },
-    {
-      od: 24,
-      os: 26,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 14).toISOString(),
-    },
-    {
-      od: 16,
-      os: 17,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 18).toISOString(),
-    },
-    {
-      od: 19,
-      os: 20,
-      device: "goldmann",
-      timestamp: new Date(NOW - 86400000 * 7 + 3600000 * 22).toISOString(),
-    },
-  ],
-};
-
-/** 验光处方 */
-export const MOCK_REFRACTION: RefractionPrescription = {
-  od: { sph: -2.5, cyl: -0.75, axis: 180, va: 1.0 },
-  os: { sph: -2.25, cyl: -0.5, axis: 175, va: 1.0 },
-  pd: 64,
-  ph: 14,
-};
 
 /** 检查预约 (25 场) */
 export const MOCK_APPOINTMENTS: EyeAppointment[] = [

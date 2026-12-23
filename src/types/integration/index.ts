@@ -55,88 +55,6 @@ export type Hl7SegmentName =
   | "BTS"
   | "FTS"
   | "DSP";
-
-export type Hl7MessageType =
-  | "ADT^A01"
-  | "ADT^A02"
-  | "ADT^A03"
-  | "ADT^A04"
-  | "ADT^A05"
-  | "ADT^A08"
-  | "ADT^A11"
-  | "ADT^A12"
-  | "ADT^A13"
-  | "ORM^O01"
-  | "ORU^R01"
-  | "DFT^P03"
-  | "MDM^T02"
-  | "ACK"
-  | "QRY^Q01"
-  | "QRY^Q02"
-  | "SIU^S12"
-  | "SIU^S13"
-  | "SIU^S14"
-  | "SIU^S15"
-  | "SIU^S22"
-  | "SIU^S23"
-  | "SIU^S26"
-  | "BAR^P01"
-  | "BAR^P02"
-  | "MFN^M01"
-  | "MFK^M01"
-  | "VXU^V04"
-  | "RSP^K11"
-  | "RSP^K21"
-  | "RSP^K23"
-  | "RSP^K25"
-  | "RSP^Q11"
-  | "RSP^Z82"
-  | "RDS^O13"
-  | "OMG^O19"
-  | "OML^O21"
-  | "OMP^O09"
-  | "OMS^O05"
-  | "ORL^O22"
-  | "ORM^O01"
-  | "ORN^O08"
-  | "ORP^O10"
-  | "ORU^R01"
-  | "OSQ^Q06"
-  | "OUL^R21"
-  | "PEX^P07"
-  | "PGL^PC6"
-  | "PIN^I07"
-  | "PMU^B01"
-  | "PPG^PCC"
-  | "PPP^PCB"
-  | "PPR^PC1"
-  | "PPT^PCL"
-  | "PPV^PPA"
-  | "PRR^PC5"
-  | "PTR^PCF"
-  | "QBP^Q11"
-  | "QBP^Q21"
-  | "QBP^Q22"
-  | "QBP^Q23"
-  | "QBP^Q24"
-  | "QBP^Q25"
-  | "QBP^Z73"
-  | "QCN^J01"
-  | "QRY^Q01"
-  | "QRY^Q02"
-  | "QSB^Q16"
-  | "QSX^J02"
-  | "QVR^Q17"
-  | "RAR^RAR"
-  | "RDR^RDR"
-  | "RDS^O13"
-  | "RDY^K15"
-  | "REF^I12"
-  | "RER^RER"
-  | "RGR^RGR"
-  | "RGV^O15"
-  | "ROR^ROR";
-
 export type Hl7EncodingCharacters = {
   fieldSeparator: string;
   componentSeparator: string;
@@ -147,7 +65,7 @@ export type Hl7EncodingCharacters = {
 
 export type Hl7FieldValue = string | Hl7Component | Hl7Component[];
 export type Hl7Component = string | Hl7Subcomponent[];
-export type Hl7Subcomponent = string;
+type Hl7Subcomponent = string;
 
 export interface Hl7Field {
   index: number;
@@ -266,58 +184,8 @@ export interface MllpServerStats {
 // ============================================================
 // 3. FHIR
 // ============================================================
-export type FhirVersion = "R4" | "R4B" | "R5";
-
-export interface FhirResourceEnvelope {
-  resourceType: FhirResourceType | string;
-  id: string;
-  meta?: {
-    versionId?: string;
-    lastUpdated?: string;
-    profile?: string[];
-    source?: string;
-    tag?: { system: string; code: string; display?: string }[];
-  };
-  resource: Record<string, unknown>;
-}
-
-export interface FhirBundleEntry {
-  fullUrl?: string;
-  resource?: Record<string, unknown>;
-  request?: {
-    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-    url: string;
-    ifNoneMatch?: string;
-    ifMatch?: string;
-  };
-  response?: {
-    status: string;
-    location?: string;
-    etag?: string;
-    lastModified?: string;
-  };
-  search?: { mode: "match" | "include" | "outcome"; score?: number };
-}
-
-export interface FhirBundle {
-  resourceType: "Bundle";
-  id?: string;
-  meta?: { lastUpdated: string };
-  type:
-    | "searchset"
-    | "collection"
-    | "transaction"
-    | "transaction-response"
-    | "document"
-    | "batch"
-    | "batch-response"
-    | "history";
-  total?: number;
-  link?: { relation: string; url: string }[];
-  entry: FhirBundleEntry[];
-}
-
-export interface FhirSearchParam {
+type FhirVersion = "R4" | "R4B" | "R5";
+interface FhirSearchParam {
   name: string;
   type:
     | "number"
@@ -343,25 +211,6 @@ export interface FhirSearchResult {
     search: { mode: "match"; score?: number };
   }[];
 }
-
-export interface FhirOperationOutcomeIssue {
-  severity: "fatal" | "error" | "warning" | "information";
-  code: string;
-  diagnostics?: string;
-  expression?: string[];
-  details?: {
-    text: string;
-    coding?: { system: string; code: string; display?: string }[];
-  };
-}
-
-export interface FhirOperationOutcome {
-  resourceType: "OperationOutcome";
-  id?: string;
-  meta?: { lastUpdated: string };
-  issue: FhirOperationOutcomeIssue[];
-}
-
 export interface FhirCapabilityStatement {
   resourceType: "CapabilityStatement";
   status: "active" | "draft" | "retired" | "unknown";
@@ -387,33 +236,6 @@ export interface FhirCapabilityStatement {
     }[];
   }[];
 }
-
-export interface FhirClientConfig {
-  baseUrl: string;
-  version: FhirVersion;
-  auth?: {
-    type: "none" | "bearer" | "basic" | "smart";
-    token?: string;
-    clientId?: string;
-  };
-  timeoutMs: number;
-  retries: number;
-  prefer:
-    "return=representation" | "return=minimal" | "return=OperationOutcome";
-  pretty: boolean;
-}
-
-export interface FhirClientResponse<T = unknown> {
-  status: number;
-  ok: boolean;
-  headers: Record<string, string>;
-  body?: T;
-  etag?: string;
-  lastModified?: string;
-  location?: string;
-  durationMs: number;
-}
-
 // ============================================================
 // 4. IHE
 // ============================================================
@@ -565,192 +387,7 @@ export interface IhePamMessage {
   };
   admitDateTime?: string;
   dischargeDateTime?: string;
-}
-
-// ============================================================
-// 5. DICOMweb
-// ============================================================
-export type DicomWebTransferSyntax =
-  | "1.2.840.10008.1.2" // Implicit VR Little Endian
-  | "1.2.840.10008.1.2.1" // Explicit VR Little Endian
-  | "1.2.840.10008.1.2.1.99" // Deflated Explicit VR Little Endian
-  | "1.2.840.10008.1.2.2" // Explicit VR Big Endian
-  | "1.2.840.10008.1.2.4.50" // JPEG Baseline
-  | "1.2.840.10008.1.2.4.70" // JPEG Lossless
-  | "1.2.840.10008.1.2.4.90" // JPEG 2000 Lossless
-  | "1.2.840.10008.1.2.4.91" // JPEG 2000
-  | "1.2.840.10008.1.2.5" // RLE Lossless
-  | "application/dicom";
-
-export interface DicomWebMetadata {
-  studyInstanceUID: string;
-  seriesInstanceUID?: string;
-  sopInstanceUID?: string;
-  patientID?: string;
-  patientName?: string;
-  studyDate?: string;
-  studyDescription?: string;
-  modality?: string;
-  numberOfSeriesRelatedInstances?: number;
-  numberOfStudyRelatedInstances?: number;
-  transferSyntaxUID?: DicomWebTransferSyntax;
-  sopClassUID?: string;
-  instanceNumber?: number;
-  contentSequence?: unknown[];
-  bulkDataUUID?: string;
-  thumbnail?: string;
-}
-
-export interface StowRsUploadRequest {
-  studyInstanceUID: string;
-  seriesInstanceUID?: string;
-  sopInstanceUID?: string;
-  content: ArrayBuffer | Blob;
-  transferSyntaxUID?: DicomWebTransferSyntax;
-  metadata?: DicomWebMetadata;
-}
-
-export interface StowRsResult {
-  status: "success" | "warning" | "failure";
-  storeCount: number;
-  failedCount: number;
-  referenceld: string[];
-  failedSopInstances: {
-    sopInstanceUID: string;
-    reason: string;
-    statusCode: number;
-  }[];
-  transactionUID: string;
-  responseURL?: string;
-}
-
-export interface QidoRsQuery {
-  PatientID?: string;
-  PatientName?: string;
-  StudyDate?: string;
-  StudyDescription?: string;
-  Modality?: string;
-  StudyInstanceUID?: string;
-  accessionNumber?: string;
-  limit?: number;
-  offset?: number;
-  fuzzymatching?: boolean;
-}
-
-export interface QidoRsResult {
-  results: DicomWebMetadata[];
-  total: number;
-  link: { relation: "self" | "next" | "previous"; url: string }[];
-  transactionUID: string;
-}
-
-export interface WadoRsRequest {
-  studyInstanceUID: string;
-  seriesInstanceUID?: string;
-  sopInstanceUID?: string;
-  transferSyntaxUID?: DicomWebTransferSyntax;
-  frameNumber?: number;
-  range?: string;
-  contentType?: string;
-  annotation?: "png" | "jpeg";
-  quality?: number;
-  viewport?: { rows: number; columns: number };
-  window?: { center: number; width: number };
-}
-
-export interface WadoRsResult {
-  contentType: string;
-  body: ArrayBuffer | Blob;
-  size: number;
-  transferSyntaxUID: DicomWebTransferSyntax;
-  contentLocation?: string;
-  byteRange?: string;
-}
-
-// ============================================================
-// 6. ATNA 审计
-// ============================================================
-export type AtnaEventOutcome =
-  "Success" | "MinorFailure" | "SeriousFailure" | "MajorFailure";
-export type AtnaEventAction = "C" | "R" | "U" | "D" | "E";
-export type AtnaEventId = {
-  code: string;
-  displayName: string;
-  codeSystem: "DCM" | "IHE" | "99PERCENT";
-};
-
-export interface AtnaAuditMessage {
-  eventId: AtnaEventId;
-  eventDateTime: string;
-  eventOutcome: AtnaEventOutcome;
-  eventActionCode?: AtnaEventAction;
-  userID: string;
-  userName?: string;
-  userIsRequestor: boolean;
-  sourceType: "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
-  sourceID: string;
-  sourceAddress?: string;
-  alternativeUserID?: string;
-  auditSourceID: string;
-  enterpriseSiteID?: string;
-  participantObjects: AtnaParticipantObject[];
-  messageType: "AuditMessage" | "AuditTrailMessage";
-  messageId: string;
-}
-
-export interface AtnaParticipantObject {
-  participantObjectType: "1" | "2" | "3" | "4";
-  participantObjectTypeCodeRole:
-    | "1"
-    | "2"
-    | "3"
-    | "4"
-    | "5"
-    | "6"
-    | "7"
-    | "8"
-    | "9"
-    | "10"
-    | "11"
-    | "12"
-    | "13"
-    | "14"
-    | "15"
-    | "16"
-    | "17"
-    | "18"
-    | "19"
-    | "20"
-    | "21"
-    | "22"
-    | "23"
-    | "24";
-  participantObjectID: string;
-  participantObjectIDTypeCode?: AtnaEventId;
-  participantObjectName?: string;
-  participantObjectDetail?: { type: string; value: string }[];
-  participantObjectDescription?: string;
-  participantObjectQuery?: string;
-  sopClass?: { uid: string; name: string };
-  participantObjectContainsStudy?: {
-    studyInstanceUID: string;
-    seriesInstanceUID?: string;
-    sopInstanceUID?: string;
-  }[];
-}
-
-export interface AtnaAuditLogEntry extends AtnaAuditMessage {
-  id: string;
-  recordedAt: string;
-  hash: string;
-  previousHash?: string;
-  sequence: number;
-  retention: number;
-  encrypted: boolean;
-  signature?: string;
-}
-
-// ============================================================
+} // ============================================================
 // 7. IHE Connectathon
 // ============================================================
 export type IheTestStatus =

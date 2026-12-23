@@ -1,12 +1,12 @@
 /** G005 眼科 EMR Mock 数据 v3.0.6.8-21 — 深化版 (15 份病历) */
-import type { OphthalmologyEmr, PreOpAssessment, PostOpNote, SurgicalRecord } from '../types/eye';
-import { resolvePatientId } from './master/idAlias';
-import { hashSeed, mulberry32 } from '../utils/seededRandom';
-import { MOCK_EYE_PATIENTS, EYE_STUDY_LINKS } from './eyePacsMock';
+import type { OphthalmologyEmr, PreOpAssessment } from "../types/eye";
+import { resolvePatientId } from "./master/idAlias";
+import { hashSeed, mulberry32 } from "../utils/seededRandom";
+import { MOCK_EYE_PATIENTS, EYE_STUDY_LINKS } from "./eyePacsMock";
 
 const NOW = Date.now();
 
-export type LinkedEmr = OphthalmologyEmr & { studyId?: string; studyUID?: string };
+type LinkedEmr = OphthalmologyEmr & { studyId?: string; studyUID?: string };
 
 const BASE_EYE_EMRS: OphthalmologyEmr[] = [
   // 李明 - 糖尿病视网膜病变
@@ -547,7 +547,10 @@ const EXPAND_DIAGNOSES: Array<{ diagnosis: string[]; icd: string[] }> = [
   { diagnosis: ["原发性开角型青光眼"], icd: ["H40.102"] },
   { diagnosis: ["湿性年龄相关性黄斑变性"], icd: ["H35.301"] },
   { diagnosis: ["老年性白内障(核性)"], icd: ["H25.101"] },
-  { diagnosis: ["视网膜分支静脉阻塞", "黄斑水肿"], icd: ["H34.801", "H35.801"] },
+  {
+    diagnosis: ["视网膜分支静脉阻塞", "黄斑水肿"],
+    icd: ["H34.801", "H35.801"],
+  },
   { diagnosis: ["干眼综合征"], icd: ["H04.123"] },
   { diagnosis: ["高度近视伴黄斑劈裂"], icd: ["H44.201", "H35.731"] },
   { diagnosis: ["急性前葡萄膜炎"], icd: ["H20.001"] },
@@ -581,7 +584,9 @@ const GENERATED_EMRS: LinkedEmr[] = [];
   for (let i = 0; i < MOCK_EYE_PATIENTS.length; i++) {
     const p = MOCK_EYE_PATIENTS[i]!;
     const rnd = mulberry32(hashSeed(`eye-emr:${p.legacyId}`));
-    const dx = EXPAND_DIAGNOSES[Math.floor(rnd() * EXPAND_DIAGNOSES.length)] ?? EXPAND_DIAGNOSES[0]!;
+    const dx =
+      EXPAND_DIAGNOSES[Math.floor(rnd() * EXPAND_DIAGNOSES.length)] ??
+      EXPAND_DIAGNOSES[0]!;
     const link = EYE_STUDY_LINKS.find((l) => l.patientId === p.patientId);
     const daysAgo = 2 + Math.floor(rnd() * 60);
     const createdAt = new Date(NOW - 86400000 * daysAgo).toISOString();
@@ -590,7 +595,10 @@ const GENERATED_EMRS: LinkedEmr[] = [];
       id: `emr-${String(emrIndex).padStart(3, "0")}`,
       patientId: p.patientId,
       ...(link ? { studyId: link.studyId, studyUID: link.studyUID } : {}),
-      chiefComplaint: EXPAND_CHIEF_COMPLAINTS[Math.floor(rnd() * EXPAND_CHIEF_COMPLAINTS.length)] ?? "视物模糊",
+      chiefComplaint:
+        EXPAND_CHIEF_COMPLAINTS[
+          Math.floor(rnd() * EXPAND_CHIEF_COMPLAINTS.length)
+        ] ?? "视物模糊",
       hpi: `患者因「${dx.diagnosis[0]}」就诊。既往病史详见专科记录, 本次复查未见急性加重。`,
       pastHistory: ["慢性病随访"],
       systemicHistory: p.age > 50 ? ["高血压"] : ["无"],
@@ -598,8 +606,14 @@ const GENERATED_EMRS: LinkedEmr[] = [];
       allergyHistory: ["无"],
       familyHistory: ["无特殊"],
       socialHistory: ["无特殊"],
-      visionOd: [Math.round((0.3 + rnd() * 0.7) * 10) / 10, Math.round((0.4 + rnd() * 0.6) * 10) / 10],
-      visionOs: [Math.round((0.3 + rnd() * 0.7) * 10) / 10, Math.round((0.4 + rnd() * 0.6) * 10) / 10],
+      visionOd: [
+        Math.round((0.3 + rnd() * 0.7) * 10) / 10,
+        Math.round((0.4 + rnd() * 0.6) * 10) / 10,
+      ],
+      visionOs: [
+        Math.round((0.3 + rnd() * 0.7) * 10) / 10,
+        Math.round((0.4 + rnd() * 0.6) * 10) / 10,
+      ],
       iopOd: [
         {
           od: 12 + Math.floor(rnd() * 12),
@@ -625,8 +639,18 @@ const GENERATED_EMRS: LinkedEmr[] = [];
         periphery: "未见明显异常",
       },
       refraction: {
-        od: { sph: Math.round((rnd() * 6 - 3) * 4) / 4, cyl: 0, axis: 0, va: 0.8 },
-        os: { sph: Math.round((rnd() * 6 - 3) * 4) / 4, cyl: 0, axis: 0, va: 0.8 },
+        od: {
+          sph: Math.round((rnd() * 6 - 3) * 4) / 4,
+          cyl: 0,
+          axis: 0,
+          va: 0.8,
+        },
+        os: {
+          sph: Math.round((rnd() * 6 - 3) * 4) / 4,
+          cyl: 0,
+          axis: 0,
+          va: 0.8,
+        },
         pd: 62 + Math.floor(rnd() * 5),
         ph: 14,
       },
@@ -637,7 +661,8 @@ const GENERATED_EMRS: LinkedEmr[] = [];
       followUpDays: 30,
       createdAt,
       updatedAt: createdAt,
-      doctorName: EXPAND_DOCTORS[Math.floor(rnd() * EXPAND_DOCTORS.length)] ?? "赵静",
+      doctorName:
+        EXPAND_DOCTORS[Math.floor(rnd() * EXPAND_DOCTORS.length)] ?? "赵静",
       department: "眼科",
     };
     perPatientFirst.push(base);
@@ -655,7 +680,10 @@ const GENERATED_EMRS: LinkedEmr[] = [];
 }
 
 /** 全量 100 份 EMR (9 基线 + 91 生成) */
-export const MOCK_OPHTHALMOLOGY_EMR_LIST: LinkedEmr[] = [...MAPPED_BASE_EMRS, ...GENERATED_EMRS];
+export const MOCK_OPHTHALMOLOGY_EMR_LIST: LinkedEmr[] = [
+  ...MAPPED_BASE_EMRS,
+  ...GENERATED_EMRS,
+];
 
 /** 术前评估 mock */
 export const MOCK_PRE_OP_ASSESSMENTS: PreOpAssessment[] = [
@@ -676,48 +704,5 @@ export const MOCK_PRE_OP_ASSESSMENTS: PreOpAssessment[] = [
     anesthesiologistNote: "ASA II级,表麻安全",
     assessedBy: "麻醉科刘",
     assessedAt: new Date(NOW - 86400000 * 2).toISOString(),
-  },
-];
-
-/** 术后记录 */
-export const MOCK_POST_OP_NOTES: PostOpNote[] = [
-  {
-    dayOfSurgery: new Date(NOW - 86400000 * 30).toISOString().split("T")[0] ?? '',
-    visionOd: [0.6, 0.9],
-    slitLamp: "角膜切口对位好,前房深度可,晶体位正",
-    complications: [],
-    medicationPrescribed: ["左氧氟沙星 qid", "强的松龙 qid", "普拉洛芬 qid"],
-    followUpDate: new Date(NOW - 86400000 * 16).toISOString().split("T")[0] ?? '',
-    notes: "术后恢复良好",
-    doctorName: "张明远",
-  },
-];
-
-/** 手术记录 */
-export const MOCK_SURGICAL_RECORDS: SurgicalRecord[] = [
-  {
-    procedureName: "右眼 Phacoemulsification + IOL 植入术",
-    procedureCode: "13.4101",
-    eyeSide: "OD",
-    surgeonName: "张明远",
-    assistantName: "赵静",
-    anesthesiaType: "表面麻醉",
-    incisionType: "透明角膜切口",
-    incisionSize: 2.2,
-    phacoTime: 45,
-    phacoPower: 18,
-    iolModel: "Alcon SA60AT",
-    iolPower: 21.5,
-    iolPosition: "囊袋内",
-    complications: [],
-    estimatedBloodLoss: 0,
-    procedureDuration: 25,
-    specimenRemoved: ["浑浊晶体"],
-    implantInfo: "Alcon SA60AT +21.5D 囊袋内植入",
-    surgeryDate: new Date(NOW - 86400000 * 30).toISOString(),
-    operativeFindings: "晶体核Ⅱ-Ⅲ级硬,PCCC 5.5mm,囊袋完整",
-    procedureDetails:
-      "表面麻醉,2.2mm透明角膜切口,连续环形撕囊,水分离,Phaco乳化吸除,I/A清除皮质,囊袋内植入 IOL 21.5D,调整轴位,水密切口",
-    disposition: "安返病房",
   },
 ];

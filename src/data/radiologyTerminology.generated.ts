@@ -29,4 +29,4 @@ export const RADIOLOGY_TERMINOLOGY_DATA = restore(
       { to: "string" },
     ),
   ),
-) as Record<string, any>;
+) as Record<string, unknown>;

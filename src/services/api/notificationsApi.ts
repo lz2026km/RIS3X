@@ -51,7 +51,7 @@ export interface CreateNotificationData {
 }
 
 // [v3.0.6.11-99 Wave 10D] 通知总览 / 近 N 日趋势
-export interface NotificationOverviewDto {
+interface NotificationOverviewDto {
   userId: string;
   total: number;
   unread: number;
@@ -63,14 +63,14 @@ export interface NotificationOverviewDto {
   bySeverity: Record<string, number>;
 }
 
-export interface NotificationTrendPoint {
+interface NotificationTrendPoint {
   date: string;
   total: number;
   unread: number;
   critical: number;
 }
 
-export interface NotificationTrendDto {
+interface NotificationTrendDto {
   items: NotificationTrendPoint[];
   total: number;
 }
@@ -224,7 +224,7 @@ export const notificationsApi = {
 export type NotificationSubscriptionType =
   "CRITICAL" | "REPORT" | "FOLLOWUP" | "QUALITY" | "SYSTEM";
 
-export interface NotificationQuietHours {
+interface NotificationQuietHours {
   enabled: boolean;
   from: string;
   to: string;
@@ -238,7 +238,7 @@ export interface NotificationPreferencesDto {
   defaulted: boolean;
 }
 
-export interface UpdateNotificationPreferencesData {
+interface UpdateNotificationPreferencesData {
   types?: NotificationSubscriptionType[];
   channels?: Record<string, boolean>;
   quietHours?: NotificationQuietHours;

@@ -11,7 +11,7 @@
 import type { ApiResponse } from "./types";
 import { uniqueId } from "../../utils/uniqueId";
 
-export type CoronarySegmentName =
+type CoronarySegmentName =
   | "LM"
   | "LAD-p"
   | "LAD-m"
@@ -24,9 +24,9 @@ export type CoronarySegmentName =
   | "RCA-d";
 export type StenosisSeverity =
   "normal" | "mild" | "moderate" | "severe" | "occluded";
-export type CadRadsScore = 0 | 1 | 2 | 3 | "4A" | "4B" | 5 | "N";
-export type ValveType = "aortic" | "mitral" | "tricuspid" | "pulmonic";
-export type ValveSeverity = "normal" | "mild" | "moderate" | "severe";
+type CadRadsScore = 0 | 1 | 2 | 3 | "4A" | "4B" | 5 | "N";
+type ValveType = "aortic" | "mitral" | "tricuspid" | "pulmonic";
+type ValveSeverity = "normal" | "mild" | "moderate" | "severe";
 
 export interface CoronarySegment {
   segment: CoronarySegmentName;
@@ -53,7 +53,7 @@ export interface VentricularFunction {
   strokeVolumeMl: number;
 }
 
-export interface ValveAssessment {
+interface ValveAssessment {
   valve: ValveType;
   severity: ValveSeverity;
   gradientPeak?: number;
@@ -61,7 +61,7 @@ export interface ValveAssessment {
 }
 
 /** 心脏分析统计概览 (GET stats 演示数据) */
-export interface CardiacStats {
+interface CardiacStats {
   totalAnalyses: number;
   severeStenosis: number;
   avgEf: number;

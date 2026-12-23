@@ -83,7 +83,7 @@ const CATEGORY_META: Record<
   },
 };
 
-export interface MobileCriticalResponseProps {
+interface MobileCriticalResponseProps {
   items: MobileCriticalItem[];
   /** 返回 false 表示操作失败 (组件不再弹成功提示) */
   onAck?: (

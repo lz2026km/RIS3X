@@ -18,7 +18,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export function hashTag(tag: string): number {
+function hashTag(tag: string): number {
   return fnv1a32(tag);
 }
 

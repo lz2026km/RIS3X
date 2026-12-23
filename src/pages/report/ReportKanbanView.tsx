@@ -128,7 +128,7 @@ const KANBAN_COLUMNS = [
   },
 ];
 
-export interface ReportKanbanViewProps {
+interface ReportKanbanViewProps {
   reports: RadiologyReport[];
   onView: (r: RadiologyReport) => void;
   onReview: (r: RadiologyReport) => void;

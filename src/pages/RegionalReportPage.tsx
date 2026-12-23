@@ -53,7 +53,10 @@ import {
   RightPanel,
   ModalContent,
 } from "./regional";
-import { regionalApi } from "../services/api/regionalApi";
+import {
+  regionalApi,
+  type RegionalImagingDto,
+} from "../services/api/regionalApi";
 import { LoadingBanner, ErrorBanner } from "../components/feedback";
 import { t } from "../i18n/appI18n";
 
@@ -143,7 +146,12 @@ const RegionalReportPage: React.FC = () => {
   const [reviewText, setReviewText] = useState("");
 
   // API data state
-  const [institutions, setInstitutions] = useState<any[]>([]);
+  // 机构行: API 实体 + 页面早期展示用的兼容字段 (name/reportCount, 缺省时按原逻辑回退)
+  type InstitutionRow = RegionalImagingDto & {
+    name?: string;
+    reportCount?: number;
+  };
+  const [institutions, setInstitutions] = useState<InstitutionRow[]>([]);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [criticalValues, setCriticalValues] = useState<CriticalValueReport[]>(

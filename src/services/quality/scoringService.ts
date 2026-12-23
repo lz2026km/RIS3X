@@ -477,6 +477,4 @@ export const scoringService = {
     return clone(SAMPLE_SUBMISSIONS);
   },
 };
-
-export type ScoringService = typeof scoringService;
 export default scoringService;

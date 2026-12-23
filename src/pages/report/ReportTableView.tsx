@@ -189,7 +189,7 @@ function QualityBadge({ score }: { score?: number }) {
   );
 }
 
-export interface ReportTableViewProps {
+interface ReportTableViewProps {
   reports: RadiologyReport[];
   expandedId: string | null;
   onToggleExpand: (id: string) => void;

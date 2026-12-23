@@ -28,7 +28,7 @@ export interface CdsAlertDto {
 }
 
 /** 剂量监测记录 (GET /cds/dose-monitoring) */
-export interface CdsDoseRecordDto {
+interface CdsDoseRecordDto {
   id: string;
   patientName: string;
   examType: string;
@@ -41,7 +41,7 @@ export interface CdsDoseRecordDto {
 }
 
 /** 剂量阈值 (GET /cds/dose-monitoring) */
-export interface CdsDoseThresholdDto {
+interface CdsDoseThresholdDto {
   id: string;
   modality: string;
   dlpLimit: number;
@@ -55,7 +55,7 @@ export interface CdsDoseMonitoringDto {
 }
 
 /** 告警确认请求体 (POST /cds/alerts/:id/acknowledge) */
-export interface AcknowledgeAlertRequest {
+interface AcknowledgeAlertRequest {
   acknowledgedBy?: string;
   acknowledgedAt?: string;
   note?: string;

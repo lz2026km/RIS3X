@@ -1,14 +1,12 @@
 import { api, invalidateApiCache, invalidateApiCacheByPrefix } from "./client";
 
-export type ExamOrderStatus =
-  "PENDING" | "SCHEDULED" | "REGISTERED" | "CANCELLED";
+type ExamOrderStatus = "PENDING" | "SCHEDULED" | "REGISTERED" | "CANCELLED";
 
-export type ExamOrderPriority = "ROUTINE" | "URGENT" | "STAT";
+type ExamOrderPriority = "ROUTINE" | "URGENT" | "STAT";
 
-export type ExamOrderLaterality =
-  "LEFT" | "RIGHT" | "BILATERAL" | "NONE" | "NA";
+type ExamOrderLaterality = "LEFT" | "RIGHT" | "BILATERAL" | "NONE" | "NA";
 
-export interface ExamOrderPatient {
+interface ExamOrderPatient {
   id: string;
   name: string;
   gender?: string;
@@ -43,7 +41,7 @@ export interface ExamOrderDto {
   updatedAt: string;
 }
 
-export interface ExamOrderListParams {
+interface ExamOrderListParams {
   skip?: number;
   take?: number;
   status?: string;

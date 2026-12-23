@@ -6,16 +6,7 @@
 // ============================================================
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { uniqueId } from "../utils/uniqueId";
-
-let dicomUidSeq = 0;
-// [v3.0.6.21-2] 仅含数字与点的唯一 DICOM UID 后缀 (时间戳 + 会话自增), 满足 ^[0-9.]{1,64}$
-function dicomUidSuffix(): string {
-  dicomUidSeq = (dicomUidSeq + 1) % 1_000_000;
-  return `${Date.now()}${dicomUidSeq.toString().padStart(6, "0")}`;
-}
-
-// ------------------------------------------------------------
+import { uniqueId } from "../utils/uniqueId"; // ------------------------------------------------------------
 // Cornerstone3D 模块类型 shim (动态 import, 运行期以 any 访问)
 // ------------------------------------------------------------
 interface RenderingEngineLike {
@@ -132,8 +123,8 @@ export interface DicomMetadata {
 // ------------------------------------------------------------
 // 全局单例状态
 // ------------------------------------------------------------
-export const RENDERING_ENGINE_ID = "g005-rendering-engine";
-export const TOOL_GROUP_ID = "g005-tool-group";
+const RENDERING_ENGINE_ID = "g005-rendering-engine";
+const TOOL_GROUP_ID = "g005-tool-group";
 const VIEWPORT_PREFIX = "g005-viewport";
 
 /** Cornerstone3D 初始化状态 */
@@ -328,19 +319,13 @@ export function activateTool(tool: LogicalTool): boolean {
   }
   return true;
 }
-
-/** 切换当前激活的测量工具 */
-export function setActiveMeasurementTool(tool: MeasurementLogical): boolean {
-  return activateTool(tool);
-}
-
 /** 恢复窗宽窗位 (主键左键) */
 export function activateWindowLevel(): boolean {
   return activateTool("WindowLevel");
 }
 
 /** 读取某个工具在当前元素上的真实标注 (Cornerstone annotation state) */
-export function getAnnotationsForElement(
+function getAnnotationsForElement(
   toolName: string,
   element: HTMLElement,
 ): unknown[] {
@@ -361,12 +346,6 @@ export function clearAllAnnotations(): void {
     // ignore
   }
 }
-
-/** 已注册工具的逻辑名 -> 实际 toolName (调试/HUD) */
-export function getRegisteredToolNames(): Record<string, string> {
-  return { ...registeredTools };
-}
-
 export async function initCornerstone3D(): Promise<boolean> {
   if (cornerstoneInitPromise) return cornerstoneInitPromise;
   cornerstoneInitPromise = (async () => {
@@ -790,31 +769,6 @@ export const MODALITY_LABELS: Record<string, string> = {
   slitlamp: "裂隙灯",
   autofluorescence: "自发荧光",
 };
-
-// DICOM stack
-export function useDicomStack(imageIds: string[]) {
-  const [stack, setStack] = useState<{
-    imageIds: string[];
-    currentIndex: number;
-    metadata: DicomMetadata[];
-  }>({
-    imageIds,
-    currentIndex: 0,
-    metadata: [],
-  });
-  // 按 imageIds 内容(join)而非数组引用重置: 调用方每次渲染都可能传入新数组,
-  // 直接依赖 imageIds 会反复重置 stack 造成死循环。
-  const imageIdsKey = imageIds.join("|");
-  useEffect(() => {
-    setStack((prev) => ({ ...prev, imageIds, currentIndex: 0 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageIdsKey]);
-  const setIndex = useCallback((idx: number) => {
-    setStack((prev) => ({ ...prev, currentIndex: idx }));
-  }, []);
-  return { stack, setIndex };
-}
-
 // [v3.0.6.11-50] F06: 优先从 Cornerstone metaData provider 读取真实 DICOM tags
 async function readRealDicomMetadata(
   imageId: string,
@@ -895,100 +849,6 @@ export function useDicomMetadata(imageId: string | undefined) {
   }, [imageId]);
   return { meta, loading };
 }
-
-/** DICOM-SR 测量输入 (类型/单位/数值) */
-export interface DicomSrMeasurementInput {
-  type: string;
-  unit: string;
-  value: number;
-}
-
-/** DICOM-SR TID 1500 内容项 (简化版) */
-export interface DicomSrContentItem {
-  relationshipType: string;
-  referencedContentItemIdentifier: number;
-  valueType: string;
-  conceptNameCodeSequence: {
-    codeValue: string;
-    codeMeaning: string;
-    codingSchemeDesignator: string;
-  };
-  measuredValueSequence: {
-    measurementUnitsCodeSequence: {
-      codeValue: string;
-      codeMeaning: string;
-      codingSchemeDesignator: string;
-    };
-    numericValue: number;
-  };
-}
-
-// [v3.0.6.8-34] DICOM-SR TID 1500 导出 (简化版)
-export function exportMeasurementsToDicomSR(
-  measurements: DicomSrMeasurementInput[],
-): {
-  sopInstanceUID: string;
-  contentSequence: DicomSrContentItem[];
-} {
-  const sopInstanceUID = `1.2.826.0.1.3680043.8.498.${dicomUidSuffix()}`;
-  const contentSequence = measurements.map((m, idx) => ({
-    relationshipType: "CONTAINS",
-    referencedContentItemIdentifier: idx + 1,
-    valueType: "NUM",
-    conceptNameCodeSequence: {
-      codeValue: getMeasurementTypeCode(m.type),
-      codeMeaning: m.type,
-      codingSchemeDesignator: "DCM",
-    },
-    measuredValueSequence: {
-      measurementUnitsCodeSequence: {
-        codeValue: getUnitCode(m.unit),
-        codeMeaning: m.unit,
-        codingSchemeDesignator: "UCUM",
-      },
-      numericValue: m.value,
-    },
-  }));
-  return { sopInstanceUID, contentSequence };
-}
-
-function getMeasurementTypeCode(type: string): string {
-  const map: Record<string, string> = {
-    Length: "410668003",
-    Angle: "408683006",
-    Rectangle: "125201",
-    Ellipse: "125202",
-    Area: "42798000",
-  };
-  return map[type] || "410668003";
-}
-
-function getUnitCode(unit: string): string {
-  const map: Record<string, string> = {
-    mm: "mm",
-    cm: "cm",
-    deg: "deg",
-    "mm²": "mm2",
-    px: "px",
-  };
-  return map[unit] || "mm";
-}
-
-// 测量计算工具
-export function calculateDistance(
-  p1: { x: number; y: number },
-  p2: { x: number; y: number },
-  pixelSpacing: number = 0.5,
-): {
-  value: number;
-  unit: string;
-} {
-  const dx = (p2.x - p1.x) * pixelSpacing;
-  const dy = (p2.y - p1.y) * pixelSpacing;
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  return { value: parseFloat(distance.toFixed(2)), unit: "mm" };
-}
-
 export function calculateAngle(
   p1: { x: number; y: number },
   p2: { x: number; y: number },
@@ -998,14 +858,4 @@ export function calculateAngle(
   const b = Math.atan2(p3.y - p2.y, p3.x - p2.x);
   const angle = Math.abs(((b - a) * 180) / Math.PI);
   return { value: parseFloat(angle.toFixed(2)), unit: "deg" };
-}
-
-export function calculateArea(
-  width: number,
-  height: number,
-  pixelSpacing: number = 0.5,
-): { value: number; unit: string } {
-  const w = width * pixelSpacing;
-  const h = height * pixelSpacing;
-  return { value: parseFloat((w * h).toFixed(2)), unit: "mm²" };
 }

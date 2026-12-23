@@ -23,5 +23,6 @@ export default {
     "a11yE.selectRow": "选择该条",
     "a11yE.selectAll": "全选",
     "a11yE.filterControl": "筛选控件",
+    "a11yE.scrollRegion": "可滚动区域",
   },
 };

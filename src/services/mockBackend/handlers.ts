@@ -469,7 +469,7 @@ const MOCK_ROLE_BY_USERNAME: Record<string, string> = {
 let mockSession: { userId: string; username: string; role: string } | null =
   null;
 
-export const authHandlers = [
+const authHandlers = [
   http.post(`${API_BASE}/auth/login`, async ({ request }) => {
     await delay(150);
     let username = "";
@@ -2071,7 +2071,7 @@ const SEED_CANCELLATIONS = [
   },
 ];
 
-export const appointmentHandlers = [
+const appointmentHandlers = [
   http.get(`${API_BASE}/appointments`, async ({ request }) => {
     await delay(120);
     const url = new URL(request.url);
@@ -4598,7 +4598,7 @@ export const deviceHandlers = [
 // ============= DICOM(7) =============
 // [G005 W3-A] 已移除 /dicom/wado-rs/* 段: wadoRsApi 改调 /dicom-web/studies (QIDO-RS),
 //             mock 由 shellUpgradeHandlers.dicomWebHandlers + POST STOW 处理器覆盖。
-export const dicomHandlers = [
+const dicomHandlers = [
   http.get(`${API_BASE}/dicom/studies/:studyUid`, async ({ params }) => {
     await delay(200);
     return HttpResponse.json({
@@ -4646,7 +4646,7 @@ export const dicomHandlers = [
 ];
 
 // ============= AI(3) =============
-export const aiHandlers = [
+const aiHandlers = [
   http.post(`${API_BASE}/ai/generate`, async ({ request }) => {
     await delay(2000); // 模拟 LLM 推理
     const body = (await request.json()) as { prompt: string };
@@ -4690,7 +4690,7 @@ export const aiHandlers = [
 ];
 
 // ============= Critical Values(5) =============
-export const criticalValueHandlers = [
+const criticalValueHandlers = [
   http.get(`${API_BASE}/critical`, async () => {
     await delay(150);
     const events = list<MockRow>("criticalEvents");
@@ -5389,7 +5389,7 @@ export const printHandlers = [
 ];
 
 // ============= Stats(18) - v3.0.6.8-32 接入 DAILY_KPI_PRE + DOCTOR_PERFORMANCE_PRE =============
-export const statsHandlers = [
+const statsHandlers = [
   // 今日 KPI (DAILY_KPI_PRE 最后一天) - 字段与 DAILY_KPI_PRE 原生 schema 对齐
   http.get(`${API_BASE}/stats/daily`, async () => {
     await delay(80);
@@ -5816,7 +5816,7 @@ export const userHandlers = [
 ];
 
 // ============= Consultations (12) - v3.0.6.8-32 接入 EXAM_REPORT_PRE + DOCTOR_MASTER =============
-export const consultationHandlers = [
+const consultationHandlers = [
   // 列表 (派生自 EXAM_REPORT_PRE 中 critical 的报告)
   http.get(`${API_BASE}/consultations`, async ({ request }) => {
     await delay(80);
@@ -6622,7 +6622,7 @@ export const queueHandlers = [
 ];
 
 // ============= Terms (6) =============
-export const termListHandlers = [
+const termListHandlers = [
   http.get(`${API_BASE}/terms`, async () => {
     await delay(100);
     return HttpResponse.json({
@@ -6691,7 +6691,7 @@ export const termListHandlers = [
 ];
 
 // ============= Insurance Audits (5) =============
-export const insuranceHandlers = [
+const insuranceHandlers = [
   http.get(`${API_BASE}/insurance-audits`, async () => {
     await delay(100);
     return HttpResponse.json({
@@ -6764,30 +6764,11 @@ export const insuranceHandlers = [
 ];
 
 // ============= Materials (8) - v3.0.6.8-32 接入 EXAM_ITEM_MASTER.contrastAgent =============
-export const materialsHandlers = [
-  // 列表 (从 EXAM_ITEM_MASTER 派生对比剂 + 耗材)
-  // 库存预警
-  // 详情
-  // 创建
-  // 更新
-  // 删除
-  // 入库 (增库存)
-  // 出库 (减库存)
-];
 
 // ============= Dose Records (16) - v3.0.6.8-32 接入 DAILY_KPI_PRE + EXAM_REPORT_PRE + DEVICE_MASTER =============
 // [v3.0.6.11-60] 剂量管理 DRL 端点迁移至 ./doseHandlers (rdsr/drl|today|patients|cumulative|alerts)
 
 // ============= Schedules (10) - v3.0.6.8-32 接入 DOCTOR_MASTER =============
-export const scheduleHandlers = [
-  // 全部排班
-  // 按周 (周一到周日)
-  // 冲突检测
-  // 创建排班
-  // 更新排班
-  // 按医生
-  // 按模态 (派生)
-];
 
 // ============= Notifications (14) - v3.0.6.8-32 接入 EXAM_REPORT_PRE + CRITICAL_EVENTS_PRE =============
 export const notificationHandlers = [
@@ -7183,7 +7164,7 @@ function getSnippetStore(): SnippetRow[] {
   return snippetStore;
 }
 
-export const templateHandlers = [
+const templateHandlers = [
   // 智能片段 (静态路径需在 /templates/:id 之前注册)
   // [G005 Wave1B P1] 标注更新: 后端 templates.controller 已补 snippets 端点, 此处仅 mock 兜底
   http.get(`${API_BASE}/templates/snippets`, async ({ request }) => {
@@ -7947,7 +7928,7 @@ let inMemoryDictEntries: Array<{
   createdAt: new Date().toISOString(),
 }));
 
-export const dictionaryHandlers = [
+const dictionaryHandlers = [
   // 分类列表 (新版 DictionaryPage; 必须在 /:category 之前, 避免 'categories' 被当分类名)
   http.get(`${API_BASE}/dictionary/categories`, async () => {
     await delay(120);
@@ -8312,7 +8293,7 @@ const inMemorySafety = {
   riskItems: [...MOCK_RISK_ITEMS] as SafetyRecord[],
 };
 
-export const safetyHandlers = [
+const safetyHandlers = [
   // AdverseEvent
   http.get(`${API_BASE}/safety/adverse-events`, async ({ request }) => {
     await delay(120);
@@ -8567,7 +8548,7 @@ import {
 } from "../../data/reportReviewMock";
 import { DEFECT_DETAILS } from "../../data/defectLibraryMock";
 
-export const reviewHandlers = [
+const reviewHandlers = [
   // Tasks
 
   http.get(`${API_BASE}/reviews/sla`, async () => {
@@ -8934,14 +8915,13 @@ export const reviewHandlers = [
 ];
 
 // ============= R3.QUALITY 质控 (60) =============
-export const qualityHandlers = [];
 // ============= R3.CRITICAL 危急值 =============
 // [G005-P0] 危急值全部端点由 criticalExtHandlers 提供
 //   /api/v1/criticals    → criticals.controller.ts (核心 CRUD/通知/统计)
 //   /api/v1/critical-ext → criticalext.controller.ts (规则/中心/统计/自动检测/闭环/接收端/随访)
 
 // ============= R3.DEFECT 缺陷 (20) =============
-export const defectHandlers = [
+const defectHandlers = [
   http.get(`${API_BASE}/quality/defects/:code`, async ({ params }) => {
     await delay(80);
     const d = DEFECT_DETAILS.find((x) => x.code === params.code);
@@ -9204,7 +9184,7 @@ export const signHandlers = [
 ];
 
 // ============= R3.AMEND 修订 (40) =============
-export const amendHandlers = [
+const amendHandlers = [
   http.get(`${API_BASE}/amend`, async () => {
     await delay(120);
     return HttpResponse.json({
@@ -9321,7 +9301,7 @@ export const amendHandlers = [
 ];
 
 // ============= R3.AI 智能 (40) =============
-export const aiReportHandlers = [
+const aiReportHandlers = [
   // Draft
   http.post(`${API_BASE}/ai/generate`, async ({ request }) => {
     await delay(1200);
@@ -9623,7 +9603,7 @@ export const aiReportHandlers = [
 // ============= R3.REVIEW INITIAL CHECK 初核清单 (20) =============
 // [v3.0.6.8-91] 修复: 使用 mutableInMemoryCheckLists 避免直接修改导入常量
 
-export const initialCheckHandlers = [
+const initialCheckHandlers = [
   http.get(`${API_BASE}/review/initial-check/summary`, async () => {
     await delay(180);
     return HttpResponse.json({ success: true, data: INITIAL_CHECK_SUMMARY });
@@ -9631,29 +9611,6 @@ export const initialCheckHandlers = [
 ];
 
 // ============= R3.REVIEW FINAL CHECK 终核清单 (20) =============
-export const finalCheckHandlers = [
-  // 1. 模板 (15+ 检查项)
-  // 2. 清单列表
-  // 3. 启动终核
-  // 4. 更新检查项状态
-  // 5. 完成终核
-  // 6. 临床一致性
-  // 7. 评分细则
-  // 8. 提交终评
-  // 9. 驳回 -> 初审
-  // 10. 驳回 -> 起草
-  // 11. 笔记列表
-  // 12. 添加笔记
-  // 13. 工作量
-  // 14. 既往报告对比
-  // 15. 多签列表
-  // 16. 发起多签
-  // 17. 签章多签 slot
-  // 18. 急诊通道列表
-  // 19. 触发急诊通道
-  // 20. 工作流配置 + 仪表盘合并
-  // 21. 更新工作流配置 (额外)
-];
 
 // ============= v3.0.6.8-32 Phase 3+5: 高级特性端点 =============
 
@@ -9772,9 +9729,9 @@ export const handlers = [
   ...queueHandlers,
   ...termListHandlers,
   ...insuranceHandlers,
-  ...materialsHandlers,
+
   ...doseHandlers,
-  ...scheduleHandlers,
+
   ...notificationHandlers,
   // [G005 Wave1A P0-验证] 通知中心独立 handlers (unread/history/stats/read/read-all/vapid/push-*)
   // 此前未接入 handlers 数组 → /notifications/unread/:userId 等全部穿透 vite proxy (后端未启动 → 500)
@@ -9786,11 +9743,11 @@ export const handlers = [
   ...amendHandlers,
   ...aiReportHandlers,
   ...reviewHandlers,
-  ...qualityHandlers,
+
   ...defectHandlers,
   ...initialCheckHandlers,
   ...qualityScoringHandlers,
-  ...finalCheckHandlers,
+
   ...cosignHandlers,
   ...qualityReportHandlers,
   ...aiAssistHandlers,

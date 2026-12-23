@@ -4,11 +4,28 @@ import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import { DataTable } from "../common";
 import { FilterBar } from "../common/FilterBar";
-import type { EyeMeasurement } from "../../types/eye";
+
+/**
+ * 测量展示行: 兼容 PACS DTO (id/type/value/unit) 与完整 EyeMeasurement。
+ * 完整模型字段均为可选, 缺失时表格显示为空 (与历史运行时行为一致)。
+ */
+export interface MeasurementRow {
+  id: string;
+  type: string;
+  value: number;
+  unit: string;
+  eyeSide?: string;
+  interpretation?: string;
+  normalRange?: [number, number];
+  measuredAt?: string;
+  measuredBy?: string;
+  device?: string;
+  measurementType?: string;
+}
 
 // [v3.0.6.16-6] 测量数据内部筛选 (关键词/眼别/解释/时间范围); 公共 props 不变
 const MeasurementPanel: React.FC<{
-  measurements: EyeMeasurement[];
+  measurements: MeasurementRow[];
   title?: string;
 }> = ({ measurements, title }) => {
   const [keyword, setKeyword] = useState("");
@@ -20,10 +37,9 @@ const MeasurementPanel: React.FC<{
   const filteredMeasurements = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     return measurements.filter((m) => {
-      const extra = m as EyeMeasurement & { measurementType?: string };
       const matchKw =
         !kw ||
-        [m.type, extra.measurementType, m.measuredBy, m.device].some((v) =>
+        [m.type, m.measurementType, m.measuredBy, m.device].some((v) =>
           String(v ?? "")
             .toLowerCase()
             .includes(kw),
@@ -125,7 +141,7 @@ const MeasurementPanel: React.FC<{
             dataIndex: "value",
             key: "value",
             width: 80,
-            render: (v: number, r: EyeMeasurement) => (
+            render: (v: number, r: MeasurementRow) => (
               <span style={{ fontWeight: 600 }}>
                 {v}
                 {r.unit}

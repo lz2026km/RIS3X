@@ -23,7 +23,7 @@ export interface V2PixelPayload {
   height: number;
 }
 
-export interface V2PlaneSliceDto {
+interface V2PlaneSliceDto {
   plane: "axial" | "coronal" | "sagittal";
   sliceIndex: number;
   totalSlices: number;
@@ -48,7 +48,7 @@ export interface MprLinkedResultDto {
   planes: V2PlaneSliceDto[];
 }
 
-export interface CprProjectionDto {
+interface CprProjectionDto {
   axial: Array<{ x: number; y: number }>;
   coronal: Array<{ x: number; z: number }>;
   sagittal: Array<{ y: number; z: number }>;
@@ -76,7 +76,7 @@ export interface CprResultDto {
 
 export type VrPresetDto = "bone" | "softTissue" | "vessel";
 
-export interface TransferFunctionEntryDto {
+interface TransferFunctionEntryDto {
   hu: number;
   r: number;
   g: number;
@@ -115,7 +115,7 @@ export interface CutResultDto {
   planeInfo: { center: Vec3Dto; basisU: Vec3Dto; basisV: Vec3Dto };
 }
 
-export interface VolumeV2Request {
+interface VolumeV2Request {
   jobId?: string;
   seriesUID?: string;
 }
@@ -126,12 +126,24 @@ export const volumeV2Api = {
     api.post<MprLinkedResultDto>("/volume-v2/mpr-linked", data),
 
   /** 曲面重建拉直图 + 路径投影 */
-  cpr: (data: VolumeV2Request & { points: Vec3Dto[]; spacing?: number; crossWidth?: number }) =>
-    api.post<CprResultDto>("/volume-v2/cpr", data),
+  cpr: (
+    data: VolumeV2Request & {
+      points: Vec3Dto[];
+      spacing?: number;
+      crossWidth?: number;
+    },
+  ) => api.post<CprResultDto>("/volume-v2/cpr", data),
 
   /** 光线投射体绘制 (确定性输出) */
-  vr: (data: VolumeV2Request & { yaw?: number; pitch?: number; preset?: VrPresetDto; step?: number; size?: number }) =>
-    api.post<VrResultDto>("/volume-v2/vr", data),
+  vr: (
+    data: VolumeV2Request & {
+      yaw?: number;
+      pitch?: number;
+      preset?: VrPresetDto;
+      step?: number;
+      size?: number;
+    },
+  ) => api.post<VrResultDto>("/volume-v2/vr", data),
 
   /** 任意切面裁剪 → 截面图像 + 统计 */
   cut: (data: VolumeV2Request & { normal: Vec3Dto; offset?: number }) =>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { idSchema, eyeModalitySchema } from "../primitives";
 
-export const findingSeveritySchema = z.enum([
+const findingSeveritySchema = z.enum([
   "normal",
   "abnormal",
   "critical",
@@ -12,7 +12,7 @@ export const findingSeveritySchema = z.enum([
 ]);
 
 /** 影像所见词典条目 */
-export const findingLexiconEntrySchema = z.object({
+const findingLexiconEntrySchema = z.object({
   id: idSchema,
   category: z.string().min(1).max(64),
   name: z.string().min(1).max(64),
@@ -30,6 +30,4 @@ export const findingsLexiconModuleSchema = z.object({
   version: z.number().int().min(1).max(999).default(1),
   entries: z.array(findingLexiconEntrySchema).min(1).max(512),
 });
-
-export type FindingLexiconEntry = z.infer<typeof findingLexiconEntrySchema>;
 export type FindingsLexiconModule = z.infer<typeof findingsLexiconModuleSchema>;

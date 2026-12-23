@@ -136,7 +136,7 @@ function colorToHex(color: string): string {
   return map[color] ?? "#94a3b8";
 }
 
-export interface ReviewHistoryProps {
+interface ReviewHistoryProps {
   reportId: string;
   entries?: ReviewHistoryEntry[];
 }

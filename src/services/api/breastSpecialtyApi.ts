@@ -10,7 +10,7 @@
 import type { ApiResponse } from "./types";
 import { uniqueId } from "../../utils/uniqueId";
 
-export type BiRadsCategory = 0 | 1 | 2 | 3 | "4A" | "4B" | 4 | 5 | 6;
+type BiRadsCategory = 0 | 1 | 2 | 3 | "4A" | "4B" | 4 | 5 | 6;
 export type BreastDensity = "a" | "b" | "c" | "d";
 export type ScreeningOutcome =
   | "normal"
@@ -30,7 +30,7 @@ export interface BreastLesion {
   recommendation: string;
 }
 
-export interface BreastExam {
+interface BreastExam {
   id: string;
   patientId: string;
   patientName: string;
@@ -43,7 +43,7 @@ export interface BreastExam {
   status: "scheduled" | "acquired" | "reviewing" | "reported" | "audited";
 }
 
-export interface ScreeningRecord {
+interface ScreeningRecord {
   id: string;
   patientId: string;
   patientName: string;

@@ -2480,7 +2480,7 @@ const dentalManagementModule = [
 ];
 
 // [W3-2] 口腔模块内存数据源 (跨页面共享, 页面刷新前持久)
-export const dentalReferrals: DentalReferral[] = [
+const dentalReferrals: DentalReferral[] = [
   {
     id: "REF-001",
     patientId: "P100001",

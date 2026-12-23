@@ -114,7 +114,7 @@ function formatDateFull(dt: string) {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export interface ReportDetailDrawerProps {
+interface ReportDetailDrawerProps {
   report: RadiologyReport | null;
   onClose: () => void;
   onReview: (r: RadiologyReport) => void;

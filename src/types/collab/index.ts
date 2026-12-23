@@ -18,22 +18,11 @@ export type CollabRoomId = string;
 // 1. 角色 / 用户 (Presence)
 // ============================================================
 
-export type CollabRole =
-  | 'doctor'
-  | 'resident'
-  | 'attending'
-  | 'chief'
-  | 'tech'
-  | 'reviewer'
-  | 'admin';
+type CollabRole =
+  "doctor" | "resident" | "attending" | "chief" | "tech" | "reviewer" | "admin";
 
 export type CollabUserStatus =
-  | 'viewing'
-  | 'editing'
-  | 'idle'
-  | 'speaking'
-  | 'away'
-  | 'offline';
+  "viewing" | "editing" | "idle" | "speaking" | "away" | "offline";
 
 export interface CollabUser {
   id: string;
@@ -63,24 +52,24 @@ export interface CollabUser {
 // ============================================================
 
 export type CollabWsEventType =
-  | 'join'
-  | 'leave'
-  | 'cursor'
-  | 'selection'
-  | 'edit'
-  | 'comment-add'
-  | 'comment-resolve'
-  | 'comment-reply'
-  | 'note-add'
-  | 'note-update'
-  | 'note-remove'
-  | 'screen-share-start'
-  | 'screen-share-stop'
-  | 'chat-message'
-  | 'activity'
-  | 'snapshot'
-  | 'sync'
-  | 'heartbeat';
+  | "join"
+  | "leave"
+  | "cursor"
+  | "selection"
+  | "edit"
+  | "comment-add"
+  | "comment-resolve"
+  | "comment-reply"
+  | "note-add"
+  | "note-update"
+  | "note-remove"
+  | "screen-share-start"
+  | "screen-share-stop"
+  | "chat-message"
+  | "activity"
+  | "snapshot"
+  | "sync"
+  | "heartbeat";
 
 export interface CollabWsEvent<TPayload = unknown> {
   id: string;
@@ -96,7 +85,7 @@ export interface CollabWsEvent<TPayload = unknown> {
 }
 
 export interface CollabConnectionState {
-  status: 'idle' | 'connecting' | 'open' | 'closing' | 'closed' | 'error';
+  status: "idle" | "connecting" | "open" | "closing" | "closed" | "error";
   reconnectAttempts: number;
   lastError?: string;
   connectedAt?: string;
@@ -107,7 +96,7 @@ export interface CollabConnectionState {
 // 3. 评论 (Threaded Comments)
 // ============================================================
 
-export type CollabCommentStatus = 'open' | 'resolved' | 'archived';
+export type CollabCommentStatus = "open" | "resolved" | "archived";
 
 export interface CollabComment {
   id: string;
@@ -160,7 +149,8 @@ export interface CollabCommentThread {
 // 4. 便签 (Sticky Notes)
 // ============================================================
 
-export type CollabNoteColor = 'yellow' | 'pink' | 'green' | 'blue' | 'purple' | 'orange';
+type CollabNoteColor =
+  "yellow" | "pink" | "green" | "blue" | "purple" | "orange";
 
 export interface CollabStickyNote {
   id: string;
@@ -189,14 +179,8 @@ export interface CollabStickyNote {
 // 5. 屏幕共享 (Mock WebRTC Signal)
 // ============================================================
 
-export type ScreenShareState =
-  | 'idle'
-  | 'requesting'
-  | 'sharing'
-  | 'paused'
-  | 'stopped'
-  | 'denied'
-  | 'error';
+type ScreenShareState =
+  "idle" | "requesting" | "sharing" | "paused" | "stopped" | "denied" | "error";
 
 export interface ScreenShareSession {
   id: string;
@@ -206,9 +190,13 @@ export interface ScreenShareSession {
   state: ScreenShareState;
   /** 信令数据 (offer/answer/ice) — 模拟 */
   signaling?: {
-    sdpType: 'offer' | 'answer' | 'pranswer' | 'rollback';
+    sdpType: "offer" | "answer" | "pranswer" | "rollback";
     sdp?: string;
-    candidates: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null }[];
+    candidates: {
+      candidate: string;
+      sdpMid?: string | null;
+      sdpMLineIndex?: number | null;
+    }[];
   };
   /** 视频轨道占位 */
   streamMockUrl?: string;
@@ -223,44 +211,9 @@ export interface ScreenShareSession {
   recordingUrl?: string;
 }
 
-// ============================================================
-// 6. 版本对比 / 三方合并
-// ============================================================
+type MergeConflictResolution = "mine" | "theirs" | "base" | "manual";
 
-export type VersionDiffOp = 'equal' | 'insert' | 'delete' | 'replace';
-
-export interface VersionDiffHunk {
-  op: VersionDiffOp;
-  /** 旧版本起始行号 */
-  oldStart: number;
-  oldLines: number;
-  /** 新版本起始行号 */
-  newStart: number;
-  newLines: number;
-  /** 文本行(已分割) */
-  lines: string[];
-  /** 冲突标记 (用于三路合并) */
-  conflict?: boolean;
-}
-
-export interface VersionDiffResult {
-  fromVersionId: string;
-  toVersionId: string;
-  /** 总变更行数 */
-  changedLines: number;
-  /** 添加行数 */
-  addedLines: number;
-  /** 删除行数 */
-  removedLines: number;
-  hunks: VersionDiffHunk[];
-  /** 相似度 0-100 */
-  similarity: number;
-  generatedAt: string;
-}
-
-export type MergeConflictResolution = 'mine' | 'theirs' | 'base' | 'manual';
-
-export interface MergeConflictBlock {
+interface MergeConflictBlock {
   baseText: string;
   mineText: string;
   theirsText: string;
@@ -286,21 +239,21 @@ export interface MergeResult {
 // 7. 活动流
 // ============================================================
 
-export type CollabActivityType =
-  | 'join'
-  | 'leave'
-  | 'edit'
-  | 'comment'
-  | 'comment-resolve'
-  | 'mention'
-  | 'select'
-  | 'save'
-  | 'snapshot'
-  | 'share'
-  | 'mention-handled'
-  | 'note-add'
-  | 'merge'
-  | 'sign';
+type CollabActivityType =
+  | "join"
+  | "leave"
+  | "edit"
+  | "comment"
+  | "comment-resolve"
+  | "mention"
+  | "select"
+  | "save"
+  | "snapshot"
+  | "share"
+  | "mention-handled"
+  | "note-add"
+  | "merge"
+  | "sign";
 
 export interface CollabActivity {
   id: string;
@@ -321,9 +274,10 @@ export interface CollabActivity {
 // 8. 即时聊天
 // ============================================================
 
-export type ChatMessageType = 'text' | 'system' | 'image' | 'file' | 'mention' | 'reaction';
+type ChatMessageType =
+  "text" | "system" | "image" | "file" | "mention" | "reaction";
 
-export interface ChatReaction {
+interface ChatReaction {
   emoji: string;
   userIds: string[];
 }
@@ -357,29 +311,6 @@ export interface ChatRoom {
   unreadCount: number;
   pinned: boolean;
   muted: boolean;
-}
-
-// ============================================================
-// 9. 协同会话 (顶层聚合)
-// ============================================================
-
-export interface CollabSession {
-  id: string;
-  reportId: string;
-  patientName?: string;
-  startedAt: string;
-  endedAt?: string;
-  participants: string[];
-  /** 当前在线用户 */
-  onlineUsers: CollabUser[];
-  comments: CollabComment[];
-  notes: CollabStickyNote[];
-  activities: CollabActivity[];
-  screenShare?: ScreenShareSession;
-  chatMessages: ChatMessage[];
-  versions: CollabVersion[];
-  /** 当前合并状态 */
-  pendingMerge?: MergeResult;
 }
 
 // ============================================================

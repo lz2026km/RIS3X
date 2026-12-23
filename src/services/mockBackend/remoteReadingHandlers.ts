@@ -276,7 +276,3 @@ export const remoteReadingHandlers = [
     return HttpResponse.json({ success: true, data: buildStats(sessions) });
   }),
 ];
-
-export const __remoteReadingTestReset = () => {
-  sessions = sessions.slice(0, 5);
-};

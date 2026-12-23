@@ -151,7 +151,7 @@ const ALERT_FLOW_ORDER = [
 
 function criticalAlertRows(): StoreRow[] {
   const merged = new Map<string, StoreRow>();
-  (criticalStore as StoreRow[]).forEach((c) => merged.set(String(c.id), c));
+  criticalStore.forEach((c) => merged.set(String(c.id), c));
   canonicalRows("criticalEvents" as MockCollection).forEach((c) => {
     const id = String(c.id ?? "");
     if (!id) return;
@@ -163,7 +163,7 @@ function criticalAlertRows(): StoreRow[] {
 function findCriticalAlert(id: string): StoreRow | null {
   return (
     canonicalFind("criticalEvents" as MockCollection, id) ??
-    seedFind(criticalStore as StoreRow[], id)
+    seedFind(criticalStore, id)
   );
 }
 
@@ -175,7 +175,7 @@ function patchCriticalAlert(
     "criticalEvents" as MockCollection,
     id,
     patch,
-    criticalStore as StoreRow[],
+    criticalStore,
   );
 }
 
@@ -448,7 +448,8 @@ function round1(n: number): number {
 // ───────────────────────────────────────────────────────────────────────────
 // 共享 seed
 // ───────────────────────────────────────────────────────────────────────────
-const PATIENTS: any[] = [
+/** 本地演示种子行: 统一沿用 canonical 的 StoreRow 形状, 缺字段由读取侧兜底。 */
+const PATIENTS: StoreRow[] = [
   {
     id: "P001",
     name: "张伟",
@@ -497,9 +498,27 @@ const DOCTORS = [
 ];
 const MODALITIES = ["CT", "MR", "DR", "US", "CR"];
 
-const patientStore: any[] = PATIENTS.map((p) => ({ ...p }));
+const patientStore: StoreRow[] = PATIENTS.map((p) => ({ ...p }));
 
-const worklistStore: any[] = [
+/**
+ * 工作列表种子行: /worklist/timeline 与 /worklist/:id/notes 直接读取这些字段,
+ * 因此比通用 StoreRow 更精确; 其余字段仍保持开放。
+ */
+type WorklistSeedRow = StoreRow & {
+  scheduledAt: string;
+  state: string;
+  deviceName: string;
+  completedAt?: string | null;
+  techNotes?: string;
+  accessionNumber?: string;
+  accessionNo?: string;
+  patientId?: string;
+  patientName?: string;
+  modality?: string;
+  bodyPart?: string;
+};
+
+const worklistStore: WorklistSeedRow[] = [
   {
     id: "WL001",
     patientId: "P001",
@@ -603,7 +622,7 @@ const worklistStore: any[] = [
   },
 ];
 
-const examStore: any[] = [
+const examStore: StoreRow[] = [
   {
     id: "EX001",
     patientId: "P001",
@@ -658,7 +677,7 @@ const examStore: any[] = [
   },
 ];
 
-const reportStore: any[] = [
+const reportStore: StoreRow[] = [
   {
     id: "RPT-0001",
     patientId: "P001",
@@ -713,7 +732,7 @@ const reportStore: any[] = [
   },
 ];
 
-const criticalStore: any[] = [
+const criticalStore: StoreRow[] = [
   {
     id: "CV-001",
     patientId: "P003",
@@ -1091,7 +1110,7 @@ const worklistHandlers = [
 
   http.get(`${API_BASE}/worklist/timeline/:id`, ({ params }) => {
     const id = String(params.id);
-    const w = worklistStore.find((x) => x.id === id) ?? worklistStore[0];
+    const w = worklistStore.find((x) => x.id === id) ?? worklistStore[0]!;
     const reportStates = [
       "SUBMITTED",
       "INITIAL_REVIEW",
@@ -1314,7 +1333,7 @@ const worklistHandlers = [
 
   http.get(`${API_BASE}/worklist/:id/timeout-checklist`, ({ params }) => {
     const id = String(params.id);
-    const w = readExamRecord(id) ?? worklistStore[0];
+    const w = readExamRecord(id) ?? worklistStore[0]!;
     return HttpResponse.json(buildTimeoutChecklist(w, id));
   }),
 
@@ -2692,7 +2711,7 @@ const mfaHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 10) Auto collection tasks (create / detail)
 // ═══════════════════════════════════════════════════════════════════════════
-const autoTasks: any[] = [
+const autoTasks: StoreRow[] = [
   {
     id: "AC-T1",
     ruleId: "AC-R1",
@@ -2776,7 +2795,7 @@ const consentEducationHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 13) Cosign rules (create / delete)
 // ═══════════════════════════════════════════════════════════════════════════
-const cosignRules: any[] = [
+const cosignRules: StoreRow[] = [
   {
     id: "CR-001",
     name: "危急报告双签",
@@ -3106,7 +3125,7 @@ const dentalHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 17) Devices (patch device + schedule blocks)
 // ═══════════════════════════════════════════════════════════════════════════
-const deviceBlocks: any[] = [
+const deviceBlocks: StoreRow[] = [
   {
     id: "BLK-001",
     deviceId: "DEV001",
@@ -3181,7 +3200,10 @@ const deviceHandlers = [
 // [fix] 与 MeasurementTemplate 结构对齐 (templateId/templateName/bodyPart/purpose/measurements/snomedFindings);
 //   原 stub { id, name, category, modality, unit, code } 缺少 measurements/snomedFindings,
 //   导致 DicomSrPage 表格 render v.length 及详情 measurements.length/snomedFindings.map 崩溃。
-const srTemplates: any[] = [
+/** SR 模板种子行: 下方按 category/modality 聚合时直接读取这两个字段。 */
+type SrTemplateSeedRow = StoreRow & { category: string; modality?: string };
+
+const srTemplates: SrTemplateSeedRow[] = [
   {
     id: "SRT-001",
     templateId: "tid1500",
@@ -3395,7 +3417,7 @@ const dualReadHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 21) Export approval
 // ═══════════════════════════════════════════════════════════════════════════
-const exportApprovals: any[] = [
+const exportApprovals: StoreRow[] = [
   {
     id: "EA-001",
     reportId: "RPT-0001",
@@ -3526,7 +3548,7 @@ const eyeHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 23) Finance (overview / daily-trend / by-modality / AR / charge-items)
 // ═══════════════════════════════════════════════════════════════════════════
-const chargeItems: any[] = [
+const chargeItems: StoreRow[] = [
   {
     id: "CI-001",
     name: "胸部 CT 平扫",
@@ -3635,7 +3657,7 @@ const financeHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 24) Follow-ups (detail / result / from-report)
 // ═══════════════════════════════════════════════════════════════════════════
-const followups: any[] = [
+const followups: StoreRow[] = [
   {
     id: "FU-001",
     patientId: "P001",
@@ -3939,7 +3961,7 @@ const nlpHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 31) Notification preferences
 // ═══════════════════════════════════════════════════════════════════════════
-const notifPrefs: Record<string, any> = {};
+const notifPrefs: Record<string, Record<string, unknown>> = {};
 const notificationHandlers = [
   http.get(`${API_BASE}/notifications/preferences/:userId`, ({ params }) => {
     const userId = String(params.userId);
@@ -4177,7 +4199,7 @@ const regionalHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 39) Report quality extended
 // ═══════════════════════════════════════════════════════════════════════════
-const defectLibrary: any[] = [
+const defectLibrary: StoreRow[] = [
   {
     id: "DF-001",
     code: "DF-MISS",
@@ -4197,7 +4219,7 @@ const defectLibrary: any[] = [
     createdAt: nowIso(),
   },
 ];
-const scoreRules: any[] = [
+const scoreRules: StoreRow[] = [
   { id: "SR-001", name: "完整性", weight: 0.4, maxScore: 40, enabled: true },
   { id: "SR-002", name: "规范性", weight: 0.3, maxScore: 30, enabled: true },
 ];
@@ -4451,7 +4473,7 @@ const triageHandlers = [
 // ═══════════════════════════════════════════════════════════════════════════
 // 42) Typical cases
 // ═══════════════════════════════════════════════════════════════════════════
-const typicalCases: any[] = [
+const typicalCases: StoreRow[] = [
   {
     id: "TC-001",
     title: "典型肺腺癌",

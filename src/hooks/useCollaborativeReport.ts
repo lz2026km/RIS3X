@@ -3,18 +3,32 @@
 // Phase R9 W4: 协同报告 React 绑定
 // ============================================================
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Y from 'yjs';
-import { getRoom, getReportText, getReportMeta, getReportAnnotations, getReportComments, type CollaborationRoom, type CollaborationUser, createSnapshot, encodeStateB64 } from '../services/collaboration';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as Y from "yjs";
+import {
+  getRoom,
+  getReportText,
+  getReportMeta,
+  getReportAnnotations,
+  getReportComments,
+  type CollaborationRoom,
+  type CollaborationUser,
+  createSnapshot,
+  encodeStateB64,
+} from "../services/collaboration";
 
-export interface UseCollaborativeReportOptions {
+interface UseCollaborativeReportOptions {
   reportId: string;
   user: CollaborationUser;
   enabled?: boolean;
-  onSnapshot?: (snapshot: { state: Uint8Array; timestamp: number; description?: string }) => void;
+  onSnapshot?: (snapshot: {
+    state: Uint8Array;
+    timestamp: number;
+    description?: string;
+  }) => void;
 }
 
-export interface UseCollaborativeReportResult {
+interface UseCollaborativeReportResult {
   // 文档状态
   ydoc: Y.Doc | null;
   ytext: Y.Text | null;
@@ -46,15 +60,17 @@ export interface UseCollaborativeReportResult {
   getRemoteAwareness: () => Map<number, Record<string, unknown>>;
 }
 
-const ROOM_KEY = 'g005.collaborativeReports.v1';
+const ROOM_KEY = "g005.collaborativeReports.v1";
 
 function persistReport(reportId: string, b64State: string) {
   try {
     const raw = localStorage.getItem(ROOM_KEY);
-    const map = raw ? JSON.parse(raw) as Record<string, string> : {};
+    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
     map[reportId] = b64State;
     localStorage.setItem(ROOM_KEY, JSON.stringify(map));
-  } catch {/* ignore */}
+  } catch {
+    /* ignore */
+  }
 }
 
 function loadReport(reportId: string): string | null {
@@ -63,7 +79,9 @@ function loadReport(reportId: string): string | null {
     if (!raw) return null;
     const map = JSON.parse(raw) as Record<string, string>;
     return map[reportId] ?? null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function decodeB64(b64: string): Uint8Array {
@@ -74,15 +92,18 @@ function decodeB64(b64: string): Uint8Array {
 }
 
 function encodeB64(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i] ?? 0);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++)
+    bin += String.fromCharCode(bytes[i] ?? 0);
   return btoa(bin);
 }
 
-export function useCollaborativeReport(opts: UseCollaborativeReportOptions): UseCollaborativeReportResult {
+export function useCollaborativeReport(
+  opts: UseCollaborativeReportOptions,
+): UseCollaborativeReportResult {
   const { reportId, user, enabled = true, onSnapshot } = opts;
   const roomRef = useRef<CollaborationRoom | null>(null);
-  const [text, setTextState] = useState('');
+  const [text, setTextState] = useState("");
   const [annotations, setAnnotations] = useState<unknown[]>([]);
   const [comments, setComments] = useState<unknown[]>([]);
   const [meta, setMetaState] = useState<Record<string, unknown>>({});
@@ -98,7 +119,12 @@ export function useCollaborativeReport(opts: UseCollaborativeReportOptions): Use
 
     // 初始化 local awareness
     room.awareness.setLocalState({
-      user: { id: user.id, name: user.name, color: user.color, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        color: user.color,
+        role: user.role,
+      },
       cursor: null,
       selection: null,
       active: true,
@@ -134,9 +160,12 @@ export function useCollaborativeReport(opts: UseCollaborativeReportOptions): Use
     // 房间状态
     const onStatus = (e: { connected: boolean }) => setIsConnected(e.connected);
     const onPeers = () => setUserCount(room.awareness.getStates().size);
-    room.provider.on('status', onStatus);
-    room.awareness.on('change', onPeers);
-    onStatus({ connected: (room.provider as unknown as { connected: boolean }).connected ?? false });
+    room.provider.on("status", onStatus);
+    room.awareness.on("change", onPeers);
+    onStatus({
+      connected:
+        (room.provider as unknown as { connected: boolean }).connected ?? false,
+    });
     onPeers();
 
     // 周期持久化
@@ -149,8 +178,8 @@ export function useCollaborativeReport(opts: UseCollaborativeReportOptions): Use
       ymeta.unobserve(onMetaChange);
       yann.unobserve(onAnnChange);
       ycomments.unobserve(onComChange);
-      room.provider.off('status', onStatus);
-      room.awareness.off('change', onPeers);
+      room.provider.off("status", onStatus);
+      room.awareness.off("change", onPeers);
       clearInterval(persistHandle);
     };
   }, [reportId, enabled, user.id, user.name, user.color, user.role]);
@@ -161,44 +190,68 @@ export function useCollaborativeReport(opts: UseCollaborativeReportOptions): Use
   const yannotations = ydoc ? getReportAnnotations(ydoc) : null;
   const ycomments = ydoc ? getReportComments(ydoc) : null;
 
-  const setText = useCallback((newText: string) => {
-    if (!ytext) return;
-    ydoc?.transact(() => {
-      ytext.delete(0, ytext.length);
-      ytext.insert(0, newText);
-    });
-  }, [ytext, ydoc]);
+  const setText = useCallback(
+    (newText: string) => {
+      if (!ytext) return;
+      ydoc?.transact(() => {
+        ytext.delete(0, ytext.length);
+        ytext.insert(0, newText);
+      });
+    },
+    [ytext, ydoc],
+  );
 
-  const insertText = useCallback((index: number, t: string) => {
-    ytext?.insert(index, t);
-  }, [ytext]);
+  const insertText = useCallback(
+    (index: number, t: string) => {
+      ytext?.insert(index, t);
+    },
+    [ytext],
+  );
 
-  const deleteText = useCallback((index: number, length: number) => {
-    ytext?.delete(index, length);
-  }, [ytext]);
+  const deleteText = useCallback(
+    (index: number, length: number) => {
+      ytext?.delete(index, length);
+    },
+    [ytext],
+  );
 
-  const addAnnotation = useCallback((a: unknown) => {
-    yannotations?.push([a]);
-  }, [yannotations]);
+  const addAnnotation = useCallback(
+    (a: unknown) => {
+      yannotations?.push([a]);
+    },
+    [yannotations],
+  );
 
-  const removeAnnotation = useCallback((index: number) => {
-    yannotations?.delete(index, 1);
-  }, [yannotations]);
+  const removeAnnotation = useCallback(
+    (index: number) => {
+      yannotations?.delete(index, 1);
+    },
+    [yannotations],
+  );
 
-  const addComment = useCallback((c: unknown) => {
-    ycomments?.push([c]);
-  }, [ycomments]);
+  const addComment = useCallback(
+    (c: unknown) => {
+      ycomments?.push([c]);
+    },
+    [ycomments],
+  );
 
-  const setMeta = useCallback((key: string, value: unknown) => {
-    ymeta?.set(key, value);
-  }, [ymeta]);
+  const setMeta = useCallback(
+    (key: string, value: unknown) => {
+      ymeta?.set(key, value);
+    },
+    [ymeta],
+  );
 
-  const snapshot = useCallback((description?: string) => {
-    if (!ydoc) return '';
-    const snap = createSnapshot(ydoc, reportId, user.id, description);
-    onSnapshot?.(snap);
-    return encodeStateB64(snap.state);
-  }, [ydoc, reportId, user.id, onSnapshot]);
+  const snapshot = useCallback(
+    (description?: string) => {
+      if (!ydoc) return "";
+      const snap = createSnapshot(ydoc, reportId, user.id, description);
+      onSnapshot?.(snap);
+      return encodeStateB64(snap.state);
+    },
+    [ydoc, reportId, user.id, onSnapshot],
+  );
 
   const setLocalAwareness = useCallback((state: Record<string, unknown>) => {
     if (roomRef.current) {
@@ -211,21 +264,52 @@ export function useCollaborativeReport(opts: UseCollaborativeReportOptions): Use
     return roomRef.current?.awareness.getStates() ?? new Map();
   }, []);
 
-  return useMemo(() => ({
-    ydoc, ytext, ymeta, yannotations, ycomments,
-    text, setText, insertText, deleteText,
-    annotations, addAnnotation, removeAnnotation,
-    comments, addComment,
-    meta, setMeta,
-    snapshot,
-    isConnected, userCount,
-    setLocalAwareness, getRemoteAwareness,
-  }), [
-    ydoc, ytext, ymeta, yannotations, ycomments,
-    text, setText, insertText, deleteText,
-    annotations, addAnnotation, removeAnnotation,
-    comments, addComment,
-    meta, setMeta, snapshot, isConnected, userCount,
-    setLocalAwareness, getRemoteAwareness,
-  ]);
+  return useMemo(
+    () => ({
+      ydoc,
+      ytext,
+      ymeta,
+      yannotations,
+      ycomments,
+      text,
+      setText,
+      insertText,
+      deleteText,
+      annotations,
+      addAnnotation,
+      removeAnnotation,
+      comments,
+      addComment,
+      meta,
+      setMeta,
+      snapshot,
+      isConnected,
+      userCount,
+      setLocalAwareness,
+      getRemoteAwareness,
+    }),
+    [
+      ydoc,
+      ytext,
+      ymeta,
+      yannotations,
+      ycomments,
+      text,
+      setText,
+      insertText,
+      deleteText,
+      annotations,
+      addAnnotation,
+      removeAnnotation,
+      comments,
+      addComment,
+      meta,
+      setMeta,
+      snapshot,
+      isConnected,
+      userCount,
+      setLocalAwareness,
+      getRemoteAwareness,
+    ],
+  );
 }

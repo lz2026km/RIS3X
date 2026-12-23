@@ -686,6 +686,4 @@ export const qualityService = {
     };
   },
 };
-
-export type QualityService = typeof qualityService;
 export default qualityService;

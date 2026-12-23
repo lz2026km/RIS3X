@@ -4,7 +4,7 @@ const PRIMARY = "var(--color-primary-800)";
 const GRAY = "#64748b";
 const WHITE = "var(--bg-card)";
 
-export interface ReportStatCardProps {
+interface ReportStatCardProps {
   label: string;
   value: number;
   icon: React.ReactNode;

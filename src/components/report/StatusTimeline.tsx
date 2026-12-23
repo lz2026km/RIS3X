@@ -22,7 +22,7 @@ export interface AuditTrailEvent {
   reason?: string;
 }
 
-export interface StatusTimelineProps {
+interface StatusTimelineProps {
   report: RadiologyReport;
   showAuditInfo?: boolean;
   compact?: boolean;

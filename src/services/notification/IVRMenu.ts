@@ -3,10 +3,10 @@
  * 危急值升级与广播使用
  */
 
-import { IVR_MENUS } from '../../data/notificationProviders';
-import type { IVRMenu, IVRMenuItem } from '../../types/notification';
+import { IVR_MENUS } from "../../data/notificationProviders";
+import type { IVRMenu, IVRMenuItem } from "../../types/notification";
 
-export interface IVRMenuRender {
+interface IVRMenuRender {
   menuId: string;
   greetingRendered: string;
   items: IVRMenuItem[];
@@ -16,12 +16,15 @@ export interface IVRMenuRender {
   twimlHint?: string;
 }
 
-export interface IVRMenuService {
+interface IVRMenuService {
   list(): IVRMenu[];
   get(menuId: string): IVRMenu | null;
   render(menuId: string, vars: Record<string, string>): IVRMenuRender | null;
   /** 模拟一次呼叫后医生按键结果 */
-  simulateReply(menuId: string, digit: string): { action: string; nextMenuId?: string };
+  simulateReply(
+    menuId: string,
+    digit: string,
+  ): { action: string; nextMenuId?: string };
 }
 
 class IVRMenuServiceImpl implements IVRMenuService {
@@ -39,7 +42,11 @@ class IVRMenuServiceImpl implements IVRMenuService {
     const menu = this.get(menuId);
     if (!menu) return null;
     const greetingRendered = Object.entries(vars).reduce(
-      (acc, [k, v]) => acc.replace(new RegExp(`\\{${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), v),
+      (acc, [k, v]) =>
+        acc.replace(
+          new RegExp(`\\{${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\}`, "g"),
+          v,
+        ),
       menu.greeting,
     );
     return {
@@ -48,17 +55,20 @@ class IVRMenuServiceImpl implements IVRMenuService {
       items: menu.items,
       timeoutSec: menu.timeoutSec ?? 10,
       maxRetries: menu.maxRetries ?? 2,
-      fallbackAction: menu.fallbackAction ?? 'hangup',
+      fallbackAction: menu.fallbackAction ?? "hangup",
       twimlHint: `<Gather numDigits="1" action="/ivr/${menuId}/reply">…</Gather>`,
     };
   }
 
-  simulateReply(menuId: string, digit: string): { action: string; nextMenuId?: string } {
+  simulateReply(
+    menuId: string,
+    digit: string,
+  ): { action: string; nextMenuId?: string } {
     const menu = this.get(menuId);
-    if (!menu) return { action: 'hangup' };
+    if (!menu) return { action: "hangup" };
     const item = menu.items.find((i: IVRMenuItem) => i.digit === digit);
     if (!item) {
-      return { action: menu.fallbackAction ?? 'hangup' };
+      return { action: menu.fallbackAction ?? "hangup" };
     }
     return { action: item.action, nextMenuId: item.nextMenuId };
   }
@@ -67,4 +77,4 @@ class IVRMenuServiceImpl implements IVRMenuService {
 export const ivrMenuService: IVRMenuService = new IVRMenuServiceImpl();
 
 /** 默认菜单:危急值确认 */
-export const DEFAULT_IVR_MENU_ID = 'ivr-cv-confirm-v1';
+export const DEFAULT_IVR_MENU_ID = "ivr-cv-confirm-v1";

@@ -51,7 +51,7 @@ export interface DicomWebCapabilities {
   version: string;
 }
 
-export interface StoreInstancePayload {
+interface StoreInstancePayload {
   studyInstanceUid: string;
   seriesInstanceUid: string;
   sopInstanceUid: string;
@@ -62,7 +62,7 @@ export interface StoreInstancePayload {
   storagePath: string;
 }
 
-export interface DicomWebStudySearchParams {
+interface DicomWebStudySearchParams {
   PatientID?: string;
   Modality?: string;
   StudyInstanceUID?: string;
@@ -76,7 +76,7 @@ export interface DicomWebStudySearchParams {
 
 export type PrefetchStudyStatus = "queued" | "cached";
 
-export interface PrefetchResult {
+interface PrefetchResult {
   queued: number;
   cached: number;
 }
@@ -246,13 +246,13 @@ export const dicomWebApi = {
 // DICOM DIMSE
 // ══════════════════════════════════════════════════════════════════════════
 
-export interface CEchoRequest {
+interface CEchoRequest {
   calledAeTitle?: string;
   callingAeTitle?: string;
   affectedSopClassUid?: string;
 }
 
-export interface CStoreRequest {
+interface CStoreRequest {
   sopClassUid: string;
   sopInstanceUid: string;
   studyInstanceUid: string;
@@ -270,7 +270,7 @@ export interface CStoreRequest {
   callingAeTitle?: string;
 }
 
-export interface CFindMwlRequest {
+interface CFindMwlRequest {
   patientName?: string;
   patientId?: string;
   accessionNumber?: string;
@@ -282,7 +282,7 @@ export interface CFindMwlRequest {
   queryRetrieveLevel?: "PATIENT" | "STUDY" | "SERIES" | "IMAGE";
 }
 
-export interface CMoveRequest {
+interface CMoveRequest {
   studyInstanceUid?: string;
   seriesInstanceUid?: string;
   sopInstanceUid?: string;
@@ -292,7 +292,7 @@ export interface CMoveRequest {
   queryRetrieveLevel?: "STUDY" | "SERIES" | "IMAGE";
 }
 
-export interface UploadS3Request {
+interface UploadS3Request {
   sopInstanceUid: string;
   bucketName?: string;
   endpoint?: string;
@@ -307,7 +307,7 @@ export interface UploadS3Request {
   destination?: string;
 }
 
-export interface DimseResponse {
+interface DimseResponse {
   status: "SUCCESS" | "WARNING" | "FAILURE";
   message?: string;
   data?: unknown;
@@ -325,7 +325,7 @@ export interface DicomTlsConfig {
   verifyPeer?: boolean;
 }
 
-export interface NodeTlsStatus {
+interface NodeTlsStatus {
   id: string;
   tlsEnabled: boolean;
   supported: boolean;
@@ -335,7 +335,7 @@ export interface NodeTlsStatus {
 // [G005 v3.0.6.11-86 Wave 4B (G-05)] MPPS 进度
 // ══════════════════════════════════════════════════════════════════════════
 
-export interface MppsPerformedStep {
+interface MppsPerformedStep {
   code?: string;
   description?: string;
   startTime?: string;
@@ -390,7 +390,7 @@ export interface TransferStats {
   avgProgress: number;
 }
 
-export interface EnqueueTransferRequest {
+interface EnqueueTransferRequest {
   studyUid: string;
   targetAe: string;
   priority?: "HIGH" | "NORMAL" | "LOW";
@@ -413,7 +413,7 @@ export interface StorageCommitmentRecord {
   referencedCount?: number;
 }
 
-export interface StorageCommitmentEventRequest {
+interface StorageCommitmentEventRequest {
   transactionUid: string;
   success: boolean;
   referencedSopSequence?: Array<{
@@ -571,12 +571,12 @@ export interface FusionSeriesItem {
   instanceCount: number;
 }
 
-export interface FusionSeriesResult {
+interface FusionSeriesResult {
   patientId: string;
   series: FusionSeriesItem[];
 }
 
-export interface FusionRegisterResult {
+interface FusionRegisterResult {
   registrationId: string;
   fixedSeriesUid: string;
   movingSeriesUid: string;
@@ -688,7 +688,7 @@ export const dicomSrApi = {
 };
 
 // [G005 Wave4B] G-01 Encapsulated PDF (DICOM PDF 封装, SOP Class 1.2.840.10008.5.1.4.1.1.104.1)
-export interface EncapsulatePdfPayload {
+interface EncapsulatePdfPayload {
   reportId?: string;
   studyId?: string;
   pdfUrl?: string;

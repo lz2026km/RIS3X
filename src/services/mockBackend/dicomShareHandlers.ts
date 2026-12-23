@@ -191,7 +191,3 @@ export const dicomShareHandlers = [
     return HttpResponse.json({ success: true, data: buildStats(shares) });
   }),
 ];
-
-export const __dicomShareTestReset = () => {
-  shares = shares.slice(0, 4);
-};

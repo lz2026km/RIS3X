@@ -1,20 +1,28 @@
 /**
  * G005 RIS v3.0.5.1 - R3.CRITICAL 危急值类型定义
  */
-export type CriticalLevel = 'critical' | 'urgent' | 'warning' | 'info';
-export type CriticalStatus = 'pending' | 'notified' | 'acknowledged' | 'resolved' | 'overdue' | 'escalated' | 'cancelled';
-export type NotificationChannel = 'phone' | 'sms' | 'wechat' | 'inApp' | 'email' | 'pager';
-export type CriticalCategory =
-  | 'neuro'
-  | 'cardio'
-  | 'pulmo'
-  | 'abdomen'
-  | 'trauma'
-  | 'vascular'
-  | 'contrast'
-  | 'obstetric'
-  | 'pediatric'
-  | 'other';
+export type CriticalLevel = "critical" | "urgent" | "warning" | "info";
+export type CriticalStatus =
+  | "pending"
+  | "notified"
+  | "acknowledged"
+  | "resolved"
+  | "overdue"
+  | "escalated"
+  | "cancelled";
+export type NotificationChannel =
+  "phone" | "sms" | "wechat" | "inApp" | "email" | "pager";
+type CriticalCategory =
+  | "neuro"
+  | "cardio"
+  | "pulmo"
+  | "abdomen"
+  | "trauma"
+  | "vascular"
+  | "contrast"
+  | "obstetric"
+  | "pediatric"
+  | "other";
 
 export interface CriticalRule {
   id: string;
@@ -54,7 +62,7 @@ export interface CriticalEvent {
   examId: string;
   patientId: string;
   patientName: string;
-  gender: '男' | '女' | '其他';
+  gender: "男" | "女" | "其他";
   age: number;
   modality: string;
   bodyPart: string;
@@ -71,7 +79,12 @@ export interface CriticalEvent {
   resolvedTime?: string;
   status: CriticalStatus;
   channels: NotificationChannel[];
-  channelAttempts: Array<{ channel: NotificationChannel; attemptedAt: string; success: boolean; recipientId?: string }>;
+  channelAttempts: Array<{
+    channel: NotificationChannel;
+    attemptedAt: string;
+    success: boolean;
+    recipientId?: string;
+  }>;
   detail: string;
   responseTimeMinutes?: number;
   onTimeNotification: boolean;
@@ -97,7 +110,7 @@ export interface CriticalEvent {
   auditChain?: AuditStep[];
 }
 
-export interface CriticalSopStep {
+interface CriticalSopStep {
   step: number;
   title: string;
   description: string;
@@ -108,7 +121,7 @@ export interface CriticalSopStep {
   completedBy?: string;
 }
 
-export interface CriticalAttachment {
+interface CriticalAttachment {
   id: string;
   fileName: string;
   fileType: string;
@@ -117,7 +130,7 @@ export interface CriticalAttachment {
   uploadedAt: string;
 }
 
-export interface AuditStep {
+interface AuditStep {
   id: string;
   action: string;
   actorId: string;
@@ -145,7 +158,8 @@ export interface CriticalEscalationRule {
   id: string;
   triggerAfterMinutes: number;
   fromLevel: CriticalLevel;
-  toRole: 'attending' | 'associateChief' | 'chief' | 'director' | 'medicalAffairs';
+  toRole:
+    "attending" | "associateChief" | "chief" | "director" | "medicalAffairs";
   toRoleLabel: string;
   channels: NotificationChannel[];
   messageTemplate: string;
@@ -164,27 +178,29 @@ export interface CriticalKPI {
   avgResponseTimeMinutes: number;
   medianResponseTimeMinutes: number;
   p95ResponseTimeMinutes: number;
-  topRules: Array<{ ruleCode: string; ruleName: string; count: number; rate: number }>;
+  topRules: Array<{
+    ruleCode: string;
+    ruleName: string;
+    count: number;
+    rate: number;
+  }>;
   byCategory: Record<CriticalCategory, number>;
   byModality: Record<string, number>;
   byLevel: Record<CriticalLevel, number>;
   byStatus: Record<CriticalStatus, number>;
-  byDoctor: Array<{ doctorId: string; doctorName: string; reportedCount: number; avgTime: number; onTimeRate: number }>;
-  trend30d: Array<{ date: string; count: number; resolvedCount: number; onTimeRate: number }>;
+  byDoctor: Array<{
+    doctorId: string;
+    doctorName: string;
+    reportedCount: number;
+    avgTime: number;
+    onTimeRate: number;
+  }>;
+  trend30d: Array<{
+    date: string;
+    count: number;
+    resolvedCount: number;
+    onTimeRate: number;
+  }>;
   missedReports: number;
   dualReviewCompletion: number;
-}
-
-export interface CriticalStat {
-  eventId: string;
-  patientName: string;
-  ruleName: string;
-  level: CriticalLevel;
-  status: CriticalStatus;
-  reportedAt: string;
-  reportedByName: string;
-  receivingDoctorName?: string;
-  responseTimeMinutes?: number;
-  onTime: boolean;
-  channels: NotificationChannel[];
 }

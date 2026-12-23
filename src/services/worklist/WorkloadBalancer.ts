@@ -3,9 +3,12 @@
  * 60 点升级 - 工作负载监控 + 自动再分配
  */
 
-import type { WorkloadSite, WorkloadRedistributionPlan } from '../../types/workflow';
+import type {
+  WorkloadSite,
+  WorkloadRedistributionPlan,
+} from "../../types/workflow";
 
-export interface SiteCapacityInput {
+interface SiteCapacityInput {
   siteId: string;
   siteName: string;
   doctors: number;
@@ -16,7 +19,7 @@ export interface SiteCapacityInput {
   utilizationPct: number;
 }
 
-export interface BalanceInput {
+interface BalanceInput {
   sites: SiteCapacityInput[];
   pendingStudyIds: string[];
   reason?: string;
@@ -45,7 +48,10 @@ export class WorkloadBalancer {
   }
 
   private computeCapacityScore(site: SiteCapacityInput): number {
-    const perDoctorLoad = site.doctors > 0 ? site.pendingReports / site.doctors : site.pendingReports;
+    const perDoctorLoad =
+      site.doctors > 0
+        ? site.pendingReports / site.doctors
+        : site.pendingReports;
     const utilization = site.utilizationPct / 100;
     return Math.round((perDoctorLoad * 0.6 + utilization * 50 * 0.4) * 10) / 10;
   }
@@ -64,8 +70,12 @@ export class WorkloadBalancer {
 
   balance(input: BalanceInput): WorkloadRedistributionPlan[] {
     this.ingest(input.sites);
-    const hot = [...this.findHotspots()].sort((a, b) => b.utilizationPct - a.utilizationPct);
-    const idle = [...this.findIdle()].sort((a, b) => a.utilizationPct - b.utilizationPct);
+    const hot = [...this.findHotspots()].sort(
+      (a, b) => b.utilizationPct - a.utilizationPct,
+    );
+    const idle = [...this.findIdle()].sort(
+      (a, b) => a.utilizationPct - b.utilizationPct,
+    );
     const plans: WorkloadRedistributionPlan[] = [];
 
     if (hot.length === 0 || idle.length === 0) return plans;
@@ -79,15 +89,22 @@ export class WorkloadBalancer {
         if (light.utilizationPct > 65) continue;
         const transferCount = Math.min(
           maxSize,
-          Math.max(minSize, Math.round((heavy.utilizationPct - light.utilizationPct) / 10)),
+          Math.max(
+            minSize,
+            Math.round((heavy.utilizationPct - light.utilizationPct) / 10),
+          ),
         );
         if (transferCount <= 0) continue;
         plans.push({
           fromSiteId: heavy.siteId,
           toSiteId: light.siteId,
           studyIds: input.pendingStudyIds.slice(0, transferCount),
-          reason: input.reason ?? `${heavy.siteName} 利用率 ${heavy.utilizationPct}% → ${light.siteName} 利用率 ${light.utilizationPct}%`,
-          estimatedImpactMinutes: transferCount * (heavy.averageReportMinutes - light.averageReportMinutes),
+          reason:
+            input.reason ??
+            `${heavy.siteName} 利用率 ${heavy.utilizationPct}% → ${light.siteName} 利用率 ${light.utilizationPct}%`,
+          estimatedImpactMinutes:
+            transferCount *
+            (heavy.averageReportMinutes - light.averageReportMinutes),
           generatedAt: new Date().toISOString(),
         });
         input.pendingStudyIds = input.pendingStudyIds.slice(transferCount);
@@ -99,12 +116,16 @@ export class WorkloadBalancer {
     return plans;
   }
 
-  redistribute(siteId: string, targetSiteId: string, studyIds: string[]): WorkloadRedistributionPlan {
+  redistribute(
+    siteId: string,
+    targetSiteId: string,
+    studyIds: string[],
+  ): WorkloadRedistributionPlan {
     const plan: WorkloadRedistributionPlan = {
       fromSiteId: siteId,
       toSiteId: targetSiteId,
       studyIds,
-      reason: '手动触发跨院区重分配',
+      reason: "手动触发跨院区重分配",
       estimatedImpactMinutes: studyIds.length * 5,
       generatedAt: new Date().toISOString(),
     };
@@ -112,12 +133,18 @@ export class WorkloadBalancer {
     const to = this.sites.find((s) => s.siteId === targetSiteId);
     if (from) {
       from.activeStudies = Math.max(0, from.activeStudies - studyIds.length);
-      from.utilizationPct = Math.max(0, from.utilizationPct - studyIds.length * 2);
+      from.utilizationPct = Math.max(
+        0,
+        from.utilizationPct - studyIds.length * 2,
+      );
       from.lastUpdated = new Date().toISOString();
     }
     if (to) {
       to.activeStudies += studyIds.length;
-      to.utilizationPct = Math.min(100, to.utilizationPct + studyIds.length * 2);
+      to.utilizationPct = Math.min(
+        100,
+        to.utilizationPct + studyIds.length * 2,
+      );
       to.lastUpdated = new Date().toISOString();
     }
     return plan;

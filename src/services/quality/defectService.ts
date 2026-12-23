@@ -570,6 +570,4 @@ export const defectService = {
     return { matches };
   },
 };
-
-export type DefectService = typeof defectService;
 export default defectService;

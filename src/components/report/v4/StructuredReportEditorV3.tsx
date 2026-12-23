@@ -585,6 +585,7 @@ function ZoneEditor({
           aria-label={t("w17.sr.title")}
           contentEditable={editable}
           suppressContentEditableWarning
+          tabIndex={editable ? 0 : -1}
           onInput={sync}
           onBlur={sync}
           onKeyDown={handleKeyDown}

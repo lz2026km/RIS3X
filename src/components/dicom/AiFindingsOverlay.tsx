@@ -17,7 +17,7 @@ const COLOR_BY_CONFIDENCE = (c: number): string =>
       ? "var(--color-warning-500)"
       : "var(--color-success-500)";
 
-export interface AiFindingsOverlayProps {
+interface AiFindingsOverlayProps {
   findings: AiFinding[];
   loading?: boolean;
   selected: AiFinding | null;

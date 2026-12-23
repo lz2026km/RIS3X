@@ -1,11 +1,4 @@
-/**
- * 影像技师培训题库（Radiographer Training Questions）
- * 供技师培训考试、上岗考核参考
- */
-// [v3.0.6.21-2] 演示组卷为确定性排序, 不使用随机数。
-import { seededUnit } from "@/utils/deterministicSeed";
-
-export interface TechTrainingQuestion {
+interface TechTrainingQuestion {
   code: string;
   category:
     "影像技术" | "辐射防护" | "解剖基础" | "设备操作" | "患者安全" | "质控规范";
@@ -17,7 +10,7 @@ export interface TechTrainingQuestion {
   difficulty: 1 | 2 | 3;
 }
 
-export const TECH_TRAINING_QUESTIONS: TechTrainingQuestion[] = [
+const TECH_TRAINING_QUESTIONS: TechTrainingQuestion[] = [
   {
     code: "TTQ-001",
     category: "辐射防护",
@@ -610,34 +603,6 @@ export const TECH_TRAINING_QUESTIONS: TechTrainingQuestion[] = [
     difficulty: 2,
   },
 ];
-
-export function getQuestionsByCategory(
-  category: TechTrainingQuestion["category"],
-): TechTrainingQuestion[] {
-  return TECH_TRAINING_QUESTIONS.filter((q) => q.category === category);
-}
-
-export function getQuestionsByDifficulty(
-  difficulty: 1 | 2 | 3,
-): TechTrainingQuestion[] {
-  return TECH_TRAINING_QUESTIONS.filter((q) => q.difficulty === difficulty);
-}
-
-export function generateExamPaper(
-  count: number,
-  categories?: TechTrainingQuestion["category"][],
-): TechTrainingQuestion[] {
-  let pool = TECH_TRAINING_QUESTIONS;
-  if (categories && categories.length > 0) {
-    pool = pool.filter((q) => categories.includes(q.category));
-  }
-  const shuffled = [...pool].sort(
-    (a, b) =>
-      seededUnit(`tech-exam:${a.code}`) - seededUnit(`tech-exam:${b.code}`),
-  );
-  return shuffled.slice(0, Math.min(count, shuffled.length));
-}
-
 export function checkAnswer(
   question: TechTrainingQuestion,
   selected: number | number[],

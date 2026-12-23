@@ -102,7 +102,7 @@ const STATUS_META: Record<string, { color: string; labelKey: string }> = {
 
 export const DentalImplant3DPage: React.FC = () => {
   const [plans, setPlans] = useState<ImplantPlan[]>([]);
-  const [current, setCurrent] = useState<any>(null);
+  const [current, setCurrent] = useState<ImplantPlan | null>(null);
   const [brands, setBrands] = useState<ImplantBrand[]>([]);
   const [models, setModels] = useState<ImplantModel[]>([]);
   const [nerveData, setNerveData] = useState<DentalNerveDistance | null>(null);
@@ -442,7 +442,11 @@ export const DentalImplant3DPage: React.FC = () => {
         brand: selBrand,
         model: selModel,
       });
-      setCurrent(plan);
+      // 创建接口返回 ApiResponse 包裹体, 页面历史上直接把它当规划行使用;
+      // 这里保留既有运行时值, 仅用兼容的局部类型完成收窄。
+      const created: Partial<ImplantPlan> & { id?: string; data?: unknown } =
+        plan;
+      setCurrent(created as ImplantPlan);
       setMode("plan");
       setPlanEdit({ entryX: 150, entryY: 120, angle: 0 });
       message.success(t("dentalImplant3d.planCreated"));
@@ -959,6 +963,10 @@ export const DentalImplant3DPage: React.FC = () => {
     );
   }
 
+  // 计划视图: current 由模式流转保证非空 (列表模式已提前返回);
+  // 用非空别名消除重复断言, 不改变运行时访问。
+  const plan = current!;
+
   return (
     <PageContainer padding={16}>
       <Space style={{ marginBottom: "var(--space-3, 12px)" }}>
@@ -967,11 +975,11 @@ export const DentalImplant3DPage: React.FC = () => {
         </Button>
         <Box size={18} color="var(--color-primary-600)" />
         <span style={{ fontSize: 16, fontWeight: 600 }}>
-          {t("dentalImplant3d.planTitle", { toothNo: current.toothNo })}
+          {t("dentalImplant3d.planTitle", { toothNo: plan.toothNo })}
         </span>
         <Tag color="cyan">v3.0.6.8-88</Tag>
-        <Tag color={current.status === "approved" ? "green" : "purple"}>
-          {t(STATUS_META[current.status]?.labelKey ?? current.status)}
+        <Tag color={plan.status === "approved" ? "green" : "purple"}>
+          {t(STATUS_META[plan.status]?.labelKey ?? plan.status)}
         </Tag>
         <Segmented
           size="small"
@@ -1339,7 +1347,7 @@ export const DentalImplant3DPage: React.FC = () => {
                 >
                   {t("dentalImplant3d.markNerve")}
                 </Button>
-                {current.status === "planning" && (
+                {plan.status === "planning" && (
                   <Button
                     type="primary"
                     icon={<Save size={14} />}
@@ -1364,7 +1372,7 @@ export const DentalImplant3DPage: React.FC = () => {
               </Button>
             </Space>
           </Card>
-          {current.guideDesigned && (
+          {plan.guideDesigned && (
             <Alert
               style={{ marginTop: "var(--space-2, 8px)" }}
               title={
@@ -1376,9 +1384,9 @@ export const DentalImplant3DPage: React.FC = () => {
               description={
                 guideExported
                   ? t("dentalImplant3d.guideFileExported", {
-                      file: current.guideFile,
+                      file: plan.guideFile,
                     })
-                  : t("dentalImplant3d.guideFile", { file: current.guideFile })
+                  : t("dentalImplant3d.guideFile", { file: plan.guideFile })
               }
               type={guideExported ? "success" : "info"}
               showIcon

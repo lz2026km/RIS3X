@@ -1,5 +1,3 @@
-export type ExportConfig = { format: string; quality?: number };
-export type ExportJob = { id: string; status: string; progress: number };
 export type BrandingConfig = {
   siteName: string;
   footerText: string;
@@ -13,8 +11,6 @@ export type BrandingConfig = {
   contactEmail?: string;
   contactPhone?: string;
 };
-export type DicomDeIdConfig = { removeFields?: string[] };
-export type EmailConfig = { host: string; port: number };
 export type EmailMessage = {
   to: string[];
   cc?: string[];
@@ -26,11 +22,6 @@ export type EmailMessage = {
   isHtml?: boolean;
   attachments?: EmailAttachment[];
 };
-export type FtpConfig = { host: string; username: string; password: string };
-export type PptxTemplate = { id: string; name: string };
-export type QrConfig = { size: number; correction: string };
-export type ScheduleConfig = { cron: string; timezone: string };
-export type TemplateConfig = { id: string; content: string };
 export type WatermarkConfig = { text: string; opacity: number };
 
 // ===== 批量导出 =====
@@ -109,7 +100,7 @@ export interface ExportResult {
 }
 
 // ===== PPTX =====
-export type PptxSlideLayout = "title" | "content" | "image-full" | "two-column";
+type PptxSlideLayout = "title" | "content" | "image-full" | "two-column";
 
 export interface PptxSlide {
   title: string;
@@ -153,38 +144,4 @@ export interface EncryptedPdfOptions {
   userPassword: string;
   ownerPassword?: string;
 }
-
-// ===== DICOM 去标识 =====
-export interface DicomDeIdOptions {
-  removeFields?: string[];
-  keepFields?: string[];
-}
-
-// ===== 计划任务 / 查询 / 打印 =====
-export interface ScheduleJob {
-  id: string;
-  cron: string;
-  timezone?: string;
-  enabled?: boolean;
-  lastRunAt?: string;
-  nextRunAt?: string;
-}
-
 export type ScheduleFrequency = "daily" | "weekly" | "monthly" | "manual";
-
-export interface ReportQuery {
-  keyword?: string;
-  modality?: string;
-  status?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  pageSize?: number;
-}
-
-export interface PrintColumn {
-  key: string;
-  title: string;
-  width?: number;
-  align?: "left" | "center" | "right";
-}

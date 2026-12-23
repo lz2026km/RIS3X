@@ -11,10 +11,10 @@
 //   - 保留 cosignApi 段 (后端有)。
 //   - 调用方 ReviewCheckPage 已改用 reportApi(状态机 INITIAL_REVIEW/FINAL_REVIEW/CO_SIGN_REVIEW)
 //     + cosignApi。
-import { api } from './client';
+import { api } from "./client";
 
 // ============= Cosign (双签) — 主实现见 ./cosignApi.ts (coSignApi) =============
-export interface CosignPendingDto {
+interface CosignPendingDto {
   id: string;
   reportId: string;
   patientName: string;
@@ -32,5 +32,7 @@ export interface CosignPendingDto {
 
 export const cosignApi = {
   listPending: (params?: { status?: string; pageSize?: number }) =>
-    api.get<CosignPendingDto[]>(`/cosign/pending?${new URLSearchParams(params as Record<string, string> ?? {}).toString()}`),
+    api.get<CosignPendingDto[]>(
+      `/cosign/pending?${new URLSearchParams((params as Record<string, string>) ?? {}).toString()}`,
+    ),
 };

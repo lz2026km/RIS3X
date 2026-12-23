@@ -10,7 +10,7 @@ import { Printer } from "lucide-react";
 
 const getDoctorName = (id?: string): string => {
   if (!id) return "-";
-  const found = initialUsers.find(u => u.id === id);
+  const found = initialUsers.find((u) => u.id === id);
   return found?.name ?? id;
 };
 
@@ -28,18 +28,23 @@ function buildRequisitionHtml(exam: RadiologyExam): string {
     ["检查时间", exam.examTime || "-"],
     ["检查号", exam.accessionNumber || "-"],
     ["优先级", exam.priority],
-    ["申请医生", exam.referringDoctorName || getDoctorName(exam.referringDoctorId)],
+    [
+      "申请医生",
+      exam.referringDoctorName || getDoctorName(exam.referringDoctorId),
+    ],
     ["申请科室", exam.referringDoctorDept || "-"],
     ["临床诊断", exam.clinicalDiagnosis || "-"],
     ["病史摘要", exam.clinicalHistory || "-"],
     ["检查指征", exam.examIndications || "-"],
   ];
   const bodyRows = rows
-    .map(([label, value]) => `
+    .map(
+      ([label, value]) => `
       <tr>
         <td class="label">${label}</td>
-        <td>${String(value ?? '-').replace(/[<>&]/g, (c: string) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] ?? c)}</td>
-      </tr>`)
+        <td>${String(value ?? "-").replace(/[<>&]/g, (c: string) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c)}</td>
+      </tr>`,
+    )
     .join("");
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -71,7 +76,7 @@ function buildRequisitionHtml(exam: RadiologyExam): string {
   </table>
   <div class="footer">
     <div class="sign"><div>申请医师签名</div><div class="line">${exam.referringDoctorName || getDoctorName(exam.referringDoctorId)}</div></div>
-    <div class="sign"><div>申请日期</div><div class="line">${exam.examDate || '-'}</div></div>
+    <div class="sign"><div>申请日期</div><div class="line">${exam.examDate || "-"}</div></div>
     <div class="sign"><div>放射科确认</div><div class="line"></div></div>
   </div>
 </body>
@@ -87,7 +92,7 @@ function handlePrint(exam: RadiologyExam) {
   win.print();
 }
 
-export interface RequisitionDrawerProps {
+interface RequisitionDrawerProps {
   exam: RadiologyExam | null;
   onClose: () => void;
 }
@@ -140,10 +145,38 @@ export function RequisitionDrawer({ exam, onClose }: RequisitionDrawerProps) {
         </>
       }
     >
-      <div style={{ border: "1px solid var(--border-color)", borderRadius: 10, overflow: "hidden" }}>
-        <div style={{ textAlign: "center", padding: "14px 16px", background: "var(--bg-card)", borderBottom: "1px solid var(--border-color)" }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: "var(--color-primary-800)", letterSpacing: 4 }}>放射科检查申请单</div>
-          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 'var(--space-1, 4px)' }}>
+      <div
+        style={{
+          border: "1px solid var(--border-color)",
+          borderRadius: 10,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            textAlign: "center",
+            padding: "14px 16px",
+            background: "var(--bg-card)",
+            borderBottom: "1px solid var(--border-color)",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 16,
+              fontWeight: 800,
+              color: "var(--color-primary-800)",
+              letterSpacing: 4,
+            }}
+          >
+            放射科检查申请单
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--text-secondary)",
+              marginTop: "var(--space-1, 4px)",
+            }}
+          >
             申请单号: {exam.accessionNumber || exam.id}
           </div>
         </div>
@@ -153,15 +186,56 @@ export function RequisitionDrawer({ exam, onClose }: RequisitionDrawerProps) {
           ["性别 / 年龄", `${exam.gender} / ${exam.age}岁`],
           ["患者类型", exam.patientType],
         ].map(([label, value]) => (
-          <div key={label} style={{ display: "flex", borderBottom: "1px solid var(--border-light)" }}>
-            <div style={{ width: 130, padding: "10px 12px", background: "var(--bg-card)", fontSize: 12, color: "var(--text-secondary)", fontWeight: 600, flexShrink: 0 }}>{label}</div>
-            <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-primary)" }}>{String(value ?? "-")}</div>
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              borderBottom: "1px solid var(--border-light)",
+            }}
+          >
+            <div
+              style={{
+                width: 130,
+                padding: "10px 12px",
+                background: "var(--bg-card)",
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {label}
+            </div>
+            <div
+              style={{
+                padding: "10px 12px",
+                fontSize: 12,
+                color: "var(--text-primary)",
+              }}
+            >
+              {String(value ?? "-")}
+            </div>
           </div>
         ))}
       </div>
 
-      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)", margin: "20px 0 10px" }}>检查信息</div>
-      <div style={{ border: "1px solid var(--border-color)", borderRadius: 10, overflow: "hidden" }}>
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          color: "var(--color-primary-800)",
+          margin: "20px 0 10px",
+        }}
+      >
+        检查信息
+      </div>
+      <div
+        style={{
+          border: "1px solid var(--border-color)",
+          borderRadius: 10,
+          overflow: "hidden",
+        }}
+      >
         {[
           ["检查项目", exam.examItemName],
           ["检查部位", `${exam.modality} · ${exam.bodyPart}`],
@@ -169,25 +243,95 @@ export function RequisitionDrawer({ exam, onClose }: RequisitionDrawerProps) {
           ["检查时间", exam.examTime || "-"],
           ["优先级", exam.priority],
         ].map(([label, value]) => (
-          <div key={label} style={{ display: "flex", borderBottom: "1px solid var(--border-light)" }}>
-            <div style={{ width: 130, padding: "10px 12px", background: "var(--bg-card)", fontSize: 12, color: "var(--text-secondary)", fontWeight: 600, flexShrink: 0 }}>{label}</div>
-            <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-primary)" }}>{String(value ?? "-")}</div>
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              borderBottom: "1px solid var(--border-light)",
+            }}
+          >
+            <div
+              style={{
+                width: 130,
+                padding: "10px 12px",
+                background: "var(--bg-card)",
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {label}
+            </div>
+            <div
+              style={{
+                padding: "10px 12px",
+                fontSize: 12,
+                color: "var(--text-primary)",
+              }}
+            >
+              {String(value ?? "-")}
+            </div>
           </div>
         ))}
       </div>
 
-      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--color-primary-800)", margin: "20px 0 10px" }}>临床信息</div>
-      <div style={{ border: "1px solid var(--border-color)", borderRadius: 10, overflow: "hidden" }}>
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          color: "var(--color-primary-800)",
+          margin: "20px 0 10px",
+        }}
+      >
+        临床信息
+      </div>
+      <div
+        style={{
+          border: "1px solid var(--border-color)",
+          borderRadius: 10,
+          overflow: "hidden",
+        }}
+      >
         {[
-          ["申请医生", exam.referringDoctorName || getDoctorName(exam.referringDoctorId)],
+          [
+            "申请医生",
+            exam.referringDoctorName || getDoctorName(exam.referringDoctorId),
+          ],
           ["申请科室", exam.referringDoctorDept || "-"],
           ["临床诊断", exam.clinicalDiagnosis || "-"],
           ["病史摘要", exam.clinicalHistory || "-"],
           ["检查指征", exam.examIndications || "-"],
         ].map(([label, value]) => (
-          <div key={label} style={{ display: "flex", borderBottom: "1px solid var(--border-light)" }}>
-            <div style={{ width: 130, padding: "10px 12px", background: "var(--bg-card)", fontSize: 12, color: "var(--text-secondary)", fontWeight: 600, flexShrink: 0 }}>{label}</div>
-            <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--text-primary)" }}>{String(value ?? "-")}</div>
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              borderBottom: "1px solid var(--border-light)",
+            }}
+          >
+            <div
+              style={{
+                width: 130,
+                padding: "10px 12px",
+                background: "var(--bg-card)",
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {label}
+            </div>
+            <div
+              style={{
+                padding: "10px 12px",
+                fontSize: 12,
+                color: "var(--text-primary)",
+              }}
+            >
+              {String(value ?? "-")}
+            </div>
           </div>
         ))}
       </div>

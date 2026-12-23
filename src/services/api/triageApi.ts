@@ -74,7 +74,7 @@ export interface TriagePendingItem {
   vitals?: VitalSigns;
 }
 
-export interface NurseAssignResult {
+interface NurseAssignResult {
   examId: string;
   nurseId: string;
   nurseName?: string;

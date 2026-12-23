@@ -3,7 +3,7 @@
 // [v3.0.6.21-2] 排班为演示数据, 槽位数由日期 + 牙椅 ID 确定性派生。
 import { seededUnit } from "@/utils/deterministicSeed";
 
-export const MOCK_DENTAL_CHAIRS = [
+const MOCK_DENTAL_CHAIRS = [
   {
     id: "CH-01",
     name: "1号综合治疗台",
@@ -54,7 +54,7 @@ export const MOCK_DENTAL_CHAIRS = [
   },
 ];
 
-export const MOCK_DENTISTS = [
+const MOCK_DENTISTS = [
   {
     id: "DR-001",
     name: "王医生",
@@ -219,14 +219,3 @@ export const MOCK_PSR_RECORDS = [
     dentist: "李医生",
   },
 ];
-
-export const MOCK_SCHEDULE_STATS = {
-  todayAppointments: 28,
-  completed: 12,
-  inProgress: 4,
-  noShow: 2,
-  cancelled: 1,
-  avgWaitTime: 8, // minutes
-  chairUtilization: 0.72,
-  peakHour: "10:00-11:00",
-};

@@ -72,7 +72,7 @@ export interface CriticalStatsDto {
 }
 
 // [v3.0.6.11-105 Wave 1B] 国标 13 类危急值诊断字典
-export interface NationalDiagnosisDto {
+interface NationalDiagnosisDto {
   code: string;
   name: string;
   category: string;
@@ -124,14 +124,6 @@ export interface CriticalRqiStatsDto {
     completenessRate: number;
   };
 }
-
-// [G005 contract] 后端 GET /criticals 返回 { items, total } (MSW 旧 handler 为裸数组);
-//   统一归一化为 { items, total }。
-export interface CriticalListPayload {
-  items: CriticalValueDto[];
-  total: number;
-}
-
 // 后端 CriticalState (大写枚举) → 前端 lowercase status (状态机/页面兼容; MSW 旧数据已带 status)
 const CRITICAL_STATE_TO_STATUS: Record<string, string> = {
   FOUND: "pending",
@@ -196,7 +188,7 @@ function patchCriticalState(
   return api.patch<CriticalValueDto>(`/criticals/${id}`, { state, ...extra });
 }
 
-export interface CriticalReceiptInput {
+interface CriticalReceiptInput {
   /** 接收人复述危急值原文 (后端必填, 关键数值须一致; 缺失返回 400) */
   readBackText?: string;
   signature?: string;

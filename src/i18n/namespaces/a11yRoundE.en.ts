@@ -21,5 +21,6 @@ export default {
     "a11yE.selectRow": "Select this row",
     "a11yE.selectAll": "Select all",
     "a11yE.filterControl": "Filter control",
+    "a11yE.scrollRegion": "Scrollable region",
   },
 };

@@ -33,42 +33,6 @@ export interface EyeStudy {
   status: "acquired" | "reviewed" | "reported" | "archived";
   indications?: string;
 }
-
-export interface EyeAiDiagnosis {
-  id: string;
-  studyId: string;
-  modelName: string;
-  diagnosis: string;
-  confidence: number;
-  severity: "mild" | "moderate" | "severe";
-  timestamp: string;
-  confirmed: boolean;
-}
-
-export interface IolConstant {
-  model: string;
-  aConst: number;
-  pACD: number;
-  surgeonFactor: number;
-  haigisA: number;
-  haigisB: number;
-}
-
-export interface IolCalculationResult {
-  formula:
-    | "SRK-T"
-    | "BarrettUniversalII"
-    | "Holladay2"
-    | "HofferQ"
-    | "HillRBF"
-    | "Kane";
-  targetRefraction: number;
-  predictedPower: number;
-  predictedRefraction: number;
-  astigmatism: number;
-  axis: number;
-}
-
 /** 新建眼科病历 (MSW POST /eye/emr/records) 的返回实体 */
 export interface EyeEmrRecord {
   id: string;
@@ -82,7 +46,7 @@ export interface EyeEmrRecord {
 }
 
 /** IOL 公式计算结果 (后端 /eye/iol/calculate/:formula) */
-export interface EyeIolCalculationResult {
+interface EyeIolCalculationResult {
   formula: string;
   power: number;
   method: string;
@@ -92,7 +56,7 @@ export interface EyeIolCalculationResult {
 }
 
 /** Toric 晶体规划结果 (后端 POST /eye/iol/toric/plan) */
-export interface EyeToricPlan {
+interface EyeToricPlan {
   iolModel: string;
   iolCylinderPower: string;
   preOpCornealAstigmatism: string;
@@ -126,7 +90,7 @@ export interface EyePostopPrediction {
 }
 
 /** WebRTC ICE/TURN 服务器描述 */
-export interface EyeTeleIceServer {
+interface EyeTeleIceServer {
   urls: string;
   username?: string;
   credential?: string;
@@ -193,7 +157,7 @@ export interface EyeTeleConsult {
 }
 
 /** 结束远程会诊会话的返回 (DELETE /eye/tele/session/:id) */
-export interface EyeTeleSessionEnd {
+interface EyeTeleSessionEnd {
   sessionId: string;
   status: string;
   endedAt: string;
@@ -293,7 +257,7 @@ export interface EyePixelArtifact {
 }
 
 /** PACS 测量记录 (POST /eye/pacs/measurements) */
-export interface EyePacsMeasurement {
+interface EyePacsMeasurement {
   id: string;
   studyId?: string;
   patientName?: string;
@@ -308,7 +272,7 @@ export interface EyePacsMeasurement {
 }
 
 /** 测量导出 SR 的结果 (POST /eye/pacs/measurements/export-sr) */
-export interface EyePacsMeasurementSr {
+interface EyePacsMeasurementSr {
   url: string;
   sopInstanceUID: string;
   studyUid?: string;
@@ -423,7 +387,7 @@ export interface RefractivePrescriptionResult {
 }
 
 /** IOL 常数条目 (GET /eye/iol/constant/:model) */
-export interface IolConstantEntry {
+interface IolConstantEntry {
   aConst?: number | null;
   [key: string]: unknown;
 }

@@ -57,7 +57,7 @@ const _syncQueue: SyncQueueItem[] = Array.from({ length: 28 }, (_, i) => {
   };
 });
 
-export const CONFLICTS: ConflictResolution[] = [
+const CONFLICTS: ConflictResolution[] = [
   {
     id: "CONF-001",
     type: "version_conflict",

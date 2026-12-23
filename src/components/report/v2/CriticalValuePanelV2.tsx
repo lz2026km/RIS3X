@@ -143,7 +143,7 @@ function formatHM(iso?: string): string {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export interface CriticalValuePanelV2Props {
+interface CriticalValuePanelV2Props {
   compact?: boolean;
   defaultTab?: string;
 }

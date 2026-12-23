@@ -174,7 +174,7 @@ const SLA_TERMINAL = ["resolved", "closed_loop", "cancelled", "escalated"];
  * [v3.0.6.17-4] 真实 SLA: 优先使用后端 notifyOverdue/ackOverdue,
  * 旧响应缺失时按 createdAt 本地计算, 仅用于展示, 绝不改状态。
  */
-export function criticalSlaOf(v: CriticalValueDto): {
+function criticalSlaOf(v: CriticalValueDto): {
   elapsedMin: number;
   notifyOverdue: boolean;
   ackOverdue: boolean;

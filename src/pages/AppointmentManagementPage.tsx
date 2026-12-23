@@ -650,16 +650,65 @@ const generateMockAppointments = (): Appointment[] => {
 };
 
 // [G005 Wave4A P1] 预约 DTO → 页面 Appointment 形状 (兼容后端 startAt/state 与 mock 本地形状)
-const mapAppointmentDto = (d: any): Appointment => {
+/** 本地 mock 旧形状: 完整 Appointment, 另带旧字段 examDate (列表曾按它渲染)。 */
+type LegacyAppointment = Omit<Appointment, "priority"> & {
+  // 旧形状与 DTO 共用同一入参函数, priority 可能是任一侧的取值。
+  priority: Appointment["priority"] | AppointmentDto["priority"];
+  examDate: string;
+  // 旧形状与新 DTO 字段名不同, 这里保留 DTO 侧同义字段的可选形态供共用代码读取。
+  startAt?: string;
+  room?: string;
+  referringDoctor?: string;
+  note?: string;
+};
+
+/** 预约入参: 后端 AppointmentDto (startAt/state) 或本地 mock 旧形状 (examDate/status)。 */
+interface AppointmentSource {
+  id: string;
+  patientId?: string;
+  patientName?: string;
+  patientInitials?: string;
+  gender?: string;
+  age?: number;
+  idCard?: string;
+  phone?: string;
+  examItemId?: string;
+  examItemName?: string;
+  modality?: string;
+  bodyPart?: string;
+  examDate?: string;
+  examTime?: string;
+  deviceId?: string;
+  deviceName?: string;
+  roomId?: string;
+  roomName?: string;
+  referringDoctorId?: string;
+  referringDoctorName?: string;
+  clinicalDiagnosis?: string;
+  notes?: string;
+  status?: Appointment["status"];
+  state?: AppointmentDto["state"];
+  priority?: Appointment["priority"] | AppointmentDto["priority"];
+  createdAt?: string;
+  updatedAt?: string;
+  startAt?: string;
+  endAt?: string;
+  room?: string;
+  referringDoctor?: string;
+  note?: string;
+}
+
+const mapAppointmentDto = (d: AppointmentSource): Appointment => {
   if (d.examDate && d.status && d.patientName) {
+    const legacy = d as LegacyAppointment;
     return {
-      ...d,
+      ...legacy,
       priority:
-        d.priority === "STAT"
+        legacy.priority === "STAT"
           ? "critical"
-          : d.priority === "URGENT"
+          : legacy.priority === "URGENT"
             ? "urgent"
-            : (d.priority ?? "normal"),
+            : ((legacy.priority ?? "normal") as Appointment["priority"]),
     };
   }
   const start = d.startAt ? new Date(d.startAt) : new Date();
@@ -699,7 +748,7 @@ const mapAppointmentDto = (d: any): Appointment => {
     referringDoctorName: d.referringDoctor ?? "",
     clinicalDiagnosis: d.note ?? "",
     notes: d.note ?? "",
-    status: stateMap[d.state] ?? "pending",
+    status: stateMap[String(d.state ?? "")] ?? "pending",
     state: d.state,
     priority:
       d.priority === "URGENT"

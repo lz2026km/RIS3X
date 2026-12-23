@@ -179,7 +179,7 @@ export function UndoToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const useUndoToast = () => {
+const useUndoToast = () => {
   const ctx = useContext(UndoContext);
   if (!ctx) return UNDO_FALLBACK;
   return ctx;

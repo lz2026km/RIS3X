@@ -629,7 +629,7 @@ export default function TechMobileWorkstation() {
   const scanInputRef = useRef<HTMLInputElement | null>(null);
   const handleScan = useCallback(() => {
     try {
-      const nav = navigator as any;
+      const nav = navigator as Navigator & { BarcodeDetector?: unknown };
       if (
         typeof nav?.mediaDevices?.getUserMedia === "function" ||
         typeof nav?.BarcodeDetector !== "undefined"

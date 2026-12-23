@@ -2,31 +2,33 @@
  * G005 RIS v3.0.5.1 - R3.REVIEW FINAL CHECK 终核类型定义
  * 覆盖 80 点 (15+ 检查项 / 临床一致性 / 终评 / 双驳回路径 / 终审笔记 / 工作量 / 既往报告 / 多签 / 急诊通道 / 工作流配置)
  */
-import type { ReviewerRole, ReviewerStatus } from './R3.REVIEW';
+import type { ReviewerRole, ReviewerStatus } from "./R3.REVIEW";
 
 export type FinalCheckCategory =
-  | 'demographics'
-  | 'clinical-history'
-  | 'image-quality'
-  | 'image-consistency'
-  | 'findings-completeness'
-  | 'diagnosis-accuracy'
-  | 'critical-marking'
-  | 'laterality'
-  | 'modality-consistency'
-  | 'icd-coding'
-  | 'recommendation'
-  | 'prior-comparison'
-  | 'signature'
-  | 'confidentiality'
-  | 'terminology'
-  | 'grammar'
-  | 'quality-score'
-  | 'audit-trail';
+  | "demographics"
+  | "clinical-history"
+  | "image-quality"
+  | "image-consistency"
+  | "findings-completeness"
+  | "diagnosis-accuracy"
+  | "critical-marking"
+  | "laterality"
+  | "modality-consistency"
+  | "icd-coding"
+  | "recommendation"
+  | "prior-comparison"
+  | "signature"
+  | "confidentiality"
+  | "terminology"
+  | "grammar"
+  | "quality-score"
+  | "audit-trail";
 
-export type FinalCheckStatus = 'pending' | 'passed' | 'failed' | 'warning' | 'skipped' | 'not-applicable';
+export type FinalCheckStatus =
+  "pending" | "passed" | "failed" | "warning" | "skipped" | "not-applicable";
 
-export type FinalCheckSeverity = 'info' | 'minor' | 'major' | 'critical' | 'blocker';
+export type FinalCheckSeverity =
+  "info" | "minor" | "major" | "critical" | "blocker";
 
 export interface FinalCheckItem {
   id: string;
@@ -57,7 +59,7 @@ export interface FinalCheckSummary {
   totalScore: number;
   maxScore: number;
   percentage: number;
-  grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  grade: "A" | "B" | "C" | "D" | "F";
   blockers: number;
   mandatoryPending: number;
   isPublishable: boolean;
@@ -73,7 +75,7 @@ export interface FinalCheckList {
   reviewerRole: ReviewerRole;
   items: FinalCheckItem[];
   summary: FinalCheckSummary;
-  status: 'in-progress' | 'completed' | 'aborted';
+  status: "in-progress" | "completed" | "aborted";
   startedAt: string;
   completedAt?: string;
   totalDurationMs: number;
@@ -87,12 +89,13 @@ export interface ClinicalConsistencyCheck {
   patientName: string;
   checkedAt: string;
   overallScore: number;
-  consistencyLevel: 'excellent' | 'good' | 'fair' | 'poor' | 'inconsistent';
+  consistencyLevel: "excellent" | "good" | "fair" | "poor" | "inconsistent";
   dimensions: {
     code: string;
     name: string;
     score: number;
-    status: 'consistent' | 'minor-deviation' | 'major-deviation' | 'inconsistent';
+    status:
+      "consistent" | "minor-deviation" | "major-deviation" | "inconsistent";
     findings: string[];
     recommendation?: string;
   }[];
@@ -100,11 +103,11 @@ export interface ClinicalConsistencyCheck {
     field: string;
     reported: string;
     expected: string;
-    severity: 'minor' | 'major' | 'critical';
+    severity: "minor" | "major" | "critical";
     autoDetected: boolean;
   }[];
   crossReference: {
-    source: 'PACS' | 'HIS' | 'EHR' | 'prior' | 'critical';
+    source: "PACS" | "HIS" | "EHR" | "prior" | "critical";
     matched: boolean;
     detail: string;
   }[];
@@ -122,7 +125,13 @@ export interface FinalScoringRubric {
     weight: number;
     criteria: { code: string; description: string; maxScore: number }[];
   }[];
-  gradeBands: { grade: string; minScore: number; maxScore: number; color: string; label: string }[];
+  gradeBands: {
+    grade: string;
+    minScore: number;
+    maxScore: number;
+    color: string;
+    label: string;
+  }[];
   passingScore: number;
   blockingScore: number;
   isDefault: boolean;
@@ -157,7 +166,8 @@ export interface FinalScoringResult {
   durationMs: number;
 }
 
-export type FinalRejectTarget = 'initial' | 'direct-to-draft' | 'previous-stage';
+export type FinalRejectTarget =
+  "initial" | "direct-to-draft" | "previous-stage";
 
 export interface FinalRejectRequest {
   taskId: string;
@@ -179,9 +189,9 @@ export interface FinalReviewNote {
   authorName: string;
   authorRole: ReviewerRole;
   content: string;
-  type: 'comment' | 'instruction' | 'warning' | 'suggestion' | 'directive';
+  type: "comment" | "instruction" | "warning" | "suggestion" | "directive";
   pinned: boolean;
-  visibility: 'private' | 'team' | 'department' | 'all';
+  visibility: "private" | "team" | "department" | "all";
   mentions: string[];
   attachments: string[];
   createdAt: string;
@@ -226,19 +236,33 @@ export interface PriorReportComparison {
     field: string;
     currentValue: string;
     priorValue: string;
-    change: 'new' | 'resolved' | 'enlarged' | 'shrunk' | 'stable' | 'changed' | 'unchanged';
-    significance: 'minor' | 'moderate' | 'major' | 'critical';
+    change:
+      | "new"
+      | "resolved"
+      | "enlarged"
+      | "shrunk"
+      | "stable"
+      | "changed"
+      | "unchanged";
+    significance: "minor" | "moderate" | "major" | "critical";
     detail?: string;
   }[];
-  overallChange: 'improved' | 'stable' | 'worsened' | 'new-finding' | 'mixed';
+  overallChange: "improved" | "stable" | "worsened" | "new-finding" | "mixed";
   aiSummary: string;
   recommendedAction?: string;
   comparedAt: string;
 }
 
-export type FinalSignatureRole = 'resident' | 'attending' | 'associateChief' | 'chief' | 'director' | 'cosigner' | 'witness';
+type FinalSignatureRole =
+  | "resident"
+  | "attending"
+  | "associateChief"
+  | "chief"
+  | "director"
+  | "cosigner"
+  | "witness";
 
-export interface FinalSignatureSlot {
+interface FinalSignatureSlot {
   id: string;
   order: number;
   role: FinalSignatureRole;
@@ -248,7 +272,7 @@ export interface FinalSignatureSlot {
   signedAt?: string;
   certificateId?: string;
   signatureHash?: string;
-  status: 'pending' | 'in-progress' | 'signed' | 'rejected' | 'skipped';
+  status: "pending" | "in-progress" | "signed" | "rejected" | "skipped";
   note?: string;
   reason?: string;
 }
@@ -262,16 +286,23 @@ export interface FinalMultiSignatureRequest {
   requestedAt: string;
   slots: FinalSignatureSlot[];
   reason: string;
-  trigger: 'critical' | 'stat' | 'special' | 'director' | 'manual' | 'audit';
+  trigger: "critical" | "stat" | "special" | "director" | "manual" | "audit";
   parallel: boolean;
   expiresAt: string;
-  status: 'collecting' | 'in-progress' | 'completed' | 'failed' | 'expired' | 'revoked';
+  status:
+    | "collecting"
+    | "in-progress"
+    | "completed"
+    | "failed"
+    | "expired"
+    | "revoked";
   completedAt?: string;
   certificateId?: string;
   auditId?: string;
 }
 
-export type EmergencyChannel = 'sms' | 'phone' | 'in-app' | 'wechat' | 'email' | 'pager';
+export type EmergencyChannel =
+  "sms" | "phone" | "in-app" | "wechat" | "email" | "pager";
 
 export interface EmergencyReviewRequest {
   id: string;
@@ -279,21 +310,39 @@ export interface EmergencyReviewRequest {
   reportId: string;
   patientId: string;
   patientName: string;
-  trigger: 'critical-finding' | 'stat-imaging' | 'icu-request' | 'er-request' | 'manual';
-  severity: 'urgent' | 'critical' | 'life-threatening';
+  trigger:
+    | "critical-finding"
+    | "stat-imaging"
+    | "icu-request"
+    | "er-request"
+    | "manual";
+  severity: "urgent" | "critical" | "life-threatening";
   description: string;
   triggeredBy: string;
   triggeredByName: string;
   triggeredAt: string;
   channels: EmergencyChannel[];
-  targets: { reviewerId: string; reviewerName: string; role: ReviewerRole; notifiedAt?: string; acknowledgedAt?: string; responseTimeMs?: number }[];
+  targets: {
+    reviewerId: string;
+    reviewerName: string;
+    role: ReviewerRole;
+    notifiedAt?: string;
+    acknowledgedAt?: string;
+    responseTimeMs?: number;
+  }[];
   slaMinutes: number;
-  status: 'open' | 'acknowledged' | 'in-review' | 'completed' | 'expired' | 'cancelled';
+  status:
+    | "open"
+    | "acknowledged"
+    | "in-review"
+    | "completed"
+    | "expired"
+    | "cancelled";
   completedAt?: string;
   auditId: string;
 }
 
-export interface FinalCheckWorkflowStage {
+interface FinalCheckWorkflowStage {
   id: string;
   code: string;
   name: string;
@@ -331,7 +380,7 @@ export interface FinalCheckFilter {
   status?: string;
   priority?: string;
   modality?: string;
-  category?: FinalCheckCategory | 'all';
+  category?: FinalCheckCategory | "all";
   dateFrom?: string;
   dateTo?: string;
   passingOnly?: boolean;
@@ -339,19 +388,19 @@ export interface FinalCheckFilter {
   search?: string;
 }
 
-export type FinalCheckEventType =
-  | 'started'
-  | 'item-checked'
-  | 'item-passed'
-  | 'item-failed'
-  | 'item-warning'
-  | 'completed'
-  | 'rejected-initial'
-  | 'rejected-draft'
-  | 'note-added'
-  | 'signature-collected'
-  | 'emergency-triggered'
-  | 'workflow-updated';
+type FinalCheckEventType =
+  | "started"
+  | "item-checked"
+  | "item-passed"
+  | "item-failed"
+  | "item-warning"
+  | "completed"
+  | "rejected-initial"
+  | "rejected-draft"
+  | "note-added"
+  | "signature-collected"
+  | "emergency-triggered"
+  | "workflow-updated";
 
 export interface FinalCheckEvent {
   id: string;

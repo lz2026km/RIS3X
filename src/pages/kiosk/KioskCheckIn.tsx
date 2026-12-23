@@ -16,7 +16,7 @@ import WorkflowTemplatePanel from "../../components/common/WorkflowTemplatePanel
 import { t } from "../../i18n/appI18n";
 
 // ===== Types =====
-export interface KioskState {
+interface KioskState {
   step: "idle" | "idInput" | "confirm" | "result";
   idCardLast4: string;
   patientName: string;

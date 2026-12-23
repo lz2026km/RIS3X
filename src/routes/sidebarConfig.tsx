@@ -201,15 +201,6 @@ export interface SidebarSection {
   section: string;
   items: ReadonlyArray<SidebarItem>;
 }
-
-export const ROLE_NAMES: ReadonlyArray<Role> = [
-  "医生",
-  "技师",
-  "护士",
-  "管理员",
-  "主任",
-];
-
 export const SIDEBAR_ITEMS: ReadonlyArray<SidebarSection> = [
   {
     section: "nav.workbench",

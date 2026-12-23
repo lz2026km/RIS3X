@@ -51,7 +51,7 @@ const STATUS_META: Record<ReviewerStatus, { color: string; label: string }> = {
 
 type Strategy = "manual" | "auto-workload" | "auto-shift" | "round-robin";
 
-export interface ReviewerAssignmentProps {
+interface ReviewerAssignmentProps {
   task: ReviewTask | null;
   onAssigned?: (a: ReviewerAssignmentType) => void;
 }

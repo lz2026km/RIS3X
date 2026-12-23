@@ -4,7 +4,7 @@
 import { mulberry32, hashSeed } from "../../utils/seededRandom";
 import { MOCK_DENTAL_PATIENTS } from "./dentalEmrMock";
 
-export interface ToothState {
+interface ToothState {
   toothNo: number; // FDI 11-48 / 51-85
   status:
     | "Healthy"
@@ -84,22 +84,21 @@ const SNAPSHOTS = [
   { snapshotDate: "2026-09-18", snapshotType: "review" as const },
 ];
 
-export const CHARTS_PER_PATIENT = SNAPSHOTS.length; // 3 → 20 × 3 = 60 charts
+const CHARTS_PER_PATIENT = SNAPSHOTS.length; // 3 → 20 × 3 = 60 charts
 
-export function dentalChartIdFor(patientIdx: number, snapIdx: number): string {
+function dentalChartIdFor(patientIdx: number, snapIdx: number): string {
   return (
     "DCH-" +
     String(patientIdx * CHARTS_PER_PATIENT + snapIdx + 1).padStart(6, "0")
   );
 }
 
-export const PRIMARY_CHART_BY_PATIENT: Record<string, string> =
-  Object.fromEntries(
-    MOCK_DENTAL_PATIENTS.map((p, idx) => [
-      p.id,
-      dentalChartIdFor(idx, CHARTS_PER_PATIENT - 1),
-    ]),
-  );
+const PRIMARY_CHART_BY_PATIENT: Record<string, string> = Object.fromEntries(
+  MOCK_DENTAL_PATIENTS.map((p, idx) => [
+    p.id,
+    dentalChartIdFor(idx, CHARTS_PER_PATIENT - 1),
+  ]),
+);
 
 export function getPrimaryChartId(patientId: string): string | undefined {
   return PRIMARY_CHART_BY_PATIENT[patientId];

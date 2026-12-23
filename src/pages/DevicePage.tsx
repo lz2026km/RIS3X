@@ -998,7 +998,7 @@ const DEVICE_EXTENDED_INFO = initialModalityDevices.map((d) => {
 // ============================================================
 // 模拟扩展数据
 
-export interface DeviceEfficiencyData {
+interface DeviceEfficiencyData {
   id: string;
   name: string;
   modality: string;

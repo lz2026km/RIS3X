@@ -160,7 +160,7 @@ function resolveRoleKey(r: string): Role {
   return ROLE_ALIAS[r] ?? (ROLE_META[r as Role] ? (r as Role) : "DOCTOR");
 }
 
-export interface UserManagementProps {
+interface UserManagementProps {
   users: UserAccount[];
   onCreate?: (
     u: Omit<UserAccount, "id" | "createdAt" | "failedLogins">,

@@ -3,20 +3,42 @@
 // 阶段 2：+ aiModels / imagingDevices / kpiThresholds / reportTemplates / findingsLexicon / iolFormulas
 // 后续阶段 3+ 逐个追加
 import type { z } from "zod";
-import { gradingScalesModuleSchema, type GradingScalesModule } from "./modules/gradingScales.schema";
-import { aiModelsModuleSchema, type AiModelsModule } from "./modules/aiModels.schema";
-import { imagingDevicesModuleSchema, type ImagingDevicesModule } from "./modules/imagingDevices.schema";
-import { kpiThresholdsModuleSchema, type KpiThresholdsModule } from "./modules/kpiThresholds.schema";
-import { reportTemplatesModuleSchema, type ReportTemplatesModule } from "./modules/reportTemplates.schema";
-import { findingsLexiconModuleSchema, type FindingsLexiconModule } from "./modules/findingsLexicon.schema";
-import { iolFormulasModuleSchema, type IolFormulasModule } from "./modules/iolFormulas.schema";
+import {
+  gradingScalesModuleSchema,
+  type GradingScalesModule,
+} from "./modules/gradingScales.schema";
+import {
+  aiModelsModuleSchema,
+  type AiModelsModule,
+} from "./modules/aiModels.schema";
+import {
+  imagingDevicesModuleSchema,
+  type ImagingDevicesModule,
+} from "./modules/imagingDevices.schema";
+import {
+  kpiThresholdsModuleSchema,
+  type KpiThresholdsModule,
+} from "./modules/kpiThresholds.schema";
+import {
+  reportTemplatesModuleSchema,
+  type ReportTemplatesModule,
+} from "./modules/reportTemplates.schema";
+import {
+  findingsLexiconModuleSchema,
+  type FindingsLexiconModule,
+} from "./modules/findingsLexicon.schema";
+import {
+  iolFormulasModuleSchema,
+  type IolFormulasModule,
+} from "./modules/iolFormulas.schema";
 import { mergeLayers, validate } from "./loader";
 
 /** 模块分类（与计划中"参数归类"一致） */
-export type ConfigCategory = "clinical" | "operational" | "financial" | "device" | "reporting";
+type ConfigCategory =
+  "clinical" | "operational" | "financial" | "device" | "reporting";
 
 /** 模块元数据：每个 config 模块一份 */
-export interface ConfigModuleMeta<T> {
+interface ConfigModuleMeta<T> {
   /** 模块 key，唯一 */
   id: string;
   /** 中文标签 */
@@ -81,7 +103,8 @@ export const REGISTRY = {
     id: "reportTemplates",
     label: "眼科报告模板",
     category: "reporting",
-    description: "报告章节结构 (text/findings/grading/images/measurements/diagnosis)",
+    description:
+      "报告章节结构 (text/findings/grading/images/measurements/diagnosis)",
     schema: reportTemplatesModuleSchema,
     defaultPath: "src/config/clinicalConfig/defaults/reportTemplates.json",
     overridePath: "public/config-overrides/reportTemplates.json",
@@ -101,7 +124,8 @@ export const REGISTRY = {
     id: "iolFormulas",
     label: "IOL 计算公式注册",
     category: "clinical",
-    description: "8 种 IOL 公式 (SRK/T/Holladay/Hoffer/Barrett/Hill-RBF/Kane/EVO) + AL 段推荐",
+    description:
+      "8 种 IOL 公式 (SRK/T/Holladay/Hoffer/Barrett/Hill-RBF/Kane/EVO) + AL 段推荐",
     schema: iolFormulasModuleSchema,
     defaultPath: "src/config/clinicalConfig/defaults/iolFormulas.json",
     overridePath: "public/config-overrides/iolFormulas.json",
@@ -112,12 +136,12 @@ export const REGISTRY = {
 export type ModuleKey = keyof typeof REGISTRY;
 
 /** 获取模块的元数据 */
-export function getModuleMeta(key: ModuleKey): ConfigModuleMeta<unknown> {
+function getModuleMeta(key: ModuleKey): ConfigModuleMeta<unknown> {
   return REGISTRY[key] as unknown as ConfigModuleMeta<unknown>;
 }
 
 /** 同步加载某个模块的 defaults（开发用，从源文件直接 import） */
-export async function loadDefaults<T>(key: ModuleKey): Promise<T> {
+async function loadDefaults<T>(key: ModuleKey): Promise<T> {
   switch (key) {
     case "gradingScales": {
       const m = await import("./defaults/gradingScales.json");
@@ -156,7 +180,7 @@ export async function loadDefaults<T>(key: ModuleKey): Promise<T> {
 }
 
 /** 同步加载某个模块的 override（可选；生产覆盖）。 */
-export async function loadOverride<T>(_key: ModuleKey): Promise<T | undefined> {
+async function loadOverride<T>(_key: ModuleKey): Promise<T | undefined> {
   // 阶段 2 暂未提供 override 目录；返回 undefined
   return undefined;
 }
@@ -169,8 +193,13 @@ export async function loadModule<T>(key: ModuleKey): Promise<T> {
   const merged = mergeLayers<T>({ defaults: def, override: ov });
   const r = validate(meta.schema, merged);
   if (!r.ok) {
-    const summary = (r.error?.issues ?? []).slice(0, 5).map((iss) => `${iss.path.join(".")}: ${iss.message}`).join("; ");
-    throw new Error(`Config "${meta.id}" (${meta.schemaVersion}) validation failed: ${summary}`);
+    const summary = (r.error?.issues ?? [])
+      .slice(0, 5)
+      .map((iss) => `${iss.path.join(".")}: ${iss.message}`)
+      .join("; ");
+    throw new Error(
+      `Config "${meta.id}" (${meta.schemaVersion}) validation failed: ${summary}`,
+    );
   }
   return r.data as T;
 }

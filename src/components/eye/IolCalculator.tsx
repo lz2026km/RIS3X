@@ -31,7 +31,7 @@ const defaultInput: IolInput = {
   pAcd: 4.0,
 };
 
-export interface IolCalculatorProps {
+interface IolCalculatorProps {
   /** 初始输入值,会覆盖 defaultInput 中的对应字段 */
   initialInput?: Partial<IolInput>;
 }

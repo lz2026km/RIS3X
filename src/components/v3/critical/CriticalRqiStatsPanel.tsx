@@ -15,7 +15,7 @@ const MONTH_OPTIONS = [1, 3, 6, 12].map((m) => ({
   label: t("criticalRqi.months", { count: m }),
 }));
 
-export interface CriticalRqiStatsPanelProps {
+interface CriticalRqiStatsPanelProps {
   months?: number;
   onLoaded?: (data: CriticalRqiStatsDto) => void;
 }

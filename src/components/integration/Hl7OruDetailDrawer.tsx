@@ -3,7 +3,7 @@ import { Descriptions, Drawer, Space, Tag } from "antd";
 import { t } from "../../i18n/appI18n";
 import { hl7Api } from "../../services/api/integrationApi";
 
-export interface Hl7ArchiveMessage {
+interface Hl7ArchiveMessage {
   id: number;
   messageType: string;
   controlId: string;

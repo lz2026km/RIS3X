@@ -79,7 +79,7 @@ const pushArchive = (entry: Omit<ArchiveEntry, "id">) => {
 let mllpRunning = false;
 let mllpTls = false;
 let mllpWhitelist = ["127.0.0.1/32", "10.0.0.0/8"];
-let mllpConnections = 0;
+const mllpConnections = 0;
 let mllpMessages = 0;
 let mllpLogs: Array<{
   id: number;
@@ -383,15 +383,3 @@ export const hl7Handlers = [
     return response({ success: true });
   }),
 ];
-
-export const __hl7TestReset = () => {
-  archive = [];
-  archiveSeq = 0;
-  mllpLogs = [];
-  logSeq = 0;
-  mllpRunning = false;
-  mllpTls = false;
-  mllpWhitelist = ["127.0.0.1/32", "10.0.0.0/8"];
-  mllpConnections = 0;
-  mllpMessages = 0;
-};

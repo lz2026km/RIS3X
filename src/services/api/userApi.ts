@@ -12,8 +12,8 @@ export interface UserCredentialsDto {
   seniority?: UserSeniority | null;
 }
 
-export type CreateUserCredentialsDto = CreateUserDto & UserCredentialsDto;
-export type UpdateUserCredentialsDto = UpdateUserDto & UserCredentialsDto;
+type CreateUserCredentialsDto = CreateUserDto & UserCredentialsDto;
+type UpdateUserCredentialsDto = UpdateUserDto & UserCredentialsDto;
 
 export const userApi = {
   list: (skip = 0, take = 20) =>

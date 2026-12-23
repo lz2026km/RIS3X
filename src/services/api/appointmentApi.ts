@@ -168,7 +168,7 @@ export interface GreenChannelReservationDto {
   greenChannel: true;
 }
 
-export interface AppointmentListParams {
+interface AppointmentListParams {
   skip?: number;
   take?: number;
   state?: string;
@@ -179,7 +179,7 @@ export interface AppointmentListParams {
   patientId?: string;
 }
 
-export interface WaitlistPatientDto {
+interface WaitlistPatientDto {
   id: string;
   patientName: string;
   phone: string;
@@ -192,7 +192,7 @@ export interface WaitlistPatientDto {
   notified: boolean;
 }
 
-export interface ReminderRecordDto {
+interface ReminderRecordDto {
   id: string;
   patientName: string;
   phone: string;
@@ -218,7 +218,7 @@ export interface RescheduleRecordDto {
   operateTime: string;
 }
 
-export interface CancellationRecordDto {
+interface CancellationRecordDto {
   id: string;
   patientName: string;
   phone: string;

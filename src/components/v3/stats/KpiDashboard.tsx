@@ -63,7 +63,7 @@ export interface KpiDataPoint {
   approvalRate: number;
 }
 
-export interface KpiDashboardProps {
+interface KpiDashboardProps {
   series: KpiDataPoint[];
   modalityBreakdown?: { modality: string; count: number }[];
   topDoctors?: { name: string; count: number }[];

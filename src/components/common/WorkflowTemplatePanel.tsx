@@ -9,7 +9,7 @@ import { t } from "../../i18n/appI18n";
 // [v3.0.6.16-0] 原生 select 改用设计系统 AppSelectField
 import { AppSelectField } from "./AppSelectField";
 
-export interface WorkflowTemplatePanelProps {
+interface WorkflowTemplatePanelProps {
   /** 过滤模态 (CT/MR/超声/MG/PET-CT 等), 缺省显示全部 */
   modality?: string;
   /** 紧凑模式 (仅步骤, 隐藏质控/错误) */

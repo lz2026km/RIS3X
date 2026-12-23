@@ -7,7 +7,7 @@
 import { createMachine, assign } from "xstate";
 
 /** 危急值状态 */
-export type CriticalStateName =
+type CriticalStateName =
   | "found" // 发现危急值
   | "notified" // 已通知
   | "voice_called" // 电话通知
@@ -65,7 +65,7 @@ export type NotificationMethod =
   "phone" | "sms" | "system" | "email" | "wechat" | "dingtalk";
 
 /** 危急值上下文 */
-export interface CriticalContext {
+interface CriticalContext {
   criticalId: string;
   reportId: string;
   examId: string;
@@ -104,7 +104,7 @@ export interface CriticalContext {
   history: CriticalStateEvent[];
 }
 
-export interface CriticalStateEvent {
+interface CriticalStateEvent {
   state: CriticalStateName;
   timestamp: string;
   actorId: string;

@@ -9,7 +9,7 @@ import type {
 import { SMS_PROVIDERS } from "../../data/notificationProviders";
 import type { NotificationProviderConfig } from "../../types/notification";
 
-export interface SmsGatewayResult {
+interface SmsGatewayResult {
   status: "SENT" | "FAILED";
   channel: string;
   messageId?: string;
@@ -17,7 +17,7 @@ export interface SmsGatewayResult {
   failureReason?: string;
 }
 
-export interface ISmsGateway {
+interface ISmsGateway {
   readonly providerId: string;
   send(payload: SmsPayload): Promise<SendResult>;
   sendBatch(payload: SmsPayload): Promise<SendResult[]>;
@@ -273,7 +273,7 @@ export class HttpSmsGateway implements ISmsGateway {
   }
 }
 
-export class SmsGatewayRouter {
+class SmsGatewayRouter {
   private providers: NotificationProviderConfig[];
   private gateways = new Map<string, HttpSmsGateway>();
 
@@ -364,11 +364,4 @@ export class SmsGatewayRouter {
     return this.providers;
   }
 }
-
-export function buildSmsGateways(): ISmsGateway[] {
-  return SMS_PROVIDERS.filter((p) => p.enabled).map(
-    (p) => new HttpSmsGateway(p),
-  );
-}
-
 export const defaultSmsRouter = new SmsGatewayRouter();

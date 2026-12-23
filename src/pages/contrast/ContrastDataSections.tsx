@@ -20,7 +20,7 @@ const panel: CSSProperties = {
   padding: "var(--space-4, 16px)",
 };
 
-export interface ContrastDataSectionsProps {
+interface ContrastDataSectionsProps {
   /** 当前录入的 eGFR (mL/min)，用于 30-59 警告 */
   egfr?: number;
   /** 过滤介入核查清单的模态 (如 DSA/CT/US)，缺省显示全部 */
@@ -38,7 +38,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /** eGFR 30-59 中度肾功能不全警告 (<30 阻断由 Wave 3B 注射门禁处理) */
-export function EgfrWarning({ egfr }: { egfr?: number }) {
+function EgfrWarning({ egfr }: { egfr?: number }) {
   if (egfr === undefined || Number.isNaN(egfr)) return null;
   if (egfr >= 30 && egfr < 60) {
     return (
@@ -78,7 +78,7 @@ export function EgfrWarning({ egfr }: { egfr?: number }) {
 }
 
 /** 注射前安全核查清单 (CONTRAST_SCREENING_ITEMS: 妊娠哺乳/过敏/肾功能/知情同意等) */
-export function ContrastScreeningChecklist() {
+function ContrastScreeningChecklist() {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const done = CONTRAST_SCREENING_ITEMS.filter((i) => checked[i.id]).length;
   return (
@@ -193,7 +193,7 @@ export function ContrastScreeningChecklist() {
 }
 
 /** 介入操作核查清单 (SURGERY_CHECKLISTS: 分阶段核查 + 风险处置 + 耗材) */
-export function SurgeryChecklistPanel({ modality }: { modality?: string }) {
+function SurgeryChecklistPanel({ modality }: { modality?: string }) {
   const list = useMemo(() => {
     if (!modality) return SURGERY_CHECKLISTS;
     const hit = SURGERY_CHECKLISTS.filter((c) => c.modality.includes(modality));

@@ -201,7 +201,7 @@ export interface DrStatusDto {
 }
 
 // ── 审计链 ──
-export interface AuditChainBlockDto {
+interface AuditChainBlockDto {
   index: number;
   id: string;
   action: string;
@@ -258,7 +258,7 @@ export interface ControlEvaluationDto {
   gap: string | null;
   remediation: string | null;
 }
-export interface DomainScoreDto {
+interface DomainScoreDto {
   domain: string;
   domainName: string;
   controlCount: number;
@@ -268,7 +268,7 @@ export interface DomainScoreDto {
   weight: number;
   weightedScore: number;
 }
-export interface GapItemDto {
+interface GapItemDto {
   id: string;
   domain: string;
   domainName: string;
@@ -303,7 +303,7 @@ export interface ComplianceAssessmentDto {
     priority: string;
   }>;
 }
-export interface ControlsEnvelopeDto {
+interface ControlsEnvelopeDto {
   standard: string;
   assessedAt: string | null;
   domains: Array<{

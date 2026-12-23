@@ -520,8 +520,3 @@ export const iheHandlers = [
     });
   }),
 ];
-
-export const __iheTestReset = () => {
-  pamLog = [];
-  visits = [];
-};

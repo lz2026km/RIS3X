@@ -81,7 +81,7 @@ const CHANNEL_META: Record<
 
 const LEVEL_ORDER: CriticalLevel[] = ["critical", "urgent", "warning", "info"];
 
-export interface CriticalValueLevelSelectorProps {
+interface CriticalValueLevelSelectorProps {
   onSelect?: (level: CriticalLevel) => void;
   selectedLevel?: CriticalLevel;
   showKPI?: boolean;

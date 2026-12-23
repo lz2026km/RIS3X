@@ -5,6 +5,7 @@ import EyeLateralityBadge from "@/components/eye/EyeLateralityBadge";
 import { eyeApi } from "@/services/api/eyeApi";
 import { ErrorBanner } from "@/components/feedback";
 import { t } from "../../../i18n/appI18n";
+import type { EyeStudy } from "../../../services/api/eyeApi";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 const MODALITY_LABELS: Record<string, string> = {
@@ -41,11 +42,24 @@ const MODALITY_LABELS: Record<string, string> = {
 const modalityLabel = (m?: string) =>
   m && MODALITY_LABELS[m] ? t(MODALITY_LABELS[m]) : (m ?? "");
 
+/**
+ * PACS 查看器行: 基础检查实体 + 查看器展示的 PACS 扩展字段。
+ * 字段按页面实际读取声明, 缺失时由既有渲染逻辑兜底。
+ */
+type PacsStudy = EyeStudy & {
+  eyeSide?: "OD" | "OS" | "OU";
+  studyDate: string;
+  device?: string;
+  measurements: Record<string, unknown>;
+  report?: string;
+  criticalFlag?: boolean;
+};
+
 const PacsViewerPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const studyId = params.get("studyId") || "";
-  const [study, setStudy] = useState<any>(null);
+  const [study, setStudy] = useState<PacsStudy | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -59,7 +73,7 @@ const PacsViewerPage: React.FC = () => {
         if (studyId) {
           const res = await eyeApi.getStudy(studyId);
           if (!cancelled && res.success && res.data) {
-            setStudy(res.data);
+            setStudy(res.data as PacsStudy);
           } else if (!cancelled && !res.success) {
             setLoadError(t("w9.states.error"));
           }
@@ -178,7 +192,7 @@ const PacsViewerPage: React.FC = () => {
         <span style={{ fontSize: 16, fontWeight: 600 }}>
           {study.patientName}
         </span>
-        <EyeLateralityBadge eyeSide={study.eyeSide} />
+        <EyeLateralityBadge eyeSide={study.eyeSide!} />
         <Tag color="cyan" style={{ fontSize: 12 }}>
           {modalityLabel(study.modality)}
         </Tag>

@@ -6,7 +6,7 @@ const GRAY = "#64748b";
 const ACCENT = "#3182ce";
 const SUCCESS = "#059669";
 
-export interface ReportExportModalProps {
+interface ReportExportModalProps {
   show: boolean;
   title: string;
   message: string;

@@ -3,7 +3,7 @@
  * 60 点升级 - 基于 json-rules-engine 的工作流路由
  */
 
-import { Engine } from 'json-rules-engine';
+import { Engine } from "json-rules-engine";
 import type {
   RoutingRule,
   RoutingDecision,
@@ -11,14 +11,14 @@ import type {
   RuleAnyCondition,
   RuleCondition,
   RuleConditionGroup,
-} from '../../../types/workflow';
-import type { TopLevelCondition } from 'json-rules-engine';
+} from "../../../types/workflow";
+import type { TopLevelCondition } from "json-rules-engine";
 
-export interface EvaluationFacts {
+interface EvaluationFacts {
   [key: string]: unknown;
 }
 
-export interface RoutingEvaluationContext {
+interface RoutingEvaluationContext {
   studyId: string;
   modality?: string;
   priority?: string;
@@ -31,14 +31,19 @@ export interface RoutingEvaluationContext {
   [key: string]: unknown;
 }
 
-export interface ExplainResult {
+interface ExplainResult {
   ruleId: string;
   ruleName: string;
   matched: boolean;
   reason: string;
-  conditions: Array<{ fact: string; operator: string; value: unknown; evaluated: boolean }>;
+  conditions: Array<{
+    fact: string;
+    operator: string;
+    value: unknown;
+    evaluated: boolean;
+  }>;
   triggeredEvent?: { type: string; params?: Record<string, unknown> };
-  target?: RoutingRule['target'];
+  target?: RoutingRule["target"];
 }
 
 function isAll(group: RuleConditionGroup): group is RuleAllCondition {
@@ -53,16 +58,20 @@ function isAny(group: RuleConditionGroup): group is RuleAnyCondition {
 
 function isLeaf(group: RuleConditionGroup): group is RuleCondition {
   const candidate = group as { fact?: unknown };
-  return typeof candidate.fact === 'string';
+  return typeof candidate.fact === "string";
 }
 
 function flattenConditions(group: RuleConditionGroup): RuleCondition[] {
   if (isLeaf(group)) return [group];
   if (isAll(group)) {
-    return (group.all as RuleConditionGroup[]).flatMap((c) => flattenConditions(c));
+    return (group.all as RuleConditionGroup[]).flatMap((c) =>
+      flattenConditions(c),
+    );
   }
   if (isAny(group)) {
-    return (group.any as RuleConditionGroup[]).flatMap((c) => flattenConditions(c));
+    return (group.any as RuleConditionGroup[]).flatMap((c) =>
+      flattenConditions(c),
+    );
   }
   return [];
 }
@@ -78,7 +87,9 @@ export class RoutingEngine {
       this.engine.addRule({
         name: rule.id,
         priority: rule.priority,
-        conditions: rule.active ? (rule.conditions as TopLevelCondition) : { all: [] },
+        conditions: rule.active
+          ? (rule.conditions as TopLevelCondition)
+          : { all: [] },
         event: rule.event,
       });
     }
@@ -127,14 +138,17 @@ export class RoutingEngine {
   async evaluate(facts: RoutingEvaluationContext): Promise<RoutingDecision> {
     const enriched: EvaluationFacts = { ...facts };
     const result = await this.engine.run(enriched);
-    const matchedRules: RoutingDecision['matchedRules'] = [];
-    const triggeredEvents: RoutingDecision['triggeredEvents'] = [];
-    let finalTarget: RoutingRule['target'] | undefined;
+    const matchedRules: RoutingDecision["matchedRules"] = [];
+    const triggeredEvents: RoutingDecision["triggeredEvents"] = [];
+    let finalTarget: RoutingRule["target"] | undefined;
 
     for (const r of result.results) {
       const rule = this.rules.find((rr) => rr.id === r.name);
       if (!rule) continue;
-      matchedRules.push({ rule, ruleResult: r.toJSON(false) as Record<string, unknown> });
+      matchedRules.push({
+        rule,
+        ruleResult: r.toJSON(false) as Record<string, unknown>,
+      });
       triggeredEvents.push(r.event ?? rule.event);
       finalTarget = finalTarget ?? rule.target;
     }
@@ -151,9 +165,9 @@ export class RoutingEngine {
     if (!rule) {
       return {
         ruleId,
-        ruleName: '(unknown)',
+        ruleName: "(unknown)",
         matched: false,
-        reason: '规则未找到',
+        reason: "规则未找到",
         conditions: [],
       };
     }
@@ -170,38 +184,49 @@ export class RoutingEngine {
       ruleName: rule.name,
       matched,
       reason: matched
-        ? rule.explanation ?? '所有条件满足,触发路由'
-        : '存在不满足的条件',
+        ? (rule.explanation ?? "所有条件满足,触发路由")
+        : "存在不满足的条件",
       conditions: evaluated,
       triggeredEvent: rule.event,
       target: rule.target,
     };
   }
 
-  private testCondition(c: RuleCondition, facts: RoutingEvaluationContext): boolean {
+  private testCondition(
+    c: RuleCondition,
+    facts: RoutingEvaluationContext,
+  ): boolean {
     const lhs = (facts as unknown as Record<string, unknown>)[c.fact];
     const rhs = c.value;
     switch (c.operator) {
-      case 'equal':
+      case "equal":
         return lhs === rhs;
-      case 'notEqual':
+      case "notEqual":
         return lhs !== rhs;
-      case 'lessThan':
-        return typeof lhs === 'number' && typeof rhs === 'number' && lhs < rhs;
-      case 'lessThanInclusive':
-        return typeof lhs === 'number' && typeof rhs === 'number' && lhs <= rhs;
-      case 'greaterThan':
-        return typeof lhs === 'number' && typeof rhs === 'number' && lhs > rhs;
-      case 'greaterThanInclusive':
-        return typeof lhs === 'number' && typeof rhs === 'number' && lhs >= rhs;
-      case 'in':
+      case "lessThan":
+        return typeof lhs === "number" && typeof rhs === "number" && lhs < rhs;
+      case "lessThanInclusive":
+        return typeof lhs === "number" && typeof rhs === "number" && lhs <= rhs;
+      case "greaterThan":
+        return typeof lhs === "number" && typeof rhs === "number" && lhs > rhs;
+      case "greaterThanInclusive":
+        return typeof lhs === "number" && typeof rhs === "number" && lhs >= rhs;
+      case "in":
         return Array.isArray(rhs) && (rhs as unknown[]).includes(lhs);
-      case 'notIn':
+      case "notIn":
         return Array.isArray(rhs) && !(rhs as unknown[]).includes(lhs);
-      case 'contains':
-        return typeof lhs === 'string' && typeof rhs === 'string' && lhs.includes(rhs);
-      case 'doesNotContain':
-        return typeof lhs === 'string' && typeof rhs === 'string' && !lhs.includes(rhs);
+      case "contains":
+        return (
+          typeof lhs === "string" &&
+          typeof rhs === "string" &&
+          lhs.includes(rhs)
+        );
+      case "doesNotContain":
+        return (
+          typeof lhs === "string" &&
+          typeof rhs === "string" &&
+          !lhs.includes(rhs)
+        );
       default:
         return false;
     }

@@ -25,7 +25,7 @@ import {
   type ExportResult,
 } from "../../services/exportService";
 
-export interface ExportDialogProps {
+interface ExportDialogProps {
   reportId: string;
   open: boolean;
   onCancel: () => void;

@@ -7,7 +7,7 @@
 // 类型定义
 // ============================================================
 
-export type CaUserRole =
+type CaUserRole =
   "doctor" | "resident" | "attending" | "tech" | "reviewer" | "admin";
 
 export interface CertificateSubject {
@@ -43,7 +43,7 @@ export interface Certificate {
   fingerprint: { sha256: string; sha1: string };
 }
 
-export interface SignedReportPayload {
+interface SignedReportPayload {
   reportId: string;
   contentHash: string; // SHA-256 of report content (base64)
   timestamp: string; // ISO
@@ -63,7 +63,7 @@ export interface CaConfig {
   validityDays: number; // 证书有效期
 }
 
-export interface IssuedCertificate {
+interface IssuedCertificate {
   cert: Certificate;
   privateKey: CryptoKey | null; // null 表示外部导入
 }
@@ -123,12 +123,7 @@ export async function generateKeyPair(): Promise<CryptoKeyPair> {
     ["sign", "verify"],
   );
 }
-
-export async function exportPublicKeyJwk(key: CryptoKey): Promise<JsonWebKey> {
-  return crypto.subtle.exportKey("jwk", key);
-}
-
-export async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
+async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
   return crypto.subtle.importKey(
     "jwk",
     jwk,
@@ -241,11 +236,6 @@ export async function ensureRootCa(
   ROOT_CA_CERT = cert;
   return { cert, keyPair: ROOT_CA_KEY_PAIR };
 }
-
-export function getRootCaCert(): Certificate | null {
-  return ROOT_CA_CERT;
-}
-
 export async function resetRootCa(): Promise<void> {
   ROOT_CA_CERT = null;
   ROOT_CA_KEY_PAIR = null;
@@ -319,7 +309,7 @@ export async function issueCertificate(opts: {
 // 验证证书
 // ============================================================
 
-export interface VerificationResult {
+interface VerificationResult {
   valid: boolean;
   reason?: string;
   trustChain?: Certificate[];

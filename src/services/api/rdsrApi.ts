@@ -156,7 +156,7 @@ export interface DoseAlert {
   ackedAt?: string;
 }
 
-export interface DrlUpsertPayload {
+interface DrlUpsertPayload {
   bodyPart: string;
   modality?: string;
   ctdivolDrl?: number;
@@ -186,12 +186,12 @@ export interface PediatricDoseRecordDto {
 }
 
 // [G005 W8-Dose] 工作人员个人剂量监测 (GET /rdsr/staff)
-export interface StaffDoseReadingDto {
+interface StaffDoseReadingDto {
   month: string;
   dose: number;
 }
 
-export interface StaffDoseRecordDto {
+interface StaffDoseRecordDto {
   id: string;
   staffName: string;
   department: string;
@@ -205,7 +205,7 @@ export interface StaffDoseRecordDto {
 }
 
 // [G005 W8-Dose] 乳腺摄影 AGD 剂量 (GET /rdsr/breast)
-export interface BreastDoseRecordDto {
+interface BreastDoseRecordDto {
   id: string;
   patientId: string;
   patientName: string;
@@ -229,7 +229,7 @@ export interface DeviceHistoryPointDto {
 }
 
 // [G005 W8-Dose] 剂量总览 (GET /rdsr/overview)
-export interface DeviceDoseCardDto {
+interface DeviceDoseCardDto {
   device: string;
   todayDLP: number;
   todayCTDI: number;
@@ -242,7 +242,7 @@ export interface DeviceDoseCardDto {
   maxCTDI: number;
 }
 
-export interface DoseHistoryPointDto {
+interface DoseHistoryPointDto {
   date: string;
   CT: number;
   MR: number;
@@ -251,21 +251,21 @@ export interface DoseHistoryPointDto {
   MG: number;
 }
 
-export interface CtdivolTrendPointDto {
+interface CtdivolTrendPointDto {
   date: string;
   CT1: number;
   CT2: number;
   threshold: number;
 }
 
-export interface DeviceDapPointDto {
+interface DeviceDapPointDto {
   device: string;
   DAP: number;
   threshold: number;
   avgDAP: number;
 }
 
-export interface DoseOverviewDto {
+interface DoseOverviewDto {
   deviceDose: DeviceDoseCardDto[];
   doseHistory: DoseHistoryPointDto[];
   ctdivolTrend: CtdivolTrendPointDto[];

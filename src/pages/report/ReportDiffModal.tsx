@@ -26,7 +26,7 @@ export interface ReportDiffData {
   }>;
 }
 
-export interface ReportDiffModalProps {
+interface ReportDiffModalProps {
   report: RadiologyReport | null;
   data: ReportDiffData | null;
   loading: boolean;

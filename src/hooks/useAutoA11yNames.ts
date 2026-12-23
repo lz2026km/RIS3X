@@ -28,6 +28,35 @@ const CONTROL_SELECTOR = [
 ].join(",");
 
 const MARK = "data-auto-a11y-name";
+const SCROLL_MARK = "data-auto-scroll-region";
+const FOCUSABLE =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * [v3.0.6.38-1] 可滚动容器兜底: 有溢出、无任何可聚焦内容时补 tabindex/role/名称,
+ * 满足 axe scrollable-region-focusable (键盘用户在 Safari 等环境也能滚动)。
+ */
+function applyScrollRegions(): void {
+  for (const el of document.querySelectorAll<HTMLElement>(
+    '.ant-table-body, .ant-table-content, [style*="overflow"]',
+  )) {
+    if (el.hasAttribute(SCROLL_MARK)) continue;
+    if (el.hasAttribute("tabindex") || el.querySelector(FOCUSABLE)) continue;
+    const cs = window.getComputedStyle(el);
+    if (!/(auto|scroll)/.test(`${cs.overflowX} ${cs.overflowY}`)) continue;
+    if (
+      el.scrollHeight <= el.clientHeight + 2 &&
+      el.scrollWidth <= el.clientWidth + 2
+    )
+      continue;
+    el.setAttribute("tabindex", "0");
+    el.setAttribute("role", "group");
+    if (!el.getAttribute("aria-label")) {
+      el.setAttribute("aria-label", t("a11yE.scrollRegion"));
+    }
+    el.setAttribute(SCROLL_MARK, "1");
+  }
+}
 
 function hasAccessibleName(el: Element): boolean {
   if (el.getAttribute("aria-label")?.trim()) return true;
@@ -94,6 +123,7 @@ function applyNames(): void {
     el.setAttribute("aria-label", name);
     el.setAttribute(MARK, "1");
   }
+  applyScrollRegions();
 }
 
 export function useAutoA11yNames(): void {

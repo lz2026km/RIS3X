@@ -474,7 +474,7 @@ export interface ReportRevision {
   patientNotified: boolean;
 }
 
-export interface RevisionChange {
+interface RevisionChange {
   field:
     "findings" | "diagnosis" | "impression" | "recommendation" | "critical";
   before: string;

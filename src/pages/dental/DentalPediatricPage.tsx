@@ -25,7 +25,7 @@ const TYPE = "Pediatric";
 const PAGE_SIZE = 10;
 
 // 确定性 seed 回退 (API 不可用时展示, 与 MSW 字段对齐)
-const SEED_TREATMENTS: any[] = [
+const SEED_TREATMENTS: DentalTreatment[] = [
   {
     id: "SEED-PED-001",
     patientId: "P92001",

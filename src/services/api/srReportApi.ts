@@ -213,7 +213,7 @@ export interface AiSrFindingPayload {
   description?: string;
 }
 
-export interface FromAiSrPayload {
+interface FromAiSrPayload {
   studyId: string;
   findings: AiSrFindingPayload[];
   templateId?: "tid1500" | "tid2000";
@@ -240,7 +240,7 @@ export interface SrTemplateInfo {
 }
 
 // [G005 Wave 10A] 测量模板库 (后端 GET /dicom-sr/measurement-templates*)
-export interface MeasurementTemplateItem {
+interface MeasurementTemplateItem {
   code: string;
   scheme: "SCT" | "DCM" | "UMLS";
   meaning: string;

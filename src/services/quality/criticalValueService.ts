@@ -47,14 +47,6 @@ const inMemoryEvents: CriticalEvent[] = mapUnifiedToCriticalEvents(
   list<CriticalValue>("criticalEvents"),
 );
 const inMemoryRules: CriticalRule[] = clone(CRITICAL_RULES);
-
-// [v3.0.6.17] 数据来源登记: 'api' = 后端返回, 'demo' = 后端不可用时的演示兜底
-export type CriticalDataSource = "api" | "demo";
-let lastSource: CriticalDataSource = "demo";
-export function getCriticalDataSource(): CriticalDataSource {
-  return lastSource;
-}
-
 const DEFAULT_SOP = [
   {
     step: 1,
@@ -279,12 +271,10 @@ export const criticalValueService = {
   // 配置 / 字典 (前端静态配置, 无后端等价端点)
   // ============================================================
   async listLevels(): Promise<CriticalLevelConfig[]> {
-    lastSource = "demo";
     return clone(CRITICAL_LEVELS);
   },
 
   async getLevel(level: CriticalLevel): Promise<CriticalLevelConfig | null> {
-    lastSource = "demo";
     return clone(CRITICAL_LEVELS.find((l) => l.level === level) ?? null);
   },
 
@@ -293,7 +283,6 @@ export const criticalValueService = {
     modality?: string;
     isActive?: boolean;
   }): Promise<CriticalRule[]> {
-    lastSource = "demo";
     let list = inMemoryRules.slice();
     if (filter?.category)
       list = list.filter((r) => r.category === filter.category);
@@ -305,7 +294,6 @@ export const criticalValueService = {
   },
 
   async getRule(id: string): Promise<CriticalRule | null> {
-    lastSource = "demo";
     return clone(inMemoryRules.find((r) => r.id === id) ?? null);
   },
 
@@ -344,10 +332,8 @@ export const criticalValueService = {
         const seed = inMemoryEvents.find((e) => e.id === dto.id);
         return seed ? mergeDtoOnto(seed, dto) : emptyEventFromDto(dto);
       });
-      lastSource = "api";
     } catch {
       events = clone(inMemoryEvents);
-      lastSource = "demo";
     }
     let list = events;
     if (filter?.status) list = list.filter((e) => e.status === filter.status);
@@ -360,11 +346,9 @@ export const criticalValueService = {
       const res = await criticalApi.getById(id);
       if (!res.success || !res.data)
         throw new Error(res.error?.message ?? "事件不存在");
-      lastSource = "api";
       const seed = inMemoryEvents.find((e) => e.id === id);
       return seed ? mergeDtoOnto(seed, res.data) : emptyEventFromDto(res.data);
     } catch {
-      lastSource = "demo";
       return clone(inMemoryEvents.find((e) => e.id === id) ?? null);
     }
   },
@@ -498,7 +482,6 @@ export const criticalValueService = {
     try {
       const res = await criticalApi.runEscalationChain(eventId);
       if (res.success && res.data) {
-        lastSource = "api";
         return res.data as {
           chain: EscalationChain;
           nodesTriggered: Array<{
@@ -513,7 +496,6 @@ export const criticalValueService = {
     } catch {
       // 降级到本地网关编排
     }
-    lastSource = "demo";
     return this._mockRunEscalationChain(eventId);
   },
 
@@ -627,7 +609,6 @@ export const criticalValueService = {
 
   /** 真实升级链查询 */
   async listEscalationChains(): Promise<EscalationChain[]> {
-    lastSource = "demo";
     return clone(ESCALATION_CHAINS);
   },
 
@@ -647,7 +628,6 @@ export const criticalValueService = {
   },
 
   async listEscalationRules(): Promise<CriticalEscalationRule[]> {
-    lastSource = "demo";
     return clone(CRITICAL_ESCALATION_RULES);
   },
 
@@ -662,7 +642,6 @@ export const criticalValueService = {
   },
 
   async getKPI(): Promise<CriticalKPI> {
-    lastSource = "demo";
     return clone(CRITICAL_KPI);
   },
 
@@ -690,7 +669,6 @@ export const criticalValueService = {
     format: "excel" | "pdf",
     filter?: { status?: CriticalStatus },
   ): Promise<{ data: string; mime: string; filename: string }> {
-    lastSource = "demo";
     const list = filter?.status
       ? inMemoryEvents.filter((e) => e.status === filter.status)
       : inMemoryEvents;
@@ -705,6 +683,4 @@ export const criticalValueService = {
     };
   },
 };
-
-export type CriticalValueService = typeof criticalValueService;
 export default criticalValueService;

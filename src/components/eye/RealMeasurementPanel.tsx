@@ -35,7 +35,7 @@ export interface MeasurementItem {
   createdBy: string;
 }
 
-export interface MeasurementPanelProps {
+interface MeasurementPanelProps {
   measurements: MeasurementItem[];
   activeTool: AnnotationTool;
   onToolChange: (tool: AnnotationTool) => void;

@@ -396,6 +396,16 @@ export default function TemplateInheritancePage() {
                     e.preventDefault();
                     setSelectedId(node.id);
                   }
+                  // [v3.0.6.38-1] 展开控件不再可聚焦 (避免 role=button 内嵌 button),
+                  // 键盘用户用方向键展开/收起 (树的标准交互)。
+                  if (hasChildren && e.key === "ArrowRight" && !isExpanded) {
+                    e.preventDefault();
+                    toggleExpand(node.id);
+                  }
+                  if (hasChildren && e.key === "ArrowLeft" && isExpanded) {
+                    e.preventDefault();
+                    toggleExpand(node.id);
+                  }
                 }}
                 style={{
                   padding: "6px 8px",
@@ -424,17 +434,17 @@ export default function TemplateInheritancePage() {
                 }}
               >
                 {hasChildren ? (
-                  <button
+                  <span
+                    role="presentation"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleExpand(node.id);
                     }}
                     style={{
                       padding: 0,
-                      background: "transparent",
-                      border: "none",
                       cursor: "pointer",
                       color: "var(--text-secondary)",
+                      display: "inline-flex",
                     }}
                   >
                     {isExpanded ? (
@@ -442,7 +452,7 @@ export default function TemplateInheritancePage() {
                     ) : (
                       <ChevronRight size={12} />
                     )}
-                  </button>
+                  </span>
                 ) : (
                   <span style={{ width: 12, display: "inline-block" }} />
                 )}

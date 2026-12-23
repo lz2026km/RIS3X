@@ -87,7 +87,7 @@ interface Props {
   formatDate: (d: Date) => string;
   formatDateCht: (d: Date) => string;
   timeSlots: string[];
-  openDetail: (apt: any) => void;
+  openDetail: (apt: Appointment) => void;
   showWaitlist: boolean;
   setShowWaitlist: (v: boolean) => void;
   filteredAppointments: Appointment[];

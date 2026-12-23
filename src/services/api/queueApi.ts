@@ -29,14 +29,14 @@ export interface ExamRoomStatus {
 }
 
 // [G005 Wave1A P0] 房间队列明细 (后端 GET /queue/:roomId → { roomId, roomName, queue })
-export interface RoomQueueDetail {
+interface RoomQueueDetail {
   roomId: string;
   roomName: string;
   queue: QueueCallDto[];
 }
 
 // [v3.0.6.11-104 Wave 2D] 排队优先级 (POST /queue/:id/priority)
-export type QueuePriority = "普通" | "紧急" | "危重";
+type QueuePriority = "普通" | "紧急" | "危重";
 
 // ===== [W10E-3] 叫号队列扩展统计 DTO =====
 export interface QueueOverviewDto {
@@ -57,7 +57,7 @@ export interface QueueOverviewDto {
   seeded: boolean;
 }
 
-export interface QueueRoomStatusSummaryDto {
+interface QueueRoomStatusSummaryDto {
   totalRooms: number;
   byStatus: Record<string, number>;
   waitingTotal: number;

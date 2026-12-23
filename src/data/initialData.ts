@@ -50,34 +50,6 @@ export interface AppointmentRecord {
   registrationType: "门诊" | "住院" | "体检" | "急诊";
   createdAt: string;
 }
-
-/**
- * 医保审核记录
- *
- * 描述一次医保用药/检查项目的审核流:医生开具 → 提交医保办 → 审核员给出结论。
- * 主要用于增强 CT/MRI 对比剂、抗凝药物等高费用项目的合理性审查,
- * 避免超适应症用药与医保拒付风险。
- */
-export interface InsuranceAuditRecord {
-  id: string;
-  patientName: string;
-  patientId: string;
-  examType: "CT增强" | "MRI增强" | "DSA手术";
-  examItem: string;
-  drugName: string;
-  drugCategory: "CT对比剂" | "MRI对比剂" | "抗凝药物";
-  drugSpec: string;
-  restriction: string;
-  reason: string;
-  submitTime: string;
-  submitDept: string;
-  urgency: "高" | "中" | "低";
-  result?: "通过" | "拒绝" | "补充资料";
-  auditor?: string;
-  auditTime?: string;
-  auditNotes?: string;
-}
-
 /**
  * 患者随访记录
  *
@@ -113,39 +85,7 @@ export interface FollowUpRecord {
   department: string;
   createdAt: string;
 }
-
-/**
- * 设备维保合同
- *
- * 描述影像设备(CT/MR/DR/DSA 等)与第三方维保公司之间的服务合同,
- * 包含合同周期、保修金额、付款状态、服务等级(SLA)、续约历史。
- *
- * `serviceLevel` 影响响应时效:
- * - 标准:48h
- * - 高级:24h
- * - 白金:4h(7×24)
- */
-export interface DeviceMaintenanceContract {
-  id: string;
-  contractNo: string;
-  deviceId: string;
-  deviceName: string;
-  deviceModel: string;
-  serialNumber: string;
-  company: string;
-  contactPerson: string;
-  contactTel: string;
-  startDate: string;
-  endDate: string;
-  amount: number;
-  paymentStatus: "已付款" | "待付款" | "已逾期";
-  coverage: string;
-  serviceLevel: "标准" | "高级" | "白金";
-  renewHistory: { year: number; amount: number; status: string }[];
-  createdAt: string;
-}
-
-export interface ClinicalSyncRecord {
+interface ClinicalSyncRecord {
   id: string;
   systemName: string;
   systemCode: "HIS" | "EMR" | "LIS" | "PACS" | "RIS";
@@ -161,40 +101,6 @@ export interface ClinicalSyncRecord {
   dataVolume: string;
   sourceDept: string;
 }
-
-/**
- * 影像会诊记录
- *
- * 描述一次放射科会诊流:申请科室 → 放射科接诊 → 院内 MDT 或跨院远程会诊。
- * `consultationType` 决定流转路径:
- * - `MDT`:多学科联合诊疗,通常需要提前 24h 召集
- * - `疑难病例`:科内专家会诊
- * - `远程会诊`:通过 DICOM 跨院调阅 + 视频会议
- * - `二次意见`:患者主动申请的院外专家评审
- */
-export interface ConsultationRecord {
-  id: string;
-  consultationNo: string;
-  patientName: string;
-  patientId: string;
-  gender: "男" | "女";
-  age: number;
-  examType: string;
-  examItemName: string;
-  requestDept: string;
-  requestDoctor: string;
-  targetHospital?: string;
-  targetDoctor?: string;
-  consultationType: "MDT" | "疑难病例" | "远程会诊" | "二次意见";
-  urgency: "紧急" | "普通";
-  status: "待回复" | "已回复" | "已拒绝" | "进行中" | "已完成";
-  requestTime: string;
-  completedTime?: string;
-  diagnosis?: string;
-  opinion?: string;
-  remarks?: string;
-}
-
 // ==================== 扩展数据类型（本文件数据常量使用） ====================
 
 export interface RadiologyExam {
@@ -227,23 +133,6 @@ export interface RadiologyExam {
   createdTime: string;
   updatedTime: string;
 }
-
-export interface ExamExecution {
-  id: string;
-  examId: string;
-  technologistId: string;
-  technologistName: string;
-  startTime: string;
-  endTime: string;
-  duration: number;
-  dose: number;
-  imagesAcquired: number;
-  quality: string;
-  notes: string;
-  deviceId: string;
-  deviceName: string;
-}
-
 export interface QueueCallItem {
   id: string;
   queueNum: string;
@@ -331,17 +220,6 @@ export interface TermLibrary {
   count: number;
   standardReport: string;
 }
-
-export interface DailyStatistics {
-  date: string;
-  modality: string;
-  totalExams: number;
-  completedReports: number;
-  pendingReports: number;
-  criticalValues: number;
-  avgReportTime: number;
-}
-
 export interface ExamRoom {
   id: string;
   name: string;
@@ -585,7 +463,7 @@ const REGISTRATION_TYPES = ["门诊", "门诊", "门诊", "住院", "体检", "�
  * - 检查室资源匹配(`modality` 字段)
  * - 预约时长预估(`duration` 字段,单位:分钟)
  */
-export const EXAM_ITEMS_DICT = data.EXAM_ITEMS_DICT as {
+const EXAM_ITEMS_DICT = data.EXAM_ITEMS_DICT as {
   id: string;
   name: string;
   modality: string;
@@ -595,7 +473,7 @@ export const EXAM_ITEMS_DICT = data.EXAM_ITEMS_DICT as {
 }[];
 
 // ==================== 设备数据（10台） ====================
-export const DEVICE_DATA = data.DEVICE_DATA as {
+const DEVICE_DATA = data.DEVICE_DATA as {
   id: string;
   name: string;
   modality: string;
@@ -606,7 +484,7 @@ export const DEVICE_DATA = data.DEVICE_DATA as {
 }[];
 
 // ==================== 检查室数据 ====================
-export const EXAM_ROOMS_DATA = data.EXAM_ROOMS_DATA as {
+const EXAM_ROOMS_DATA = data.EXAM_ROOMS_DATA as {
   id: string;
   name: string;
   modality: string[];
@@ -776,733 +654,17 @@ function generatePatientRecords() {
 
 /** @deprecated 原用 P2026xxxxx 格式与 master Pxxxxx 不互通；现在 APPOINTMENT_RECORDS.patientId 已统一经 resolvePatientId() 映射进 master P000001-P049700（见 src/data/master/idAlias.ts），本集合仅作 fallback */
 export const PATIENT_RECORDS = generatePatientRecords();
-
-// ==================== 15条医保审核记录 ====================
-export const INSURANCE_AUDIT_RECORDS: InsuranceAuditRecord[] = [
-  {
-    id: "INS-001",
-    patientName: "张伟",
-    patientId: "P202600001",
-    examType: "CT增强",
-    examItem: "胸部CT增强",
-    drugName: "碘海醇注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "50ml:15g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘海醇注射液行胸部CT增强检查",
-    submitTime: getRelativeDateStr(5) + " 08:30",
-    submitDept: "呼吸内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-李审核",
-    auditTime: getRelativeDateStr(5) + " 09:15",
-    auditNotes: "符合医保限定支付条件",
-  },
-  {
-    id: "INS-002",
-    patientName: "王芳",
-    patientId: "P202600002",
-    examType: "MRI增强",
-    examItem: "头颅MRI增强",
-    drugName: "钆喷酸葡胺注射液",
-    drugCategory: "MRI对比剂",
-    drugSpec: "15ml:7.5mmol",
-    restriction: "限MRI增强检查使用",
-    reason: "申请使用钆喷酸葡胺注射液行头颅MRI增强检查",
-    submitTime: getRelativeDateStr(5) + " 09:15",
-    submitDept: "神经内科",
-    urgency: "中",
-    result: "通过",
-    auditor: "医保办-王审核",
-    auditTime: getRelativeDateStr(5) + " 10:00",
-    auditNotes: "影像学评估需要",
-  },
-  {
-    id: "INS-003",
-    patientName: "李明",
-    patientId: "P202600003",
-    examType: "CT增强",
-    examItem: "腹部CT增强",
-    drugName: "碘克沙醇注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "100ml:32g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘克沙醇注射液行腹部CT增强检查",
-    submitTime: getRelativeDateStr(4) + " 10:20",
-    submitDept: "消化内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-张审核",
-    auditTime: getRelativeDateStr(4) + " 11:00",
-    auditNotes: "肝占位评估需要",
-  },
-  {
-    id: "INS-004",
-    patientName: "刘洋",
-    patientId: "P202600004",
-    examType: "MRI增强",
-    examItem: "乳腺MRI增强",
-    drugName: "钆布醇注射液",
-    drugCategory: "MRI对比剂",
-    drugSpec: "10ml:2.5mmol",
-    restriction: "限MRI增强检查使用",
-    reason: "申请使用钆布醇注射液行乳腺MRI增强检查",
-    submitTime: getRelativeDateStr(4) + " 11:45",
-    submitDept: "乳腺外科",
-    urgency: "中",
-    result: "补充资料",
-    auditor: "医保办-刘审核",
-    auditTime: getRelativeDateStr(4) + " 14:00",
-    auditNotes: "需补充病理报告",
-  },
-  {
-    id: "INS-005",
-    patientName: "陈静",
-    patientId: "P202600005",
-    examType: "DSA手术",
-    examItem: "冠脉造影",
-    drugName: "比伐卢定注射液",
-    drugCategory: "抗凝药物",
-    drugSpec: "0.6ml:5000IU",
-    restriction: "限DSA手术使用",
-    reason: "申请使用比伐卢定注射液行冠脉造影检查",
-    submitTime: getRelativeDateStr(4) + " 13:00",
-    submitDept: "心内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-陈审核",
-    auditTime: getRelativeDateStr(4) + " 13:30",
-    auditNotes: "冠心病诊断明确",
-  },
-  {
-    id: "INS-006",
-    patientName: "杨勇",
-    patientId: "P202600006",
-    examType: "CT增强",
-    examItem: "肺动脉CTA",
-    drugName: "碘普罗胺注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "100ml:61.2g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘普罗胺注射液行肺动脉CTA检查",
-    submitTime: getRelativeDateStr(3) + " 14:30",
-    submitDept: "呼吸内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-李审核",
-    auditTime: getRelativeDateStr(3) + " 15:00",
-    auditNotes: "疑似肺栓塞，紧急",
-  },
-  {
-    id: "INS-007",
-    patientName: "赵磊",
-    patientId: "P202600007",
-    examType: "MRI增强",
-    examItem: "前列腺MRI增强",
-    drugName: "钆贝葡胺注射液",
-    drugCategory: "MRI对比剂",
-    drugSpec: "15ml:4.305g",
-    restriction: "限MRI增强检查使用",
-    reason: "申请使用钆贝葡胺注射液行前列腺MRI增强检查",
-    submitTime: getRelativeDateStr(3) + " 15:45",
-    submitDept: "泌尿外科",
-    urgency: "中",
-    result: "通过",
-    auditor: "医保办-王审核",
-    auditTime: getRelativeDateStr(3) + " 16:30",
-    auditNotes: "前列腺癌筛查需要",
-  },
-  {
-    id: "INS-008",
-    patientName: "黄丽",
-    patientId: "P202600008",
-    examType: "DSA手术",
-    examItem: "脑血管DSA",
-    drugName: "肝素钠注射液",
-    drugCategory: "抗凝药物",
-    drugSpec: "12500U/支",
-    restriction: "限DSA手术使用",
-    reason: "申请使用肝素钠注射液行脑血管DSA检查",
-    submitTime: getRelativeDateStr(2) + " 08:00",
-    submitDept: "神经内科",
-    urgency: "低",
-    result: "拒绝",
-    auditor: "医保办-张审核",
-    auditTime: getRelativeDateStr(2) + " 09:00",
-    auditNotes: "MRA未见明确异常，暂不需要DSA",
-  },
-  {
-    id: "INS-009",
-    patientName: "周强",
-    patientId: "P202600009",
-    examType: "CT增强",
-    examItem: "冠脉CTA",
-    drugName: "碘佛醇注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "100ml:35g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘佛醇注射液行冠脉CTA检查",
-    submitTime: getRelativeDateStr(2) + " 09:30",
-    submitDept: "心内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-刘审核",
-    auditTime: getRelativeDateStr(2) + " 10:15",
-    auditNotes: "冠心病筛查需要",
-  },
-  {
-    id: "INS-010",
-    patientName: "吴敏",
-    patientId: "P202600010",
-    examType: "MRI增强",
-    examItem: "心脏MR",
-    drugName: "钆双胺注射液",
-    drugCategory: "MRI对比剂",
-    drugSpec: "15ml:4.305g",
-    restriction: "限MRI增强检查使用",
-    reason: "申请使用钆双胺注射液行心脏MR检查",
-    submitTime: getRelativeDateStr(2) + " 10:45",
-    submitDept: "心内科",
-    urgency: "中",
-    result: "通过",
-    auditor: "医保办-陈审核",
-    auditTime: getRelativeDateStr(2) + " 11:30",
-    auditNotes: "心肌病评估需要",
-  },
-  {
-    id: "INS-011",
-    patientName: "徐涛",
-    patientId: "P202600011",
-    examType: "CT增强",
-    examItem: "头颅CT增强",
-    drugName: "碘帕醇注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "100ml:37g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘帕醇注射液行头颅CT增强检查",
-    submitTime: getRelativeDateStr(1) + " 11:30",
-    submitDept: "神经内科",
-    urgency: "高",
-    result: "通过",
-    auditor: "医保办-李审核",
-    auditTime: getRelativeDateStr(1) + " 12:00",
-    auditNotes: "脑血管病评估",
-  },
-  {
-    id: "INS-012",
-    patientName: "孙燕",
-    patientId: "P202600012",
-    examType: "DSA手术",
-    examItem: "肾动脉DSA",
-    drugName: "磺达肝癸钠注射液",
-    drugCategory: "抗凝药物",
-    drugSpec: "2.5mg/支",
-    restriction: "限DSA手术使用",
-    reason: "申请使用磺达肝癸钠注射液行肾动脉DSA检查",
-    submitTime: getRelativeDateStr(1) + " 13:00",
-    submitDept: "肾内科",
-    urgency: "低",
-    result: "补充资料",
-    auditor: "医保办-王审核",
-    auditTime: getRelativeDateStr(1) + " 14:00",
-    auditNotes: "需补充肾功能报告",
-  },
-  {
-    id: "INS-013",
-    patientName: "马超",
-    patientId: "P202600013",
-    examType: "CT增强",
-    examItem: "腹部CT增强",
-    drugName: "碘海醇注射液",
-    drugCategory: "CT对比剂",
-    drugSpec: "50ml:15g",
-    restriction: "限CT增强检查使用",
-    reason: "申请使用碘海醇注射液行腹部CT增强检查",
-    submitTime: getRelativeDateStr(1) + " 14:15",
-    submitDept: "肿瘤科",
-    urgency: "中",
-    result: "通过",
-    auditor: "医保办-张审核",
-    auditTime: getRelativeDateStr(1) + " 15:00",
-    auditNotes: "肿瘤复查需要",
-  },
-  {
-    id: "INS-014",
-    patientName: "朱琳",
-    patientId: "P202600014",
-    examType: "MRI增强",
-    examItem: "颅底MRI增强",
-    drugName: "钆特醇注射液",
-    drugCategory: "MRI对比剂",
-    drugSpec: "10ml:3.0mmol",
-    restriction: "限MRI增强检查使用",
-    reason: "申请使用钆特醇注射液行颅底MRI增强检查",
-    submitTime: getRelativeDateStr(0) + " 15:30",
-    submitDept: "神经外科",
-    urgency: "中",
-    result: "通过",
-    auditor: "医保办-刘审核",
-    auditTime: getRelativeDateStr(0) + " 16:00",
-    auditNotes: "颅底病变评估",
-  },
-  {
-    id: "INS-015",
-    patientName: "胡鹏",
-    patientId: "P202600015",
-    examType: "DSA手术",
-    examItem: "外周血管DSA",
-    drugName: "阿加曲班注射液",
-    drugCategory: "抗凝药物",
-    drugSpec: "20mg/支",
-    restriction: "限DSA手术使用",
-    reason: "申请使用阿加曲班注射液行外周血管DSA检查",
-    submitTime: getRelativeDateStr(0) + " 16:45",
-    submitDept: "血管外科",
-    urgency: "低",
-    result: "拒绝",
-    auditor: "医保办-陈审核",
-    auditTime: getRelativeDateStr(0) + " 17:30",
-    auditNotes: "抗凝药物选择不符合指南",
-  },
-];
-
-// ==================== 10条患者随访记录 ====================
-export const FOLLOW_UP_RECORDS: FollowUpRecord[] = [
-  {
-    id: "FU-001",
-    patientId: "P202500001",
-    patientName: "李四",
-    gender: "男",
-    age: 58,
-    phone: "138****1111",
-    examType: "MRI增强",
-    examItemName: "头颅MRI增强",
-    examDate: getRelativeDateStr(130),
-    followUpType: "肿瘤复查",
-    nextFollowUpDate: getRelativeDateStr(-60),
-    status: "进行中",
-    reaction: "轻度",
-    notes: "肺癌术后3个月复查，影像学评估显示稳定",
-    referringDoctor: "肿瘤科-张主任",
-    department: "肿瘤科",
-    createdAt: getRelativeDateStr(130) + " 10:00:00",
-  },
-  {
-    id: "FU-002",
-    patientId: "P202500002",
-    patientName: "王五",
-    gender: "女",
-    age: 45,
-    phone: "139****2222",
-    examType: "CT平扫",
-    examItemName: "胸部CT平扫",
-    examDate: getRelativeDateStr(30),
-    followUpType: "早期肺癌跟踪",
-    nextFollowUpDate: getRelativeDateStr(-30),
-    status: "已完成",
-    reaction: "中度",
-    notes: "肺结节6个月随访，大小稳定，继续观察",
-    referringDoctor: "呼吸科-李医生",
-    department: "呼吸内科",
-    createdAt: getRelativeDateStr(30) + " 14:00:00",
-  },
-  {
-    id: "FU-003",
-    patientId: "P202500003",
-    patientName: "赵六",
-    gender: "男",
-    age: 62,
-    phone: "137****3333",
-    examType: "MRI平扫",
-    examItemName: "腹部MRI平扫",
-    examDate: getRelativeDateStr(60),
-    followUpType: "治疗评估",
-    nextFollowUpDate: getRelativeDateStr(7),
-    status: "逾期",
-    reaction: "重度",
-    notes: "肝癌介入治疗后影像学评估，肿瘤标记物升高",
-    referringDoctor: "消化科-王主任",
-    department: "消化内科",
-    createdAt: getRelativeDateStr(60) + " 09:00:00",
-  },
-  {
-    id: "FU-004",
-    patientId: "P202500004",
-    patientName: "钱七",
-    gender: "女",
-    age: 52,
-    phone: "136****4444",
-    examType: "PET-CT",
-    examItemName: "全身PET-CT",
-    examDate: getRelativeDateStr(15),
-    followUpType: "术后复查",
-    nextFollowUpDate: getRelativeDateStr(-75),
-    status: "待随访",
-    reaction: "无反应",
-    notes: "乳腺癌术后全身评估，未见转移征象",
-    referringDoctor: "乳腺科-赵医生",
-    department: "乳腺外科",
-    createdAt: getRelativeDateStr(15) + " 11:00:00",
-  },
-  {
-    id: "FU-005",
-    patientId: "P202500005",
-    patientName: "孙八",
-    gender: "男",
-    age: 68,
-    phone: "135****5555",
-    examType: "SPECT-CT",
-    examItemName: "骨扫描",
-    examDate: getRelativeDateStr(25),
-    followUpType: "介入治疗后评估",
-    nextFollowUpDate: getRelativeDateStr(-190),
-    status: "进行中",
-    reaction: "轻度",
-    notes: "前列腺癌骨转移治疗后疗效评估",
-    referringDoctor: "泌尿科-刘主任",
-    department: "泌尿外科",
-    createdAt: getRelativeDateStr(25) + " 08:30:00",
-  },
-  {
-    id: "FU-006",
-    patientId: "P202500006",
-    patientName: "周九",
-    gender: "女",
-    age: 41,
-    phone: "134****6666",
-    examType: "CT增强",
-    examItemName: "腹部CT增强",
-    examDate: getRelativeDateStr(120),
-    followUpType: "对比剂反应",
-    nextFollowUpDate: getRelativeDateStr(-240),
-    status: "已完成",
-    reaction: "中度",
-    notes: "常规增强检查后出现轻微恶心，休息后缓解，已恢复",
-    referringDoctor: "体检科-陈医生",
-    department: "体检科",
-    createdAt: getRelativeDateStr(120) + " 10:30:00",
-  },
-  {
-    id: "FU-007",
-    patientId: "P202500007",
-    patientName: "吴十",
-    gender: "男",
-    age: 55,
-    phone: "133****7777",
-    examType: "MRI增强",
-    examItemName: "前列腺MRI增强",
-    examDate: getRelativeDateStr(40),
-    followUpType: "肿瘤复查",
-    nextFollowUpDate: getRelativeDateStr(20),
-    status: "逾期",
-    reaction: "重度",
-    notes: "前列腺癌根治术后生化复发，需进一步评估",
-    referringDoctor: "泌尿科-孙主任",
-    department: "泌尿外科",
-    createdAt: getRelativeDateStr(40) + " 14:00:00",
-  },
-  {
-    id: "FU-008",
-    patientId: "P202500008",
-    patientName: "郑一",
-    gender: "女",
-    age: 38,
-    phone: "132****8888",
-    examType: "CT平扫",
-    examItemName: "胸部CT平扫",
-    examDate: getRelativeDateStr(125),
-    followUpType: "早期肺癌跟踪",
-    nextFollowUpDate: getRelativeDateStr(-15),
-    status: "待随访",
-    reaction: "无反应",
-    notes: "肺结节随访中，CT增强后皮疹，给予抗过敏处理后好转",
-    referringDoctor: "呼吸科-周医生",
-    department: "呼吸内科",
-    createdAt: getRelativeDateStr(125) + " 09:00:00",
-  },
-  {
-    id: "FU-009",
-    patientId: "P202500009",
-    patientName: "冯二",
-    gender: "男",
-    age: 48,
-    phone: "131****9999",
-    examType: "MRI平扫",
-    examItemName: "腹部MRI平扫",
-    examDate: getRelativeDateStr(65),
-    followUpType: "治疗评估",
-    nextFollowUpDate: getRelativeDateStr(-150),
-    status: "进行中",
-    reaction: "轻度",
-    notes: "肝癌介入治疗后复查，MRI增强后肝功能异常，保肝治疗中",
-    referringDoctor: "消化科-吴主任",
-    department: "消化内科",
-    createdAt: getRelativeDateStr(65) + " 11:30:00",
-  },
-  {
-    id: "FU-010",
-    patientId: "P202500010",
-    patientName: "陈三",
-    gender: "女",
-    age: 35,
-    phone: "130****0000",
-    examType: "PET-CT",
-    examItemName: "全身PET-CT",
-    examDate: getRelativeDateStr(115),
-    followUpType: "术后复查",
-    nextFollowUpDate: getRelativeDateStr(-90),
-    status: "已完成",
-    reaction: "中度",
-    notes: "淋巴瘤治疗后评估，注射碘对比剂后出现轻微恶心，休息后缓解",
-    referringDoctor: "血液科-杨主任",
-    department: "血液科",
-    createdAt: getRelativeDateStr(115) + " 08:00:00",
-  },
-];
-
-// ==================== 10条设备维保合同 ====================
-export const DEVICE_MAINTENANCE_CONTRACTS: DeviceMaintenanceContract[] = [
-  {
-    id: "MC-001",
-    contractNo: "HT-2026-CT-001",
-    deviceId: "DEV-CT-01",
-    deviceName: "CT-1（GE Revolution CT）",
-    deviceModel: "GE Revolution CT",
-    serialNumber: "CT2020GE001",
-    company: "GE医疗中国",
-    contactPerson: "张工",
-    contactTel: "400-880-1001",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 850000,
-    paymentStatus: "已付款",
-    coverage: "全保（含CT球管、探测器、软件升级）",
-    serviceLevel: "白金",
-    renewHistory: [
-      { year: 2025, amount: 820000, status: "已到期" },
-      { year: 2024, amount: 780000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 10:00:00",
-  },
-  {
-    id: "MC-002",
-    contractNo: "HT-2026-CT-002",
-    deviceId: "DEV-CT-02",
-    deviceName: "CT-2（西门子SOMATOM Force）",
-    deviceModel: "SOMATOM Force",
-    serialNumber: "CT2021SI002",
-    company: "西门子医疗",
-    contactPerson: "李工",
-    contactTel: "400-880-2002",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 920000,
-    paymentStatus: "已付款",
-    coverage: "全保（含球管、探测器）",
-    serviceLevel: "白金",
-    renewHistory: [
-      { year: 2025, amount: 880000, status: "已到期" },
-      { year: 2024, amount: 850000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 11:00:00",
-  },
-  {
-    id: "MC-003",
-    contractNo: "HT-2026-MR-001",
-    deviceId: "DEV-MR-01",
-    deviceName: "MR-1（西门子MAGNETOM Vida）",
-    deviceModel: "MAGNETOM Vida",
-    serialNumber: "MR2020SI001",
-    company: "西门子医疗",
-    contactPerson: "王工",
-    contactTel: "400-880-2003",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 1200000,
-    paymentStatus: "已付款",
-    coverage: "全保（含磁体、梯度放大器、谱仪）",
-    serviceLevel: "白金",
-    renewHistory: [
-      { year: 2025, amount: 1150000, status: "已到期" },
-      { year: 2024, amount: 1100000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 09:00:00",
-  },
-  {
-    id: "MC-004",
-    contractNo: "HT-2026-MR-002",
-    deviceId: "DEV-MR-02",
-    deviceName: "MR-2（飞利浦Ingenia）",
-    deviceModel: "Ingenia",
-    serialNumber: "MR2021PH002",
-    company: "飞利浦医疗",
-    contactPerson: "赵工",
-    contactTel: "400-880-3001",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 1150000,
-    paymentStatus: "已付款",
-    coverage: "全保",
-    serviceLevel: "白金",
-    renewHistory: [
-      { year: 2025, amount: 1100000, status: "已到期" },
-      { year: 2024, amount: 1050000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 10:30:00",
-  },
-  {
-    id: "MC-005",
-    contractNo: "HT-2026-DR-001",
-    deviceId: "DEV-DR-01",
-    deviceName: "DR-1（飞利浦DigitalDiagnost）",
-    deviceModel: "DigitalDiagnost",
-    serialNumber: "DR2019PH001",
-    company: "飞利浦医疗",
-    contactPerson: "刘工",
-    contactTel: "400-880-3002",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 350000,
-    paymentStatus: "待付款",
-    coverage: "标准保养（不含探测器）",
-    serviceLevel: "标准",
-    renewHistory: [
-      { year: 2025, amount: 330000, status: "已到期" },
-      { year: 2024, amount: 320000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 14:00:00",
-  },
-  {
-    id: "MC-006",
-    contractNo: "HT-2026-DSA-001",
-    deviceId: "DEV-DSA-01",
-    deviceName: "DSA-1（飞利浦Azurion 7）",
-    deviceModel: "Azurion 7",
-    serialNumber: "DSA2020PH001",
-    company: "飞利浦医疗",
-    contactPerson: "陈工",
-    contactTel: "400-880-3003",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 1500000,
-    paymentStatus: "已付款",
-    coverage: "全保（含球管、平板探测器）",
-    serviceLevel: "高级",
-    renewHistory: [
-      { year: 2025, amount: 1420000, status: "已到期" },
-      { year: 2024, amount: 1380000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 15:00:00",
-  },
-  {
-    id: "MC-007",
-    contractNo: "HT-2026-MG-001",
-    deviceId: "DEV-MG-01",
-    deviceName: "乳腺钼靶（GE Senographe）",
-    deviceModel: "Senographe",
-    serialNumber: "MG2019GE001",
-    company: "GE医疗中国",
-    contactPerson: "周工",
-    contactTel: "400-880-1002",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 280000,
-    paymentStatus: "已付款",
-    coverage: "标准保养",
-    serviceLevel: "标准",
-    renewHistory: [
-      { year: 2025, amount: 265000, status: "已到期" },
-      { year: 2024, amount: 250000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 16:00:00",
-  },
-  {
-    id: "MC-008",
-    contractNo: "HT-2026-PET-001",
-    deviceId: "DEV-PET-01",
-    deviceName: "PET-CT（西门子Biograph）",
-    deviceModel: "Biograph",
-    serialNumber: "PET2020SI001",
-    company: "西门子医疗",
-    contactPerson: "吴工",
-    contactTel: "400-880-2004",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 2800000,
-    paymentStatus: "已付款",
-    coverage: "全保（含晶体、探测器、软件）",
-    serviceLevel: "白金",
-    renewHistory: [
-      { year: 2025, amount: 2650000, status: "已到期" },
-      { year: 2024, amount: 2500000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 08:00:00",
-  },
-  {
-    id: "MC-009",
-    contractNo: "HT-2026-SPECT-001",
-    deviceId: "DEV-SPECT-01",
-    deviceName: "SPECT-CT（GE Discovery）",
-    deviceModel: "Discovery",
-    serialNumber: "SPECT2019GE001",
-    company: "GE医疗中国",
-    contactPerson: "郑工",
-    contactTel: "400-880-1003",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 680000,
-    paymentStatus: "已付款",
-    coverage: "全保",
-    serviceLevel: "高级",
-    renewHistory: [
-      { year: 2025, amount: 650000, status: "已到期" },
-      { year: 2024, amount: 620000, status: "已到期" },
-    ],
-    createdAt: getRelativeDateStr(180) + " 09:30:00",
-  },
-  {
-    id: "MC-010",
-    contractNo: "HT-2026-CT-003",
-    deviceId: "DEV-CT-03",
-    deviceName: "CT-3（飞利浦Access CT）",
-    deviceModel: "Access CT",
-    serialNumber: "CT2018PH003",
-    company: "飞利浦医疗",
-    contactPerson: "冯工",
-    contactTel: "400-880-3004",
-    startDate: getRelativeDateStr(150),
-    endDate: getRelativeDateStr(-15),
-    amount: 420000,
-    paymentStatus: "已逾期",
-    coverage: "标准保养",
-    serviceLevel: "标准",
-    renewHistory: [{ year: 2025, amount: 400000, status: "已到期" }],
-    createdAt: getRelativeDateStr(180) + " 10:00:00",
-  },
-];
-
 // ==================== v0.17 恢复数据 (v0.23.1修复) ====================
 
 // 对外保持宽松类型以兼容既有调用方:
 // - 同时兼容 src/types 的 RadiologyExam 实体与本文件 RadiologyExam 基线
 // - 未知扩展字段按 unknown 处理
-export type InitialRadiologyExam = RadiologyExam &
+type InitialRadiologyExam = RadiologyExam &
   CanonicalRadiologyExam &
   Record<string, unknown>;
 
 export const initialRadiologyExams: InitialRadiologyExam[] =
   data.initialRadiologyExams as InitialRadiologyExam[];
-
-// ---------- 检查执行记录 ----------
-
-export const initialExamExecutions: ExamExecution[] =
-  data.initialExamExecutions as ExamExecution[];
-
-// ---------- 叫号队列 ----------
-
-export const initialQueueCalls: QueueCallItem[] =
-  data.initialQueueCalls as QueueCallItem[];
-
 // ---------- 危急值 ----------
 
 export const initialCriticalValues: CriticalValue[] =
@@ -1513,12 +675,6 @@ export const initialCriticalValues: CriticalValue[] =
 // 对外保持宽松类型以兼容既有调用方, 内部数据按 Consultation 校验
 export const initialConsultations: Consultation[] =
   data.initialConsultations as Consultation[];
-
-// ---------- 报告模板 ----------
-
-export const initialReportTemplates: ReportTemplate[] =
-  data.initialReportTemplates as ReportTemplate[];
-
 // ---------- 报告词库 ----------
 
 export const initialTermLibrary: TermLibrary[] =
@@ -1548,9 +704,6 @@ export const initialModalityDevices = data.initialModalityDevices as {
   seriesCount: number;
   acquisitionStation: string;
 }[];
-
-export const initialDeviceMaintenance = initialModalityDevices;
-
 export const initialExamItems = data.initialExamItems as {
   id: string;
   name: string;
@@ -1573,55 +726,6 @@ export const initialPatients = data.initialPatients as {
   primaryDiagnosis: string;
   allergyHistory: string;
 }[];
-
-// ---------- 日统计数据 ----------
-
-export const initialDailyStats: DailyStatistics[] =
-  data.initialDailyStats as DailyStatistics[];
-
-export const initialStatisticsData = data.initialStatisticsData as {
-  today: {
-    exams: number;
-    reports: number;
-    pending: number;
-    critical: number;
-  };
-  week: {
-    exams: number;
-    reports: number;
-    pending: number;
-  };
-  month: {
-    exams: number;
-    reports: number;
-    pending: number;
-    revenue: number;
-  };
-  byModality: {
-    CT: number;
-    MR: number;
-    DR: number;
-    DSA: number;
-    乳腺钼靶: number;
-  };
-  avgReportTime: number;
-  criticalPending: number;
-  worklist: {
-    id: string;
-    patientName: string;
-    modality: string;
-    examItem: string;
-    priority: string;
-    status: string;
-    examTime: string;
-    room: string;
-  }[];
-};
-
-export const initialWorkloadStats = initialDailyStats;
-
-export const initialRadiologyReports = initialRadiologyExams;
-
 export const initialDoctorSchedules = data.initialDoctorSchedules as {
   id: string;
   doctorId: string;
@@ -1759,7 +863,7 @@ export const initialExamRooms: ExamRoom[] = data.initialExamRooms as ExamRoom[];
  * - `mergeStatus`:标识当前是否处于身份合并流程(待合并 / 已合并 / 已拆分 / 已驳回)
  * - `confidenceScore`:自动合并算法的置信度(0-100),< 80 需人工复核
  */
-export interface PatientMasterRecord {
+interface PatientMasterRecord {
   id: string;
   empiId: string;
   name: string;
@@ -2192,7 +1296,7 @@ export const PATIENT_MASTER_INDEX: PatientMasterRecord[] = Array.from(
 );
 
 // ==================== CDR 临床数据仓库同步记录（50+条）====================
-export interface ClinicalSyncRecord {
+interface ClinicalSyncRecord {
   id: string;
   systemName: string;
   systemCode: "HIS" | "EMR" | "LIS" | "PACS" | "RIS";
@@ -2208,7 +1312,7 @@ export interface ClinicalSyncRecord {
   sourceDept: string;
 }
 
-export interface ClinicalDataRecord {
+interface ClinicalDataRecord {
   id: string;
   patientId: string;
   patientName: string;
@@ -2406,59 +1510,3 @@ function generateClinicalDataRecords(): ClinicalDataRecord[] {
 
 export const CLINICAL_SYNC_RECORDS = generateClinicalSyncRecords();
 export const CLINICAL_DATA_RECORDS = generateClinicalDataRecords();
-
-// ==================== DRG/DIP分组数据 ====================
-
-// DRG记录类型
-export interface DRGRecord {
-  id: string;
-  patientId: string;
-  patientName: string;
-  gender: "男" | "女";
-  age: number;
-  admissionDate: string;
-  dischargeDate: string;
-  mainDiagnosis: string;
-  secondaryDiagnoses: string[];
-  procedures: string[];
-  totalCost: number;
-  standardCost: number;
-  drgCode: string;
-  drgName: string;
-  adrgCode: string;
-  adrgName: string;
-  mdcCode: string;
-  mdcName: string;
-  weight: number;
-  price: number;
-  status: "已分组" | "待审核" | "已完成";
-  stayDays: number;
-  cmi: number;
-}
-
-// DRG规则类型
-export interface DRGRule {
-  id: number;
-  code: string;
-  name: string;
-  type: "MDC" | "ADRG" | "DRG";
-  parentCode?: string;
-  mdcCode?: string;
-  mdcName?: string;
-  adrgCode?: string;
-  adrgName?: string;
-  conditions: string[];
-  icdCodes: string[];
-  procedureCodes?: string[];
-  weight: number;
-  price: number;
-  description: string;
-  priority?: number;
-  exclusiveGroup?: string;
-}
-
-// DRG记录数据 (50条病例)
-export const DRG_RECORDS: DRGRecord[] = data.DRG_RECORDS as DRGRecord[];
-
-// DRG规则数据 (100+条规则)
-export const DRG_RULES: DRGRule[] = data.DRG_RULES as DRGRule[];

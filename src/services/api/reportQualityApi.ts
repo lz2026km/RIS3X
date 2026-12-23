@@ -1,4 +1,4 @@
-import { api, invalidateApiCache } from './client';
+import { api, invalidateApiCache } from "./client";
 
 // === Types (matching backend responses) ===
 
@@ -29,7 +29,7 @@ export interface ScoreRule {
 }
 
 // [v3.0.6.11-104 Wave 2D] 评分规则列表 (GET /report-quality-ext/score-rules)
-export interface ScoreRuleListDto {
+interface ScoreRuleListDto {
   items: ScoreRule[];
   total: number;
 }
@@ -176,6 +176,5 @@ export const reportQualityApi = {
 
   // ── Stats ──
 
-  getStats: () =>
-    api.get<QualityStatsData>("/report-quality-ext/stats"),
+  getStats: () => api.get<QualityStatsData>("/report-quality-ext/stats"),
 };

@@ -11,8 +11,8 @@ import {
   type EyeMeasurementDto,
   type KeyImageDto,
   type LesionSegmentationDto,
-  type AiDiagnosisDto,
 } from "../../../services/api/eyePacsApi";
+import type { AiDiagnosis } from "../../../types/eye";
 import { ErrorBanner } from "@/components/feedback";
 import { t } from "../../../i18n/appI18n";
 import { DataTable } from "../../../components/common";
@@ -22,7 +22,7 @@ const modalityLabel = (m?: string) => t(`w9d.modality.${m ?? ""}`);
 const FundusViewerPage: React.FC = () => {
   const [study, setStudy] = useState<EyeStudyDto | null>(null);
   const [measurements, setMeasurements] = useState<EyeMeasurementDto[]>([]);
-  const [aiDiag, setAiDiag] = useState<AiDiagnosisDto[]>([]);
+  const [aiDiag, setAiDiag] = useState<AiDiagnosis[]>([]);
   const [lesions, setLesions] = useState<LesionSegmentationDto[]>([]);
   const [keyImages, setKeyImages] = useState<KeyImageDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -144,7 +144,7 @@ const FundusViewerPage: React.FC = () => {
           if (measRes.success && Array.isArray(measRes.data))
             setMeasurements(measRes.data);
           if (aiRes.success && Array.isArray(aiRes.data))
-            setAiDiag(aiRes.data as unknown as AiDiagnosisDto[]);
+            setAiDiag(aiRes.data as AiDiagnosis[]);
           if (lesionRes.success && Array.isArray(lesionRes.data))
             setLesions(lesionRes.data);
           if (kiRes.success && Array.isArray(kiRes.data))
@@ -316,7 +316,7 @@ const FundusViewerPage: React.FC = () => {
           </Card>
           <div style={{ marginTop: "var(--space-2, 8px)" }}>
             <MeasurementPanel
-              measurements={measurements as any}
+              measurements={measurements}
               title={t("fundusViewer.measurementTitle", {
                 count: measurements.length,
               })}
@@ -424,7 +424,7 @@ const FundusViewerPage: React.FC = () => {
             </div>
           </Card>
           {aiDiag.map((d) => (
-            <AiDiagnosisCard key={d.id} diagnosis={d as any} />
+            <AiDiagnosisCard key={d.id} diagnosis={d} />
           ))}
           <Card
             size="small"

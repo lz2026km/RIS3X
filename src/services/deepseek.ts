@@ -3,7 +3,7 @@
 // Phase R11 W8: 流式响应 + 视觉 + 提示模板
 // ============================================================
 
-export type Role = 'system' | 'user' | 'assistant';
+export type Role = "system" | "user" | "assistant";
 
 export interface Message {
   role: Role;
@@ -11,24 +11,24 @@ export interface Message {
   name?: string;
 }
 
-export interface ContentPart {
-  type: 'text' | 'image_url';
+interface ContentPart {
+  type: "text" | "image_url";
   text?: string;
-  image_url?: { url: string; detail?: 'low' | 'high' | 'auto' };
+  image_url?: { url: string; detail?: "low" | "high" | "auto" };
 }
 
-export interface DeepSeekConfig {
+interface DeepSeekConfig {
   apiKey: string;
-  baseUrl?: string;          // default https://api.deepseek.com/v1
-  model?: string;            // default deepseek-chat
-  visionModel?: string;      // default deepseek-vl-7b
+  baseUrl?: string; // default https://api.deepseek.com/v1
+  model?: string; // default deepseek-chat
+  visionModel?: string; // default deepseek-vl-7b
   maxTokens?: number;
   temperature?: number;
   stream?: boolean;
   timeoutMs?: number;
 }
 
-export interface CompletionRequest {
+interface CompletionRequest {
   messages: Message[];
   model?: string;
   max_tokens?: number;
@@ -41,13 +41,19 @@ export interface CompletionRequest {
   user?: string;
 }
 
-export interface CompletionChoice {
+interface CompletionChoice {
   index: number;
   message: Message;
-  finish_reason: 'stop' | 'length' | 'content_filter' | 'function_call' | 'tool_calls' | null;
+  finish_reason:
+    | "stop"
+    | "length"
+    | "content_filter"
+    | "function_call"
+    | "tool_calls"
+    | null;
 }
 
-export interface CompletionUsage {
+interface CompletionUsage {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
@@ -75,14 +81,18 @@ export interface StreamChunk {
 }
 
 export class DeepSeekError extends Error {
-  constructor(public status: number, public body: string, message?: string) {
+  constructor(
+    public status: number,
+    public body: string,
+    message?: string,
+  ) {
     super(message ?? `DeepSeek API error ${status}: ${body}`);
   }
 }
 
-const DEFAULT_BASE = 'https://api.deepseek.com/v1';
-const DEFAULT_MODEL = 'deepseek-chat';
-const DEFAULT_VISION = 'deepseek-vl-7b';
+const DEFAULT_BASE = "https://api.deepseek.com/v1";
+const DEFAULT_MODEL = "deepseek-chat";
+const DEFAULT_VISION = "deepseek-vl-7b";
 
 export class DeepSeekClient {
   private config: Required<DeepSeekConfig>;
@@ -99,7 +109,7 @@ export class DeepSeekClient {
       ...config,
     };
     if (!this.config.apiKey) {
-      throw new Error('DeepSeekClient: apiKey required');
+      throw new Error("DeepSeekClient: apiKey required");
     }
   }
 
@@ -109,8 +119,8 @@ export class DeepSeekClient {
 
   private headers() {
     return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${this.config.apiKey}`,
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${this.config.apiKey}`,
     };
   }
 
@@ -131,19 +141,26 @@ export class DeepSeekClient {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.config.timeoutMs);
     try {
-      const res = await fetch(this.url, { method: 'POST', headers: this.headers(), body: JSON.stringify(body), signal: ctrl.signal });
+      const res = await fetch(this.url, {
+        method: "POST",
+        headers: this.headers(),
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
       if (!res.ok) {
         const text = await res.text();
         throw new DeepSeekError(res.status, text);
       }
-      return await res.json() as CompletionResponse;
+      return (await res.json()) as CompletionResponse;
     } finally {
       clearTimeout(timer);
     }
   }
 
   // 流式补全 (SSE)
-  async *stream(req: CompletionRequest): AsyncGenerator<StreamChunk, void, void> {
+  async *stream(
+    req: CompletionRequest,
+  ): AsyncGenerator<StreamChunk, void, void> {
     const body = {
       model: req.model ?? this.config.model,
       messages: req.messages,
@@ -159,28 +176,33 @@ export class DeepSeekClient {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.config.timeoutMs);
     try {
-      const res = await fetch(this.url, { method: 'POST', headers: this.headers(), body: JSON.stringify(body), signal: ctrl.signal });
+      const res = await fetch(this.url, {
+        method: "POST",
+        headers: this.headers(),
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
       if (!res.ok) {
         const text = await res.text();
         throw new DeepSeekError(res.status, text);
       }
-      if (!res.body) throw new Error('No response body');
+      if (!res.body) throw new Error("No response body");
       const reader = res.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
       // 解析 SSE: "data: {...}\n\n" 或 "data: [DONE]"
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         let idx: number;
-        while ((idx = buffer.indexOf('\n')) >= 0) {
+        while ((idx = buffer.indexOf("\n")) >= 0) {
           const line = buffer.slice(0, idx).trimEnd();
           buffer = buffer.slice(idx + 1);
           if (!line) continue;
-          if (line.startsWith('data:')) {
+          if (line.startsWith("data:")) {
             const data = line.slice(5).trim();
-            if (data === '[DONE]') return;
+            if (data === "[DONE]") return;
             try {
               yield JSON.parse(data) as StreamChunk;
             } catch {
@@ -197,38 +219,63 @@ export class DeepSeekClient {
   // 视觉补全（多模态）
   async vision(opts: {
     text: string;
-    images: Array<{ url: string; detail?: 'low' | 'high' | 'auto' }>;
+    images: Array<{ url: string; detail?: "low" | "high" | "auto" }>;
     systemPrompt?: string;
     user?: string;
   }): Promise<CompletionResponse> {
-    const userContent: ContentPart[] = [{ type: 'text', text: opts.text }];
-    opts.images.forEach(img => userContent.push({ type: 'image_url', image_url: { url: img.url, detail: img.detail ?? 'auto' } }));
+    const userContent: ContentPart[] = [{ type: "text", text: opts.text }];
+    opts.images.forEach((img) =>
+      userContent.push({
+        type: "image_url",
+        image_url: { url: img.url, detail: img.detail ?? "auto" },
+      }),
+    );
     const messages: Message[] = [];
-    if (opts.systemPrompt) messages.push({ role: 'system', content: opts.systemPrompt });
-    messages.push({ role: 'user', content: userContent });
-    return this.completion({ messages, model: this.config.visionModel, user: opts.user });
+    if (opts.systemPrompt)
+      messages.push({ role: "system", content: opts.systemPrompt });
+    messages.push({ role: "user", content: userContent });
+    return this.completion({
+      messages,
+      model: this.config.visionModel,
+      user: opts.user,
+    });
   }
 
   // 便利方法
   async chat(prompt: string, systemPrompt?: string): Promise<string> {
     const messages: Message[] = [];
-    if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
-    messages.push({ role: 'user', content: prompt });
+    if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
+    messages.push({ role: "user", content: prompt });
     const r = await this.completion({ messages });
-    return r.choices[0]?.message.content?.toString() ?? '';
+    return r.choices[0]?.message.content?.toString() ?? "";
   }
 }
 
 // 工厂：从 import.meta.env 读取
 export function createDeepSeekFromEnv(): DeepSeekClient {
   // Vite 注入 import.meta.env
-  const env = (typeof import.meta !== 'undefined' ? (import.meta as { env?: Record<string, string> }).env : undefined) ?? {};
-  const apiKey = env.VITE_DEEPSEEK_API_KEY ?? '';
+  const env =
+    (typeof import.meta !== "undefined"
+      ? (import.meta as { env?: Record<string, string> }).env
+      : undefined) ?? {};
+  const apiKey = env.VITE_DEEPSEEK_API_KEY ?? "";
   const baseUrl = env.VITE_DEEPSEEK_BASE_URL;
   const model = env.VITE_DEEPSEEK_MODEL;
   const visionModel = env.VITE_DEEPSEEK_VISION_MODEL;
-  const stream = env.VITE_DEEPSEEK_STREAM !== 'false';
-  const maxTokens = env.VITE_DEEPSEEK_MAX_TOKENS ? parseInt(env.VITE_DEEPSEEK_MAX_TOKENS) : undefined;
-  const temperature = env.VITE_DEEPSEEK_TEMPERATURE ? parseFloat(env.VITE_DEEPSEEK_TEMPERATURE) : undefined;
-  return new DeepSeekClient({ apiKey, baseUrl, model, visionModel, stream, maxTokens, temperature });
+  const stream = env.VITE_DEEPSEEK_STREAM !== "false";
+  const maxTokens = env.VITE_DEEPSEEK_MAX_TOKENS
+    ? parseInt(env.VITE_DEEPSEEK_MAX_TOKENS)
+    : undefined;
+  const temperature = env.VITE_DEEPSEEK_TEMPERATURE
+    ? parseFloat(env.VITE_DEEPSEEK_TEMPERATURE)
+    : undefined;
+  return new DeepSeekClient({
+    apiKey,
+    baseUrl,
+    model,
+    visionModel,
+    stream,
+    maxTokens,
+    temperature,
+  });
 }

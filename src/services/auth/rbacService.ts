@@ -43,7 +43,7 @@ export type ResourceType =
   | "stats"
   | "system";
 
-export type MfaStatus = "not-required" | "required" | "verified" | "failed";
+type MfaStatus = "not-required" | "required" | "verified" | "failed";
 
 export interface Role {
   id: string;
@@ -71,7 +71,7 @@ export type FieldPermission =
   | "medicalHistory"
   | "clinicalDiagnosis";
 
-export const FIELD_PERMISSIONS: Record<string, FieldPermission[]> = {
+const FIELD_PERMISSIONS: Record<string, FieldPermission[]> = {
   "super-admin": [
     "findings",
     "conclusion",
@@ -147,7 +147,7 @@ export function canField(userRole: string, field: FieldPermission): boolean {
 }
 
 /** 敏感操作 (需要 MFA) 列表 */
-export const SENSITIVE_OPERATIONS: ReadonlySet<string> = new Set([
+const SENSITIVE_OPERATIONS: ReadonlySet<string> = new Set([
   "report.sign",
   "report.publish",
   "report.delete",
@@ -306,7 +306,7 @@ export interface AccessContext {
   mfaVerified?: boolean;
 }
 
-export interface AccessResult {
+interface AccessResult {
   allowed: boolean;
   mfaRequired: boolean;
   mfaStatus: MfaStatus;
@@ -318,7 +318,7 @@ export function canApprove(userId: string, resourceOwnerId: string): boolean {
 }
 
 /** 检测当前操作是否属于敏感操作 (需要 MFA) */
-export function isSensitiveOperation(
+function isSensitiveOperation(
   action: string,
   resourceType: ResourceType,
 ): boolean {
@@ -339,7 +339,7 @@ export function checkAccess(ctx: AccessContext): boolean {
   return r.allowed;
 }
 
-export function checkAccessWithMfa(ctx: AccessContext): AccessResult {
+function checkAccessWithMfa(ctx: AccessContext): AccessResult {
   // Fix 1: Deny self-approval
   if (
     ctx.action === "approve" &&

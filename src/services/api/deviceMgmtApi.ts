@@ -67,7 +67,7 @@ export interface DeviceMgmtOverview {
 }
 
 // [v3.0.6.11-104 Wave 2A] GET /device-mgmt/usage-trend — 近 N 日使用趋势
-export interface DeviceUsageTrendPoint {
+interface DeviceUsageTrendPoint {
   date: string;
   count: number;
 }
@@ -78,7 +78,7 @@ export interface DeviceUsageTrend {
 }
 
 // [v3.0.6.11-104 Wave 2A] GET /device-mgmt/by-room — 机房设备分布
-export interface DeviceRoomStat {
+interface DeviceRoomStat {
   room: string;
   devices: number;
   online: number;
@@ -90,7 +90,7 @@ export interface DeviceByRoom {
 }
 
 // [v3.0.6.11-104 Wave 2A] GET /device-mgmt/maintenance-calendar — 维护计划日历 (按月分组)
-export interface MaintenanceCalendarItem {
+interface MaintenanceCalendarItem {
   id: string;
   deviceId?: string;
   deviceName: string;
@@ -99,7 +99,7 @@ export interface MaintenanceCalendarItem {
   status: string;
   estimatedCost: number | null;
 }
-export interface MaintenanceCalendarMonth {
+interface MaintenanceCalendarMonth {
   month: string;
   items: MaintenanceCalendarItem[];
   count: number;
@@ -157,7 +157,7 @@ export interface DeviceFault {
 }
 
 // [G005 8C] PATCH /device-mgmt/faults/:id 状态机: REPORTED -> ACCEPTED -> ASSIGNED -> RESOLVED
-export interface UpdateDeviceFaultDto {
+interface UpdateDeviceFaultDto {
   status?: "ACCEPTED" | "ASSIGNED" | "RESOLVED";
   assignee?: string;
   note?: string;
@@ -262,7 +262,7 @@ export interface ContrastQuality {
 }
 
 // [W1-B] 注射指令下发 DTO (POST /device-mgmt/contrast/injection)
-export interface SendInjectionCommandDto {
+interface SendInjectionCommandDto {
   examId?: string;
   patientId?: string;
   patientName?: string;
@@ -295,7 +295,7 @@ export interface MaintenancePlan {
   updatedAt: string;
 }
 
-export interface CreateMaintenancePlanDto {
+interface CreateMaintenancePlanDto {
   deviceId: string;
   deviceName?: string;
   maintenanceDate: string;

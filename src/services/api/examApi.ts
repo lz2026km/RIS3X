@@ -31,7 +31,7 @@ export interface ExportCsvDto {
 }
 
 // [G005 Wave4B] G-18 检查合并/拆分
-export interface MergeExamsPayload {
+interface MergeExamsPayload {
   targetId: string;
   sourceIds: string[];
 }
@@ -46,7 +46,7 @@ export interface MergeExamsResult {
   mergedAt: string;
 }
 
-export interface SplitExamPayload {
+interface SplitExamPayload {
   reportIds: string[];
 }
 

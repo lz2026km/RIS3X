@@ -540,8 +540,6 @@ const validateDictionary = (d: Partial<DictionaryItem>): string[] => {
     errs.push(t("dictionary.validateSortNonNegative"));
   return errs;
 };
-
-export const mappingSourceSystems = ["SNOMED CT", "LOINC", "RadLex"];
 const mockMappings: MappingEntry[] = [
   {
     id: "M-001",

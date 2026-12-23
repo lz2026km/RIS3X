@@ -29,7 +29,7 @@ export interface TemplateFieldDefinition {
   category?: string; // 关联到分类（BI-RADS/Lung-RADS etc.）
 }
 
-export interface StructuredFieldTemplate {
+interface StructuredFieldTemplate {
   id: string;
   name: string;
   modality: string;
@@ -42,7 +42,7 @@ export interface StructuredFieldTemplate {
 // ============================================================
 // 模板 1：胸部 CT 平扫+增强
 // ============================================================
-export const ChestCTTemplate: StructuredFieldTemplate = {
+const ChestCTTemplate: StructuredFieldTemplate = {
   id: "tpl-chest-ct-001",
   name: "胸部CT平扫+增强",
   modality: "CT",
@@ -285,7 +285,7 @@ export const ChestCTTemplate: StructuredFieldTemplate = {
 // ============================================================
 // 模板 2：头颅 CT 平扫
 // ============================================================
-export const HeadCTTemplate: StructuredFieldTemplate = {
+const HeadCTTemplate: StructuredFieldTemplate = {
   id: "tpl-head-ct-001",
   name: "头颅CT平扫",
   modality: "CT",
@@ -447,7 +447,7 @@ export const HeadCTTemplate: StructuredFieldTemplate = {
 // ============================================================
 // 模板 3：乳腺钼靶
 // ============================================================
-export const MammographyTemplate: StructuredFieldTemplate = {
+const MammographyTemplate: StructuredFieldTemplate = {
   id: "tpl-mg-001",
   name: "MG",
   modality: "MG",
@@ -631,7 +631,7 @@ export const MammographyTemplate: StructuredFieldTemplate = {
 // ============================================================
 // 模板 4：腹部 CT 平扫+增强
 // ============================================================
-export const AbdomenCTTemplate: StructuredFieldTemplate = {
+const AbdomenCTTemplate: StructuredFieldTemplate = {
   id: "tpl-abd-ct-001",
   name: "腹部CT平扫+增强",
   modality: "CT",
@@ -746,7 +746,7 @@ export const AbdomenCTTemplate: StructuredFieldTemplate = {
 // ============================================================
 // 模板 5：冠脉 CTA
 // ============================================================
-export const CoronaryCTATemplate: StructuredFieldTemplate = {
+const CoronaryCTATemplate: StructuredFieldTemplate = {
   id: "tpl-coronary-cta-001",
   name: "冠脉CTA",
   modality: "CT",
@@ -908,7 +908,7 @@ export const CoronaryCTATemplate: StructuredFieldTemplate = {
 // ============================================================
 // 模板 6：甲状腺超声
 // ============================================================
-export const ThyroidUSTemplate: StructuredFieldTemplate = {
+const ThyroidUSTemplate: StructuredFieldTemplate = {
   id: "tpl-thyroid-us-001",
   name: "甲状腺超声",
   modality: "US",
@@ -1028,7 +1028,7 @@ export const ThyroidUSTemplate: StructuredFieldTemplate = {
 // ============================================================
 
 // 模板 7：腹部 MR 平扫+增强
-export const AbdomenMRTemplate: StructuredFieldTemplate = {
+const AbdomenMRTemplate: StructuredFieldTemplate = {
   id: "tpl-abdomen-mr-001",
   name: "上腹部MR平扫+增强",
   modality: "MR",
@@ -1151,7 +1151,7 @@ export const AbdomenMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 8：MRCP（胰胆管成像）
-export const MRCPTemplate: StructuredFieldTemplate = {
+const MRCPTemplate: StructuredFieldTemplate = {
   id: "tpl-mrcp-001",
   name: "MRCP",
   modality: "MR",
@@ -1235,7 +1235,7 @@ export const MRCPTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 9：头颅 MR 平扫+增强
-export const HeadMRTemplate: StructuredFieldTemplate = {
+const HeadMRTemplate: StructuredFieldTemplate = {
   id: "tpl-head-mr-001",
   name: "头颅MR平扫+增强",
   modality: "MR",
@@ -1322,7 +1322,7 @@ export const HeadMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 10：前列腺 mpMRI
-export const ProstateMRTemplate: StructuredFieldTemplate = {
+const ProstateMRTemplate: StructuredFieldTemplate = {
   id: "tpl-prostate-mr-001",
   name: "前列腺多参数MR (mpMRI)",
   modality: "MR",
@@ -1438,7 +1438,7 @@ export const ProstateMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 11：MR 颅脑血管 (MRA)
-export const MRABrainTemplate: StructuredFieldTemplate = {
+const MRABrainTemplate: StructuredFieldTemplate = {
   id: "tpl-mra-brain-001",
   name: "头颅 MRA",
   modality: "MR",
@@ -1513,7 +1513,7 @@ export const MRABrainTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 12：腰椎 MR
-export const LumbarMRTemplate: StructuredFieldTemplate = {
+const LumbarMRTemplate: StructuredFieldTemplate = {
   id: "tpl-lumbar-mr-001",
   name: "腰椎 MR",
   modality: "MR",
@@ -1639,7 +1639,7 @@ export const LumbarMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 13：颈椎 MR
-export const CervicalMRTemplate: StructuredFieldTemplate = {
+const CervicalMRTemplate: StructuredFieldTemplate = {
   id: "tpl-cervical-mr-001",
   name: "颈椎 MR",
   modality: "MR",
@@ -1739,7 +1739,7 @@ export const CervicalMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 14：MR 心脏
-export const CardiacMRTemplate: StructuredFieldTemplate = {
+const CardiacMRTemplate: StructuredFieldTemplate = {
   id: "tpl-cardiac-mr-001",
   name: "心脏 MR",
   modality: "MR",
@@ -1815,7 +1815,7 @@ export const CardiacMRTemplate: StructuredFieldTemplate = {
 };
 
 // 模板 15：CTA 冠脉
-export const CoronaryCTATemplateV2: StructuredFieldTemplate = {
+const CoronaryCTATemplateV2: StructuredFieldTemplate = {
   id: "tpl-coronary-cta-002",
   name: "冠脉 CTA",
   modality: "CT",
@@ -1942,7 +1942,7 @@ function createSimpleTemplate(
   };
 }
 
-export const SimpleTemplates: StructuredFieldTemplate[] = [
+const SimpleTemplates: StructuredFieldTemplate[] = [
   createSimpleTemplate("tpl-ctu-001", "CT 尿路造影 (CTU)", "CT", "腹部", [
     {
       id: "f-ctu-001",
@@ -2770,30 +2770,24 @@ export function findTemplate(
 }
 
 // 按 ID 查找
-export function getTemplateById(
-  id: string,
-): StructuredFieldTemplate | undefined {
+function getTemplateById(id: string): StructuredFieldTemplate | undefined {
   return STRUCTURED_FIELD_TEMPLATES.find((t) => t.id === id);
 }
 
 // 按模态查找
-export function findTemplatesByModality(
-  modality: string,
-): StructuredFieldTemplate[] {
+function findTemplatesByModality(modality: string): StructuredFieldTemplate[] {
   return STRUCTURED_FIELD_TEMPLATES.filter((t) => t.modality === modality);
 }
 
 // 按分类查找
-export function findTemplatesByCategory(
-  category: string,
-): StructuredFieldTemplate[] {
+function findTemplatesByCategory(category: string): StructuredFieldTemplate[] {
   return STRUCTURED_FIELD_TEMPLATES.filter((t) =>
     t.fields.some((f) => f.category === category),
   );
 }
 
-export const TEMPLATE_COUNT = STRUCTURED_FIELD_TEMPLATES.length;
-export const TEMPLATE_BY_MODALITY: Record<string, StructuredFieldTemplate[]> =
+const TEMPLATE_COUNT = STRUCTURED_FIELD_TEMPLATES.length;
+const TEMPLATE_BY_MODALITY: Record<string, StructuredFieldTemplate[]> =
   STRUCTURED_FIELD_TEMPLATES.reduce(
     (acc, t) => {
       if (!acc[t.modality]) acc[t.modality] = [];

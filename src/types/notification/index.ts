@@ -8,11 +8,8 @@ export type NotificationChannel = {
   type: "sms" | "email" | "push" | "voice";
   enabled: boolean;
 };
-export type SmsConfig = { provider: string; apiKey: string };
-export type VoiceConfig = { provider: string; voiceId: string };
-
 /** 通知提供商能力描述 (短信/语音) */
-export interface NotificationProviderCapabilities {
+interface NotificationProviderCapabilities {
   sms?: boolean;
   voice?: boolean;
   ivr?: boolean;
@@ -23,7 +20,7 @@ export interface NotificationProviderCapabilities {
 }
 
 /** 通知提供商计费单价 */
-export interface NotificationProviderPricing {
+interface NotificationProviderPricing {
   smsDomestic?: number;
   smsInternational?: number;
   voicePerMin?: number;

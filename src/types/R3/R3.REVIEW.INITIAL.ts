@@ -3,26 +3,21 @@
  * 对应章节 1.1 初核清单(80 点)
  *   包含 15+ 检查项、实时校验、必填高亮、批量、自定义项、SLA 计时、负载统计、一键通过/驳回
  */
-import type {
-  ReviewTask,
-  Reviewer,
-  ReviewerRole,
-  WorkloadStat,
-  SLAMetrics,
-} from './R3.REVIEW';
+import type { ReviewerRole, SLAMetrics } from "./R3.REVIEW";
 
 export type CheckItemCategory =
-  | 'completeness'
-  | 'terminology'
-  | 'consistency'
-  | 'clinical'
-  | 'safety'
-  | 'compliance'
-  | 'format';
+  | "completeness"
+  | "terminology"
+  | "consistency"
+  | "clinical"
+  | "safety"
+  | "compliance"
+  | "format";
 
-export type CheckItemSeverity = 'info' | 'warning' | 'error' | 'critical';
+export type CheckItemSeverity = "info" | "warning" | "error" | "critical";
 
-export type CheckItemResultStatus = 'pending' | 'passed' | 'failed' | 'waived' | 'skipped';
+export type CheckItemResultStatus =
+  "pending" | "passed" | "failed" | "waived" | "skipped";
 
 /** 单个检查项定义 */
 export interface InitialCheckItem {
@@ -47,13 +42,13 @@ export interface InitialCheckItem {
   suggestRejectCategory?: string;
   /** 该项自动校验函数需要的字段 key(报告内容) */
   sourceField?:
-    | 'findings'
-    | 'impression'
-    | 'diagnosis'
-    | 'recommendation'
-    | 'clinicalHistory'
-    | 'patientInfo'
-    | 'studyInfo';
+    | "findings"
+    | "impression"
+    | "diagnosis"
+    | "recommendation"
+    | "clinicalHistory"
+    | "patientInfo"
+    | "studyInfo";
   /** 关键字列表:任意命中即视为通过(简易实现) */
   keywords?: string[];
   /** 正则列表:任意命中即视为通过 */
@@ -102,7 +97,7 @@ export interface InitialCheckListInstance {
   /** 各项结果(按 itemId 索引) */
   results: Record<string, InitialCheckResult>;
   /** 整体状态 */
-  overallStatus: 'in-progress' | 'ready-to-approve' | 'approved' | 'rejected';
+  overallStatus: "in-progress" | "ready-to-approve" | "approved" | "rejected";
   /** 必填项是否全部通过 */
   requiredAllPassed: boolean;
   /** 必填项通过率 0-1 */
@@ -127,7 +122,7 @@ export interface InitialCheckListInstance {
   createdAt: string;
   updatedAt: string;
   /** 最终通过/驳回决策 */
-  decision?: 'approve' | 'reject';
+  decision?: "approve" | "reject";
   decisionAt?: string;
   decisionComment?: string;
 }
@@ -138,18 +133,18 @@ export interface InitialCheckAuditEntry {
   listId: string;
   reportId: string;
   action:
-    | 'created'
-    | 'item-toggled'
-    | 'item-overridden'
-    | 'batch-validated'
-    | 'approved'
-    | 'rejected'
-    | 'custom-item-added'
-    | 'custom-item-removed'
-    | 'sla-warned'
-    | 'sla-breached'
-    | 'batch-approve'
-    | 'batch-reject';
+    | "created"
+    | "item-toggled"
+    | "item-overridden"
+    | "batch-validated"
+    | "approved"
+    | "rejected"
+    | "custom-item-added"
+    | "custom-item-removed"
+    | "sla-warned"
+    | "sla-breached"
+    | "batch-approve"
+    | "batch-reject";
   actorId: string;
   actorName: string;
   detail?: string;
@@ -160,11 +155,11 @@ export interface InitialCheckAuditEntry {
 /** SLA 配置(可按 reviewer 等级/stage 自定义) */
 export interface InitialCheckSLAConfig {
   id: string;
-  stage: 'initial';
+  stage: "initial";
   /** 默认 4h(分钟) */
   defaultMinutes: number;
   /** 按优先级 */
-  byPriority: Record<'stat' | 'critical' | 'urgent' | 'routine', number>;
+  byPriority: Record<"stat" | "critical" | "urgent" | "routine", number>;
   /** 按模态 */
   byModality: Record<string, number>;
   /** 警告阈值(分钟) */
@@ -179,26 +174,6 @@ export interface InitialCheckSLAConfig {
   updatedBy: string;
 }
 
-/** 批量初核请求 */
-export interface InitialCheckBatchRequest {
-  reportIds: string[];
-  taskIds: string[];
-  /** 决策 */
-  decision: 'approve' | 'reject';
-  /** 必填检查项全部通过(强制) */
-  requireAllRequiredPass: boolean;
-  /** 仅必填项通过即可 */
-  onlyRequiredItems: boolean;
-  /** 备注 */
-  comment?: string;
-  /** 拒绝分类(decision=reject 时必填) */
-  rejectCategory?: string;
-  /** 执行 reviewer */
-  reviewerId: string;
-  reviewerName: string;
-  reviewerTitle?: string;
-}
-
 /** 批量初核响应 */
 export interface InitialCheckBatchResult {
   total: number;
@@ -208,7 +183,7 @@ export interface InitialCheckBatchResult {
   details: {
     listId: string;
     reportId: string;
-    status: 'approved' | 'rejected' | 'skipped';
+    status: "approved" | "rejected" | "skipped";
     reason?: string;
   }[];
   startedAt: string;
@@ -245,7 +220,7 @@ export interface InitialCheckCustomItem {
   reviewerName: string;
   item: InitialCheckItem;
   /** 共享范围:private / department / global */
-  scope: 'private' | 'department' | 'global';
+  scope: "private" | "department" | "global";
   usedCount: number;
   createdAt: string;
   updatedAt: string;
@@ -271,41 +246,15 @@ export interface InitialCheckSummary {
   byPriority: { priority: string; count: number }[];
   reviewerBreakdown: InitialCheckWorkloadStats[];
   slaMetrics: SLAMetrics;
-  slaBreachByReviewer: { reviewerId: string; reviewerName: string; breachCount: number }[];
-  trend: { date: string; approved: number; rejected: number; passRate: number }[];
+  slaBreachByReviewer: {
+    reviewerId: string;
+    reviewerName: string;
+    breachCount: number;
+  }[];
+  trend: {
+    date: string;
+    approved: number;
+    rejected: number;
+    passRate: number;
+  }[];
 }
-
-/** 过滤参数 */
-export interface InitialCheckFilter {
-  stage?: 'initial';
-  status?: 'all' | 'in-progress' | 'ready-to-approve' | 'approved' | 'rejected';
-  priority?: 'all' | 'stat' | 'critical' | 'urgent' | 'routine';
-  modality?: string;
-  reviewerId?: string;
-  overdueOnly?: boolean;
-  requiredIncompleteOnly?: boolean;
-  search?: string;
-  customOnly?: boolean;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  pageSize?: number;
-  sortBy?: 'deadline' | 'priority' | 'createdAt' | 'passRate';
-  sortOrder?: 'asc' | 'desc';
-}
-
-/** 一键通过校验结果 */
-export interface OneClickValidation {
-  canPass: boolean;
-  missing: string[];
-  warnings: string[];
-  passRate: number;
-  requiredPassRate: number;
-}
-
-/** 复用的载荷 */
-export type InitialCheckPayload = {
-  task: ReviewTask;
-  reviewer?: Reviewer;
-  workload?: WorkloadStat;
-};

@@ -1,10 +1,5 @@
-// G005 R3.WRITING 书写模块类型定义
-// A5-REPORT 报告子系统: 结构化字段 / RECIST / BI-RADS / PI-RADS / 富文本 / AI 草稿 / 语音 / 锚定 / 模板 / 度量等
-
-export const R3_WRITING = {};
-
 // ---------- 1. 结构化字段(RECIST/BI-RADS/PI-RADS) ----------
-export type StructuredFieldType =
+type StructuredFieldType =
   | "text"
   | "number"
   | "enum"
@@ -16,7 +11,7 @@ export type StructuredFieldType =
   | "signature"
   | "formula";
 
-export type StructuredTemplateId =
+type StructuredTemplateId =
   | "recist"
   | "birads"
   | "pirads"
@@ -29,7 +24,7 @@ export type StructuredTemplateId =
   | "tnm"
   | "custom";
 
-export interface StructuredFieldOption {
+interface StructuredFieldOption {
   value: string;
   label: string;
   labelEn: string;
@@ -227,7 +222,7 @@ export interface RichEditorImage {
   uploadedBy: string;
 }
 
-export interface RichEditorTable {
+interface RichEditorTable {
   rows: number;
   cols: number;
   data: string[][];
@@ -324,7 +319,7 @@ export interface VoiceDictationSession {
 }
 
 // ---------- 8. 影像锚定 ----------
-export type ImageAnchorStatus = "active" | "pending" | "archived";
+type ImageAnchorStatus = "active" | "pending" | "archived";
 export interface ImageAnchor {
   id: string;
   reportId: string;
@@ -590,10 +585,6 @@ export interface KeywordHighlight {
   bg: string;
   weight: number;
 }
-
-// ---------- 17. 单元测试桩 ----------
-export type WritingTestId = "W001" | "W040" | "W150";
-
 // ---------- 18. 主聚合类型 ----------
 export interface ReportWritingContext {
   reportId: string;
@@ -642,98 +633,7 @@ export interface ReportWritingContext {
   collaborators?: Collaborator[];
   /** 页面附加的扩展字段 (动态聚合上下文) */
   [key: string]: unknown;
-}
-
-export const RECIST_CATEGORIES: RecistResponse["category"][] = [
-  "CR",
-  "PR",
-  "SD",
-  "PD",
-  "NE",
-];
-export const BIRADS_CATEGORIES: BiradsCategory[] = [
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "4A",
-  "4B",
-  "4C",
-  "5",
-  "6",
-];
-export const PIRADS_SCORES: PiradsScore[] = [1, 2, 3, 4, 5];
-export const STRUCTURED_TEMPLATE_IDS: StructuredTemplateId[] = [
-  "recist",
-  "birads",
-  "pirads",
-  "lungRads",
-  "tiRads",
-  "cadRads",
-  "liRads",
-  "cRads",
-  "oRads",
-  "tnm",
-];
-
-// ---------- 19. Lung-RADS ----------
-export type LungRadsCategory = "0" | "1" | "2" | "3" | "4A" | "4B" | "4X";
-export type LungRadsModifier = "S" | "C";
-export interface LungRadsAssessment {
-  category: LungRadsCategory;
-  modifier?: LungRadsModifier;
-  noduleType: string;
-  size: number;
-  margin: string;
-  calcification: string;
-  management: string;
-}
-
-// ---------- 20. CAD-RADS ----------
-export type CadRadsCategory = "0" | "1" | "2" | "3" | "4A" | "4B" | "5" | "N";
-export type CadRadsModifier = "N" | "P" | "G" | "HR";
-export interface CadRadsAssessment {
-  category: CadRadsCategory;
-  modifier?: CadRadsModifier;
-  stenosisPerVessel: Record<string, number>;
-  plaqueComposition: string[];
-}
-
-// ---------- 21. LI-RADS ----------
-export type LiRadsCategory =
-  "LR-1" | "LR-2" | "LR-3" | "LR-4" | "LR-5" | "LR-M" | "LR-TIV";
-export interface LiRadsAssessment {
-  category: LiRadsCategory;
-  features: string[];
-  ancillaryFeatures: string[];
-}
-
-// ---------- 22. TI-RADS ----------
-export type TiRadsScore = 1 | 2 | 3 | 4 | 5;
-export type TiRadsCategory = "TR1" | "TR2" | "TR3" | "TR4" | "TR5";
-export interface TiRadsAssessment {
-  score: TiRadsScore;
-  category: TiRadsCategory;
-  composition: string;
-  echogenicity: string;
-  shape: string;
-  margin: string;
-  foci: string;
-  management: string;
-}
-
-// ---------- 23. TNM 分期 ----------
-export interface TnmStage {
-  T: string;
-  N: string;
-  M: string;
-  stageGroup: string;
-  edition: string;
-}
-export type AjccEdition = "8th" | "9th";
-
-// ---------- 24. 危急值模式 ----------
+} // ---------- 24. 危急值模式 ----------
 export interface CriticalPattern {
   id: string;
   pattern: string;
@@ -813,22 +713,6 @@ export interface StructuredReport {
   impression: string;
   score?: number;
   status: "draft" | "submitted" | "approved";
-  authorId: string;
-  authorName: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface WritingTemplate {
-  id: string;
-  name: string;
-  nameEn: string;
-  category: TemplateCategory;
-  content: string;
-  structured?: StructuredTemplate;
-  tags: string[];
-  approved: boolean;
-  useCount: number;
   authorId: string;
   authorName: string;
   createdAt: string;

@@ -77,7 +77,7 @@ export interface DentalTreatmentRow {
 }
 
 /** 正畸病例 (对齐 DentalOrthoPage.OrthoPlan) */
-export interface OrthoPlanRow {
+interface OrthoPlanRow {
   id: string;
   patientName?: string;
   diagnosis?: string;
@@ -88,7 +88,7 @@ export interface OrthoPlanRow {
 }
 
 /** 患者照片 (对齐 DentalPhotoPage.Photo) */
-export interface DentalPhotoRow {
+interface DentalPhotoRow {
   id: string;
   type: string;
   label: string;
@@ -99,7 +99,7 @@ export interface DentalPhotoRow {
 }
 
 /** AI 发现记录 (对齐 DentalAIPage.AiFindingRecord) */
-export interface AiFindingRow {
+interface AiFindingRow {
   id: string;
   patientName?: string;
   type?: string;
@@ -212,21 +212,21 @@ export interface DentalPatientRow {
 }
 
 /** 收费发票 */
-export interface DentalInvoiceRow {
+interface DentalInvoiceRow {
   id?: string;
   invoiceNumber?: string;
   [key: string]: unknown;
 }
 
 /** 医保核验结果 */
-export interface DentalInsuranceResult {
+interface DentalInsuranceResult {
   insuranceCover: number;
   selfPay: number;
   [key: string]: unknown;
 }
 
 /** 头影测量标定点 */
-export type DentalCephLandmarks = Record<string, { x: number; y: number }>;
+type DentalCephLandmarks = Record<string, { x: number; y: number }>;
 
 /** 种植规划校验结果 */
 export interface DentalPlanValidation {
@@ -264,7 +264,7 @@ export interface DentalBoneDensity {
 }
 
 /** 导板导出结果 */
-export interface DentalGuideExport {
+interface DentalGuideExport {
   url?: string;
   format?: string;
   size?: number;
@@ -272,18 +272,18 @@ export interface DentalGuideExport {
 }
 
 /** 兼容旧版调用方对响应顶层字段的读取 (历史契约) */
-export interface DentalGuideExportResponse
+interface DentalGuideExportResponse
   extends ApiResponse<DentalGuideExport>, DentalGuideExport {}
 
-export interface DentalBoneDensityResponse
+interface DentalBoneDensityResponse
   extends ApiResponse<DentalBoneDensity>, DentalBoneDensity {}
 
 /** 兼容旧版调用方对响应顶层字段的读取 (历史契约) */
-export interface DentalNerveDistanceResponse
+interface DentalNerveDistanceResponse
   extends ApiResponse<DentalNerveDistance>, DentalNerveDistance {}
 
 /** 神经标记结果 */
-export interface DentalNerveMarkResult {
+interface DentalNerveMarkResult {
   markedPoints?: Array<{ x: number; y: number; z?: number; label?: string }>;
 }
 

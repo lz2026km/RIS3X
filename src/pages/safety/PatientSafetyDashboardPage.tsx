@@ -231,7 +231,7 @@ const PatientSafetyDashboardPage: React.FC = () => {
         </Tag>
         <Segmented
           value={range}
-          onChange={setRange as any}
+          onChange={(v) => setRange(v as string)}
           options={[
             { value: "today", label: t("psd.range.today") },
             { value: "week", label: t("psd.range.week") },

@@ -19,7 +19,7 @@ type SentryModule = typeof import("@sentry/react");
 let Sentry: SentryModule | null = null;
 let sentryLoad: Promise<SentryModule> | null = null;
 
-export const loadSentry = (): Promise<SentryModule> => {
+const loadSentry = (): Promise<SentryModule> => {
   if (!sentryLoad) {
     sentryLoad = import("@sentry/react").then((mod) => {
       Sentry = mod;
@@ -172,27 +172,6 @@ export function captureMessage(
     console.info(`[Manual message][${level}]`, message);
   }
 }
-
-/** 设置用户上下文(去标识化) */
-export function setUserContext(user: { id: string; role: string }): void {
-  if (SENTRY_DSN) {
-    void loadSentry().then((S) => {
-      S.setUser({
-        id: user.id,
-        // 不设置 username / email
-      });
-      S.setTag("user_role", user.role);
-    });
-  }
-}
-
-/** 清除用户上下文 */
-export function clearUserContext(): void {
-  if (SENTRY_DSN) {
-    void loadSentry().then((S) => S.setUser(null));
-  }
-}
-
 /** 设置面包屑(去标识化) */
 export function addBreadcrumb(
   category: string,

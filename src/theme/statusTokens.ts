@@ -42,7 +42,7 @@ export type SeverityLevel =
   | "neutral";
 
 /** Ordered from most to least severe (useful for sorting / legends). */
-export const SEVERITY_LEVELS: readonly SeverityLevel[] = [
+const SEVERITY_LEVELS: readonly SeverityLevel[] = [
   "life_threatening",
   "critical",
   "high",
@@ -53,29 +53,12 @@ export const SEVERITY_LEVELS: readonly SeverityLevel[] = [
   "success",
   "neutral",
 ] as const;
-
-/**
- * Canonical medical semantic hex values (authoritative contract).
- * These exact values are the single source of truth for severity colors.
- */
-export const SEVERITY_HEX: Record<SeverityLevel, string> = {
-  life_threatening: "var(--color-error-600)",
-  critical: "var(--color-error-600)",
-  high: "#ea580c",
-  urgent: "#ea580c",
-  warning: "var(--color-warning-600)",
-  info: "var(--color-primary-600)",
-  normal: "#059669",
-  success: "#059669",
-  neutral: "#64748b",
-};
-
 function tone(color: string, bg: string, border: string): StatusTone {
   return { bg, border, color, dot: color };
 }
 
 /** Light-theme tones. */
-export const SEVERITY_TONES_LIGHT: Record<SeverityLevel, StatusTone> = {
+const SEVERITY_TONES_LIGHT: Record<SeverityLevel, StatusTone> = {
   // [v3.0.6.21-4] 浅底前景统一加深到 AA 档 (600/500 在 tinted 底仅 3:1)
   critical: tone(
     "var(--color-error-700)",
@@ -101,7 +84,7 @@ export const SEVERITY_TONES_LIGHT: Record<SeverityLevel, StatusTone> = {
 };
 
 /** Dark-theme tones (lightened foregrounds, translucent tinted backgrounds). */
-export const SEVERITY_TONES_DARK: Record<SeverityLevel, StatusTone> = {
+const SEVERITY_TONES_DARK: Record<SeverityLevel, StatusTone> = {
   life_threatening: tone(
     "#f87171",
     "rgba(248, 113, 113, 0.14)",
@@ -142,10 +125,7 @@ export const SEVERITY_TONES_DARK: Record<SeverityLevel, StatusTone> = {
 };
 
 /** Severity tone lookup by theme. */
-export const SEVERITY_TONES: Record<
-  StatusMode,
-  Record<SeverityLevel, StatusTone>
-> = {
+const SEVERITY_TONES: Record<StatusMode, Record<SeverityLevel, StatusTone>> = {
   light: SEVERITY_TONES_LIGHT,
   dark: SEVERITY_TONES_DARK,
 };
@@ -224,7 +204,7 @@ export function severityColor(
  * Generic workflow / lifecycle status → canonical severity level.
  * Open-ended by design: unknown statuses degrade to `neutral`.
  */
-export const STATUS_LEVEL: Record<string, SeverityLevel> = {
+const STATUS_LEVEL: Record<string, SeverityLevel> = {
   // pending / in-flight
   pending: "info",
   queued: "info",
@@ -302,7 +282,7 @@ export const STATUS_LEVEL: Record<string, SeverityLevel> = {
 };
 
 /** Resolve a generic status to its canonical severity level. */
-export function statusLevel(status: unknown): SeverityLevel {
+function statusLevel(status: unknown): SeverityLevel {
   const key = normalizeKey(status);
   if ((SEVERITY_LEVELS as readonly string[]).includes(key)) {
     return key as SeverityLevel;
@@ -335,13 +315,11 @@ function buildToneMap(mode: StatusMode): Record<string, StatusTone> {
 }
 
 /** Ready-made generic status tones (light) for direct object access. */
-export const STATUS_TONES_LIGHT: Record<string, StatusTone> =
-  buildToneMap("light");
+const STATUS_TONES_LIGHT: Record<string, StatusTone> = buildToneMap("light");
 /** Ready-made generic status tones (dark) for direct object access. */
-export const STATUS_TONES_DARK: Record<string, StatusTone> =
-  buildToneMap("dark");
+const STATUS_TONES_DARK: Record<string, StatusTone> = buildToneMap("dark");
 /** Generic status tones by theme. */
-export const STATUS_TONES: Record<StatusMode, Record<string, StatusTone>> = {
+const STATUS_TONES: Record<StatusMode, Record<string, StatusTone>> = {
   light: STATUS_TONES_LIGHT,
   dark: STATUS_TONES_DARK,
 };

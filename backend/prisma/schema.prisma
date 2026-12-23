@@ -221,6 +221,8 @@ model Patient {
 
   @@index([name, phone])
   @@index([tenantId])
+  // [v3.0.6.38-1] 患者列表/年龄分布: where tenantId + deletedAt(null) 并按 createdAt 分页
+  @@index([tenantId, deletedAt, createdAt])
   @@map("patients")
 }
 
@@ -304,6 +306,8 @@ model Exam {
   @@index([tenantId, state])
   @@index([tenantId, createdAt])
   @@index([tenantId, scheduledAt])
+  // [v3.0.6.38-1] 每日趋势/工作列表统计: where tenantId + completedAt 范围
+  @@index([tenantId, completedAt])
   @@map("exams")
 }
 
@@ -356,6 +360,9 @@ model Report {
   @@index([tenantId, state])
   @@index([tenantId, radiologistId])
   @@index([tenantId, signedAt])
+  // [v3.0.6.38-1] 报告列表按租户默认排序 updatedAt; 患者/统计时间线按 createdAt
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, createdAt])
   @@map("reports")
 }
 
@@ -552,6 +559,9 @@ model CriticalValue {
   @@index([state, severity])
   @@index([tenantId])
   @@index([patientId])
+  // [v3.0.6.38-1] 危急值列表/统计: where tenantId(+state) 并按 createdAt 排序
+  @@index([tenantId, state])
+  @@index([tenantId, createdAt])
   @@map("critical_values")
 }
 
@@ -683,6 +693,8 @@ model WorklistOp {
 
   @@index([actorId, createdAt])
   @@index([tenantId])
+  // [v3.0.6.38-1] 检查详情操作日志: where examId 并按 createdAt 倒序取最近 N 条
+  @@index([examId, createdAt])
   @@map("worklist_ops")
 }
 
@@ -963,6 +975,9 @@ model AuditLog {
   @@index([action, resource])
   @@index([createdAt])
   @@index([tenantId])
+  // [v3.0.6.38-1] 审计列表按租户时间倒序; 各模块按 resource 检索并倒序
+  @@index([tenantId, createdAt])
+  @@index([resource, createdAt])
   @@map("audit_logs")
 }
 

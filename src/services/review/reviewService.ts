@@ -765,6 +765,4 @@ export const reviewService = {
     };
   },
 };
-
-export type ReviewService = typeof reviewService;
 export default reviewService;

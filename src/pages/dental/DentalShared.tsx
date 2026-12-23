@@ -12,7 +12,7 @@ import { FilterBar } from "../../components/common/FilterBar";
 import { followupApi } from "../../services/api/followupApi";
 import { dentalApi } from "../../services/api/dentalApi";
 
-export interface DentalHeaderProps {
+interface DentalHeaderProps {
   title: string;
   version?: string;
   icon?: React.ReactNode;
@@ -22,7 +22,7 @@ export interface DentalHeaderProps {
 }
 
 /** 口腔页面统一页头 */
-export const DentalPageHeader: React.FC<DentalHeaderProps> = ({
+const DentalPageHeader: React.FC<DentalHeaderProps> = ({
   title,
   version = "v3.0.6.8-82",
   icon,
@@ -192,10 +192,13 @@ export interface DentalTreatment {
   id: string;
   patientName?: string;
   patientId?: string;
-  toothNo?: number;
+  /** FDI 牙位: 恒牙为数字 (16/36), 乳牙/演示数据也用字母 (A/E/K) */
+  toothNo?: number | string;
   toothSurface?: string;
   diagnosis?: string;
   plan?: string;
+  /** 麻醉方式 (手术页表单/种子数据使用, 其它口腔页可不填) */
+  anesthesia?: string;
   cost?: number;
   status?: string;
   createdAt?: string;

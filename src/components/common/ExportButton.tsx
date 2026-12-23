@@ -6,7 +6,7 @@ import { Download, FileSpreadsheet, FileText, FileCode } from "lucide-react";
 export type ExportFormat = "csv" | "json" | "xlsx" | "pdf" | "docx";
 
 /** 一行导出数据: 列名 → 单元格值 */
-export type ExportRow = Record<string, unknown>;
+type ExportRow = Record<string, unknown>;
 
 export interface ExportButtonProps {
   data: unknown[] | (() => unknown[]);

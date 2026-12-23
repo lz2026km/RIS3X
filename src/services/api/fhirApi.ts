@@ -16,7 +16,7 @@ export interface FhirPatient {
 }
 
 // [v3.0.6.35-1] Practitioner = 临床人员 (后端 users 表 / 演示端 DOCTOR_MASTER)
-export interface FhirPractitioner {
+interface FhirPractitioner {
   id?: string;
   resourceType: "Practitioner";
   active?: boolean;
@@ -111,7 +111,7 @@ export interface FhirSubscription {
   };
 }
 
-export interface BulkExportParams {
+interface BulkExportParams {
   _outputFormat?: string;
   _since?: string;
   _type?: string;
@@ -151,7 +151,7 @@ export interface FhirSearchResult {
 }
 
 /** [v3.0.6.33-1] RFC 6902 JSON Patch 操作 (FHIR PATCH) */
-export interface FhirPatchOperation {
+interface FhirPatchOperation {
   op: "add" | "remove" | "replace" | "move" | "copy" | "test";
   path: string;
   value?: unknown;

@@ -22,7 +22,7 @@ import {
 import { LoadingBanner } from "../../../components/feedback";
 import { t } from "../../../i18n/appI18n";
 
-export interface NurseAppointment {
+interface NurseAppointment {
   id: string;
   patientName: string;
   gender: string;
@@ -36,7 +36,7 @@ export interface NurseAppointment {
   notes?: string;
 }
 
-export interface MedicationRecord {
+interface MedicationRecord {
   id: string;
   patientName: string;
   medication: string;

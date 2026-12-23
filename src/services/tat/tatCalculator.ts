@@ -14,19 +14,18 @@
 /** 可接受的时间戳形态: ISO 字符串 / epoch 毫秒 / Date */
 export type TimestampInput = string | number | Date | null | undefined;
 
-export type TatStartNode =
-  "examStartedAt" | "examCompletedAt" | "reportCreatedAt";
-export type TatEndNode = "reportSignedAt" | "reportPublishedAt";
+type TatStartNode = "examStartedAt" | "examCompletedAt" | "reportCreatedAt";
+type TatEndNode = "reportSignedAt" | "reportPublishedAt";
 
 /** 不参与 TAT 统计的原因 */
-export type TatExclusionReason =
+type TatExclusionReason =
   | "cancelled"
   | "not-issued"
   | "missing-start"
   | "invalid-timestamp"
   | "negative-duration";
 
-export interface TatInput {
+interface TatInput {
   /** 检查开始 (首选起点) */
   examStartedAt?: TimestampInput;
   /** 检查完成 (无开始时间时的次选起点) */
@@ -57,7 +56,7 @@ export interface TatResult {
   excluded: TatExclusionReason | null;
 }
 
-export interface TatSummary {
+interface TatSummary {
   /** 输入样本总数 */
   total: number;
   /** 有效样本数 (minutes != null) */

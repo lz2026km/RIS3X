@@ -113,7 +113,7 @@ const CODE128_PATTERNS: ReadonlyArray<string> = [
 const START_B = 104;
 const STOP = 106;
 
-export interface Code128BEncoding {
+interface Code128BEncoding {
   ok: boolean;
   value: string;
   checksum: number;
@@ -162,7 +162,7 @@ export function encodeCode128B(value: string): Code128BEncoding {
   };
 }
 
-export interface BarcodeSvgOptions {
+interface BarcodeSvgOptions {
   moduleWidth?: number;
   height?: number;
   quietZone?: number;
@@ -213,10 +213,4 @@ export function code128BToSvg(
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(value)}" shape-rendering="crispEdges" fill="rgb(17, 24, 39)">${bars.join("")}${text}</svg>`;
 }
-
-export function barcodeSvgToDataUrl(svg: string): string {
-  if (!svg) return "";
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 export default code128BToSvg;

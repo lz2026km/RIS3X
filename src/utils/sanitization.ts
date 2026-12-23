@@ -121,51 +121,6 @@ DOMPurify.addHook("afterSanitizeAttributes", (node: unknown) => {
 export function sanitizeHtml(dirty: string): string {
   return DOMPurify.sanitize(dirty);
 }
-
-/**
- * Sanitize and also return text-only (strip all HTML)
- */
-export function sanitizeToText(dirty: string): string {
-  return DOMPurify.sanitize(dirty, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
-}
-
-/**
- * Sanitize URL - ensure it's safe
- */
-export function sanitizeUrl(url: string): string {
-  const clean = DOMPurify.sanitize(url, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
-  // Additional URL validation
-  if (/^(javascript:|data:|vbscript:)/i.test(clean)) {
-    return "#";
-  }
-  return clean;
-}
-
-/**
- * Validate and sanitize user input
- */
-export function sanitizeInput(input: string, maxLength = 1000): string {
-  if (!input) return "";
-
-  // First pass: sanitize any HTML
-  let clean = DOMPurify.sanitize(input);
-
-  // Second pass: encode remaining characters
-  clean = clean
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#x27;");
-
-  // Truncate if needed
-  if (clean.length > maxLength) {
-    clean = clean.substring(0, maxLength);
-  }
-
-  return clean;
-}
-
 /**
  * Check if a string contains any potentially dangerous content
  */

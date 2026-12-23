@@ -117,7 +117,7 @@ function toTreeData(nodes: TemplateCategoryNodeV2[]): TreeDataNode[] {
   }));
 }
 
-export interface TemplateLibraryPanelV2Props {
+interface TemplateLibraryPanelV2Props {
   compact?: boolean;
 }
 

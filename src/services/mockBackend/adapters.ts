@@ -1,23 +1,14 @@
 // [v3.0.6.8-32] 主数据池 → API DTO 适配函数
 // 把 v27 master pool (1720 实体) + v27 generators (1910 预生成)
 // 映射到前端 API client 期望的 DTO 结构
-import {
-  PATIENT_MASTER,
-  DEVICE_MASTER,
-  DOCTOR_MASTER,
-} from "../../data/master";
-import { EXAM_REPORT_PRE, QUALITY_SCORE_PRE } from "../../data/_generators";
+import { DOCTOR_MASTER } from "../../data/master";
 import type {
   PatientMaster,
   DeviceMaster,
   DoctorMaster,
-  ExamItemMaster,
 } from "../../data/master";
 import type {
   ExamReportRecord,
-  DoctorPerformanceRecord,
-  CriticalValueEvent,
-  CosignTask,
   RadiologyKPIDaily,
   QualityScoreRecord,
 } from "../../data/_generators/medicalDataGen";
@@ -377,7 +368,7 @@ const DOCTOR_NAME_BY_ID: Record<string, string> = Object.fromEntries(
 //   3. `reportId`: 兜底。EXAM_REPORT_PRE 演示数据只有报告号, 主行确实没有检查号,
 //      此时保持旧行为回退报告 id (不伪造检查号), 并保证 examApi.getById 仍能命中所属行。
 //   与 cdsHandlers 的 examKey 约定 (examId ?? id ?? reportId) 保持一致。
-export function resolveReportExamId(r: ExamReportRecord): string {
+function resolveReportExamId(r: ExamReportRecord): string {
   const row = r as unknown as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   return (
@@ -463,72 +454,8 @@ function mapReportStatus(s: ExamReportRecord["status"]): string {
     published: "已发布",
   };
   return map[s] || s;
-}
-
-// ==================== 适配批量 ====================
-export function adaptAllPatients(): PatientDto[] {
-  return PATIENT_MASTER.map(toPatientDto);
-}
-export function adaptAllDevices(): DeviceDto[] {
-  return DEVICE_MASTER.map(toDeviceDto);
-}
-export function adaptAllUsers(): UserDto[] {
-  return DOCTOR_MASTER.map(toUserDto);
-}
-export function adaptAllExams(): ExamDto[] {
-  return EXAM_REPORT_PRE.map(toExamDto);
-}
-export function adaptAllReports(): ReportDto[] {
-  const qMap = new Map<string, QualityScoreRecord>();
-  QUALITY_SCORE_PRE.forEach((q) => qMap.set(q.reportId, q));
-  return EXAM_REPORT_PRE.map((r) => toReportDto(r, qMap.get(r.reportId)));
-}
-
-// ==================== Doctor Performance DTO ====================
-export interface DoctorPerformanceDto {
-  id: string;
-  doctorId: string;
-  doctorName: string;
-  title: string;
-  month: string;
-  reportCount: number;
-  defectCount: number;
-  criticalValueCount: number;
-  cosignCount: number;
-  avgTAT: number;
-  qcScore: number;
-  grade: string;
-  timelyRate: number;
-  defectRate: number;
-  radPathMatch: number;
-  peerReview: number;
-}
-
-export function toDoctorPerformanceDto(
-  r: DoctorPerformanceRecord,
-): DoctorPerformanceDto {
-  return {
-    id: r.id,
-    doctorId: r.doctorId,
-    doctorName: r.doctorName,
-    title: r.title,
-    month: r.month,
-    reportCount: r.reportCount,
-    defectCount: r.defectCount,
-    criticalValueCount: r.criticalValueCount,
-    cosignCount: r.cosignCount,
-    avgTAT: r.avgTAT,
-    qcScore: r.qcScore,
-    grade: r.grade,
-    timelyRate: r.timelyRate,
-    defectRate: r.defectRate,
-    radPathMatch: r.radPathMatch,
-    peerReview: r.peerReview,
-  };
-}
-
-// ==================== Daily KPI DTO ====================
-export interface DailyKpiDto {
+} // ==================== Daily KPI DTO ====================
+interface DailyKpiDto {
   date: string;
   examCount: number;
   reportCount: number;
@@ -553,154 +480,5 @@ export function toDailyKpiDto(k: RadiologyKPIDaily): DailyKpiDto {
     qcAvgScore: k.qcAvgScore,
     byModality: k.byModality,
     topDevices: k.topDevices,
-  };
-}
-
-// ==================== Critical Event DTO ====================
-export interface CriticalEventDto {
-  id: string;
-  patientId: string;
-  patientName: string;
-  patientAge: number;
-  patientGender: string;
-  modality: string;
-  examItem: string;
-  category: string;
-  value: string;
-  valueType: string;
-  discoveredAt: string;
-  notifiedAt: string;
-  acknowledgedAt: string;
-  processedAt: string;
-  closedAt: string | null;
-  discoverDoctorId: string;
-  notifyDoctorId: string;
-  receiverDoctorId: string;
-  clinicalDoctorId: string;
-  status: string;
-  notifyDurationMin: number;
-  ackDurationMin: number;
-  processDurationMin: number;
-  totalDurationMin: number;
-  slaMet: boolean;
-  outcome: string | null;
-  notes: string;
-}
-
-export function toCriticalEventDto(c: CriticalValueEvent): CriticalEventDto {
-  return {
-    id: c.id,
-    patientId: c.patientId,
-    patientName: c.patientName,
-    patientAge: c.patientAge,
-    patientGender: c.patientGender,
-    modality: c.modality,
-    examItem: c.examItem,
-    category: c.category,
-    value: c.value,
-    valueType: c.valueType,
-    discoveredAt: c.discoveredAt,
-    notifiedAt: c.notifiedAt,
-    acknowledgedAt: c.acknowledgedAt,
-    processedAt: c.processedAt,
-    closedAt: c.closedAt,
-    discoverDoctorId: c.discoverDoctorId,
-    notifyDoctorId: c.notifyDoctorId,
-    receiverDoctorId: c.receiverDoctorId,
-    clinicalDoctorId: c.clinicalDoctorId,
-    status: c.status,
-    notifyDurationMin: c.notifyDurationMin,
-    ackDurationMin: c.ackDurationMin,
-    processDurationMin: c.processDurationMin,
-    totalDurationMin: c.totalDurationMin,
-    slaMet: c.slaMet,
-    outcome: c.outcome,
-    notes: c.notes,
-  };
-}
-
-// ==================== Cosign Task DTO ====================
-export interface CosignTaskDto {
-  id: string;
-  reportId: string;
-  patientId: string;
-  patientName: string;
-  modality: string;
-  bodyPart: string;
-  triggerReason: string;
-  priority: string;
-  authorId: string;
-  authorName: string;
-  cosignerId: string;
-  cosignerName: string;
-  submittedAt: string;
-  cosignedAt: string | null;
-  deadline: string;
-  slaMinutes: number;
-  elapsedMinutes: number;
-  overdue: boolean;
-  status: string;
-  rejectReason: string | null;
-  reminderCount: number;
-  complexity: string;
-  triggerDetails: string;
-}
-
-export function toCosignTaskDto(c: CosignTask): CosignTaskDto {
-  return {
-    id: c.id,
-    reportId: c.reportId,
-    patientId: c.patientId,
-    patientName: c.patientName,
-    modality: c.modality,
-    bodyPart: c.bodyPart,
-    triggerReason: c.triggerReason,
-    priority: c.priority,
-    authorId: c.authorId,
-    authorName: c.authorName,
-    cosignerId: c.cosignerId,
-    cosignerName: c.cosignerName,
-    submittedAt: c.submittedAt,
-    cosignedAt: c.cosignedAt,
-    deadline: c.deadline,
-    slaMinutes: c.slaMinutes,
-    elapsedMinutes: c.elapsedMinutes,
-    overdue: c.overdue,
-    status: c.status,
-    rejectReason: c.rejectReason,
-    reminderCount: c.reminderCount,
-    complexity: c.complexity,
-    triggerDetails: c.triggerDetails,
-  };
-}
-
-// ==================== ExamItem DTO ====================
-export interface ExamItemDto {
-  code: string;
-  name: string;
-  modality: string;
-  category: string;
-  bodyPart: string;
-  avgDurationMin: number;
-  priceRMB: number;
-  contrastAgent: string | null;
-  contrastVolume: string | null;
-  sliceThickness: string;
-  reportTAT: number;
-}
-
-export function toExamItemDto(e: ExamItemMaster): ExamItemDto {
-  return {
-    code: e.code,
-    name: e.name,
-    modality: e.modality,
-    category: e.category,
-    bodyPart: e.bodyPart,
-    avgDurationMin: e.avgDurationMin,
-    priceRMB: e.priceRMB,
-    contrastAgent: e.contrastAgent,
-    contrastVolume: e.contrastVolume,
-    sliceThickness: e.sliceThickness,
-    reportTAT: e.reportTAT,
   };
 }

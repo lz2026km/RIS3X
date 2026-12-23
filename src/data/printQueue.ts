@@ -3,7 +3,7 @@
 // [v3.0.6.21-2] 打印进度增量为演示模拟值, 由作业 ID + 当前进度确定性派生。
 import { seededUnit } from "@/utils/deterministicSeed";
 
-export type PrintStatus = "Pending" | "Printing" | "Completed" | "Failed";
+type PrintStatus = "Pending" | "Printing" | "Completed" | "Failed";
 
 export interface PrintJob {
   id: string;
@@ -25,7 +25,7 @@ export interface PrintJob {
 }
 
 // 模拟打印队列数据 - Pending/Printing/Completed各5条
-export const initialPrintQueue: PrintJob[] = [
+const initialPrintQueue: PrintJob[] = [
   // Pending 队列
   {
     id: "PJ001",

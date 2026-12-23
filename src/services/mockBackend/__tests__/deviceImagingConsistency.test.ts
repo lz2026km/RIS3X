@@ -9,6 +9,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { setupServer } from "msw/node";
 import Dexie from "dexie";
 import { IDBKeyRange as FakeIDBKeyRange } from "fake-indexeddb";
+import type { MockCollection } from "../canonicalRead";
 
 // 单元测试环境只注入了 fake-indexeddb 的 indexedDB, 缺少 IDBKeyRange,
 // Dexie 打开数据库会抛 MissingAPIError。补齐后「刷新 → 从 IndexedDB 恢复」才可被真实验证。
@@ -17,12 +18,10 @@ Dexie.dependencies.indexedDB = indexedDB;
 Dexie.dependencies.IDBKeyRange = FakeIDBKeyRange;
 
 // 先补齐 Dexie 依赖, 再加载 store/handlers (store 在构造 Dexie 子类时捕获依赖)
-const { initStore, create, get, list, flushPersistence } =
-  await import("../store");
+const { initStore, create, get, flushPersistence } = await import("../store");
 const { w5ApptHandlers } = await import("../w5ApptHandlers");
 const { imagingCompareHandlers } = await import("../imagingCompareHandlers");
 
-type MockCollection = Parameters<typeof list>[0];
 type Row = Record<string, unknown>;
 
 const BASE = "http://localhost:5173/api/v1";
@@ -166,14 +165,11 @@ describe("机房 CRUD 回写 canonical devices", () => {
     vi.resetModules();
     const freshStore = await import("../store");
     await freshStore.initStore();
-    const restored = freshStore.get<Row>(
-      "devices" as Parameters<typeof list>[0],
-      id,
-    );
+    const restored = freshStore.get<Row>("devices" as MockCollection, id);
     expect(restored?.room).toBe("持久化机房");
     expect(
       freshStore
-        .list<Row>("devices" as Parameters<typeof list>[0])
+        .list<Row>("devices" as MockCollection)
         .some((d) => d.id === id),
     ).toBe(true);
   });

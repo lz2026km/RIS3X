@@ -2,7 +2,6 @@
 import type {
   ImageQualityQc,
   ReportAuditEntry,
-  ReportPrintRecord,
   ReportConsultation,
   OphthalmologyReport,
 } from "../types/eye";
@@ -527,66 +526,6 @@ export const MOCK_REPORT_AUDIT: ReportAuditEntry[] = [
     userName: "李梅",
     role: "医生",
     timestamp: new Date(NOW - 86400000 * 1).toISOString(),
-  },
-];
-
-/** 打印记录 */
-export const MOCK_PRINT_RECORDS: ReportPrintRecord[] = [
-  {
-    id: "pr-001",
-    reportId: "rpt-001",
-    patientName: "李明",
-    printedBy: "张明远",
-    printedAt: new Date(NOW - 86400000 * 4).toISOString(),
-    copies: 2,
-    filmCount: 4,
-    printerName: "DryView 8700",
-    status: "completed",
-  },
-  {
-    id: "pr-002",
-    reportId: "rpt-002",
-    patientName: "赵刚",
-    printedBy: "王建国",
-    printedAt: new Date(NOW - 86400000 * 1).toISOString(),
-    copies: 4,
-    filmCount: 6,
-    printerName: "DryView 8700",
-    status: "completed",
-  },
-  {
-    id: "pr-003",
-    reportId: "rpt-003",
-    patientName: "陈丽",
-    printedBy: "赵静",
-    printedAt: new Date(NOW - 86400000 * 10).toISOString(),
-    copies: 1,
-    filmCount: 2,
-    printerName: "DryView 8700",
-    status: "completed",
-  },
-  {
-    id: "pr-004",
-    reportId: "rpt-004",
-    patientName: "吴敏",
-    printedBy: "李梅",
-    printedAt: new Date(NOW - 86400000 * 2).toISOString(),
-    copies: 1,
-    filmCount: 1,
-    printerName: "DryView 8700",
-    status: "completed",
-  },
-  {
-    id: "pr-005",
-    reportId: "rpt-005",
-    patientName: "林峰",
-    printedBy: "王建国",
-    printedAt: new Date(NOW - 86400000 * 0.5).toISOString(),
-    copies: 2,
-    filmCount: 3,
-    printerName: "DryView 8700",
-    status: "failed",
-    notes: "卡纸,需重打",
   },
 ];
 

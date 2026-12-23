@@ -13,9 +13,12 @@ import {
   type StaffOption,
 } from "../../hooks/useStaff";
 
-export interface AppStaffFieldProps {
-  /** 人员角色; 不传表示全部角色 */
-  role?: StaffRole;
+interface AppStaffFieldProps {
+  /**
+   * 人员角色 (业务筛选条件, 不是 ARIA role)。
+   * 原字段名为 role, 会被 jsx-a11y 误判为 ARIA role, 故更名。
+   */
+  staffRole?: StaffRole;
   value?: string;
   onChange?: (value: string | undefined) => void;
   placeholder?: string;
@@ -30,7 +33,7 @@ export interface AppStaffFieldProps {
 }
 
 export function AppStaffField({
-  role = "DOCTOR",
+  staffRole = "DOCTOR",
   value,
   onChange,
   placeholder,
@@ -42,7 +45,7 @@ export function AppStaffField({
   "aria-label": ariaLabel,
   "data-testid": testId,
 }: AppStaffFieldProps) {
-  const { options, loading, error } = useStaff(role);
+  const { options, loading, error } = useStaff(staffRole);
 
   return (
     <AppSelectField
@@ -59,7 +62,7 @@ export function AppStaffField({
         placeholder ??
         (error
           ? "人员清单加载失败"
-          : `选择${staffRoleLabel(role === "ALL" ? "DOCTOR" : role)}`)
+          : `选择${staffRoleLabel(staffRole === "ALL" ? "DOCTOR" : staffRole)}`)
       }
       loading={loading}
       // 加载失败且无数据时, 不展示空下拉冒充"没有这个人"

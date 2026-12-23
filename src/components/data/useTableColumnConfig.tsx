@@ -51,7 +51,7 @@ export interface ColumnLike {
   hidden?: boolean;
 }
 
-export interface SavedView {
+interface SavedView {
   id: string;
   name: string;
   order: string[];
@@ -60,7 +60,7 @@ export interface SavedView {
   createdAt: number;
 }
 
-export interface UseTableColumnConfigOptions<T extends ColumnLike> {
+interface UseTableColumnConfigOptions<T extends ColumnLike> {
   columns: T[];
   storageKey: string;
   getKey?: (col: T, index: number) => string;
@@ -72,7 +72,7 @@ export interface UseTableColumnConfigOptions<T extends ColumnLike> {
   applyViewState?: (state: Record<string, unknown>) => void;
 }
 
-export interface UseTableColumnConfigResult<T extends ColumnLike> {
+interface UseTableColumnConfigResult<T extends ColumnLike> {
   visibleColumns: T[];
   toolbar: ReactNode;
   order: string[];
@@ -88,7 +88,7 @@ interface PersistShape {
   views?: SavedView[];
 }
 
-export function columnKeyOf(col: ColumnLike, index: number): string {
+function columnKeyOf(col: ColumnLike, index: number): string {
   if (col.key !== undefined && col.key !== null && String(col.key).length > 0) {
     return String(col.key);
   }

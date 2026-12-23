@@ -14,9 +14,7 @@
  *   {menu}
  */
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -49,13 +47,13 @@ export interface ContextMenuItem {
   hidden?: boolean;
 }
 
-export interface ContextMenuState {
+interface ContextMenuState {
   x: number;
   y: number;
   items: ContextMenuItem[];
 }
 
-export interface ContextMenuProps {
+interface ContextMenuProps {
   /** 菜单坐标 (fixed) */
   x: number;
   y: number;
@@ -256,7 +254,7 @@ export function ContextMenu({
   return createPortal(node, document.body);
 }
 
-export interface UseContextMenuResult {
+interface UseContextMenuResult {
   /** 在事件上打开菜单 */
   open: (
     e: { clientX: number; clientY: number; preventDefault?: () => void },
@@ -301,33 +299,4 @@ export function useContextMenu(testId?: string): UseContextMenuResult {
 
   return { open, close, isOpen: Boolean(state), menu };
 }
-
-/**
- * 全局右键菜单上下文: 允许任意位置打开同一菜单实例。
- */
-interface ContextMenuContextValue {
-  open: UseContextMenuResult["open"];
-  close: UseContextMenuResult["close"];
-}
-
-const ContextMenuContext = createContext<ContextMenuContextValue | null>(null);
-
-export function useContextMenuGlobal(): ContextMenuContextValue {
-  const ctx = useContext(ContextMenuContext);
-  if (!ctx)
-    throw new Error("useContextMenuGlobal 必须在 ContextMenuProvider 内使用");
-  return ctx;
-}
-
-export function ContextMenuProvider({ children }: { children: ReactNode }) {
-  const { open, close, menu } = useContextMenu();
-  const value = useMemo(() => ({ open, close }), [open, close]);
-  return (
-    <ContextMenuContext.Provider value={value}>
-      {children}
-      {menu}
-    </ContextMenuContext.Provider>
-  );
-}
-
 export default ContextMenu;

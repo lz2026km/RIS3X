@@ -442,7 +442,7 @@ const TriageTab: React.FC = () => {
             {/* [v3.0.6.16-1] 医生下拉改接真实人员清单 (原写死 3 位医生,
                 机构新增医生后永远看不到; 指派出去的 doctor ID 也不存在) */}
             <AppStaffField
-              role="DOCTOR"
+              staffRole="DOCTOR"
               style={{ width: 200 }}
               value={doctor || undefined}
               onChange={(v) => setDoctor(v ?? "")}

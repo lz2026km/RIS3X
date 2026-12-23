@@ -11,10 +11,7 @@ import type {
   DicomDataElement,
   DicomVrType,
 } from "../../types/R3/R3.INTEGRATION";
-import {
-  DICOM_SR_MOCK,
-  DICOM_SR_DOCUMENTS_MOCK,
-} from "../../data/reportIntegrationMock";
+import { DICOM_SR_DOCUMENTS_MOCK } from "../../data/reportIntegrationMock";
 import type { TrackedLesion, DeIdentifyConfig } from "../../types/measurement";
 import { generateTid1500 as generateTid1500Report } from "../measurement/export/DicomSrTid1500";
 import {
@@ -357,34 +354,6 @@ function mapSrDocument(doc: SrDocument): DicomSrDocument {
   sr.validation = validateDicomSr(sr);
   return sr;
 }
-
-export async function listDicomSr(): Promise<DicomSrDocument[]> {
-  try {
-    const res = await srDocumentApi.listDocuments();
-    if (!res.success) throw new Error(res.error?.message ?? "获取 SR 列表失败");
-    const docs = Array.isArray(res.data) ? res.data : [];
-    if (docs.length === 0) throw new Error("empty");
-    return docs.map(mapSrDocument);
-  } catch {
-    return DICOM_SR_DOCUMENTS_MOCK.map((d) => ({
-      ...d,
-      source: "demo" as const,
-    }));
-  }
-}
-
-export async function getDicomSr(id: string): Promise<DicomSrDocument | null> {
-  try {
-    const res = await srDocumentApi.getDocument(id);
-    if (!res.success || !res.data)
-      throw new Error(res.error?.message ?? "获取 SR 失败");
-    return mapSrDocument(res.data);
-  } catch {
-    const demo = DICOM_SR_DOCUMENTS_MOCK.find((s) => s.id === id) ?? null;
-    return demo ? { ...demo, source: "demo" } : null;
-  }
-}
-
 export async function generateDicomSr(input: {
   reportId: string;
   findings: string;
@@ -502,13 +471,10 @@ export async function sendDicomSr(
     error: ok ? undefined : res.data?.message,
   };
 }
-
-export const DICOM_SR_MOCK_REF = DICOM_SR_MOCK;
-
 // ============================================================
 // 6. TID 1500 - Imaging Measurement Report(v3.0.6.5)
 // ============================================================
-export interface GenerateTid1500Input {
+interface GenerateTid1500Input {
   lesions: TrackedLesion[];
   patientId?: string;
   patientName?: string;
@@ -526,7 +492,7 @@ export async function generateTid1500(
 // ============================================================
 // 7. TID 1501 - Procedure Log(v3.0.6.5)
 // ============================================================
-export interface GenerateTid1501Input {
+interface GenerateTid1501Input {
   studyInstanceUID: string;
   seriesInstanceUID?: string;
   entries: ProcedureLogEntry[];

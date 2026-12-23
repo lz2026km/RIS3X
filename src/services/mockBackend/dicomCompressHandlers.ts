@@ -7,7 +7,7 @@ import { http, HttpResponse, delay } from "msw";
 
 const API = "/api/v1/dicom/compress";
 
-export interface MswCompressTask {
+interface MswCompressTask {
   id: string;
   fileId: string;
   transferSyntax: string;

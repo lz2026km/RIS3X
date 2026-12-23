@@ -22,7 +22,7 @@ export function base32Encode(buf: Uint8Array): string {
   return output;
 }
 
-export function base32Decode(s: string): Uint8Array {
+function base32Decode(s: string): Uint8Array {
   const clean = s.replace(/=+$/, "").toUpperCase().replace(/\s+/g, "");
   let bits = 0,
     value = 0;
@@ -79,24 +79,6 @@ async function hotp(
   const code = (bin % 10 ** digits).toString().padStart(digits, "0");
   return code;
 }
-
-export async function generateTotp(
-  secret: string,
-  opts?: Partial<TotpConfig>,
-): Promise<string> {
-  const cfg: TotpConfig = {
-    secret,
-    digits: opts?.digits ?? 6,
-    period: opts?.period ?? 30,
-    algorithm: opts?.algorithm ?? "SHA-1",
-    issuer: opts?.issuer ?? "G005-RIS",
-    accountName: opts?.accountName ?? "user",
-  };
-  const counter = Math.floor(Date.now() / 1000 / cfg.period);
-  const key = base32Decode(cfg.secret);
-  return hotp(key, counter, cfg.digits, cfg.algorithm);
-}
-
 export async function verifyTotp(
   secret: string,
   code: string,

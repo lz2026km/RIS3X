@@ -36,7 +36,7 @@ export interface MobileWorklistItem {
   critical?: boolean;
 }
 
-export interface MobileWorklistProps {
+interface MobileWorklistProps {
   items: MobileWorklistItem[];
   onSelect?: (id: string) => void;
   onRefresh?: () => Promise<void>;

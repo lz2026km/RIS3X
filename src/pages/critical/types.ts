@@ -275,7 +275,7 @@ export const SEVERITY_CONFIG: Record<
 };
 
 /** [v3.0.6.17-4] 后端严重度枚举 (CRITICAL/URGENT/HIGH/LOW) 统一映射, 兼容旧中文值 */
-export const SEVERITY_TO_ENUM: Record<string, string> = {
+const SEVERITY_TO_ENUM: Record<string, string> = {
   CRITICAL: "CRITICAL",
   URGENT: "URGENT",
   HIGH: "HIGH",

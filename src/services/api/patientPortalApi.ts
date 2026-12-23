@@ -143,7 +143,7 @@ export interface CreatePortalFeedbackInput {
 }
 
 // [v3.0.6.11-99 Wave7B] 患者自助随访 (移动 H5) — 与 followupApi.FollowUpPlan 形状对齐
-export interface PortalFollowUpDto {
+interface PortalFollowUpDto {
   id: string;
   patientId: string;
   patientName: string;
@@ -177,7 +177,7 @@ export interface CreateEducationInput {
   language?: "zh-CN" | "en";
 }
 
-export interface PortalEducationItemDto {
+interface PortalEducationItemDto {
   key: string;
   id: string;
   title: string;

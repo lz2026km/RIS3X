@@ -294,7 +294,7 @@ const formatTimeoutTime = (value?: string | null): string => {
 // ============================================================
 // ExamDetailView (Drawer 主体 / 独立页共用)
 // ============================================================
-export interface ExamDetailViewProps {
+interface ExamDetailViewProps {
   exam: RadiologyExam | null;
   onEditInfo?: (exam: RadiologyExam) => void;
   onAssignDevice?: (exam: RadiologyExam) => void;

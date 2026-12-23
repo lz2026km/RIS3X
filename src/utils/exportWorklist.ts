@@ -4,14 +4,14 @@ import type { RadiologyExam } from "../types";
 import { displayExamStatus, normalizeExamStatus } from "./statusMaps";
 import { exportRowsToCsv } from "./exportRowsToCsv";
 
-export type WorklistExportRow = Record<string, string | number>;
+type WorklistExportRow = Record<string, string | number>;
 
 const statusLabel = (status: string): string =>
   getCurrentLocale() === "zh-CN"
     ? displayExamStatus(status)
     : normalizeExamStatus(status);
 
-export function buildWorklistExportRows(
+function buildWorklistExportRows(
   exams: readonly RadiologyExam[],
 ): WorklistExportRow[] {
   return exams.map((exam) => ({

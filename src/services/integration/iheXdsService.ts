@@ -8,13 +8,8 @@ import type {
   XdsFolder,
   XdsSubmissionSet,
   XdsAssociation,
-  IntegrationExportEnvelope,
 } from "../../types/R3/R3.INTEGRATION";
-import {
-  XDS_REGISTRY_MOCK,
-  XDS_REGISTRIES_MOCK,
-  INTEGRATION_ENVELOPES_MOCK,
-} from "../../data/reportIntegrationMock";
+import { XDS_REGISTRIES_MOCK } from "../../data/reportIntegrationMock";
 import {
   xdsApi,
   XDS_HOME_COMMUNITY,
@@ -261,17 +256,6 @@ function mapXdsEntry(
     source,
   };
 }
-
-export async function listXdsRegistries(): Promise<XdsRegistry[]> {
-  // 后端无"注册中心列表"端点 -> 演示数据, 显式标记 demo
-  return XDS_REGISTRIES_MOCK.map((r) => ({ ...r, source: "demo" as const }));
-}
-
-export async function getXdsRegistry(id: string): Promise<XdsRegistry | null> {
-  const demo = XDS_REGISTRIES_MOCK.find((r) => r.id === id) ?? null;
-  return demo ? { ...demo, source: "demo" } : null;
-}
-
 export async function registerToXds(input: {
   reportId: string;
   patientId: string;
@@ -421,14 +405,3 @@ export async function queryXdsRegistry(
     ).map((d) => ({ ...d, source: "demo" as const }));
   }
 }
-
-export async function listIntegrationEnvelopes(): Promise<
-  IntegrationExportEnvelope[]
-> {
-  return INTEGRATION_ENVELOPES_MOCK.map((e) => ({
-    ...e,
-    source: "demo" as const,
-  }));
-}
-
-export const XDS_REGISTRY_MOCK_REF = XDS_REGISTRY_MOCK;

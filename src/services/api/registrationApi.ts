@@ -76,13 +76,13 @@ export interface ChargeDto {
   updatedAt: string;
 }
 
-export interface PayResultDto extends ChargeDto {
+interface PayResultDto extends ChargeDto {
   method: string;
   paidAt: string;
   operator?: string;
 }
 
-export interface RegisterRequestDto {
+interface RegisterRequestDto {
   appointmentId?: string;
   examId?: string;
   patientId: string;
@@ -106,7 +106,7 @@ export interface RegisterResultDto {
   operatorId?: string;
 }
 
-export interface RegistrationCandidateAppointmentDto {
+interface RegistrationCandidateAppointmentDto {
   id: string;
   examId?: string;
   accessionNumber?: string;
@@ -117,7 +117,7 @@ export interface RegistrationCandidateAppointmentDto {
   priority?: string;
 }
 
-export interface RegistrationCandidateExamDto {
+interface RegistrationCandidateExamDto {
   id: string;
   accessionNumber: string;
   modality: string;

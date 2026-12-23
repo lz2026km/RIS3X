@@ -46,7 +46,7 @@ interface DoctorOption {
 }
 let cachedDoctors: DoctorOption[] | null = null;
 
-export interface ReportHeaderProps {
+interface ReportHeaderProps {
   search: string;
   setSearch: (v: string) => void;
   statusFilter: string;

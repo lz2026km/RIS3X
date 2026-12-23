@@ -11,7 +11,7 @@ import { t } from "../../i18n/appI18n";
 
 const { Title } = Typography;
 
-export interface ReviewResultModalProps {
+interface ReviewResultModalProps {
   show: boolean;
   reportId: string;
   result: string;
@@ -150,7 +150,7 @@ export function ReviewResultModal({
   );
 }
 
-export interface BatchResultModalProps {
+interface BatchResultModalProps {
   show: boolean;
   title: string;
   message: string;
@@ -264,7 +264,7 @@ export function BatchResultModal({
   );
 }
 
-export interface PrintModalProps {
+interface PrintModalProps {
   show: boolean;
   title: string;
   message: string;
@@ -390,7 +390,7 @@ export function PrintModal({
   );
 }
 
-export interface BulkActionModalProps {
+interface BulkActionModalProps {
   show: boolean;
   action: string;
   count: number;

@@ -34,7 +34,7 @@ export type WorkOrderKind = "maintenance" | "fault";
 export type WorkOrderPriority = "critical" | "high" | "medium" | "low";
 export type WorkOrderSlaState = "on_track" | "at_risk" | "breached" | "met";
 
-export interface WorkOrderPart {
+interface WorkOrderPart {
   name: string;
   quantity: number;
   unitPrice: number;
@@ -86,7 +86,7 @@ export interface WorkOrderStats {
   slaCompliancePct: number;
 }
 
-export interface CreateWorkOrderDto {
+interface CreateWorkOrderDto {
   kind: WorkOrderKind;
   title: string;
   deviceId: string;
@@ -97,14 +97,14 @@ export interface CreateWorkOrderDto {
   description?: string;
 }
 
-export interface AdvanceWorkOrderDto {
+interface AdvanceWorkOrderDto {
   to: WorkOrderStatus;
   assignee?: string;
   parts?: WorkOrderPart[];
   note?: string;
 }
 
-export interface UpdateWorkOrderDto {
+interface UpdateWorkOrderDto {
   title?: string;
   description?: string;
   priority?: WorkOrderPriority;
@@ -116,7 +116,7 @@ export interface UpdateWorkOrderDto {
 
 export type CalibrationKind = "calibration" | "certification";
 export type CalibrationResult = "pass" | "fail" | "pending";
-export type CalibrationDueState = "overdue" | "due_soon" | "valid" | "none";
+type CalibrationDueState = "overdue" | "due_soon" | "valid" | "none";
 
 export interface CalibrationRecord {
   id: string;
@@ -144,7 +144,7 @@ export interface CalibrationStats {
   failureRatePct: number;
 }
 
-export interface CreateCalibrationDto {
+interface CreateCalibrationDto {
   deviceId: string;
   deviceName?: string;
   kind: CalibrationKind;
@@ -230,7 +230,7 @@ export interface RetirementApproval {
   scrapValue?: number;
 }
 
-export interface CreateAssetDto {
+interface CreateAssetDto {
   deviceId: string;
   deviceName?: string;
   category?: string;
@@ -245,7 +245,7 @@ export interface CreateAssetDto {
   status?: string;
 }
 
-export type UpdateAssetDto = Partial<Omit<CreateAssetDto, "deviceId">>;
+type UpdateAssetDto = Partial<Omit<CreateAssetDto, "deviceId">>;
 
 // ── OEE ──
 
@@ -312,7 +312,7 @@ export interface DowntimeLossRow {
 
 // ── 成本 + DRG ──
 
-export interface CostBreakdown {
+interface CostBreakdown {
   consumables: number;
   contrast: number;
   labor: number;
@@ -353,7 +353,7 @@ export interface CostByExamRow {
   breakdown: CostBreakdown;
 }
 
-export interface DrgRow {
+interface DrgRow {
   drgCode: string;
   name: string;
   mdc: string;

@@ -104,7 +104,7 @@ export const Toast = ({
 };
 
 // -------------- ProcessModal --------------
-export const ProcessModal = ({
+const ProcessModal = ({
   cv,
   onConfirm,
   onCancel,
@@ -326,7 +326,7 @@ export const ProcessModal = ({
 };
 
 // -------------- NotifyModal --------------
-export const NotifyModal = ({
+const NotifyModal = ({
   cv,
   phone,
   notes,
@@ -567,7 +567,7 @@ export const NotifyModal = ({
 };
 
 // -------------- VoiceCallModal --------------
-export const VoiceCallModal = ({
+const VoiceCallModal = ({
   cv,
   phone,
   onSetPhone,
@@ -715,7 +715,7 @@ export const VoiceCallModal = ({
 };
 
 // -------------- ClinicalReceiptModal --------------
-export const ClinicalReceiptModal = ({
+const ClinicalReceiptModal = ({
   cv,
   doctor,
   comment,
@@ -986,7 +986,7 @@ export const ClinicalReceiptModal = ({
 };
 
 // -------------- EscalateModal [W2-A] 升级操作: POST /criticals/escalate --------------
-export const EscalateModal = ({
+const EscalateModal = ({
   cv,
   to,
   dept,
@@ -1341,7 +1341,7 @@ interface RawEscalationRule {
   enabled?: boolean;
 }
 
-export const RulesSettingsModal = ({
+const RulesSettingsModal = ({
   onClose,
   showToast,
 }: {
@@ -2754,7 +2754,7 @@ export const RulesSettingsModal = ({
 };
 
 // -------------- Combined Modals --------------
-export interface CriticalValueModalsProps {
+interface CriticalValueModalsProps {
   toast: { show: boolean; message: string; type: "success" | "error" };
   showProcessModal: boolean;
   processCV: CriticalValue | null;

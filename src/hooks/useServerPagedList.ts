@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listItems } from "../services/api/client";
 
-export interface ServerListResponse<T> {
+interface ServerListResponse<T> {
   success?: boolean;
   data?: unknown;
   error?: { message?: string } | null;
@@ -15,22 +15,22 @@ export interface ServerListResponse<T> {
   total?: number;
 }
 
-export interface ServerListPage<T> {
+interface ServerListPage<T> {
   items: T[];
   total: number;
 }
 
-export interface ServerPageParams<F> {
+interface ServerPageParams<F> {
   page: number;
   pageSize: number;
   filters: F;
 }
 
-export type ServerListFetcher<T, F> = (
+type ServerListFetcher<T, F> = (
   params: ServerPageParams<F>,
 ) => Promise<ServerListResponse<T>>;
 
-export interface UseServerPagedListOptions<T, F> {
+interface UseServerPagedListOptions<T, F> {
   fetcher: ServerListFetcher<T, F>;
   initialFilters: F;
   pageSize?: number;
@@ -40,7 +40,7 @@ export interface UseServerPagedListOptions<T, F> {
   debounceMs?: number;
 }
 
-export interface UseServerPagedListResult<T, F> {
+interface UseServerPagedListResult<T, F> {
   items: T[];
   total: number;
   loading: boolean;
@@ -54,7 +54,7 @@ export interface UseServerPagedListResult<T, F> {
   reload: () => void;
 }
 
-export function readListPage<T>(
+function readListPage<T>(
   res: ServerListResponse<T> | null | undefined,
 ): ServerListPage<T> {
   const items = listItems<T>(res ?? undefined);

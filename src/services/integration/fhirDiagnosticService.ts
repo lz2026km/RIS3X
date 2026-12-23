@@ -10,10 +10,7 @@ import type {
   FhirIdentifier,
   FhirCodeableConcept,
 } from "../../types/R3/R3.INTEGRATION";
-import {
-  FHIR_DR_MOCK,
-  FHIR_DR_DOCUMENTS_MOCK,
-} from "../../data/reportIntegrationMock";
+import { FHIR_DR_DOCUMENTS_MOCK } from "../../data/reportIntegrationMock";
 import { fhirApi } from "../api/fhirApi";
 
 // [v3.0.6.16-8] 移除 100ms 伪延迟; 读走 fhirApi (真后端), 失败回退 demo 并标记 source
@@ -21,7 +18,7 @@ import { fhirApi } from "../api/fhirApi";
 // ============================================================
 // 1. FHIR R4 DiagnosticReport 构造器
 // ============================================================
-export function buildFhirDiagnosticReport(input: {
+function buildFhirDiagnosticReport(input: {
   id: string;
   status: FhirDiagnosticReport["status"];
   patientId: string;
@@ -163,7 +160,7 @@ export function buildFhirBundle(
 // ============================================================
 // 3. FHIR 资源映射
 // ============================================================
-export function mapReportToFhir(report: {
+function mapReportToFhir(report: {
   reportId: string;
   patientId: string;
   modality: string;
@@ -303,25 +300,7 @@ function demoDr(id?: string): FhirDiagnosticReport | null {
   const list = id ? [found!] : FHIR_DR_DOCUMENTS_MOCK;
   return list.map((d) => ({ ...d, source: "demo" as const }))[0]!;
 }
-
-// ============================================================
-// 6. Service 接口
-// ============================================================
-export async function listFhirDiagnosticReports(): Promise<
-  FhirDiagnosticReport[]
-> {
-  const res = await fhirApi.searchDiagnosticReport({ _count: "50" });
-  if (res.success && res.data) {
-    const entries = Array.isArray(res.data.entry) ? res.data.entry : [];
-    const docs = entries
-      .map((e) => asRecord(e.resource))
-      .filter((r) => r.resourceType === "DiagnosticReport");
-    if (docs.length > 0) return docs.map((r) => normalizeFhirDr(r, "database"));
-  }
-  return FHIR_DR_DOCUMENTS_MOCK.map((d) => ({ ...d, source: "demo" as const }));
-}
-
-export async function getFhirDiagnosticReport(
+async function getFhirDiagnosticReport(
   id: string,
 ): Promise<FhirDiagnosticReport | null> {
   const res = await fhirApi.readDiagnosticReport(id);
@@ -431,5 +410,3 @@ export async function sendFhirDr(
     durationMs,
   };
 }
-
-export const FHIR_DR_MOCK_REF = FHIR_DR_MOCK;

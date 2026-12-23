@@ -13,7 +13,7 @@ import {
 import type { DicomWebStudy } from "../../services/api/dicomApi";
 import { sequentialId } from "../../utils/deterministicSeed";
 
-export interface AiFindingBox {
+interface AiFindingBox {
   /** 0-100 鐧惧垎姣斿潗鏍?*/
   x: number;
   y: number;
@@ -49,7 +49,7 @@ const conf = (v: unknown): number => {
 };
 
 /** 妯℃€?鈫?鍊欓€?AI 妯″瀷 */
-export const MODALITY_AI_MODELS: Record<string, AiDiagnosisModelKey[]> = {
+const MODALITY_AI_MODELS: Record<string, AiDiagnosisModelKey[]> = {
   CT: ["lung-cad", "cardiac-ai"],
   MR: ["cardiac-ai"],
   MG: ["breast-cad"],
@@ -308,7 +308,7 @@ const escHtmlText = (v: unknown): string =>
   );
 
 /** 生成 AI 检出报告段落 HTML (格式: **AI 检出**：{类型} {位置} {尺寸}（置信度 {p}）) */
-export function buildAiFindingHtml(
+function buildAiFindingHtml(
   f: Pick<AiFinding, "label" | "detail" | "confidence" | "sliceLocation">,
 ): string {
   const pct = Math.round((f.confidence ?? 0) * 100);

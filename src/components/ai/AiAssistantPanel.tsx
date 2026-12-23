@@ -10,7 +10,7 @@ import { useDeepSeek, type LLMTask } from "../../hooks/useDeepSeek";
 import type { RadiologyContext } from "../../services/deepseekPrompts";
 import { aiService } from "../../services/ai/aiService";
 
-export interface AiAssistantPanelProps {
+interface AiAssistantPanelProps {
   context: RadiologyContext;
   currentReport?: string;
   onApply?: (text: string) => void;

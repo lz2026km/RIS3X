@@ -4,12 +4,12 @@
 //   aiAssisted: true / simulated: true。刷新后同一 studyId 结果完全一致。
 import { hashSeed, mulberry32 } from "../../utils/seededRandom";
 
-export const QUANT_MODEL_VERSION = "quant-sim-v1.0.0";
+const QUANT_MODEL_VERSION = "quant-sim-v1.0.0";
 
 /** 固定基准时刻 (UTC), 各研究 generatedAt = 基准 + 确定性偏移, 保证稳定 */
 const BASE_TS = Date.UTC(2025, 0, 6, 0, 0, 0);
 
-export interface QuantMeta {
+interface QuantMeta {
   studyId: string;
   confidence: number;
   modelVersion: string;
@@ -67,11 +67,7 @@ function baseMeta(studyId: string, rng: Rng, confidence?: number): QuantMeta {
 }
 
 export type StenosisSeverity =
-  | "normal"
-  | "mild"
-  | "moderate"
-  | "severe"
-  | "occlusion";
+  "normal" | "mild" | "moderate" | "severe" | "occlusion";
 
 /** 狭窄程度分级: 0 正常 / 1-49 轻度 / 50-69 中度 / 70-99 重度 / 100 闭塞 */
 export function severityOf(stenosis: number): StenosisSeverity {
@@ -92,7 +88,7 @@ function drawStenosis(rng: Rng, risk: number): number {
   return 100;
 }
 
-export function cadRadsFromStenosis(stenosis: number): number {
+function cadRadsFromStenosis(stenosis: number): number {
   if (stenosis <= 0) return 0;
   if (stenosis < 25) return 1;
   if (stenosis < 50) return 2;
@@ -103,7 +99,7 @@ export function cadRadsFromStenosis(stenosis: number): number {
 
 /* ============================ 1. 冠脉 CTA (AI-QCA) ============================ */
 
-export interface PlaqueComposition {
+interface PlaqueComposition {
   calcified: number;
   nonCalcified: number;
   lowAttenuation: number;
@@ -122,7 +118,7 @@ export interface CoronarySegment {
   remodelingIndex: number;
 }
 
-export interface CoronaryVesselScore {
+interface CoronaryVesselScore {
   vessel: string;
   name: string;
   nameEn: string;
@@ -153,20 +149,98 @@ interface SegmentTemplate {
 
 const CORONARY_TEMPLATES: readonly SegmentTemplate[] = [
   { id: "LM", name: "左主干", nameEn: "Left main", vessel: "LM", risk: 0.5 },
-  { id: "LAD1", name: "前降支近段", nameEn: "LAD proximal", vessel: "LAD", risk: 1.0 },
-  { id: "LAD2", name: "前降支中段", nameEn: "LAD mid", vessel: "LAD", risk: 0.9 },
-  { id: "LAD3", name: "前降支远段", nameEn: "LAD distal", vessel: "LAD", risk: 0.6 },
-  { id: "D1", name: "第一对角支", nameEn: "First diagonal", vessel: "LAD", risk: 0.4 },
-  { id: "D2", name: "第二对角支", nameEn: "Second diagonal", vessel: "LAD", risk: 0.3 },
-  { id: "LCX1", name: "回旋支近段", nameEn: "LCx proximal", vessel: "LCX", risk: 0.7 },
-  { id: "LCX2", name: "回旋支远段", nameEn: "LCx distal", vessel: "LCX", risk: 0.5 },
-  { id: "OM1", name: "第一钝缘支", nameEn: "First obtuse marginal", vessel: "LCX", risk: 0.4 },
-  { id: "OM2", name: "第二钝缘支", nameEn: "Second obtuse marginal", vessel: "LCX", risk: 0.3 },
-  { id: "RCA1", name: "右冠近段", nameEn: "RCA proximal", vessel: "RCA", risk: 0.7 },
+  {
+    id: "LAD1",
+    name: "前降支近段",
+    nameEn: "LAD proximal",
+    vessel: "LAD",
+    risk: 1.0,
+  },
+  {
+    id: "LAD2",
+    name: "前降支中段",
+    nameEn: "LAD mid",
+    vessel: "LAD",
+    risk: 0.9,
+  },
+  {
+    id: "LAD3",
+    name: "前降支远段",
+    nameEn: "LAD distal",
+    vessel: "LAD",
+    risk: 0.6,
+  },
+  {
+    id: "D1",
+    name: "第一对角支",
+    nameEn: "First diagonal",
+    vessel: "LAD",
+    risk: 0.4,
+  },
+  {
+    id: "D2",
+    name: "第二对角支",
+    nameEn: "Second diagonal",
+    vessel: "LAD",
+    risk: 0.3,
+  },
+  {
+    id: "LCX1",
+    name: "回旋支近段",
+    nameEn: "LCx proximal",
+    vessel: "LCX",
+    risk: 0.7,
+  },
+  {
+    id: "LCX2",
+    name: "回旋支远段",
+    nameEn: "LCx distal",
+    vessel: "LCX",
+    risk: 0.5,
+  },
+  {
+    id: "OM1",
+    name: "第一钝缘支",
+    nameEn: "First obtuse marginal",
+    vessel: "LCX",
+    risk: 0.4,
+  },
+  {
+    id: "OM2",
+    name: "第二钝缘支",
+    nameEn: "Second obtuse marginal",
+    vessel: "LCX",
+    risk: 0.3,
+  },
+  {
+    id: "RCA1",
+    name: "右冠近段",
+    nameEn: "RCA proximal",
+    vessel: "RCA",
+    risk: 0.7,
+  },
   { id: "RCA2", name: "右冠中段", nameEn: "RCA mid", vessel: "RCA", risk: 0.6 },
-  { id: "RCA3", name: "右冠远段", nameEn: "RCA distal", vessel: "RCA", risk: 0.4 },
-  { id: "PDA", name: "后降支", nameEn: "Posterior descending", vessel: "RCA", risk: 0.3 },
-  { id: "PLV", name: "左室后支", nameEn: "Posterolateral", vessel: "RCA", risk: 0.3 },
+  {
+    id: "RCA3",
+    name: "右冠远段",
+    nameEn: "RCA distal",
+    vessel: "RCA",
+    risk: 0.4,
+  },
+  {
+    id: "PDA",
+    name: "后降支",
+    nameEn: "Posterior descending",
+    vessel: "RCA",
+    risk: 0.3,
+  },
+  {
+    id: "PLV",
+    name: "左室后支",
+    nameEn: "Posterolateral",
+    vessel: "RCA",
+    risk: 0.3,
+  },
 ];
 
 const VESSEL_NAMES: Record<string, { name: string; nameEn: string }> = {
@@ -209,27 +283,30 @@ export function coronaryCta(studyId: string): CoronaryResult {
       severity: severityOf(stenosis),
       plaque: makePlaque(rng, stenosis),
       lesionLengthMm: stenosis >= 25 ? rng.round(rng.between(5, 28), 1) : 0,
-      remodelingIndex: stenosis >= 25 ? rng.round(rng.between(0.82, 1.35), 2) : 0,
+      remodelingIndex:
+        stenosis >= 25 ? rng.round(rng.between(0.82, 1.35), 2) : 0,
     };
   });
 
-  const vessels: CoronaryVesselScore[] = ["LM", "LAD", "LCX", "RCA"].map((v) => {
-    const segs = segments.filter((s) => s.vessel === v);
-    const maxStenosis = segs.reduce((m, s) => Math.max(m, s.stenosis), 0);
-    const calcVol = segs.reduce((a, s) => a + s.plaque.calcified, 0);
-    const names = VESSEL_NAMES[v] ?? { name: v, nameEn: v };
-    return {
-      vessel: v,
-      name: names.name,
-      nameEn: names.nameEn,
-      agatston: Math.round(calcVol * 1.6 + rng.between(0, 12)),
-      maxStenosis,
-      ffrCt: rng.round(
-        clamp(1 - (maxStenosis / 100) * 0.95 - rng.between(0, 0.05), 0.55, 1),
-        2,
-      ),
-    };
-  });
+  const vessels: CoronaryVesselScore[] = ["LM", "LAD", "LCX", "RCA"].map(
+    (v) => {
+      const segs = segments.filter((s) => s.vessel === v);
+      const maxStenosis = segs.reduce((m, s) => Math.max(m, s.stenosis), 0);
+      const calcVol = segs.reduce((a, s) => a + s.plaque.calcified, 0);
+      const names = VESSEL_NAMES[v] ?? { name: v, nameEn: v };
+      return {
+        vessel: v,
+        name: names.name,
+        nameEn: names.nameEn,
+        agatston: Math.round(calcVol * 1.6 + rng.between(0, 12)),
+        maxStenosis,
+        ffrCt: rng.round(
+          clamp(1 - (maxStenosis / 100) * 0.95 - rng.between(0, 0.05), 0.55, 1),
+          2,
+        ),
+      };
+    },
+  );
 
   const agatstonTotal = vessels.reduce((a, v) => a + v.agatston, 0);
   const culprit = segments.reduce<CoronarySegment | null>(
@@ -254,14 +331,14 @@ export function coronaryCta(studyId: string): CoronaryResult {
 
 /* ============================ 2. 卒中 CTA / CTP ============================ */
 
-export interface AspectsRegion {
+interface AspectsRegion {
   key: string;
   name: string;
   nameEn: string;
   involved: boolean;
 }
 
-export interface LvoFinding {
+interface LvoFinding {
   present: boolean;
   site: string;
   siteEn: string;
@@ -317,7 +394,7 @@ const ICH_SUBTYPES: ReadonlyArray<{ site: string; siteEn: string }> = [
   { site: "脑室内出血", siteEn: "Intraventricular" },
 ];
 
-export function strokeCta(studyId: string): StrokeResult {
+function strokeCta(studyId: string): StrokeResult {
   const rng = makeRng(studyId, "stroke");
   const meta = baseMeta(studyId, rng);
 
@@ -368,7 +445,8 @@ export function strokeCta(studyId: string): StrokeResult {
         : "6-24h";
 
   const ich = rng.next() < 0.12;
-  const ichPick = ICH_SUBTYPES[rng.int(0, ICH_SUBTYPES.length - 1)] ?? ICH_SUBTYPES[0]!;
+  const ichPick =
+    ICH_SUBTYPES[rng.int(0, ICH_SUBTYPES.length - 1)] ?? ICH_SUBTYPES[0]!;
 
   return {
     ...meta,
@@ -389,7 +467,7 @@ export function strokeCta(studyId: string): StrokeResult {
 
 /* ============================ 3. 头颈 CTA (Willis 环) ============================ */
 
-export interface VesselPatency {
+interface VesselPatency {
   id: string;
   name: string;
   nameEn: string;
@@ -412,21 +490,93 @@ const WILLIS_VESSELS: ReadonlyArray<{
   risk: number;
   dissectionProne: boolean;
 }> = [
-  { id: "ICA-L", name: "左侧颈内动脉", nameEn: "Left ICA", risk: 0.7, dissectionProne: true },
-  { id: "ICA-R", name: "右侧颈内动脉", nameEn: "Right ICA", risk: 0.7, dissectionProne: true },
-  { id: "MCA-L", name: "左侧大脑中动脉 M1", nameEn: "Left MCA M1", risk: 0.5, dissectionProne: false },
-  { id: "MCA-R", name: "右侧大脑中动脉 M1", nameEn: "Right MCA M1", risk: 0.5, dissectionProne: false },
-  { id: "ACA-L", name: "左侧大脑前动脉 A1", nameEn: "Left ACA A1", risk: 0.3, dissectionProne: false },
-  { id: "ACA-R", name: "右侧大脑前动脉 A1", nameEn: "Right ACA A1", risk: 0.3, dissectionProne: false },
-  { id: "PCA-L", name: "左侧大脑后动脉 P1", nameEn: "Left PCA P1", risk: 0.3, dissectionProne: false },
-  { id: "PCA-R", name: "右侧大脑后动脉 P1", nameEn: "Right PCA P1", risk: 0.3, dissectionProne: false },
-  { id: "BA", name: "基底动脉", nameEn: "Basilar artery", risk: 0.4, dissectionProne: false },
-  { id: "VA-L", name: "左侧椎动脉", nameEn: "Left vertebral", risk: 0.5, dissectionProne: true },
-  { id: "VA-R", name: "右侧椎动脉", nameEn: "Right vertebral", risk: 0.5, dissectionProne: true },
-  { id: "ACoA", name: "前交通动脉", nameEn: "ACoA", risk: 0.2, dissectionProne: false },
+  {
+    id: "ICA-L",
+    name: "左侧颈内动脉",
+    nameEn: "Left ICA",
+    risk: 0.7,
+    dissectionProne: true,
+  },
+  {
+    id: "ICA-R",
+    name: "右侧颈内动脉",
+    nameEn: "Right ICA",
+    risk: 0.7,
+    dissectionProne: true,
+  },
+  {
+    id: "MCA-L",
+    name: "左侧大脑中动脉 M1",
+    nameEn: "Left MCA M1",
+    risk: 0.5,
+    dissectionProne: false,
+  },
+  {
+    id: "MCA-R",
+    name: "右侧大脑中动脉 M1",
+    nameEn: "Right MCA M1",
+    risk: 0.5,
+    dissectionProne: false,
+  },
+  {
+    id: "ACA-L",
+    name: "左侧大脑前动脉 A1",
+    nameEn: "Left ACA A1",
+    risk: 0.3,
+    dissectionProne: false,
+  },
+  {
+    id: "ACA-R",
+    name: "右侧大脑前动脉 A1",
+    nameEn: "Right ACA A1",
+    risk: 0.3,
+    dissectionProne: false,
+  },
+  {
+    id: "PCA-L",
+    name: "左侧大脑后动脉 P1",
+    nameEn: "Left PCA P1",
+    risk: 0.3,
+    dissectionProne: false,
+  },
+  {
+    id: "PCA-R",
+    name: "右侧大脑后动脉 P1",
+    nameEn: "Right PCA P1",
+    risk: 0.3,
+    dissectionProne: false,
+  },
+  {
+    id: "BA",
+    name: "基底动脉",
+    nameEn: "Basilar artery",
+    risk: 0.4,
+    dissectionProne: false,
+  },
+  {
+    id: "VA-L",
+    name: "左侧椎动脉",
+    nameEn: "Left vertebral",
+    risk: 0.5,
+    dissectionProne: true,
+  },
+  {
+    id: "VA-R",
+    name: "右侧椎动脉",
+    nameEn: "Right vertebral",
+    risk: 0.5,
+    dissectionProne: true,
+  },
+  {
+    id: "ACoA",
+    name: "前交通动脉",
+    nameEn: "ACoA",
+    risk: 0.2,
+    dissectionProne: false,
+  },
 ];
 
-export function carotidHeadNeck(studyId: string): CarotidResult {
+function carotidHeadNeck(studyId: string): CarotidResult {
   const rng = makeRng(studyId, "carotid");
   const meta = baseMeta(studyId, rng);
   const vessels: VesselPatency[] = WILLIS_VESSELS.map((t) => {
@@ -454,14 +604,14 @@ export function carotidHeadNeck(studyId: string): CarotidResult {
 
 /* ============================ 4. 肝脏定量 ============================ */
 
-export interface CouinaudSegment {
+interface CouinaudSegment {
   key: string;
   name: string;
   nameEn: string;
   volumeMl: number;
 }
 
-export interface LiverObservation {
+interface LiverObservation {
   present: boolean;
   category: string;
   sizeMm: number;
@@ -500,14 +650,20 @@ const COUINAUD_TEMPLATES: ReadonlyArray<{
   { key: "VIII", name: "Ⅷ 段", nameEn: "Segment VIII", weight: 21 },
 ];
 
-function steatosisFromFat(fat: number): { grade: number; zh: string; en: string } {
+function steatosisFromFat(fat: number): {
+  grade: number;
+  zh: string;
+  en: string;
+} {
   if (fat < 5) return { grade: 0, zh: "无脂肪浸润", en: "Normal" };
-  if (fat < 14) return { grade: 1, zh: "轻度脂肪肝 (S1)", en: "Mild steatosis (S1)" };
-  if (fat < 28) return { grade: 2, zh: "中度脂肪肝 (S2)", en: "Moderate steatosis (S2)" };
+  if (fat < 14)
+    return { grade: 1, zh: "轻度脂肪肝 (S1)", en: "Mild steatosis (S1)" };
+  if (fat < 28)
+    return { grade: 2, zh: "中度脂肪肝 (S2)", en: "Moderate steatosis (S2)" };
   return { grade: 3, zh: "重度脂肪肝 (S3)", en: "Severe steatosis (S3)" };
 }
 
-export function liverQuant(studyId: string): LiverResult {
+function liverQuant(studyId: string): LiverResult {
   const rng = makeRng(studyId, "liver");
   const meta = baseMeta(studyId, rng);
   const totalVolumeMl = rng.int(1080, 1820);
@@ -535,8 +691,11 @@ export function liverQuant(studyId: string): LiverResult {
   const ironT2StarMs = rng.round(clamp(1000 / ironR2Star, 4, 40), 1);
 
   const observationPresent = rng.next() < 0.3;
-  const liRads = ["LR-1", "LR-2", "LR-3", "LR-4", "LR-5", "LR-M"][rng.int(0, 5)] ?? "LR-3";
-  const segPick = COUINAUD_TEMPLATES[rng.int(0, COUINAUD_TEMPLATES.length - 1)] ?? COUINAUD_TEMPLATES[0]!;
+  const liRads =
+    ["LR-1", "LR-2", "LR-3", "LR-4", "LR-5", "LR-M"][rng.int(0, 5)] ?? "LR-3";
+  const segPick =
+    COUINAUD_TEMPLATES[rng.int(0, COUINAUD_TEMPLATES.length - 1)] ??
+    COUINAUD_TEMPLATES[0]!;
   const patterns: ReadonlyArray<{ zh: string; en: string }> = [
     { zh: "动脉期高强化 / 门脉期廓清", en: "APHE with washout" },
     { zh: "环形强化", en: "Rim enhancement" },
@@ -596,11 +755,7 @@ export function boneAge(studyId: string): BoneAgeResult {
   const tw3Estimate = rng.round(boneAgeYears + rng.between(-0.4, 0.4), 1);
   const diff = boneAgeYears - chronologicAgeYears;
   const interpretation =
-    diff > 1
-      ? "骨龄提前"
-      : diff < -1
-        ? "骨龄落后"
-        : "骨龄与年龄相符";
+    diff > 1 ? "骨龄提前" : diff < -1 ? "骨龄落后" : "骨龄与年龄相符";
   const interpretationEn =
     diff > 1
       ? "Advanced bone age"
@@ -623,7 +778,7 @@ export function boneAge(studyId: string): BoneAgeResult {
 
 /* ============================ 6. 肺结节 ============================ */
 
-export type NoduleDensity = "solid" | "part-solid" | "ggo";
+type NoduleDensity = "solid" | "part-solid" | "ggo";
 
 export interface LungNodule {
   id: string;
@@ -705,7 +860,7 @@ function followUpFor(rads: string): { zh: string; en: string } {
   }
 }
 
-export function noduleLung(studyId: string): NoduleResult {
+function noduleLung(studyId: string): NoduleResult {
   const rng = makeRng(studyId, "nodule");
   const meta = baseMeta(studyId, rng);
   const count = rng.int(1, 4);
@@ -725,7 +880,8 @@ export function noduleLung(studyId: string): NoduleResult {
       ? null
       : Math.round(
           clamp(
-            (Math.log(2) * 365) / Math.log(volumeMm3 / Math.max(1, priorVolumeMm3)),
+            (Math.log(2) * 365) /
+              Math.log(volumeMm3 / Math.max(1, priorVolumeMm3)),
             20,
             1400,
           ),
@@ -763,7 +919,8 @@ export function noduleLung(studyId: string): NoduleResult {
     "0": 0,
   };
   const maxLungRads = nodules.reduce(
-    (best, n) => ((rank[n.lungRads] ?? 0) > (rank[best] ?? 0) ? n.lungRads : best),
+    (best, n) =>
+      (rank[n.lungRads] ?? 0) > (rank[best] ?? 0) ? n.lungRads : best,
     "1",
   );
   return {
@@ -871,7 +1028,7 @@ export interface CtrResult extends QuantMeta {
   thoracicWidthMm: number;
 }
 
-export function cardiothoracicRatio(studyId: string): CtrResult {
+function cardiothoracicRatio(studyId: string): CtrResult {
   const rng = makeRng(studyId, "ctr");
   const meta = baseMeta(studyId, rng);
   const thoracicWidthMm = rng.int(240, 330);
@@ -889,7 +1046,7 @@ export function cardiothoracicRatio(studyId: string): CtrResult {
 
 /* ============================ 9. 脊柱 QCT ============================ */
 
-export interface VertebraQct {
+interface VertebraQct {
   level: string;
   bmdMgCm3: number;
   tScore: number;
@@ -915,7 +1072,10 @@ export function spineQct(studyId: string): SpineQctResult {
       1,
     );
     const tScore = rng.round(clamp((bmdMgCm3 - 145) / 22, -4.5, 2.5), 1);
-    const zScore = rng.round(clamp(tScore + rng.between(-0.6, 0.6), -4, 2.5), 1);
+    const zScore = rng.round(
+      clamp(tScore + rng.between(-0.6, 0.6), -4, 2.5),
+      1,
+    );
     const genantRoll = rng.next();
     const genantGrade: 0 | 1 | 2 | 3 =
       tScore < -2.5 && genantRoll > 0.7
@@ -1005,14 +1165,14 @@ export type QuantCategoryId =
   | "breast"
   | "body";
 
-export interface QuantAnalysisDef {
+interface QuantAnalysisDef {
   id: string;
   name: string;
   nameEn: string;
   run: (studyId: string) => QuantResult;
 }
 
-export interface QuantCategoryDef {
+interface QuantCategoryDef {
   id: QuantCategoryId;
   name: string;
   nameEn: string;
@@ -1025,7 +1185,12 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "心血管",
     nameEn: "Cardiovascular",
     analyses: [
-      { id: "coronary", name: "冠脉 CTA 定量", nameEn: "Coronary CTA", run: coronaryCta },
+      {
+        id: "coronary",
+        name: "冠脉 CTA 定量",
+        nameEn: "Coronary CTA",
+        run: coronaryCta,
+      },
     ],
   },
   {
@@ -1033,8 +1198,18 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "神经",
     nameEn: "Neuro",
     analyses: [
-      { id: "stroke", name: "卒中 ASPECTS / CTP", nameEn: "Stroke ASPECTS / CTP", run: strokeCta },
-      { id: "carotid", name: "头颈 CTA", nameEn: "Head & Neck CTA", run: carotidHeadNeck },
+      {
+        id: "stroke",
+        name: "卒中 ASPECTS / CTP",
+        nameEn: "Stroke ASPECTS / CTP",
+        run: strokeCta,
+      },
+      {
+        id: "carotid",
+        name: "头颈 CTA",
+        nameEn: "Head & Neck CTA",
+        run: carotidHeadNeck,
+      },
     ],
   },
   {
@@ -1042,7 +1217,12 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "腹部",
     nameEn: "Abdomen",
     analyses: [
-      { id: "liver", name: "肝脏定量", nameEn: "Liver Quantification", run: liverQuant },
+      {
+        id: "liver",
+        name: "肝脏定量",
+        nameEn: "Liver Quantification",
+        run: liverQuant,
+      },
     ],
   },
   {
@@ -1059,8 +1239,18 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "胸部",
     nameEn: "Chest",
     analyses: [
-      { id: "nodule", name: "肺结节分析", nameEn: "Lung Nodule", run: noduleLung },
-      { id: "ctr", name: "心胸比", nameEn: "Cardiothoracic Ratio", run: cardiothoracicRatio },
+      {
+        id: "nodule",
+        name: "肺结节分析",
+        nameEn: "Lung Nodule",
+        run: noduleLung,
+      },
+      {
+        id: "ctr",
+        name: "心胸比",
+        nameEn: "Cardiothoracic Ratio",
+        run: cardiothoracicRatio,
+      },
     ],
   },
   {
@@ -1068,7 +1258,12 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "乳腺",
     nameEn: "Breast",
     analyses: [
-      { id: "breast", name: "乳腺密度", nameEn: "Breast Density", run: breastDensity },
+      {
+        id: "breast",
+        name: "乳腺密度",
+        nameEn: "Breast Density",
+        run: breastDensity,
+      },
     ],
   },
   {
@@ -1076,13 +1271,18 @@ export const QUANT_CATEGORIES: ReadonlyArray<QuantCategoryDef> = [
     name: "体成分",
     nameEn: "Body Composition",
     analyses: [
-      { id: "body", name: "体成分分析", nameEn: "Body Composition", run: bodyComposition },
+      {
+        id: "body",
+        name: "体成分分析",
+        nameEn: "Body Composition",
+        run: bodyComposition,
+      },
     ],
   },
 ];
 
 /** 固定演示研究列表 (确定性, 供页面选择器使用) */
-export interface QuantStudyOption {
+interface QuantStudyOption {
   id: string;
   label: string;
   modality: string;

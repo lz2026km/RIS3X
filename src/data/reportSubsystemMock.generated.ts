@@ -29,4 +29,4 @@ export const REPORT_SUBSYSTEM_DATA = restore(
       { to: "string" },
     ),
   ),
-) as Record<string, any>;
+) as Record<string, unknown>;

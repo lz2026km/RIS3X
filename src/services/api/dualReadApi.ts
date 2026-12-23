@@ -72,7 +72,7 @@ export interface DualReadCompleteResult {
   created: boolean;
 }
 
-export interface DualReadReportLinkQuery {
+interface DualReadReportLinkQuery {
   linked: boolean;
   report?: DualReadReportLink;
 }

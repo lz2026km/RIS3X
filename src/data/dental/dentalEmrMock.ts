@@ -6,7 +6,7 @@
 
 import { mulberry32, hashSeed } from "../../utils/seededRandom";
 
-export interface DentalPatient {
+interface DentalPatient {
   id: string;
   name: string;
   gender: "M" | "F";
@@ -433,23 +433,9 @@ export const MOCK_DENTAL_PATIENTS: DentalPatient[] = [
 
 export const DENTAL_PATIENT_IDS: string[] = MOCK_DENTAL_PATIENTS.map(
   (p) => p.id,
-);
-
-const PATIENT_BY_ID: Record<string, DentalPatient> = Object.fromEntries(
-  MOCK_DENTAL_PATIENTS.map((p) => [p.id, p]),
-);
-
-export function getDentalPatient(id: string): DentalPatient | undefined {
-  return PATIENT_BY_ID[id];
-}
-
-export function dentalPatientIndex(patientId: string): number {
-  return MOCK_DENTAL_PATIENTS.findIndex((p) => p.id === patientId);
-}
-
-// ── 跨表 ID 约定 (study / treatment 由 index 生成, 公式集中在此保证一致) ──
+); // ── 跨表 ID 约定 (study / treatment 由 index 生成, 公式集中在此保证一致) ──
 export const DENTAL_STUDIES_PER_PATIENT = 30; // 20 × 30 = 600 影像
-export const DENTAL_TREATMENTS_PER_PATIENT = 5; // 20 × 5 = 100 治疗
+const DENTAL_TREATMENTS_PER_PATIENT = 5; // 20 × 5 = 100 治疗
 
 export function dentalStudyIdFor(patientIdx: number, k: number): string {
   return "STU" + String(100000 + patientIdx * DENTAL_STUDIES_PER_PATIENT + k);

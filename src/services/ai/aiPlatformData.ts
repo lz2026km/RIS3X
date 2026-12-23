@@ -52,7 +52,7 @@ const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 
 export type AiVendorKey = "shukun" | "yizhun" | "inhouse";
 export type AiModelStatus = "deployed" | "gray" | "offline";
-export type AiModality = "CT" | "MR" | "DR" | "MG" | "US" | "PET";
+type AiModality = "CT" | "MR" | "DR" | "MG" | "US" | "PET";
 
 export interface AiModelMetrics {
   /** 准确率 0-100 */
@@ -69,7 +69,7 @@ export interface AiModelMetrics {
   consistency: number;
 }
 
-export interface AiModelRegulatory {
+interface AiModelRegulatory {
   ce: boolean;
   ceClass: string;
   fda: boolean;
@@ -143,7 +143,8 @@ const MODEL_BASE: ModelBase[] = [
     trainingSetEn: "124k chest CT (31k pathology-confirmed)",
     regulatory: { ce: true, ceClass: "IIa", fda: true, nmpa: true },
     validationReport: "多中心回顾性验证: 敏感性 96.8% / 特异度 94.1% (n=4,208)",
-    validationReportEn: "Multi-center retrospective: sensitivity 96.8% / specificity 94.1% (n=4,208)",
+    validationReportEn:
+      "Multi-center retrospective: sensitivity 96.8% / specificity 94.1% (n=4,208)",
     tier: "high",
   },
   {
@@ -161,7 +162,8 @@ const MODEL_BASE: ModelBase[] = [
     trainingSetEn: "86k head NCCT/CTA/CTP studies",
     regulatory: { ce: true, ceClass: "IIb", fda: true, nmpa: true },
     validationReport: "急诊前瞻验证: 分诊平均耗时 38s, LVO 敏感度 97.2%",
-    validationReportEn: "Prospective ED study: mean triage 38s, LVO sensitivity 97.2%",
+    validationReportEn:
+      "Prospective ED study: mean triage 38s, LVO sensitivity 97.2%",
     tier: "high",
   },
   {
@@ -179,7 +181,8 @@ const MODEL_BASE: ModelBase[] = [
     trainingSetEn: "39k coronary CTA with invasive FFR reference",
     regulatory: { ce: true, ceClass: "IIb", fda: true, nmpa: true },
     validationReport: "血管水平验证: 狭窄分级一致率 91.4% (κ=0.87)",
-    validationReportEn: "Per-vessel validation: stenosis agreement 91.4% (κ=0.87)",
+    validationReportEn:
+      "Per-vessel validation: stenosis agreement 91.4% (κ=0.87)",
     tier: "mid",
   },
   {
@@ -197,7 +200,8 @@ const MODEL_BASE: ModelBase[] = [
     trainingSetEn: "52k contrast-enhanced abdomen CT/MR",
     regulatory: { ce: true, ceClass: "IIa", fda: false, nmpa: true },
     validationReport: "病灶水平验证: 检出率 93.6%, 体积误差 ≤ 4.8%",
-    validationReportEn: "Per-lesion validation: detection 93.6%, volume error ≤ 4.8%",
+    validationReportEn:
+      "Per-lesion validation: detection 93.6%, volume error ≤ 4.8%",
     tier: "mid",
   },
   {
@@ -323,7 +327,8 @@ const MODEL_BASE: ModelBase[] = [
     trainingSetEn: "420k de-identified in-house reports + guidelines",
     regulatory: { ce: false, ceClass: "-", fda: false, nmpa: false },
     validationReport: "内部评测: 关键所见召回 92.1%, 采纳率 78.5%",
-    validationReportEn: "Internal eval: key finding recall 92.1%, adoption 78.5%",
+    validationReportEn:
+      "Internal eval: key finding recall 92.1%, adoption 78.5%",
     tier: "mid",
   },
   {
@@ -388,7 +393,11 @@ function tierBias(tier: ModelBase["tier"]): number {
   return -0.01;
 }
 
-function deriveMetrics(seedKey: string, tier: ModelBase["tier"], offset = 0): AiModelMetrics {
+function deriveMetrics(
+  seedKey: string,
+  tier: ModelBase["tier"],
+  offset = 0,
+): AiModelMetrics {
   const rand = mulberry32(hashString(seedKey));
   const bias = tierBias(tier) - offset;
   const accuracy = clamp(0.885 + bias + rand() * 0.075, 0.8, 0.995);
@@ -425,13 +434,22 @@ function buildModel(base: ModelBase): AiModelEntry {
   const versions: AiModelVersion[] = [];
   for (let i = 0; i < versionCount; i += 1) {
     const v = i === 0 ? base.version : previousVersion(base.version, i);
-    const vMetrics = i === 0 ? metrics : deriveMetrics(`${base.id}:v${v}`, base.tier, i * 0.012);
+    const vMetrics =
+      i === 0
+        ? metrics
+        : deriveMetrics(`${base.id}:v${v}`, base.tier, i * 0.012);
     versions.push({
       version: v,
-      releasedAt: i === 0 ? base.updatedAt : `2026-0${Math.max(1, 8 - i)}-1${(i * 3) % 9}`,
+      releasedAt:
+        i === 0
+          ? base.updatedAt
+          : `2026-0${Math.max(1, 8 - i)}-1${(i * 3) % 9}`,
       metrics: vMetrics,
       note: i === 0 ? "当前在线版本" : `历史版本 (回滚候选 ${i})`,
-      noteEn: i === 0 ? "Current online version" : `Historical version (rollback candidate ${i})`,
+      noteEn:
+        i === 0
+          ? "Current online version"
+          : `Historical version (rollback candidate ${i})`,
     });
   }
   return {
@@ -447,7 +465,7 @@ export function getAiModelCatalog(): AiModelEntry[] {
   return MODEL_BASE.map(buildModel);
 }
 
-export interface RegistryStats {
+interface RegistryStats {
   total: number;
   deployed: number;
   gray: number;
@@ -475,14 +493,8 @@ export function computeRegistryStats(catalog: AiModelEntry[]): RegistryStats {
 
 export type TriagePriority = "CRITICAL" | "URGENT" | "SEMI" | "ROUTINE";
 export type TriageStatus = "pending" | "reviewing" | "holded" | "adopted";
-export type TriageSuggestionCode =
-  | "LVO"
-  | "PE"
-  | "pneumothorax"
-  | "hemorrhage"
-  | "fracture"
-  | "nodule"
-  | "none";
+type TriageSuggestionCode =
+  "LVO" | "PE" | "pneumothorax" | "hemorrhage" | "fracture" | "nodule" | "none";
 
 export interface TriageQueueItem {
   id: string;
@@ -518,18 +530,138 @@ interface TriageBase {
 }
 
 const TRIAGE_BASE: TriageBase[] = [
-  { patientName: "王建国", patientNameEn: "Wang Jianguo", sex: "男", age: 68, modality: "CT", bodyPart: "头颅", examItem: "头颅 CT 平扫", examItemEn: "Head CT (non-contrast)", suggestion: "LVO" },
-  { patientName: "李秀兰", patientNameEn: "Li Xiulan", sex: "女", age: 71, modality: "CT", bodyPart: "肺动脉", examItem: "CTPA 肺动脉", examItemEn: "CTPA pulmonary", suggestion: "PE" },
-  { patientName: "张伟", patientNameEn: "Zhang Wei", sex: "男", age: 34, modality: "DR", bodyPart: "胸部", examItem: "胸部 DR 正位", examItemEn: "Chest DR PA", suggestion: "pneumothorax" },
-  { patientName: "陈敏", patientNameEn: "Chen Min", sex: "女", age: 55, modality: "CT", bodyPart: "头颅", examItem: "头颅 CT 平扫", examItemEn: "Head CT (non-contrast)", suggestion: "hemorrhage" },
-  { patientName: "刘洋", patientNameEn: "Liu Yang", sex: "男", age: 42, modality: "CT", bodyPart: "胸部", examItem: "胸部 CT 平扫", examItemEn: "Chest CT", suggestion: "pneumothorax" },
-  { patientName: "赵丽", patientNameEn: "Zhao Li", sex: "女", age: 63, modality: "CT", bodyPart: "胸部", examItem: "胸部 CT 增强", examItemEn: "Chest CT contrast", suggestion: "nodule" },
-  { patientName: "孙浩", patientNameEn: "Sun Hao", sex: "男", age: 29, modality: "MRI", bodyPart: "头颅", examItem: "头颅 MR 平扫", examItemEn: "Head MR", suggestion: "LVO" },
-  { patientName: "周雪", patientNameEn: "Zhou Xue", sex: "女", age: 48, modality: "CT", bodyPart: "胸部", examItem: "胸部 CT 肋骨重建", examItemEn: "Chest CT rib recon", suggestion: "fracture" },
-  { patientName: "吴强", patientNameEn: "Wu Qiang", sex: "男", age: 77, modality: "CT", bodyPart: "肺动脉", examItem: "CTPA 肺动脉", examItemEn: "CTPA pulmonary", suggestion: "PE" },
-  { patientName: "郑楠", patientNameEn: "Zheng Nan", sex: "女", age: 38, modality: "DR", bodyPart: "胸部", examItem: "胸部 DR 正侧位", examItemEn: "Chest DR PA/lateral", suggestion: "pneumothorax" },
-  { patientName: "冯军", patientNameEn: "Feng Jun", sex: "男", age: 59, modality: "CT", bodyPart: "头颅", examItem: "头颅 CT 灌注", examItemEn: "Head CT perfusion", suggestion: "LVO" },
-  { patientName: "何静", patientNameEn: "He Jing", sex: "女", age: 66, modality: "CT", bodyPart: "胸部", examItem: "胸部 CT 平扫", examItemEn: "Chest CT", suggestion: "nodule" },
+  {
+    patientName: "王建国",
+    patientNameEn: "Wang Jianguo",
+    sex: "男",
+    age: 68,
+    modality: "CT",
+    bodyPart: "头颅",
+    examItem: "头颅 CT 平扫",
+    examItemEn: "Head CT (non-contrast)",
+    suggestion: "LVO",
+  },
+  {
+    patientName: "李秀兰",
+    patientNameEn: "Li Xiulan",
+    sex: "女",
+    age: 71,
+    modality: "CT",
+    bodyPart: "肺动脉",
+    examItem: "CTPA 肺动脉",
+    examItemEn: "CTPA pulmonary",
+    suggestion: "PE",
+  },
+  {
+    patientName: "张伟",
+    patientNameEn: "Zhang Wei",
+    sex: "男",
+    age: 34,
+    modality: "DR",
+    bodyPart: "胸部",
+    examItem: "胸部 DR 正位",
+    examItemEn: "Chest DR PA",
+    suggestion: "pneumothorax",
+  },
+  {
+    patientName: "陈敏",
+    patientNameEn: "Chen Min",
+    sex: "女",
+    age: 55,
+    modality: "CT",
+    bodyPart: "头颅",
+    examItem: "头颅 CT 平扫",
+    examItemEn: "Head CT (non-contrast)",
+    suggestion: "hemorrhage",
+  },
+  {
+    patientName: "刘洋",
+    patientNameEn: "Liu Yang",
+    sex: "男",
+    age: 42,
+    modality: "CT",
+    bodyPart: "胸部",
+    examItem: "胸部 CT 平扫",
+    examItemEn: "Chest CT",
+    suggestion: "pneumothorax",
+  },
+  {
+    patientName: "赵丽",
+    patientNameEn: "Zhao Li",
+    sex: "女",
+    age: 63,
+    modality: "CT",
+    bodyPart: "胸部",
+    examItem: "胸部 CT 增强",
+    examItemEn: "Chest CT contrast",
+    suggestion: "nodule",
+  },
+  {
+    patientName: "孙浩",
+    patientNameEn: "Sun Hao",
+    sex: "男",
+    age: 29,
+    modality: "MRI",
+    bodyPart: "头颅",
+    examItem: "头颅 MR 平扫",
+    examItemEn: "Head MR",
+    suggestion: "LVO",
+  },
+  {
+    patientName: "周雪",
+    patientNameEn: "Zhou Xue",
+    sex: "女",
+    age: 48,
+    modality: "CT",
+    bodyPart: "胸部",
+    examItem: "胸部 CT 肋骨重建",
+    examItemEn: "Chest CT rib recon",
+    suggestion: "fracture",
+  },
+  {
+    patientName: "吴强",
+    patientNameEn: "Wu Qiang",
+    sex: "男",
+    age: 77,
+    modality: "CT",
+    bodyPart: "肺动脉",
+    examItem: "CTPA 肺动脉",
+    examItemEn: "CTPA pulmonary",
+    suggestion: "PE",
+  },
+  {
+    patientName: "郑楠",
+    patientNameEn: "Zheng Nan",
+    sex: "女",
+    age: 38,
+    modality: "DR",
+    bodyPart: "胸部",
+    examItem: "胸部 DR 正侧位",
+    examItemEn: "Chest DR PA/lateral",
+    suggestion: "pneumothorax",
+  },
+  {
+    patientName: "冯军",
+    patientNameEn: "Feng Jun",
+    sex: "男",
+    age: 59,
+    modality: "CT",
+    bodyPart: "头颅",
+    examItem: "头颅 CT 灌注",
+    examItemEn: "Head CT perfusion",
+    suggestion: "LVO",
+  },
+  {
+    patientName: "何静",
+    patientNameEn: "He Jing",
+    sex: "女",
+    age: 66,
+    modality: "CT",
+    bodyPart: "胸部",
+    examItem: "胸部 CT 平扫",
+    examItemEn: "Chest CT",
+    suggestion: "nodule",
+  },
 ];
 
 function priorityOf(score: number): TriagePriority {
@@ -548,7 +680,13 @@ export function getTriageQueue(): TriageQueueItem[] {
     const confidence = round1(clamp(58 + raw * 40, 40, 99));
     const positive = aiScore >= 62;
     const status: TriageStatus =
-      index % 5 === 0 ? "holded" : index % 3 === 0 ? "reviewing" : index % 4 === 0 ? "adopted" : "pending";
+      index % 5 === 0
+        ? "holded"
+        : index % 3 === 0
+          ? "reviewing"
+          : index % 4 === 0
+            ? "adopted"
+            : "pending";
     const hour = 7 + Math.floor(index / 2);
     const minute = (index * 13) % 60;
     return {
@@ -569,7 +707,8 @@ export function getTriageQueue(): TriageQueueItem[] {
       suggestionPositive: positive,
       confidence,
       status,
-      assignedDoctor: index % 4 === 1 ? "D1008" : index % 4 === 2 ? "D1012" : null,
+      assignedDoctor:
+        index % 4 === 1 ? "D1008" : index % 4 === 2 ? "D1012" : null,
     };
   });
 }
@@ -578,7 +717,7 @@ export function getTriageQueue(): TriageQueueItem[] {
 /* 审核 / 采纳统计 + 周趋势                                            */
 /* ------------------------------------------------------------------ */
 
-export interface ModelReviewStat {
+interface ModelReviewStat {
   modelId: string;
   modelName: string;
   modelNameEn: string;
@@ -589,7 +728,9 @@ export interface ModelReviewStat {
   doctorConsistency: number;
 }
 
-export function getModelReviewStats(catalog: AiModelEntry[]): ModelReviewStat[] {
+export function getModelReviewStats(
+  catalog: AiModelEntry[],
+): ModelReviewStat[] {
   return catalog.map((m) => {
     const rand = mulberry32(hashString(`${m.id}:review`));
     const adopt = 58 + rand() * 33;
@@ -608,7 +749,7 @@ export function getModelReviewStats(catalog: AiModelEntry[]): ModelReviewStat[] 
   });
 }
 
-export interface WeeklyTrendPoint {
+interface WeeklyTrendPoint {
   week: string;
   adopt: number;
   modify: number;
@@ -616,7 +757,9 @@ export interface WeeklyTrendPoint {
 }
 
 /** 近 8 周采纳 / 修改 / 驳回趋势 (确定性) */
-export function getWeeklyAdoptionTrend(seedKey = "platform"): WeeklyTrendPoint[] {
+export function getWeeklyAdoptionTrend(
+  seedKey = "platform",
+): WeeklyTrendPoint[] {
   const rand = mulberry32(hashString(`${seedKey}:weekly`));
   const points: WeeklyTrendPoint[] = [];
   for (let i = 0; i < 8; i += 1) {
@@ -638,7 +781,7 @@ export function getWeeklyAdoptionTrend(seedKey = "platform"): WeeklyTrendPoint[]
 /* 质量控制: 出图体检 / 模型漂移 / 假阳假阴复核                         */
 /* ------------------------------------------------------------------ */
 
-export interface QcImageCheck {
+interface QcImageCheck {
   id: string;
   studyId: string;
   patientName: string;
@@ -663,14 +806,62 @@ interface QcBase {
 }
 
 const QC_BASE: QcBase[] = [
-  { patientName: "王建国", modality: "CT", bodyPart: "头颅", note: "颅底金属伪影, 建议双窗重建", noteEn: "Skull-base metal artifact; dual-window review advised" },
-  { patientName: "李秀兰", modality: "CT", bodyPart: "肺动脉", note: "对比剂充盈欠佳, 上腔静脉高浓度伪影", noteEn: "Suboptimal contrast; SVC beam-hardening" },
-  { patientName: "张伟", modality: "DR", bodyPart: "胸部", note: "吸气不足, 膈肌位置偏高", noteEn: "Insufficient inspiration; elevated diaphragm" },
-  { patientName: "陈敏", modality: "CT", bodyPart: "头颅", note: "轻微运动伪影, 不影响诊断", noteEn: "Mild motion artifact; non-diagnostic-impact" },
-  { patientName: "刘洋", modality: "CT", bodyPart: "胸部", note: "曝光适度, 图像质量优", noteEn: "Adequate exposure; excellent quality" },
-  { patientName: "赵丽", modality: "MG", bodyPart: "乳腺", note: "压迫不足, 腺体显示欠清", noteEn: "Insufficient compression; glandular blur" },
-  { patientName: "孙浩", modality: "MR", bodyPart: "头颅", note: "运动伪影明显, 建议镇静后复查", noteEn: "Significant motion; consider sedation re-scan" },
-  { patientName: "周雪", modality: "CT", bodyPart: "胸部", note: "骨窗重建参数建议优化", noteEn: "Bone-window reconstruction tuning advised" },
+  {
+    patientName: "王建国",
+    modality: "CT",
+    bodyPart: "头颅",
+    note: "颅底金属伪影, 建议双窗重建",
+    noteEn: "Skull-base metal artifact; dual-window review advised",
+  },
+  {
+    patientName: "李秀兰",
+    modality: "CT",
+    bodyPart: "肺动脉",
+    note: "对比剂充盈欠佳, 上腔静脉高浓度伪影",
+    noteEn: "Suboptimal contrast; SVC beam-hardening",
+  },
+  {
+    patientName: "张伟",
+    modality: "DR",
+    bodyPart: "胸部",
+    note: "吸气不足, 膈肌位置偏高",
+    noteEn: "Insufficient inspiration; elevated diaphragm",
+  },
+  {
+    patientName: "陈敏",
+    modality: "CT",
+    bodyPart: "头颅",
+    note: "轻微运动伪影, 不影响诊断",
+    noteEn: "Mild motion artifact; non-diagnostic-impact",
+  },
+  {
+    patientName: "刘洋",
+    modality: "CT",
+    bodyPart: "胸部",
+    note: "曝光适度, 图像质量优",
+    noteEn: "Adequate exposure; excellent quality",
+  },
+  {
+    patientName: "赵丽",
+    modality: "MG",
+    bodyPart: "乳腺",
+    note: "压迫不足, 腺体显示欠清",
+    noteEn: "Insufficient compression; glandular blur",
+  },
+  {
+    patientName: "孙浩",
+    modality: "MR",
+    bodyPart: "头颅",
+    note: "运动伪影明显, 建议镇静后复查",
+    noteEn: "Significant motion; consider sedation re-scan",
+  },
+  {
+    patientName: "周雪",
+    modality: "CT",
+    bodyPart: "胸部",
+    note: "骨窗重建参数建议优化",
+    noteEn: "Bone-window reconstruction tuning advised",
+  },
 ];
 
 export function getQcImageChecks(): QcImageCheck[] {
@@ -680,7 +871,8 @@ export function getQcImageChecks(): QcImageCheck[] {
     const motion = Math.round(clamp(12 + seededUnit(`${id}:m`) * 72, 2, 95));
     const exposure = Math.round(clamp(10 + seededUnit(`${id}:e`) * 60, 2, 92));
     const worst = Math.max(artifact, motion, exposure);
-    const verdict: QcImageCheck["verdict"] = worst >= 70 ? "fail" : worst >= 42 ? "warn" : "pass";
+    const verdict: QcImageCheck["verdict"] =
+      worst >= 70 ? "fail" : worst >= 42 ? "warn" : "pass";
     return {
       id,
       studyId: `STU20260926${String(200 + index)}`,
@@ -721,14 +913,19 @@ export function getDriftAlerts(catalog: AiModelEntry[]): DriftAlert[] {
     const rand = mulberry32(hashString(`${m.id}:drift`));
     const delta = -round2(1.8 + rand() * 5.6);
     const metric: DriftAlert["metric"] =
-      index % 6 === 0 ? "accuracy" : index % 6 === 2 ? "specificity" : "sensitivity";
+      index % 6 === 0
+        ? "accuracy"
+        : index % 6 === 2
+          ? "specificity"
+          : "sensitivity";
     const baseline =
       metric === "accuracy"
         ? m.metrics.accuracy
         : metric === "sensitivity"
           ? m.metrics.sensitivity
           : m.metrics.specificity;
-    const severity: DriftAlert["severity"] = delta <= -5 ? "high" : delta <= -3 ? "medium" : "low";
+    const severity: DriftAlert["severity"] =
+      delta <= -5 ? "high" : delta <= -3 ? "medium" : "low";
     alerts.push({
       id: `drift-${m.id}`,
       modelId: m.id,
@@ -781,15 +978,53 @@ interface ErrorBase {
 }
 
 const ERROR_BASE: ErrorBase[] = [
-  { kind: "FP", modelId: "shukun-lung-nodule", patientName: "赵丽", finding: "右下肺 4mm 实性结节 (血管断面误判)", findingEn: "RLL 4mm solid nodule (vessel cross-section FP)" },
-  { kind: "FN", modelId: "shukun-stroke", patientName: "冯军", finding: "左侧大脑中动脉 M1 段闭塞漏检", findingEn: "Missed left MCA M1 occlusion" },
-  { kind: "FP", modelId: "yizhun-pe", patientName: "吴强", finding: "亚段肺栓塞误报 (呼吸伪影)", findingEn: "Subsegmental PE FP (respiratory artifact)" },
-  { kind: "FN", modelId: "yizhun-ich", patientName: "陈敏", finding: "少量蛛网膜下腔出血漏检", findingEn: "Missed small SAH" },
-  { kind: "FP", modelId: "inhouse-report", patientName: "何静", finding: "报告建议出现无依据随访周期", findingEn: "Unsupported follow-up interval in draft" },
-  { kind: "FP", modelId: "yizhun-pneumothorax", patientName: "郑楠", finding: "肺大疱误报为气胸", findingEn: "Bullae misreported as pneumothorax" },
+  {
+    kind: "FP",
+    modelId: "shukun-lung-nodule",
+    patientName: "赵丽",
+    finding: "右下肺 4mm 实性结节 (血管断面误判)",
+    findingEn: "RLL 4mm solid nodule (vessel cross-section FP)",
+  },
+  {
+    kind: "FN",
+    modelId: "shukun-stroke",
+    patientName: "冯军",
+    finding: "左侧大脑中动脉 M1 段闭塞漏检",
+    findingEn: "Missed left MCA M1 occlusion",
+  },
+  {
+    kind: "FP",
+    modelId: "yizhun-pe",
+    patientName: "吴强",
+    finding: "亚段肺栓塞误报 (呼吸伪影)",
+    findingEn: "Subsegmental PE FP (respiratory artifact)",
+  },
+  {
+    kind: "FN",
+    modelId: "yizhun-ich",
+    patientName: "陈敏",
+    finding: "少量蛛网膜下腔出血漏检",
+    findingEn: "Missed small SAH",
+  },
+  {
+    kind: "FP",
+    modelId: "inhouse-report",
+    patientName: "何静",
+    finding: "报告建议出现无依据随访周期",
+    findingEn: "Unsupported follow-up interval in draft",
+  },
+  {
+    kind: "FP",
+    modelId: "yizhun-pneumothorax",
+    patientName: "郑楠",
+    finding: "肺大疱误报为气胸",
+    findingEn: "Bullae misreported as pneumothorax",
+  },
 ];
 
-export function getErrorReviewQueue(catalog: AiModelEntry[]): ErrorReviewItem[] {
+export function getErrorReviewQueue(
+  catalog: AiModelEntry[],
+): ErrorReviewItem[] {
   return ERROR_BASE.map((base, index) => {
     const id = `err-${String(index + 1).padStart(3, "0")}`;
     const model = catalog.find((m) => m.id === base.modelId);
@@ -806,7 +1041,7 @@ export function getErrorReviewQueue(catalog: AiModelEntry[]): ErrorReviewItem[] 
       findingEn: base.findingEn,
       confidence: round1(52 + rand() * 44),
       reviewerVerdict: index % 4 === 3 ? "confirmed" : "pending",
-      reportedAt: `2026-09-2${(index % 6)} 1${index % 9}:30`,
+      reportedAt: `2026-09-2${index % 6} 1${index % 9}:30`,
     };
   });
 }
@@ -822,12 +1057,12 @@ export type ReportGuardrailKey =
   | "criticalDiff"
   | "templateConflict";
 
-export interface ReportGuardrail {
+interface ReportGuardrail {
   key: ReportGuardrailKey;
   level: "warn" | "info";
 }
 
-export interface ReportCitation {
+interface ReportCitation {
   id: string;
   reportNo: string;
   date: string;
@@ -846,7 +1081,7 @@ export interface ReportSuggestion {
   guardrails: ReportGuardrail[];
 }
 
-export interface ReportAssistantDraft {
+interface ReportAssistantDraft {
   studyId: string;
   patientName: string;
   patientNameEn: string;
@@ -873,7 +1108,8 @@ const CITATIONS: ReportCitation[] = [
     reportNo: "R2026-05-0873",
     date: "2026-05-21",
     snippet: "右肺下叶结节较前相仿, 未见明显增大, 边缘光整。",
-    snippetEn: "RLL nodule stable versus prior, no interval growth, smooth margin.",
+    snippetEn:
+      "RLL nodule stable versus prior, no interval growth, smooth margin.",
     similarity: 0.87,
   },
   {
@@ -892,7 +1128,8 @@ export function getReportAssistantDraft(): ReportAssistantDraft {
       id: "sug-f1",
       section: "findings",
       text: "右肺下叶见混合磨玻璃结节, 大小约 12mm×9mm, 边缘光整, 未见明确分叶及毛刺。",
-      textEn: "Part-solid GGN in the right lower lobe, ~12mm×9mm, smooth margin, no spiculation.",
+      textEn:
+        "Part-solid GGN in the right lower lobe, ~12mm×9mm, smooth margin, no spiculation.",
       confidence: 92.4,
       citations: [CITATIONS[0]!, CITATIONS[1]!],
       guardrails: [],
@@ -901,7 +1138,8 @@ export function getReportAssistantDraft(): ReportAssistantDraft {
       id: "sug-f2",
       section: "findings",
       text: "双肺可见散在细小类结节影, 建议随访观察。",
-      textEn: "Scattered tiny nodular opacities in both lungs; follow-up suggested.",
+      textEn:
+        "Scattered tiny nodular opacities in both lungs; follow-up suggested.",
       confidence: 81.1,
       citations: [CITATIONS[2]!],
       guardrails: [{ key: "lowConfidence", level: "warn" }],
@@ -952,11 +1190,13 @@ export function getReportAssistantDraft(): ReportAssistantDraft {
 /* 厂商 / 状态 / 优先级 键映射 (供 UI 选择 i18n)                        */
 /* ------------------------------------------------------------------ */
 
-export const AI_VENDOR_KEYS: ReadonlyArray<AiVendorKey> = ["shukun", "yizhun", "inhouse"];
-export const AI_STATUS_KEYS: ReadonlyArray<AiModelStatus> = ["deployed", "gray", "offline"];
-export const TRIAGE_PRIORITY_KEYS: ReadonlyArray<TriagePriority> = [
-  "CRITICAL",
-  "URGENT",
-  "SEMI",
-  "ROUTINE",
+export const AI_VENDOR_KEYS: ReadonlyArray<AiVendorKey> = [
+  "shukun",
+  "yizhun",
+  "inhouse",
+];
+export const AI_STATUS_KEYS: ReadonlyArray<AiModelStatus> = [
+  "deployed",
+  "gray",
+  "offline",
 ];

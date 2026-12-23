@@ -7,7 +7,7 @@ import type {
   CdaSection,
   CdaSectionCode,
 } from "../../types/R3/R3.INTEGRATION";
-import { CDA_DOCUMENTS_MOCK, CDA_DEMO } from "../../data/reportIntegrationMock";
+import { CDA_DOCUMENTS_MOCK } from "../../data/reportIntegrationMock";
 
 // [v3.0.6.16-7] 后端未提供 CDA 端点 (无 /integration/cda 控制器) -> 一切 CDA 产物显式标注 source:'demo'。
 // 本模块的 XML 构造/解析/验证是真实实现 (非伪造); 仅"持久化/往返后端"这一能力为演示态。
@@ -196,19 +196,6 @@ export function validateCda(xml: string): {
   if (xml.length < 1000) warnings.push("CDA 文档长度过短,可能缺失内容");
   return { passed: errors.length === 0, errors, warnings };
 }
-
-// ============================================================
-// 4. CDA 服务
-// ============================================================
-export async function listCdaDocuments(): Promise<CdaDocument[]> {
-  return CDA_DOCUMENTS_MOCK.map((c) => ({ ...c, source: "demo" as const }));
-}
-
-export async function getCdaDocument(id: string): Promise<CdaDocument | null> {
-  const demo = CDA_DOCUMENTS_MOCK.find((c) => c.id === id) ?? null;
-  return demo ? { ...demo, source: "demo" } : null;
-}
-
 export async function generateCda(input: {
   reportId: string;
   patientName: string;
@@ -310,5 +297,3 @@ export const CDA_SECTION_CODES: {
   { code: "42349-1", title: "用药方案", titleEn: "Medication Plan" },
   { code: "8716-3", title: "生命体征", titleEn: "Vital Signs" },
 ];
-
-export const CDA_DEMO_REF = CDA_DEMO;

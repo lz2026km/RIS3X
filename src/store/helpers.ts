@@ -41,7 +41,7 @@ type CrudMutation = (...args: never[]) => Promise<unknown>;
 type CrudPatch = Partial<{ loading: boolean; error: string | null }> &
   Record<string, unknown>;
 
-export interface CrudStoreConfig<Dto> {
+interface CrudStoreConfig<Dto> {
   field: string;
   label: string;
   api: {

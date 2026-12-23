@@ -56,7 +56,7 @@ export interface AiWorkflowIntegration {
   };
 }
 
-export type AiJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
+type AiJobStatus = "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
 
 export interface AiJob {
   id: string;
@@ -97,7 +97,7 @@ export interface AiTestResult {
   testedAt: string;
 }
 
-export interface RegisterModelDto {
+interface RegisterModelDto {
   name: string;
   version: string;
   vendor: string;
@@ -108,20 +108,20 @@ export interface RegisterModelDto {
   config?: Record<string, unknown>;
 }
 
-export interface CreateIntegrationDto {
+interface CreateIntegrationDto {
   modelId: string;
   name?: string;
   triggerConditions: Record<string, unknown>;
   targetWorkflow: string;
 }
 
-export interface TriggerJobDto {
+interface TriggerJobDto {
   modelId: string;
   examId: string;
   trigger?: string;
 }
 
-export interface TriggerEventDto {
+interface TriggerEventDto {
   trigger: "ON_STUDY_COMPLETE" | "ON_REPORT_SAVE" | "ON_EXAM_CREATE" | "MANUAL";
   examId: string;
   modality?: string;

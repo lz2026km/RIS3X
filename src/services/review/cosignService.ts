@@ -66,14 +66,6 @@ const conflicts: SignConflict[] = clone(COSIGN_CONFLICTS);
 const tempAuths: TemporaryAuth[] = clone(COSIGN_TEMP_AUTHS);
 const batchReqs: BatchCosignRequest[] = clone(COSIGN_BATCH_REQUESTS);
 const multiSigns: MultiSignConfig[] = clone(COSIGN_MULTI_SIGN);
-
-// [v3.0.6.17] 数据来源登记: 'api' = 后端返回, 'demo' = 演示兜底
-export type CosignDataSource = "api" | "demo";
-let lastSource: CosignDataSource = "demo";
-export function getCosignDataSource(): CosignDataSource {
-  return lastSource;
-}
-
 const PRIORITIES: CosignPriority[] = ["stat", "urgent", "routine", "scheduled"];
 
 function mapPriority(
@@ -165,14 +157,12 @@ export const cosignService = {
   // 1. 排班(Cosign scheduling)
   // ============================================================
   async listCalendar(date?: string): Promise<CosignCalendarEntry[]> {
-    lastSource = "demo";
     const all = clone(COSIGN_CALENDAR_V2);
     if (!date) return all;
     return all.filter((c) => c.date === date);
   },
 
   async listReviewers(): Promise<Reviewer[]> {
-    lastSource = "demo";
     return clone(COSIGN_REVIEWERS);
   },
 
@@ -218,10 +208,8 @@ export const cosignService = {
         );
         return mapPendingToRecord(item, seed);
       });
-      lastSource = "api";
     } catch {
       list = records.slice();
-      lastSource = "demo";
     }
     if (filter?.status) list = list.filter((r) => r.status === filter.status);
     if (filter?.cosignerId)
@@ -357,7 +345,6 @@ export const cosignService = {
   // 3. 急诊双签
   // ============================================================
   async listEmergency(): Promise<EmergencyCosign[]> {
-    lastSource = "demo";
     return clone(COSIGN_EMERGENCY);
   },
 
@@ -381,7 +368,6 @@ export const cosignService = {
   // 4. 多人签
   // ============================================================
   async listMultiSignConfigs(): Promise<MultiSignConfig[]> {
-    lastSource = "demo";
     return clone(multiSigns);
   },
 
@@ -417,7 +403,6 @@ export const cosignService = {
   async listConflicts(
     status?: SignConflict["status"],
   ): Promise<SignConflict[]> {
-    lastSource = "demo";
     let list = conflicts.slice();
     if (status) list = list.filter((c) => c.status === status);
     return clone(list);
@@ -464,7 +449,6 @@ export const cosignService = {
   // 6. 自动派主任
   // ============================================================
   async listSuperiorRules(): Promise<SuperiorAssignRule[]> {
-    lastSource = "demo";
     return clone(COSIGN_SUPERIOR_RULES);
   },
 
@@ -517,7 +501,6 @@ export const cosignService = {
   // 7. SLA 监控
   // ============================================================
   async getSLAConfig(): Promise<CosignSLAConfig> {
-    lastSource = "demo";
     return clone(COSIGN_SLA_CONFIG);
   },
 
@@ -532,7 +515,6 @@ export const cosignService = {
   },
 
   async listSLAMetrics(): Promise<CosignSLAMetric[]> {
-    lastSource = "demo";
     return clone(COSIGN_SLA_METRICS);
   },
 
@@ -565,20 +547,17 @@ export const cosignService = {
         : ((raw as { data?: CoSignHistoryEntry[] })?.data ?? []);
       const filtered = entries.filter((e) => e.reportId === reportId);
       if (filtered.length > 0) {
-        lastSource = "api";
         return filtered.map(mapHistoryEntry);
       }
     } catch {
       // 降级
     }
-    lastSource = "demo";
     const recs = records.filter((r) => r.reportId === reportId);
     const all = recs.flatMap((r) => r.history);
     return clone(all);
   },
 
   async listAuditLog(): Promise<typeof COSIGN_AUDIT_LOG> {
-    lastSource = "demo";
     return clone(COSIGN_AUDIT_LOG);
   },
 
@@ -586,7 +565,6 @@ export const cosignService = {
   // 9. 跳过配置
   // ============================================================
   async getSkipConfig(): Promise<CosignSkipConfig> {
-    lastSource = "demo";
     return clone(COSIGN_SKIP_CONFIG);
   },
 
@@ -617,7 +595,6 @@ export const cosignService = {
   async listTempAuths(
     status?: TemporaryAuth["status"],
   ): Promise<TemporaryAuth[]> {
-    lastSource = "demo";
     let list = tempAuths.slice();
     if (status) list = list.filter((t) => t.status === status);
     return clone(list);
@@ -655,7 +632,6 @@ export const cosignService = {
   // 11. 批量签
   // ============================================================
   async listBatchRequests(): Promise<BatchCosignRequest[]> {
-    lastSource = "demo";
     return clone(batchReqs);
   },
 
@@ -739,7 +715,6 @@ export const cosignService = {
         throw new Error(res.error?.message ?? "加载会签统计失败");
       const s = res.data;
       const base = clone(COSIGN_DASHBOARD_KPI);
-      lastSource = "api";
       return {
         ...base,
         totalTriggered: s.total ?? base.totalTriggered,
@@ -749,7 +724,6 @@ export const cosignService = {
         onTimeRate: s.onTimeRate ?? base.onTimeRate,
       };
     } catch {
-      lastSource = "demo";
       return clone(COSIGN_DASHBOARD_KPI);
     }
   },
@@ -758,7 +732,6 @@ export const cosignService = {
   // 13. 证书
   // ============================================================
   async listCertificates() {
-    lastSource = "demo";
     return clone(COSIGN_CERTIFICATES);
   },
 };

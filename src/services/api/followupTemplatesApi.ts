@@ -1,6 +1,4 @@
 import { api, invalidateApiCacheByPrefix } from "./client";
-import type { NormalizedList } from "./client";
-
 // [v3.0.6.11-99 Wave3B] 随访模板库 (病种/术式/检查类型 → 间隔数组 + 随访项目)
 export interface FollowUpTemplate {
   id: string;
@@ -13,7 +11,7 @@ export interface FollowUpTemplate {
   updatedAt?: string;
 }
 
-export interface CreateFollowUpTemplateDto {
+interface CreateFollowUpTemplateDto {
   name: string;
   category?: string;
   intervals: number[];
@@ -21,9 +19,9 @@ export interface CreateFollowUpTemplateDto {
   active?: boolean;
 }
 
-export type UpdateFollowUpTemplateDto = Partial<CreateFollowUpTemplateDto>;
+type UpdateFollowUpTemplateDto = Partial<CreateFollowUpTemplateDto>;
 
-export interface ApplyTemplateResult {
+interface ApplyTemplateResult {
   items: Array<{
     id: string;
     patientId: string;
@@ -83,5 +81,3 @@ export const followupTemplatesApi = {
     return res;
   },
 };
-
-export type FollowUpTemplateListResult = NormalizedList<FollowUpTemplate>;

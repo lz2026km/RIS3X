@@ -303,22 +303,3 @@ export const ROUTING_RULES: RoutingRule[] = [
     matchedCount: 0,
   },
 ];
-
-export function getAllSites(): Site[] {
-  return SITES;
-}
-export function getActiveSiteCount(): number {
-  return SITES.filter((s) => s.status === "active").length;
-}
-export function getOfflineSiteCount(): number {
-  return SITES.filter((s) => s.status === "offline").length;
-}
-export function getTotalStudies(): number {
-  return SITES.reduce((s, x) => s + x.studies, 0);
-}
-export function getSyncEvents(): SyncEvent[] {
-  return SYNC_EVENTS;
-}
-export function getRoutingRules(): RoutingRule[] {
-  return ROUTING_RULES;
-}

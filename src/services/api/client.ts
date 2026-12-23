@@ -1,12 +1,6 @@
 import type { ApiResponse } from "./types";
 import { withRetry } from "./retry";
 import { getToken, refreshToken } from "../../utils/auth";
-import {
-  checkAccess,
-  type AccessContext,
-  type ResourceType,
-} from "../auth/rbacService";
-
 // ────────────────────────────────────────────────────────────────────────────
 // API Mode: real | mock
 // v3.0.6.11-50: 支持 localStorage 运行时覆盖(用于登录后从 mock 切到 real)。
@@ -92,11 +86,7 @@ const fallbackSubscribers = new Set<(records: DemoFallbackRecord[]) => void>();
 const FALLBACK_LIMIT = 200;
 
 /** 登记一次接口失败 (仅当演示回退被禁用时) */
-export function recordDemoFallback(
-  url: string,
-  code: string,
-  message: string,
-): void {
+function recordDemoFallback(url: string, code: string, message: string): void {
   if (allowDemoFallback()) return; // 演示环境: 回退是预期行为, 不打扰
   const key = `${url}|${code}`;
   if (fallbackRegistry.some((r) => `${r.url}|${r.code}` === key)) return; // 去重
@@ -801,53 +791,7 @@ async function requestList<T>(
     data: { items: [], total: 0 },
     error: { code: "INVALID_LIST", message: "列表响应格式无效" },
   };
-}
-
-// ────────────────────────────────────────────────────────────────────────────
-// RBAC 资源级访问控制包装
-// ────────────────────────────────────────────────────────────────────────────
-
-export interface AccessGuard {
-  user: { role: string; userId: string; department: string };
-  resource: { type: ResourceType; ownerDept?: string; ownerId?: string };
-  action: "create" | "read" | "update" | "delete" | "approve";
-}
-
-/**
- * protectedRequest: 自动执行 RBAC 资源级访问检查,失败时短路并返回 ACCESS_DENIED 错误
- * 不修改原 request,以便在不需要资源级检查的接口继续使用 api.*
- */
-export async function protectedRequest<T>(
-  guard: AccessGuard,
-  path: string,
-  options: RequestInit = {},
-): Promise<ApiResponse<T>> {
-  const ctx: AccessContext = {
-    user: {
-      role: guard.user.role,
-      userId: guard.user.userId,
-      department: guard.user.department,
-    },
-    resource: {
-      type: guard.resource.type,
-      ownerDept: guard.resource.ownerDept,
-      ownerId: guard.resource.ownerId,
-    },
-    action: guard.action,
-    environment: { time: new Date() },
-  };
-  if (!checkAccess(ctx)) {
-    console.warn("[RBAC] Access denied", { path, guard });
-    return {
-      success: false,
-      data: null as unknown as T,
-      error: { code: "ACCESS_DENIED", message: "当前用户无权访问该资源" },
-    };
-  }
-  return request<T>(path, options);
-}
-
-// ────────────────────────────────────────────────────────────────────────────
+} // ────────────────────────────────────────────────────────────────────────────
 // v3.0.6.13 内存缓存失效辅助 (替代原先的 Service Worker postMessage 方案)
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -894,31 +838,6 @@ export function __clearApiCacheForTest(): void {
   responseCache.clear();
   invalidatedUrls.clear();
 }
-
-/**
- * v3.0.6.11-21: 在运行时切换 API mode(写入 localStorage 后调用方负责 reload)。
- * 用于"用户登录后从 mock 切到 real"。
- *
- * @example
- *   await switchApiMode('real');
- *   window.location.reload();
- */
-export async function switchApiMode(
-  mode: ApiMode,
-  baseUrl?: string,
-): Promise<void> {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem("ris_api_mode", mode);
-    if (baseUrl !== undefined) {
-      if (baseUrl) window.localStorage.setItem("ris_api_base_url", baseUrl);
-      else window.localStorage.removeItem("ris_api_base_url");
-    }
-  } catch {
-    /* noop */
-  }
-}
-
 /**
  * v3.0.6.11-21: 返回当前生效的 mode(每次调用重新解析,避免 `switchApiMode` 后 stale)。
  */

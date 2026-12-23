@@ -95,12 +95,12 @@ export interface WorklistStatsDto {
   }>;
 }
 // [W4] 对齐后端 AssignBodySchema (worklist.controller.ts): doctorId/deviceId/roomId
-export interface AssignWorklistDto {
+interface AssignWorklistDto {
   doctorId?: string;
   deviceId?: string;
   roomId?: string;
 }
-export interface BatchTransitionResult {
+interface BatchTransitionResult {
   succeeded: Array<{ id: string; state: string }>;
   failed: Array<{ id: string; message: string }>;
 }
@@ -132,8 +132,7 @@ export interface RoomStatusItemDto {
 }
 
 // [v3.0.6.11-100 Wave 1B] 重拍统计
-export type RetakeDimension =
-  "tech" | "modality" | "reason" | "approver" | "status";
+type RetakeDimension = "tech" | "modality" | "reason" | "approver" | "status";
 export interface RetakeStatsDto {
   from: string;
   to: string;
@@ -221,7 +220,7 @@ export interface WorklistModalityItemDto {
 }
 
 // [v3.0.6.11-103 Wave 1B] 技师维度明细 DTO (GET /worklist/technician-stats)
-export interface WorklistTechnicianStatDto {
+interface WorklistTechnicianStatDto {
   id: string;
   name: string;
   completedCount: number;
@@ -241,14 +240,14 @@ export interface WorklistTechnicianStatsDto {
 }
 
 // [v3.0.6.11-103 Wave 1B] 检查时间线 DTO (GET /worklist/timeline/:id)
-export interface WorklistTimelineEventDto {
+interface WorklistTimelineEventDto {
   type: string;
   label: string;
   timestamp: string;
   actor?: string;
   note?: string;
 }
-export interface WorklistTimelineDto {
+interface WorklistTimelineDto {
   examId: string;
   accessionNumber?: string;
   patientId?: string;
@@ -282,7 +281,7 @@ export type TimeoutChecklistKey =
   | "implant"
   | "egfr";
 // [v3.0.6.21-3A] 侧别核对项 (后端 items 可能返回额外 key, 不破坏既有 9 项映射)
-export type TimeoutCheckItemKey = TimeoutChecklistKey | "laterality";
+type TimeoutCheckItemKey = TimeoutChecklistKey | "laterality";
 export interface TimeoutCheckItemDto {
   key: TimeoutChecklistKey;
   required: boolean;

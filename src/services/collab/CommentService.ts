@@ -71,7 +71,7 @@ const seedFromMock = (): void => {
   }
 };
 
-export interface AddThreadInput {
+interface AddThreadInput {
   reportId: string;
   authorId: string;
   authorName: string;
@@ -83,7 +83,7 @@ export interface AddThreadInput {
   position?: { x: number; y: number };
 }
 
-export interface ReplyInput {
+interface ReplyInput {
   parentId: string;
   authorId: string;
   authorName: string;

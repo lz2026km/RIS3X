@@ -158,7 +158,7 @@ export interface RubricStats {
 // ================= 40 指标计算引擎 =================
 
 export type QiComputeStatus = "pass" | "warn" | "fail" | "nodata";
-export type QiCategoryKey = "structure" | "process" | "outcome";
+type QiCategoryKey = "structure" | "process" | "outcome";
 
 export interface ComputedIndicator {
   code: string;

@@ -2,7 +2,7 @@ import { Button, message } from "antd";
 import { Copy } from "lucide-react";
 import { t } from "../../i18n/appI18n";
 
-export interface UidCopyFieldProps {
+interface UidCopyFieldProps {
   label: string;
   value?: string | null;
   compact?: boolean;

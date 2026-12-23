@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X, Zap } from "lucide-react";
 import type { RadiologyReport } from "../../types";
 
-export interface ReportCriticalModalProps {
+interface ReportCriticalModalProps {
   report: RadiologyReport | null;
   submitting: boolean;
   onClose: () => void;

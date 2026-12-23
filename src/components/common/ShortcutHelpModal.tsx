@@ -12,7 +12,7 @@ import type {
   ShortcutGroup,
 } from "../../hooks/useGlobalShortcuts";
 
-export interface ShortcutHelpModalProps {
+interface ShortcutHelpModalProps {
   open: boolean;
   onClose: () => void;
   shortcuts: GlobalShortcutDef[];

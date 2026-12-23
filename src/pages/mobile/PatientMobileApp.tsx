@@ -16,6 +16,7 @@ import {
   patientPortalApi,
   type PortalPatientDto,
   type PortalClinicalDataDto,
+  type PortalEducationDto,
   type PortalImageStudyDto,
 } from "../../services/api/patientPortalApi";
 import { reportApi } from "../../services/api/reportApi";
@@ -316,10 +317,12 @@ export default function PatientMobileApp() {
         }
 
         if (notifRes.status === "fulfilled" && notifRes.value.success) {
-          const data = notifRes.value.data as unknown as any[];
-          if (Array.isArray(data)) {
+          // 教育资料接口声明为 { data: [...] }, 演示态实际可能直接返回数组:
+          // 保持原有的 Array.isArray 运行时判定, 仅把元素收窄为已知字段。
+          const payload: unknown = notifRes.value.data;
+          if (Array.isArray(payload)) {
             setMobileNotifications(
-              data.map((n, i) => ({
+              payload.map((n: PortalEducationDto & { id?: string }, i) => ({
                 id: n.id || `N${i + 1}`,
                 title: n.label || n.key || t("mobileApp.notification"),
                 body: n.value || "",

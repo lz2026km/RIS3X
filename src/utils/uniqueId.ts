@@ -13,14 +13,3 @@ export function uniqueId(prefix = "id"): string {
   const counter = seq.toString(36);
   return `${prefix}-${stamp}-${counter}`;
 }
-
-/** 仅返回时间戳+自增段 (不含随机段), 适用于需要确定性可读的编号。 */
-export function uniqueStamp(): string {
-  seq = (seq + 1) % Number.MAX_SAFE_INTEGER;
-  return `${Date.now().toString(36)}${seq.toString(36)}`;
-}
-
-/** 导出计数器快照, 便于测试断言唯一性。 */
-export function __uniqueIdSeq(): number {
-  return seq;
-}

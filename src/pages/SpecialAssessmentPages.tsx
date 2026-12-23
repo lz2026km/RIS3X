@@ -600,35 +600,6 @@ function getGradientColor2(category: string): string {
   };
   return map[category] || "#5b21b6";
 }
-
-// ============================================================
-// 8 个具体页面（统一壳）
-// ============================================================
-export const BIRADSAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-birads" />
-);
-export const LungRADSAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-lungrads" />
-);
-export const PIRADSAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-pirads" />
-);
-export const CADRADSAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-cadrads" />
-);
-export const TIRADSAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-tirads" />
-);
-export const RECISTAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-recist" />
-);
-export const BoneAgeAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-boneage" />
-);
-export const CardiacCTAAssessmentPage: React.FC = () => (
-  <SpecialAssessmentPage assessmentId="sa-cardiac" />
-);
-
 // 默认导出：根据 URL 参数选择
 const SpecialAssessmentRouter: React.FC = () => {
   const [params] = useSearchParams();

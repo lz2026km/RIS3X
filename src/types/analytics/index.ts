@@ -18,10 +18,10 @@ export type KpiCategory =
   | "utilization" // 利用率
   | "satisfaction"; // 满意度
 
-export type KpiFormat =
+type KpiFormat =
   "number" | "percent" | "minutes" | "hours" | "days" | "currency" | "score";
 
-export type TrendDirection = "up" | "down" | "flat";
+type TrendDirection = "up" | "down" | "flat";
 
 export type Period = "today" | "week" | "month" | "quarter" | "year" | "custom";
 
@@ -68,30 +68,10 @@ export interface KpiSnapshot {
   range: TimeRange;
   values: KpiValue[];
   generatedAt: string;
-}
-
-// ============================================================
-// 实时大盘
-// ============================================================
-export interface RealtimeTick {
-  kpiId: string;
-  value: number;
-  delta: number;
-  ts: number;
-}
-
-export interface RealtimeDashboardConfig {
-  intervalMs: number;
-  kpis: string[];
-  paused: boolean;
-}
-
-export type RealtimeListener = (tick: RealtimeTick) => void;
-
-// ============================================================
+} // ============================================================
 // 自定义报告
 // ============================================================
-export interface ReportSection {
+interface ReportSection {
   id: string;
   title: string;
   type:
@@ -130,48 +110,10 @@ export type ChartKind =
   | "sankey"
   | "heatmap"
   | "gauge"
-  | "sparkline";
-
-export interface ChartSeries {
-  name: string;
-  data: Array<{
-    x: string | number;
-    y: number;
-    meta?: Record<string, unknown>;
-  }>;
-  color?: string;
-  type?: "line" | "bar" | "area";
-}
-
-export interface ChartPayload {
-  kind: ChartKind;
-  title: string;
-  xAxis?: { label: string; type: "category" | "time" | "number" };
-  yAxis?: { label: string };
-  series: ChartSeries[];
-  meta?: Record<string, unknown>;
-}
-
-// ============================================================
+  | "sparkline"; // ============================================================
 // 导出
 // ============================================================
 export type ExportFormat = "xlsx" | "csv" | "pdf" | "json";
-
-export interface ExportRequest {
-  format: ExportFormat;
-  filename: string;
-  sheets?: ExportSheet[];
-  title?: string;
-  author?: string;
-  metadata?: Record<string, string | number>;
-}
-
-export interface ExportSheet {
-  name: string;
-  columns: Array<{ key: string; header: string; width?: number }>;
-  rows: Array<Record<string, unknown>>;
-}
-
 // ============================================================
 // 热力图
 // ============================================================
@@ -181,16 +123,6 @@ export interface HeatmapCell {
   value: number;
   intensity: number; // 0..1
 }
-
-export interface HeatmapData {
-  rows: string[];
-  cols: string[];
-  cells: HeatmapCell[];
-  min: number;
-  max: number;
-  legend: { low: string; mid: string; high: string };
-}
-
 // ============================================================
 // 时序
 // ============================================================
@@ -199,42 +131,12 @@ export interface TimeSeriesPoint {
   v: number;
   meta?: Record<string, unknown>;
 }
-
-export interface TimeSeries {
-  id: string;
-  name: string;
-  unit?: string;
-  points: TimeSeriesPoint[];
-  interval: "hour" | "day" | "week" | "month";
-}
-
-// ============================================================
-// 预测
-// ============================================================
-export type ForecastMethod =
-  "linear" | "moving-avg" | "exp-smoothing" | "arima-lite" | "seasonal-naive";
-
 export interface ForecastPoint {
   t: string;
   predicted: number;
   lower: number;
   upper: number;
 }
-
-export interface ForecastResult {
-  method: ForecastMethod;
-  seriesId: string;
-  horizon: number;
-  history: TimeSeriesPoint[];
-  forecast: ForecastPoint[];
-  metrics: {
-    mae: number;
-    mape: number; // %
-    rmse: number;
-  };
-  generatedAt: string;
-}
-
 // ============================================================
 // 队列分析
 // ============================================================
@@ -245,7 +147,7 @@ export interface CohortDefinition {
   size: number;
 }
 
-export interface CohortFilter {
+interface CohortFilter {
   ageMin?: number;
   ageMax?: number;
   gender?: "男" | "女";
@@ -253,45 +155,6 @@ export interface CohortFilter {
   bodyPart?: string[];
   diagnosis?: string[];
   dateRange?: TimeRange;
-}
-
-export interface CohortComparisonRow {
-  cohortId: string;
-  cohortName: string;
-  size: number;
-  metrics: Record<string, number>;
-}
-
-export interface CohortRetention {
-  cohortId: string;
-  period: number; // 月数
-  retention: number; // 0..1
-}
-
-// ============================================================
-// 基准
-// ============================================================
-export interface BenchmarkStandard {
-  id: string;
-  name: string;
-  source: string;
-  metrics: Array<{
-    code: string;
-    name: string;
-    value: number;
-    unit: string;
-    direction: "higher-better" | "lower-better";
-  }>;
-}
-
-export interface BenchmarkGap {
-  metricCode: string;
-  metricName: string;
-  ours: number;
-  benchmark: number;
-  delta: number; // ours - benchmark
-  deltaPercent: number; // (ours-benchmark)/benchmark * 100
-  status: "exceeds" | "meets" | "lags" | "critical";
 }
 export type DashboardWidget = {
   id: string;

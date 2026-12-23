@@ -2382,7 +2382,7 @@ ${printKeyValueHtml(rows)}
                   formatDate={formatDate}
                   formatDateCht={formatDateCht}
                   timeSlots={timeSlots}
-                  openDetail={openDetail}
+                  openDetail={(apt) => openDetail(apt as Appointment)}
                   showWaitlist={showWaitlist}
                   setShowWaitlist={setShowWaitlist}
                   filteredAppointments={filteredAppointments}
@@ -2407,7 +2407,7 @@ ${printKeyValueHtml(rows)}
                     void handleAppointmentBatch(action, ids)
                   }
                   contextActions={{
-                    onView: openDetail,
+                    onView: (apt) => openDetail(apt as Appointment),
                     onCheckIn: (apt) =>
                       void checkInAppointment(apt as unknown as Appointment),
                     onCancel: cancelAppointmentDirect,

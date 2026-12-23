@@ -127,48 +127,6 @@ export function useNavigationShortcuts(
     };
   }, [buffer, clearBuffer, enabled]);
 }
-
-export function getShortcutHint(shortcut: KeyboardShortcut): string {
-  return getKeyboardShortcutHint(shortcut);
-}
-
-export function getKeyboardShortcutHint(shortcut: KeyboardShortcut): string {
-  const parts: string[] = [];
-  if (shortcut.ctrlKey) parts.push("Ctrl");
-  if (shortcut.shiftKey) parts.push("Shift");
-  if (shortcut.altKey) parts.push("Alt");
-  if (shortcut.metaKey) parts.push("Meta");
-  parts.push(shortcut.key.toUpperCase());
-  return parts.join("+");
-}
-
-export function getSequenceHint(seq: SequenceShortcut): string {
-  return seq.sequence.join(" + ");
-}
-
-export const NAV_SHORTCUTS: SequenceShortcut[] = [
-  {
-    sequence: ["g", "r"],
-    action: () => (window.location.href = "/reports"),
-    description: "导航到报告",
-  },
-  {
-    sequence: ["g", "w"],
-    action: () => (window.location.href = "/worklist"),
-    description: "导航到工作列表",
-  },
-  {
-    sequence: ["g", "d"],
-    action: () => (window.location.href = "/workbench"),
-    description: "导航到仪表盘",
-  },
-  {
-    sequence: ["g", "p"],
-    action: () => (window.location.href = "/patients"),
-    description: "导航到患者",
-  },
-];
-
 export const SHORTCUTS = {
   SAVE: (action: () => void) => ({
     key: "s",

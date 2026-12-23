@@ -5,21 +5,21 @@ import type { Awareness } from "y-protocols/awareness";
 
 const DEFAULT_WS = "ws://localhost:1234";
 
-export interface CollaborativeUser {
+interface CollaborativeUser {
   id: string;
   name: string;
   color: string;
   avatar?: string;
 }
 
-export interface UseCollaborativeYjsOptions {
+interface UseCollaborativeYjsOptions {
   roomId: string;
   user: CollaborativeUser;
   wsUrl?: string;
   autoConnect?: boolean;
 }
 
-export interface UseCollaborativeYjsReturn {
+interface UseCollaborativeYjsReturn {
   ydoc: Y.Doc | null;
   ytext: Y.Text | null;
   awareness: Awareness | null;

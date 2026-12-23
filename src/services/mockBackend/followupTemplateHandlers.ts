@@ -15,7 +15,7 @@ const API_BASE =
 
 const API = `${API_BASE}/followup-templates`;
 
-export interface MockFollowUpTemplate {
+interface MockFollowUpTemplate {
   id: string;
   name: string;
   category: string;

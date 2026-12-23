@@ -3,7 +3,7 @@ import { ShieldCheck, X, AlertTriangle } from "lucide-react";
 import { message } from "antd";
 import { mfaService } from "../../services/security/mfa/MfaService";
 
-export interface MfaVerifyModalProps {
+interface MfaVerifyModalProps {
   userId: string;
   onVerified: (token: string) => void;
   onCancel: () => void;

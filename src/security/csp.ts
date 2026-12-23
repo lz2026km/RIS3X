@@ -80,7 +80,7 @@ export function injectCSP(): void {
 }
 
 /** 其他安全 meta 标签 */
-export const SECURITY_META_TAGS: MetaTagDescriptor[] = [
+const SECURITY_META_TAGS: MetaTagDescriptor[] = [
   { httpEquiv: "X-Content-Type-Options", content: "nosniff" },
   { httpEquiv: "X-Frame-Options", content: "DENY" },
   { httpEquiv: "Referrer-Policy", content: "strict-origin-when-cross-origin" },

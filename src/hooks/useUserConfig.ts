@@ -20,7 +20,7 @@ function loadUserConfig(): UserConfig {
   }
 }
 
-export interface UseUserConfigResult {
+interface UseUserConfigResult {
   config: UserConfig;
   updateConfig: (partial: Partial<UserConfig>) => void;
   updateField: <K extends keyof UserConfig>(

@@ -10,32 +10,18 @@
  */
 
 export type AIScenario =
-  | 'chest-ct'
-  | 'head-mri'
-  | 'abdomen-ct'
-  | 'spine-mri'
-  | 'breast-mg'
-  | 'cardiac-cta';
+  | "chest-ct"
+  | "head-mri"
+  | "abdomen-ct"
+  | "spine-mri"
+  | "breast-mg"
+  | "cardiac-cta";
 
-export const AI_SCENARIOS: { id: AIScenario; label: string; modality: string; description: string }[] = [
-  { id: 'chest-ct', label: '胸部 CT', modality: 'CT', description: '肺结节/纵隔/胸膜' },
-  { id: 'head-mri', label: '头颅 MRI', modality: 'MR', description: '脑梗塞/出血/占位' },
-  { id: 'abdomen-ct', label: '腹部 CT', modality: 'CT', description: '肝胆胰脾肾' },
-  { id: 'spine-mri', label: '脊柱 MRI', modality: 'MR', description: '椎间盘/脊髓/韧带' },
-  { id: 'breast-mg', label: 'MG', modality: 'MG', description: 'BI-RADS 分类' },
-  { id: 'cardiac-cta', label: '心脏 CTA', modality: 'CT', description: '冠脉/瓣膜/心肌' },
-];
+export const AI_MODEL_VERSION = "v2.3-mock";
 
-export const AI_MODEL_VERSION = 'v2.3-mock';
-export const AI_RATE_LIMIT_PER_MIN = 100;
-export const AI_TIMEOUT_MS = 30000;
-export const AI_CACHE_TTL_MIN = 5;
-export const AI_MIN_DELAY_MS = 200;
-export const AI_MAX_DELAY_MS = 1500;
+export type AIConfidenceLevel = "high" | "medium" | "low";
 
-export type AIConfidenceLevel = 'high' | 'medium' | 'low';
-
-export interface AIConfidence {
+interface AIConfidence {
   overall: number;
   findings: number;
   diagnosis: number;
@@ -43,32 +29,15 @@ export interface AIConfidence {
   level: AIConfidenceLevel;
 }
 
-export const AI_CONFIDENCE_THRESHOLD: Record<AIConfidenceLevel, number> = {
-  high: 0.85,
-  medium: 0.6,
-  low: 0,
-};
-
 export type AIDraftStage =
-  | 'idle'
-  | 'extracting-history'
-  | 'analyzing-images'
-  | 'generating-findings'
-  | 'generating-diagnosis'
-  | 'generating-impression'
-  | 'post-processing'
-  | 'done';
-
-export const AI_DRAFT_STAGE_LABEL: Record<AIDraftStage, string> = {
-  idle: '空闲',
-  'extracting-history': '提取病史',
-  'analyzing-images': '分析影像',
-  'generating-findings': '生成所见',
-  'generating-diagnosis': '生成诊断',
-  'generating-impression': '生成意见',
-  'post-processing': '后处理',
-  done: '完成',
-};
+  | "idle"
+  | "extracting-history"
+  | "analyzing-images"
+  | "generating-findings"
+  | "generating-diagnosis"
+  | "generating-impression"
+  | "post-processing"
+  | "done";
 
 export interface AIDraftResult {
   id: string;
@@ -114,11 +83,16 @@ export interface AIPreReview {
   processingMs: number;
 }
 
-export interface AIDefect {
+interface AIDefect {
   id: string;
-  type: 'missing-key-finding' | 'terminology-error' | 'inconsistency' | 'grammar' | 'specification';
-  field: 'examFindings' | 'diagnosis' | 'impression' | 'recommendations';
-  severity: 'high' | 'medium' | 'low';
+  type:
+    | "missing-key-finding"
+    | "terminology-error"
+    | "inconsistency"
+    | "grammar"
+    | "specification";
+  field: "examFindings" | "diagnosis" | "impression" | "recommendations";
+  severity: "high" | "medium" | "low";
   description: string;
   location?: { start: number; end: number };
   fixSuggestion?: string;
@@ -126,22 +100,25 @@ export interface AIDefect {
 
 export interface AISuggestion {
   id: string;
-  category: 'rewrite' | 'expand' | 'shorten' | 'translate' | 'replace-synonym';
-  field: 'examFindings' | 'diagnosis' | 'impression' | 'recommendations';
+  category: "rewrite" | "expand" | "shorten" | "translate" | "replace-synonym";
+  field: "examFindings" | "diagnosis" | "impression" | "recommendations";
   before: string;
   after: string;
   rationale: string;
 }
 
-export interface AIFieldDiff {
-  field: 'examFindings' | 'diagnosis' | 'impression' | 'recommendations';
+interface AIFieldDiff {
+  field: "examFindings" | "diagnosis" | "impression" | "recommendations";
   aiValue: string;
   doctorValue: string;
   agreementPercent: number;
-  changedSections: { text: string; type: 'agree' | 'different' | 'ai-only' | 'doctor-only' }[];
+  changedSections: {
+    text: string;
+    type: "agree" | "different" | "ai-only" | "doctor-only";
+  }[];
 }
 
-export interface AIKeyImage {
+interface AIKeyImage {
   id: string;
   sopInstanceUid: string;
   seriesNumber: number;
@@ -151,16 +128,16 @@ export interface AIKeyImage {
   confidence: number;
 }
 
-export interface AICriticalHit {
+interface AICriticalHit {
   id: string;
   keyword: string;
-  matchType: 'partial' | 'exact' | 'semantic';
+  matchType: "partial" | "exact" | "semantic";
   field: string;
   confidence: number;
   recommendation: string;
 }
 
-export interface AIRadsSuggestion {
+interface AIRadsSuggestion {
   system: string;
   category: string;
   description: string;
@@ -168,7 +145,7 @@ export interface AIRadsSuggestion {
   recommendation: string;
 }
 
-export interface AIConsistency {
+interface AIConsistency {
   imageReportMatch: boolean;
   clinicalReportMatch: boolean;
   priorReportMatch: boolean;
@@ -176,7 +153,7 @@ export interface AIConsistency {
   score: number;
 }
 
-export interface AITerminologyCheck {
+interface AITerminologyCheck {
   totalTerms: number;
   matchedTerms: number;
   radlexHits: { term: string; radlexCode: string; replaced: boolean }[];
@@ -186,7 +163,7 @@ export interface AITerminologyCheck {
 export interface AIRiskPrediction {
   id: string;
   reportId: string;
-  overallRisk: 'low' | 'medium' | 'high' | 'critical';
+  overallRisk: "low" | "medium" | "high" | "critical";
   riskScore: number;
   riskFactors: AIRiskFactor[];
   predictedOutcomes: AIOutcome[];
@@ -197,16 +174,16 @@ export interface AIRiskPrediction {
   modelVersion: string;
 }
 
-export interface AIRiskFactor {
+interface AIRiskFactor {
   id: string;
-  category: 'patient' | 'finding' | 'history' | 'comparison';
+  category: "patient" | "finding" | "history" | "comparison";
   name: string;
   weight: number;
   description: string;
   evidence?: string;
 }
 
-export interface AIOutcome {
+interface AIOutcome {
   id: string;
   outcome: string;
   probability: number;
@@ -214,9 +191,9 @@ export interface AIOutcome {
   rationale: string;
 }
 
-export interface AIWarning {
+interface AIWarning {
   id: string;
-  severity: 'info' | 'warning' | 'critical';
+  severity: "info" | "warning" | "critical";
   message: string;
   field?: string;
   suggestedAction?: string;
@@ -234,7 +211,7 @@ export interface AIDifferentialDx {
   modelVersion: string;
 }
 
-export interface AIDifferentialEntry {
+interface AIDifferentialEntry {
   id: string;
   diagnosis: string;
   icd10Code?: string;
@@ -244,7 +221,7 @@ export interface AIDifferentialEntry {
   reasoning: string;
 }
 
-export interface AISimilarCase {
+interface AISimilarCase {
   id: string;
   reportId: string;
   patientAge: number;
@@ -271,13 +248,18 @@ export interface AILesionDetection {
   detectedAt: string;
 }
 
-export interface AIDetectedLesion {
+interface AIDetectedLesion {
   id: string;
-  type: 'nodule' | 'mass' | 'calcification' | 'hemorrhage' | 'infarct' | 'other';
+  type:
+    "nodule" | "mass" | "calcification" | "hemorrhage" | "infarct" | "other";
   location: string;
   sizeMm?: { length: number; width: number; height?: number };
   density?: number;
-  measurements?: { type: 'length' | 'area' | 'volume' | 'density'; value: number; unit: string }[];
+  measurements?: {
+    type: "length" | "area" | "volume" | "density";
+    value: number;
+    unit: string;
+  }[];
   classification: string;
   confidence: number;
   sopInstanceUid?: string;
@@ -298,7 +280,7 @@ export interface AIUsageLog {
 }
 
 export interface AIHealth {
-  status: 'healthy' | 'degraded' | 'down';
+  status: "healthy" | "degraded" | "down";
   avgLatencyMs: number;
   queueDepth: number;
   rateLimitRemaining: number;
@@ -309,23 +291,11 @@ export interface AIHealth {
 
 export interface AIQuota {
   userId: string;
-  period: 'hour' | 'day' | 'month';
+  period: "hour" | "day" | "month";
   used: number;
   limit: number;
   resetAt: string;
 }
-
-export interface AIReviewError {
-  id: string;
-  reportId?: string;
-  errorCode: string;
-  message: string;
-  stack?: string;
-  endpoint: string;
-  occurredAt: string;
-}
-
-export const AI_ACCEPTANCE_RATE = 0.785;
 
 export interface AIUsageRank {
   userId: string;

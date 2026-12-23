@@ -642,7 +642,7 @@ const CriticalItemsDirectory = () => {
   );
 };
 
-export interface CriticalValueListSectionProps {
+interface CriticalValueListSectionProps {
   search: string;
   setSearch: (v: string) => void;
   statusFilter: string;

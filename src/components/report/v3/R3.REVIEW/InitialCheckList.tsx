@@ -157,7 +157,7 @@ function deadlineInfo(
   };
 }
 
-export interface InitialCheckListProps {
+interface InitialCheckListProps {
   onSelect?: (t: ReviewTask) => void;
   selectedId?: string | null;
   limit?: number;

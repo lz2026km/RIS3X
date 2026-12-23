@@ -18,7 +18,7 @@ import { Select, Alert } from "antd";
 import type { SelectProps } from "antd";
 import { useDict, dictFilter, type DictOption } from "../../hooks/useDict";
 
-export interface AppSelectFieldProps<T = unknown> extends Omit<
+interface AppSelectFieldProps<T = unknown> extends Omit<
   SelectProps<T>,
   "options" | "filterOption"
 > {

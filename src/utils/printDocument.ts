@@ -1,7 +1,7 @@
 // [v3.0.6.19-2] 统一打印出口: 隐藏 iframe + 完整 HTML 模板 + 打印 CSS。
 // 各页面不再各自 window.print 整页或重复打印同一页。
 
-export interface PrintOptions {
+interface PrintOptions {
   pageSize?: "A4" | "A5" | "Letter";
   landscape?: boolean;
   margin?: string;
@@ -9,7 +9,7 @@ export interface PrintOptions {
   lang?: string;
 }
 
-export interface PrintSection {
+interface PrintSection {
   title?: string;
   html: string;
 }

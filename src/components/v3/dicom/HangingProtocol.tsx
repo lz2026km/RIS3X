@@ -31,7 +31,7 @@ import {
 } from "../../../services/api/hangingApi";
 import { DataSourceBadge } from "../../common/DataSourceBadge";
 
-export interface HangingProtocolView {
+interface HangingProtocolView {
   id: string;
   layout: "1x1" | "2x1" | "1x2" | "2x2" | "3x3";
   seriesMatcher?: { modality?: string; bodyPart?: string };
@@ -276,7 +276,7 @@ export const useHangingProtocol = (): HangingProtocolContextValue => {
   return ctx;
 };
 
-export interface HangingProtocolSwitcherProps {
+interface HangingProtocolSwitcherProps {
   onApply?: (protocol: HangingProtocol) => void;
   showManager?: boolean;
 }

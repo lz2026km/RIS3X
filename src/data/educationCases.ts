@@ -1,11 +1,4 @@
-// ============================================================
-// G005 放射科RIS系统 v3.0.6.11-99 Wave 10C - 教学病例库
-// 20 个教学病例（供 TeachingExamModal / 典型病例）
-// ============================================================
-// [v3.0.6.21-2] 演示抽题为确定性排序, 不使用随机数。
-import { seededUnit } from "@/utils/deterministicSeed";
-
-export type TeachingCategory =
+type TeachingCategory =
   "胸部" | "腹部" | "神经系统" | "骨关节" | "乳腺" | "心血管" | "头颈部";
 
 export interface TeachingCase {
@@ -29,7 +22,7 @@ export interface TeachingCase {
   difficulty: "基础" | "进阶" | "疑难";
 }
 
-export const EDUCATION_CASES: TeachingCase[] = [
+const EDUCATION_CASES: TeachingCase[] = [
   {
     id: "EC-001",
     title: "右肺上叶分叶状肿块伴毛刺",
@@ -367,23 +360,6 @@ export const EDUCATION_CASES: TeachingCase[] = [
     difficulty: "基础",
   },
 ];
-
-// ============================================================
-// 导出与工具函数
-// ============================================================
-
-/** 按类别获取教学病例 */
-export function getCasesByCategory(category: TeachingCategory): TeachingCase[] {
-  return EDUCATION_CASES.filter((c) => c.category === category);
-}
-
-/** 按难度筛选 */
-export function getCasesByDifficulty(
-  difficulty: TeachingCase["difficulty"],
-): TeachingCase[] {
-  return EDUCATION_CASES.filter((c) => c.difficulty === difficulty);
-}
-
 /** 检索病例（标题/诊断/关键词） */
 export function searchCases(query: string): TeachingCase[] {
   const q = query.trim().toLowerCase();
@@ -396,35 +372,8 @@ export function searchCases(query: string): TeachingCase[] {
       c.category.toLowerCase().includes(q),
   );
 }
-
-/** 随机抽取 n 个病例（用于考试出题） */
-export function randomCases(
-  n: number,
-  excludeIds: string[] = [],
-): TeachingCase[] {
-  const pool = EDUCATION_CASES.filter((c) => !excludeIds.includes(c.id));
-  const shuffled = [...pool].sort(
-    (a, b) => seededUnit(`edu-case:${a.id}`) - seededUnit(`edu-case:${b.id}`),
-  );
-  return shuffled.slice(0, Math.min(n, shuffled.length));
-}
-
 /** 判断答案是否正确 */
 export function checkAnswer(caseId: string, selectedIndex: number): boolean {
   const c = EDUCATION_CASES.find((x) => x.id === caseId);
   return c ? c.correctIndex === selectedIndex : false;
 }
-
-export const EDUCATION_LIBRARY = {
-  cases: EDUCATION_CASES,
-  categories: [
-    "胸部",
-    "腹部",
-    "神经系统",
-    "骨关节",
-    "乳腺",
-    "心血管",
-    "头颈部",
-  ] as TeachingCategory[],
-  totalCases: EDUCATION_CASES.length,
-};

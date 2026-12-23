@@ -4,7 +4,7 @@
 
 import { KPI_HISTORY as kpiHistoryData } from "./kpiHistoryData.generated";
 
-export interface KpiDayData {
+interface KpiDayData {
   date: string;
   value: number;
   [key: string]: unknown;

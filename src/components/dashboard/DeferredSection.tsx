@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useDeferredMount } from "../../hooks/useDeferredMount";
 
-export interface DeferredSectionProps {
+interface DeferredSectionProps {
   children: ReactNode;
   /** 占位最小高度, 减少挂载时的布局跳动 */
   minHeight?: number | string;

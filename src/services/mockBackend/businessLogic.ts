@@ -56,11 +56,6 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
   rejected: "已驳回",
   revised: "已修订",
 };
-
-// ==================== 工作列表状态机 ====================
-export type WorklistStatus =
-  "pending" | "checkedIn" | "inProgress" | "completed" | "cancelled";
-
 // G005 P0: 统一为后端规范英文状态 (SCHEDULED/ARRIVED/IN_PROGRESS/COMPLETED/CANCELLED)
 // 同时兼容旧 mock 状态机与历史中文状态。
 export const WORKLIST_STATUS_ALIASES: Record<string, string> = {
@@ -207,7 +202,7 @@ export type CosignTriggerReason =
   | "complex_case"
   | "low_quality";
 
-export interface CosignTriggerInput {
+interface CosignTriggerInput {
   reportDoctorTitle: string;
   isCriticalValue: boolean;
   examItem: string;
@@ -249,7 +244,7 @@ export function getReviewSlaMinutes(
 }
 
 // ==================== 设备维护周期 ====================
-export type MaintenanceCycle = "季度" | "半年" | "年度" | "按需";
+type MaintenanceCycle = "季度" | "半年" | "年度" | "按需";
 
 export function getNextMaintenanceDate(
   lastDate: string,
@@ -286,7 +281,7 @@ export function daysUntilMaintenance(nextDate: string): number {
 }
 
 // ==================== 影像质控等级判定 ====================
-export type ImageQualityGrade = "A" | "B" | "C" | "D";
+type ImageQualityGrade = "A" | "B" | "C" | "D";
 
 export function calculateImageGrade(params: {
   snrDb: number;
@@ -311,7 +306,7 @@ export function calculateImageGrade(params: {
 }
 
 // ==================== 工作流日志 ====================
-export interface WorkflowEvent {
+interface WorkflowEvent {
   id: string;
   timestamp: string;
   actorId: string;
@@ -358,7 +353,7 @@ export function listWorkflowEvents(filter?: {
 const rateLimitMap: Map<string, { count: number; windowStart: number }> =
   new Map();
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   maxPerMinute?: number;
   windowMs?: number;
 }

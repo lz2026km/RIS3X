@@ -42,7 +42,7 @@ const RISK_META: Record<string, { color: string; label: string }> = {
   critical: { color: "red", label: "reportReview.aiHint.risk.critical" },
 };
 
-export interface ReviewAIHintProps {
+interface ReviewAIHintProps {
   reportId: string;
   onAccept?: (r: AIPreReviewResult) => void;
 }

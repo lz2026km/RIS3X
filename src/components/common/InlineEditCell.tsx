@@ -13,12 +13,12 @@ import { t } from "../../i18n/appI18n";
 // [v3.0.6.16-0] select 分支改用设计系统 AppSelectField
 import { AppSelectField } from "./AppSelectField";
 
-export interface InlineEditOption {
+interface InlineEditOption {
   label: string;
   value: string;
 }
 
-export interface InlineEditCellProps {
+interface InlineEditCellProps {
   value: string | number | null | undefined;
   onSave: (next: string) => void | Promise<void>;
   inputType?: "text" | "number" | "textarea" | "select";

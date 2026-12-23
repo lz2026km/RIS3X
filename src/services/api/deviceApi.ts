@@ -33,7 +33,7 @@ export interface CreateDeviceDto {
 }
 
 /** GET /devices/:id/stats 设备工作量统计 */
-export interface DeviceStatsDto {
+interface DeviceStatsDto {
   deviceId: string;
   todayExams: number;
   totalExams: number;

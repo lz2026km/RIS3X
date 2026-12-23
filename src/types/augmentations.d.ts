@@ -3,7 +3,7 @@ import "antd";
 import "lucide-react";
 
 declare module "antd" {
-  export type GaugeProps = Record<string, never>;
+  type GaugeProps = Record<string, never>;
   export class Gauge extends React.Component<GaugeProps> {}
 }
 declare module "lucide-react" {

@@ -66,7 +66,7 @@ export interface TemplateCategoryDto {
 
 // [v3.0.6.11-99 Wave2B (模板设计器 P1)] 结构化段落块
 // type: text=文本段落 / variable=变量占位 {{key}} / field=结构化字段占位 {{field:KEY}} / structured=RADS 等结构段
-export type TemplateBlockType = "text" | "field" | "variable" | "structured";
+type TemplateBlockType = "text" | "field" | "variable" | "structured";
 
 export interface TemplateBlock {
   type: TemplateBlockType;
@@ -77,7 +77,7 @@ export interface TemplateBlock {
 
 export type TemplateStructure = TemplateBlock[];
 
-export interface TemplateStructureDto {
+interface TemplateStructureDto {
   structure: TemplateStructure | null;
   body: string;
 }

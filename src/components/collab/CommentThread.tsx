@@ -32,7 +32,7 @@ import type {
   CollabCommentStatus,
 } from "../../types/collab";
 
-export interface CommentThreadProps {
+interface CommentThreadProps {
   reportId: string;
   currentUser: {
     id: string;

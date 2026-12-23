@@ -1981,7 +1981,7 @@ const RegistrationWorkstationPage: React.FC = () => {
                       {/* [v3.0.6.16-1] 护士下拉改接真实人员清单 (原写死 3 位护士,
                           分诊派发的 nurseId 在系统中并不存在) */}
                       <AppStaffField
-                        role="NURSE"
+                        staffRole="NURSE"
                         aria-label={t("w6Reg.triage.selectNurse")}
                         style={{ width: 200 }}
                         placeholder={t("w6Reg.triage.selectNurse")}

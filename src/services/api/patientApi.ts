@@ -113,7 +113,7 @@ export interface PatientVisitHistoryDto {
 //   create: { name, gender: MALE|FEMALE|OTHER, birthDate?, idCard?, phone?, type? }
 //   后端不接受 age/bloodType/address/diagnosis 等旧 mock 字段 → 写请求前统一剔除;
 //   gender 兼容旧 'M'/'F'/'男'/'女' 输入, 归一化为后端枚举 MALE/FEMALE/OTHER。
-export type PatientGender = "MALE" | "FEMALE" | "OTHER";
+type PatientGender = "MALE" | "FEMALE" | "OTHER";
 export type PatientType = "OUTPATIENT" | "INPATIENT" | "EMERGENCY" | "PHYSICAL";
 
 const PATIENT_GENDER_MAP: Record<string, PatientGender> = {
@@ -170,7 +170,7 @@ function toPatientWritePayload(
 }
 
 /** GET /patients/:id/timeline 时间轴事件 (exam / critical) */
-export interface PatientTimelineEventDto {
+interface PatientTimelineEventDto {
   type: "exam" | "critical";
   timestamp: string;
   data: unknown;

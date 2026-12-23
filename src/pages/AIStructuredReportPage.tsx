@@ -655,9 +655,17 @@ const AIStructuredReportPage: React.FC = () => {
       const { name, value } = e.target;
       const keys = name.split(".");
       if (keys.length === 2) {
+        const group = keys[0]!;
+        const field = keys[1]!;
         setFormData((prev) => ({
           ...prev,
-          [keys[0]!]: { ...(prev as any)[keys[0]!], [keys[1]!]: value },
+          [group]: {
+            ...((prev as Record<string, unknown>)[group] as Record<
+              string,
+              unknown
+            >),
+            [field]: value,
+          },
         }));
       } else {
         setFormData((prev) => ({ ...prev, [name]: value }));

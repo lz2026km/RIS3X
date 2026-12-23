@@ -53,19 +53,19 @@ export interface QcImageAiStats {
 
 // [v3.0.6.11-50] V2 评分 (对齐 backend/src/modules/qc/image-ai.service.ts)
 
-export interface QcImageAiArtifactScoresV2 {
+interface QcImageAiArtifactScoresV2 {
   motion: number;
   metal: number;
   ring: number;
 }
 
-export interface QcImageAiPositioningScoresV2 {
+interface QcImageAiPositioningScoresV2 {
   setup: number;
   rotation: number;
   offset: number;
 }
 
-export interface QcImageAiExposureV2 {
+interface QcImageAiExposureV2 {
   value: "不足" | "正常" | "过度";
   score: number;
 }
@@ -134,13 +134,13 @@ export interface QcImageAiStatsV2Query {
 }
 
 // [G005 Wave4A] G-24 三维度自动质控 (伪影/曝光/体位) — 对齐 backend POST /qc/image-ai/assess
-export interface QcAiDimensionAssessment {
+interface QcAiDimensionAssessment {
   score: number; // 0-100
   label: string;
   issues: string[];
 }
 
-export interface QcAiAssessDto {
+interface QcAiAssessDto {
   studyId: string;
   instanceId?: string;
   modality?: string;
@@ -164,14 +164,14 @@ export interface QcAiAssessRecord extends QcAiAssessResult {
   id: string;
 }
 
-export interface QcAiAssessmentsQuery {
+interface QcAiAssessmentsQuery {
   studyId?: string;
   page?: number;
   pageSize?: number;
 }
 
 // [G005 Wave1A W9] V1 评分统计 (后端 GET /qc/image-ai/stats 真实形状)
-export interface QcImageAiStatsV1 {
+interface QcImageAiStatsV1 {
   totalScores: number;
   avgArtifact: number;
   avgExposure: number;
@@ -225,7 +225,7 @@ function toV1Result(r: QcImageAiScoreV2Result): QcImageAiResult {
 }
 
 // [Wave1B P2] V1 评分请求体 (后端 POST /qc/image-ai/score, ScoreSchema 对齐)
-export interface QcImageAiScoreV1Dto {
+interface QcImageAiScoreV1Dto {
   instanceId: string;
   modality: string;
   motionArtifact: number;

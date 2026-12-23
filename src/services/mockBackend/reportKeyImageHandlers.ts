@@ -8,7 +8,7 @@ const API_BASE =
       ? window.location.origin + "/api/v1"
       : "http://localhost:5173/api/v1";
 
-export interface ReportKeyImageRecord {
+interface ReportKeyImageRecord {
   id: string;
   reportId: string;
   examId?: string | null;

@@ -128,7 +128,7 @@ export interface CreateWorkflowIntegrationDto {
   triggerConditions?: Record<string, unknown>;
 }
 
-export interface TriggerWorkflowEventDto {
+interface TriggerWorkflowEventDto {
   trigger: string;
   examId: string;
   modality?: string;
@@ -142,7 +142,7 @@ export type DenoiseKernel =
   "median" | "gaussian" | "bilateral" | "nlmeans" | "dl";
 export type DenoisePreset = "light" | "standard" | "strong";
 
-export interface AiPlatformDenoiseDto {
+interface AiPlatformDenoiseDto {
   imageBase64?: string;
   studyId?: string;
   modelId?: string;

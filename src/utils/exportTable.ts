@@ -1,7 +1,7 @@
 // [v3.0.6.19-2] 统一表格导出: exceljs 真实 .xlsx + CSV 兜底。
 // [v3.0.6.23-1] exceljs 改为运行时动态 import, 不进入首屏静态依赖图。
 
-export interface ExportTableInput {
+interface ExportTableInput {
   fileName: string;
   sheetName?: string;
   headers: ReadonlyArray<string>;
@@ -9,7 +9,7 @@ export interface ExportTableInput {
   columnWidths?: ReadonlyArray<number>;
 }
 
-export type ExportTableResult =
+type ExportTableResult =
   | { ok: true; rows: number; format: "xlsx" | "csv" }
   | { ok: false; reason: "empty" | "error" };
 

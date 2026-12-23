@@ -10,9 +10,8 @@ import {
 } from "./dentalEmrMock";
 import { getPrimaryChartId } from "./dentalChartMock";
 
-export type DentalModality =
-  "CBCT" | "Panoramic" | "Periapical" | "Scan" | "Bitewing";
-export type DentalRegion =
+type DentalModality = "CBCT" | "Panoramic" | "Periapical" | "Scan" | "Bitewing";
+type DentalRegion =
   | "Maxilla-Anterior"
   | "Maxilla-Premolar"
   | "Maxilla-Molar"
@@ -22,9 +21,8 @@ export type DentalRegion =
   | "Full-Arch"
   | "TMJ"
   | "Sinus";
-export type ImageQuality =
-  "Diagnostic" | "Acceptable" | "Suboptimal" | "Reject";
-export type ScanType = "Upper" | "Lower" | "Bite" | "Pre-Ortho" | "Implant";
+type ImageQuality = "Diagnostic" | "Acceptable" | "Suboptimal" | "Reject";
+type ScanType = "Upper" | "Lower" | "Bite" | "Pre-Ortho" | "Implant";
 
 export interface DentalStudyDto {
   id: string;
@@ -415,12 +413,4 @@ export function getDentalStudiesByModality(
   modality: DentalModality,
 ): DentalStudyDto[] {
   return MOCK_DENTAL_STUDIES.filter((s) => s.modality === modality);
-}
-
-export function getDentalStudiesByPatient(patientId: string): DentalStudyDto[] {
-  return MOCK_DENTAL_STUDIES.filter((s) => s.patientId === patientId);
-}
-
-export function getDentalStudyById(id: string): DentalStudyDto | undefined {
-  return MOCK_DENTAL_STUDIES.find((s) => s.id === id);
 }

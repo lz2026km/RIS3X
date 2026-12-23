@@ -19,14 +19,14 @@ export type CdaSectionCode =
   | "8716-3"
   | "11369-6";
 
-export interface CdaCode {
+interface CdaCode {
   code: string;
   codeSystem: string;
   codeSystemName: string;
   displayName: string;
 }
 
-export interface CdaEntry {
+interface CdaEntry {
   type: "observation" | "act" | "procedure" | "substanceAdministration";
   code: CdaCode;
   value?: string | number;
@@ -268,7 +268,7 @@ export interface FhirAttachment {
   title?: string;
   creation?: string;
 }
-export interface FhirPeriod {
+interface FhirPeriod {
   start: string;
   end?: string;
 }
@@ -331,39 +331,29 @@ export interface FhirDiagnosticReport {
 }
 
 // ---------- 4. IHE XDS.b ----------
-export type XdsFolderType =
-  "episode" | "study" | "series" | "patient" | "institution";
-export type XdsSubmissionSetType =
+type XdsFolderType = "episode" | "study" | "series" | "patient" | "institution";
+type XdsSubmissionSetType =
   "new" | "amendment" | "replacement" | "transform" | "addendum";
-export type XdsClassificationCode =
-  | "department"
-  | "class"
-  | "type"
-  | "confidentiality"
-  | "format"
-  | "healthcareFacility"
-  | "practiceSetting"
-  | "eventCodeList";
-export type XdsAssociationType =
+type XdsAssociationType =
   "APND" | "XFRM" | "RPLC" | "SIGN" | "HASMEMBER" | "ISMEMBEROF";
-export type XdsStatus = "approved" | "deprecated";
-export type XdsDocumentAvailability =
+type XdsStatus = "approved" | "deprecated";
+type XdsDocumentAvailability =
   "Online" | "Offline" | "Nearline" | "Unavailable";
 
-export interface XdsClassification {
+interface XdsClassification {
   classificationScheme: string;
   nodeRepresentation: string;
   name: string;
   nameEn: string;
   slot?: { name: string; value: string }[];
 }
-export interface XdsExternalIdentifier {
+interface XdsExternalIdentifier {
   identificationScheme: string;
   value: string;
   name: string;
   nameEn: string;
 }
-export interface XdsSlot {
+interface XdsSlot {
   name: string;
   value: string;
 }
@@ -510,14 +500,3 @@ export interface IntegrationExportEnvelope {
   signedAt?: string;
   source?: "live" | "demo";
 }
-
-// ---------- 6. 测试桩 ----------
-export type IntegrationTestId =
-  "I001" | "I014" | "I030" | "I039" | "I060" | "I077" | "I080";
-
-export const CDA_TEMPLATE_ROOTS = {
-  diagnosticImaging: "2.16.840.1.113883.10.20.22.1.1",
-  imaging: "1.2.840.10008.9.1",
-  dischargeSummary: "2.16.840.1.113883.10.20.22.1.8",
-  continuityOfCare: "2.16.840.1.113883.10.20.22.1.2",
-};

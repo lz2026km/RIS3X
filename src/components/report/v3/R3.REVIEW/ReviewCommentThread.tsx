@@ -57,7 +57,7 @@ function toReviewComment(dto: ReportCommentDto): ReviewComment {
   };
 }
 
-export interface ReviewCommentThreadProps {
+interface ReviewCommentThreadProps {
   taskId: string;
   currentUserId: string;
   currentUserName: string;

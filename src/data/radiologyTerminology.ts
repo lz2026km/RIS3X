@@ -1,5 +1,13 @@
 import { RADIOLOGY_TERMINOLOGY_DATA } from "./radiologyTerminology.generated";
-const data = RADIOLOGY_TERMINOLOGY_DATA as Record<string, any>;
+
+/** 生成块载荷形状: 三个词典各自对应下面的导出类型。 */
+type RadiologyTerminologyData = {
+  IMAGING_SIGNS: RadiologySign[];
+  LESION_DESCRIPTORS: LesionDescriptor[];
+  REPORT_PHRASES: ReportPhrase[];
+};
+
+const data = RADIOLOGY_TERMINOLOGY_DATA as RadiologyTerminologyData;
 // ============================================================
 // G005 放射科RIS系统 v3.0.6.11-99 Wave 10C - 放射术语词典
 // 影像征象 150 条 + 病变描述术语 100 条 + 报告常用短语 100 条

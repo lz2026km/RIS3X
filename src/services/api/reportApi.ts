@@ -6,7 +6,7 @@ import { getCurrentUser } from "../../utils/auth";
 export type { ReportDto };
 
 // [v3.0.6.19-4b] migration 37 完整性字段: 后端 DTO 未暴露的可选字段一律容错读取
-export interface ReportIntegrityFields {
+interface ReportIntegrityFields {
   coSignedAt?: string | null;
   coSignerName?: string | null;
   signedById?: string | null;
@@ -129,7 +129,7 @@ export interface ReportImageAnnotationItem {
   color: string;
 }
 
-export interface SaveReportImageAnnotationsPayload {
+interface SaveReportImageAnnotationsPayload {
   studyUid?: string;
   seriesUid?: string;
   instanceUid?: string;
@@ -166,13 +166,13 @@ export interface ReportKeyImageDto {
   createdAt: string;
 }
 
-export interface ReportKeyImagesResult {
+interface ReportKeyImagesResult {
   reportId: string;
   items: ReportKeyImageDto[];
   total: number;
 }
 
-export interface SaveReportKeyImagePayload {
+interface SaveReportKeyImagePayload {
   imageKey?: string;
   description?: string;
   label?: string;
@@ -198,7 +198,7 @@ export interface ReportPriorSummaryDto {
 }
 
 // [G005 W4A] 结构化字段预签校验 (POST /reports/:id/validate-fields)
-export interface ReportFieldValidationIssue {
+interface ReportFieldValidationIssue {
   field: string;
   label: string;
   severity: "error" | "warning";
@@ -951,7 +951,7 @@ export interface ReportRevisionDiffDto {
 
 export type SignatureAlgorithm = "SHA-256" | "SM3";
 
-export interface ReportSignatureContent {
+interface ReportSignatureContent {
   findings: string;
   impression: string;
   conclusion: string;
@@ -1009,7 +1009,7 @@ export interface ReportSignatureVerificationDto {
   verifiedAt: string;
 }
 
-export interface ReviewTierQuery {
+interface ReviewTierQuery {
   modality?: string;
   radsCategory?: number;
   severity?: "low" | "normal" | "high" | "critical";
@@ -1018,7 +1018,7 @@ export interface ReviewTierQuery {
   authorId?: string;
 }
 
-export interface ReviewTierResolutionDto {
+interface ReviewTierResolutionDto {
   source: string;
   generatedAt: string;
   reportId?: string;
@@ -1058,7 +1058,7 @@ export interface ReportFieldSpecDto {
   description: string;
 }
 
-export interface ReportRecallDto {
+interface ReportRecallDto {
   id?: string;
   reportId: string;
   reason?: string;
@@ -1111,7 +1111,7 @@ export interface ReportRecallLedgerDto {
 }
 
 // [v3.0.6.21-4A] 结构化字段独立持久化 / 审核评论 DTO
-export interface ReportStructuredFieldsDto {
+interface ReportStructuredFieldsDto {
   reportId: string;
   fields: Record<string, unknown>;
   updatedAt: string | null;

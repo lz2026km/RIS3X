@@ -53,7 +53,7 @@ const panelStyle: CSSProperties = {
   padding: 14,
 };
 
-export interface ExecutionPanelProps {
+interface ExecutionPanelProps {
   examId: string;
   accessionNumber?: string;
   testId?: string;

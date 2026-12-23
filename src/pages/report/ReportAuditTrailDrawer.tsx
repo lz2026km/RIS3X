@@ -24,7 +24,7 @@ export interface AuditTrailEvent {
   reason?: string;
 }
 
-export interface ReportAuditTrailDrawerProps {
+interface ReportAuditTrailDrawerProps {
   report: RadiologyReport | null;
   onClose: () => void;
 }

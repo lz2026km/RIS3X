@@ -25,7 +25,7 @@ export interface QualityDimension {
   icon: string;
 }
 
-export interface QualitySubCriterion {
+interface QualitySubCriterion {
   key: string;
   name: string;
   nameEn: string;
@@ -62,7 +62,7 @@ export interface QualityScore {
   evidenceChain?: QualityEvidence[];
 }
 
-export interface QualityEvidence {
+interface QualityEvidence {
   id: string;
   dimension: QualityDimensionKey;
   subKey: string;
@@ -138,7 +138,7 @@ export interface QualityKPI {
   criticalMissedCount: number;
 }
 
-export interface QualityDefectHit {
+interface QualityDefectHit {
   code: string;
   name: string;
   category: DefectCategoryCode;
@@ -224,7 +224,7 @@ export interface MonthlyQualityReport {
   sections: MonthlyReportSection[];
 }
 
-export interface MonthlyReportSection {
+interface MonthlyReportSection {
   key: string;
   title: string;
   titleEn: string;
@@ -327,51 +327,4 @@ export interface QualityScoringConfig {
   useRadLex: boolean;
   useAcr: boolean;
   useRSNA: boolean;
-}
-
-export interface QuarterlyQualityReport {
-  id: string;
-  year: number;
-  quarter: 1 | 2 | 3 | 4;
-  totalReports: number;
-  avgScore: number;
-  quarterOverQuarter: number;
-  gradeDistribution: Record<QualityGrade, number>;
-  monthlyTrend: Array<{
-    month: number;
-    avgScore: number;
-    totalReports: number;
-  }>;
-  defectStatistics: MonthlyQualityReport["defectStatistics"];
-  doctorRanking: MonthlyQualityReport["doctorRanking"];
-  departmentRanking: MonthlyQualityReport["departmentRanking"];
-  criticalMissed: number;
-  fixRate: number;
-  autoRate: number;
-  generatedAt: string;
-  generatedBy: string;
-  sections: MonthlyReportSection[];
-}
-
-export interface AnnualQualityReport {
-  id: string;
-  year: number;
-  totalReports: number;
-  avgScore: number;
-  yearOverYear: number;
-  gradeDistribution: Record<QualityGrade, number>;
-  quarterlyTrend: Array<{
-    quarter: number;
-    avgScore: number;
-    totalReports: number;
-  }>;
-  defectStatistics: MonthlyQualityReport["defectStatistics"];
-  doctorRanking: MonthlyQualityReport["doctorRanking"];
-  departmentRanking: MonthlyQualityReport["departmentRanking"];
-  criticalMissed: number;
-  fixRate: number;
-  autoRate: number;
-  generatedAt: string;
-  generatedBy: string;
-  sections: MonthlyReportSection[];
 }

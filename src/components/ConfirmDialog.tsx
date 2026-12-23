@@ -224,7 +224,7 @@ interface FieldErrorProps {
   message: string;
 }
 
-export const FieldError = React.memo(function FieldError({
+const FieldError = React.memo(function FieldError({
   message,
 }: FieldErrorProps) {
   return (

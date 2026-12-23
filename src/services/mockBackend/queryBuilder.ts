@@ -157,21 +157,3 @@ export function avgBy<T>(data: T[], keyFn: (item: T) => number): number {
   if (data.length === 0) return 0;
   return sumBy(data, keyFn) / data.length;
 }
-
-// 时间范围过滤
-export function filterByDateRange<T>(
-  data: T[],
-  dateField: keyof T,
-  startDate?: string,
-  endDate?: string,
-): T[] {
-  if (!startDate && !endDate) return data;
-  return data.filter((item) => {
-    const date = item[dateField];
-    if (!date) return false;
-    const dateStr = String(date).slice(0, 10); // YYYY-MM-DD
-    if (startDate && dateStr < startDate) return false;
-    if (endDate && dateStr > endDate) return false;
-    return true;
-  });
-}

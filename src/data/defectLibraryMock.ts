@@ -182,7 +182,7 @@ export const DEFECT_DETAILS: DefectDetail[] = QUALITY_DEFECTS.map(
   }),
 );
 
-export const DEFECT_TREE: DefectTreeNode[] = DEFECT_CATEGORIES.map((cat) => ({
+const DEFECT_TREE: DefectTreeNode[] = DEFECT_CATEGORIES.map((cat) => ({
   key: cat.code,
   title: cat.name + " (" + cat.code + ")",
   code: cat.code,
@@ -440,14 +440,13 @@ export const DEFECT_IMPORT_RECORDS: DefectImportRecord[] = [
   },
 ];
 
-export const DEFECT_REMEDIATION_RECORDS: DefectRemediation[] =
-  DEFECT_REMEDIATIONS;
+const DEFECT_REMEDIATION_RECORDS: DefectRemediation[] = DEFECT_REMEDIATIONS;
 
 // [v3.0.6.8-27] 扩充案例库 + 缺陷详情 4→30+
 import { PATIENT_MASTER } from "./master/patientMasterMock";
 import { DOCTOR_MASTER } from "./master/doctorMasterMock";
 
-export const CASE_LIBRARY_FULL = [
+const CASE_LIBRARY_FULL = [
   {
     id: "case-gen-001",
     title: "肝硬化合并肝癌典型病例",
@@ -529,7 +528,7 @@ export const CASE_LIBRARY_FULL = [
 ];
 
 // 扩充鱼骨图节点 (4 阶段 × 5-8 缺陷)
-export const FISHBONE_NODES = [
+const FISHBONE_NODES = [
   // 人 (Man)
   {
     id: "fb-1-1",

@@ -18,7 +18,7 @@ export interface VoiceGatewayResult {
   failureReason?: string;
 }
 
-export interface IVoiceGateway {
+interface IVoiceGateway {
   readonly providerId: string;
   call(payload: VoicePayload): Promise<SendResult>;
   queryCall(providerCallId: string): Promise<VoiceStatus>;
@@ -313,7 +313,7 @@ export class HttpVoiceGateway implements IVoiceGateway {
   }
 }
 
-export class VoiceGatewayRouter {
+class VoiceGatewayRouter {
   private providers: NotificationProviderConfig[];
   private gateways = new Map<string, IVoiceGateway>();
 

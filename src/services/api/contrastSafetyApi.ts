@@ -122,7 +122,7 @@ export interface ObservationRecordEntry {
   reactionId?: string;
 }
 
-export type ContrastObservationStatus = "observing" | "discharged" | "reaction";
+type ContrastObservationStatus = "observing" | "discharged" | "reaction";
 
 export type ContrastObservationSource = "db" | "seed";
 
@@ -153,7 +153,7 @@ export interface ContrastObservation {
   updatedAt: string;
 }
 
-export interface ContrastObservationList {
+interface ContrastObservationList {
   items: ContrastObservation[];
   total: number;
   source: ContrastObservationSource;
@@ -247,7 +247,7 @@ export interface ExtravasationStats {
   source: "memory" | "seed";
 }
 
-export interface HandleExtravasationDto {
+interface HandleExtravasationDto {
   management?: string;
   followUp?: string;
   handledBy?: string;
@@ -370,7 +370,7 @@ export const contrastSafetyApi = {
   },
 };
 
-export interface ContrastQualityMetricDto {
+interface ContrastQualityMetricDto {
   id: string;
   name: string;
   category: "usage" | "safety" | "adherence" | "regulatory";
@@ -383,7 +383,7 @@ export interface ContrastQualityMetricDto {
   details: string;
 }
 
-export interface ContrastRegulatoryCheckDto {
+interface ContrastRegulatoryCheckDto {
   checkId: string;
   name: string;
   regulation: string;
@@ -392,7 +392,7 @@ export interface ContrastRegulatoryCheckDto {
   checkedAt: string;
 }
 
-export interface ContrastQualityComplianceDto {
+interface ContrastQualityComplianceDto {
   source: "backend" | "demo";
   periodStart: string;
   periodEnd: string;

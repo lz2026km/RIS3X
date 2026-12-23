@@ -35,7 +35,7 @@ export interface RegistrationPaymentDeps {
   ) => Promise<ApiResponse<ChargeDto>>;
 }
 
-export interface RegistrationPaymentInput {
+interface RegistrationPaymentInput {
   visitId: string;
   patientId: string;
   patientName: string;
@@ -43,7 +43,7 @@ export interface RegistrationPaymentInput {
   method: string;
 }
 
-export type RegistrationPaymentResult =
+type RegistrationPaymentResult =
   | {
       ok: true;
       order: PaymentOrderDto;
@@ -102,7 +102,7 @@ export async function settleRegistrationPayment(
   return { ok: true, order: payRes.data, charge: ledgerRes.data };
 }
 
-export interface RegistrationPrintInput {
+interface RegistrationPrintInput {
   patientName: string;
   patientId: string;
   documentNo?: string;
@@ -121,7 +121,7 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function makeBarcodeDataUrl(text: string): string {
+function makeBarcodeDataUrl(text: string): string {
   if (typeof document === "undefined") return "";
   const canvas = document.createElement("canvas");
   canvas.width = 560;
@@ -150,7 +150,7 @@ export function makeBarcodeDataUrl(text: string): string {
   return canvas.toDataURL("image/png");
 }
 
-export function buildRegistrationPrintHtml(
+function buildRegistrationPrintHtml(
   input: RegistrationPrintInput,
   kind: "wristband" | "barcode",
   title: string,

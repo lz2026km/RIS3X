@@ -83,19 +83,19 @@ function logUsage(entry: Omit<AIUsageLog, "id" | "calledAt">): void {
   if (AI_USAGE_LOGS.length > 500) AI_USAGE_LOGS.shift();
 }
 
-export interface GenerateDraftParams {
+interface GenerateDraftParams {
   scenario: AIScenario;
   clinicalHistory: string;
   reportId?: string;
 }
 
-export interface GenerateDraftProgress {
+interface GenerateDraftProgress {
   stage: AIDraftStage;
   percent: number;
   message: string;
 }
 
-export class AIService {
+class AIService {
   async generateDraft(
     params: GenerateDraftParams,
     onProgress?: (p: GenerateDraftProgress) => void,
@@ -419,9 +419,7 @@ export class AIService {
     return [...AI_DIFFERENTIAL_DXS];
   }
 
-  async correctErrors(
-    text: string,
-  ): Promise<{
+  async correctErrors(text: string): Promise<{
     corrected: string;
     errors: { id: string; field: string; description: string }[];
     processingMs: number;

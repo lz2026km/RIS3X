@@ -14,7 +14,7 @@ const API_BASE =
 
 const API = `${API_BASE}/followups`;
 
-export type MockFollowUpStatus =
+type MockFollowUpStatus =
   | "PENDING"
   | "REMINDED"
   | "IN_PROGRESS"
@@ -212,7 +212,7 @@ const findIdx = (id: unknown): number => {
 // 书写页「建议随访」卡片: 规则列表 + 触发模式 (auto=自动创建 / hint=仅提示, 默认 hint)
 const TRIGGER_API = `${API_BASE}/followup-trigger-rules`;
 
-export interface MockFollowUpTriggerRule {
+interface MockFollowUpTriggerRule {
   id: string;
   keyword: string;
   label: string;

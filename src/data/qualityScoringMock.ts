@@ -1326,7 +1326,7 @@ const computeDimensionFromRules = (
   return { score: round(score), evidence, issues };
 };
 
-export const evaluateScoring = (
+const evaluateScoring = (
   submission: ScoringSubmission,
   threshold: ThresholdConfig = INITIAL_THRESHOLD_CONFIG,
 ): ScoringEvaluationResult => {

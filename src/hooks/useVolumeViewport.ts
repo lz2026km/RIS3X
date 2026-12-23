@@ -16,9 +16,9 @@ import { initCornerstone3D } from "./useCornerstone";
 // 对外类型
 // ------------------------------------------------------------
 export type MprPaneId = "axial" | "sagittal" | "coronal" | "volume3d";
-export type MprLayoutMode = "mpr" | "vr";
+type MprLayoutMode = "mpr" | "vr";
 export type VolumePresetKey = "bone" | "lung" | "soft-tissue";
-export type VolumeStatus = "idle" | "loading" | "ready" | "error";
+type VolumeStatus = "idle" | "loading" | "ready" | "error";
 
 export type MprTool =
   | "Crosshairs"
@@ -33,7 +33,7 @@ export type MprTool =
   | "Rectangle"
   | "Probe";
 
-export interface VolumePresetDef {
+interface VolumePresetDef {
   /** 候选 Cornerstone VIEWPORT_PRESETS 名称 (版本命名差异兼容) */
   names: string[];
   /** 默认窗宽 (用于 MPR 2D 视口 VOI) */
@@ -43,7 +43,7 @@ export interface VolumePresetDef {
 }
 
 /** VR / MPR 传输函数预设 (名称回退见 resolvePresetName) */
-export const VOLUME_PRESETS: Record<VolumePresetKey, VolumePresetDef> = {
+const VOLUME_PRESETS: Record<VolumePresetKey, VolumePresetDef> = {
   bone: { names: ["CT-BONE", "CT-Bone", "CT-Bones"], ww: 2000, wc: 400 },
   lung: { names: ["CT-LUNG", "CT-Lung"], ww: 1500, wc: -600 },
   "soft-tissue": {
@@ -61,16 +61,16 @@ export interface PaneInfo {
   wc: number;
 }
 
-export type PaneInfoMap = Record<MprPaneId, PaneInfo>;
+type PaneInfoMap = Record<MprPaneId, PaneInfo>;
 
-export interface VolumeViewportRefs {
+interface VolumeViewportRefs {
   axial: RefObject<HTMLDivElement | null>;
   sagittal: RefObject<HTMLDivElement | null>;
   coronal: RefObject<HTMLDivElement | null>;
   volume3d: RefObject<HTMLDivElement | null>;
 }
 
-export interface UseVolumeViewportsOptions {
+interface UseVolumeViewportsOptions {
   enabled: boolean;
   layoutMode: MprLayoutMode;
   imageIds: string[];
@@ -80,7 +80,7 @@ export interface UseVolumeViewportsOptions {
   tool: MprTool;
 }
 
-export interface UseVolumeViewportsResult {
+interface UseVolumeViewportsResult {
   refs: VolumeViewportRefs;
   status: VolumeStatus;
   error: string | null;

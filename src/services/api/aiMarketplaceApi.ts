@@ -10,23 +10,6 @@ export interface AiModel {
   deployedAt: string;
   accuracy?: number;
 }
-
-export interface ModelHealth {
-  cpu: number;
-  memory: number;
-  gpu?: number;
-  uptime: string;
-  requestCount: number;
-  errorRate: number;
-}
-
-export interface ModelUsage {
-  totalRequests: number;
-  successRate: number;
-  avgLatency: number;
-  dailyStats: { date: string; count: number }[];
-}
-
 export interface DeployModelDto {
   name: string;
   version: string;

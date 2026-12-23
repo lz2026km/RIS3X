@@ -43,10 +43,6 @@ export function SkipLink({
     </a>
   );
 }
-
-/** 主内容ID(配合 SkipLink) */
-export const MAIN_CONTENT_ID = "main-content";
-
 /** 实时公告(aria-live) - 视觉隐藏但屏幕阅读器可读 */
 export function LiveRegion({
   message,
@@ -152,42 +148,6 @@ export interface CommandItem {
   action: () => void;
   category?: string;
 }
-
-export function useCommandPalette(items: CommandItem[]): {
-  isOpen: boolean;
-  open: () => void;
-  close: () => void;
-  filter: string;
-  setFilter: (q: string) => void;
-  filtered: CommandItem[];
-} {
-  const [isOpen, setIsOpen] = useState(false);
-  const [filter, setFilter] = useState("");
-
-  useGlobalShortcuts({
-    "Ctrl+K": () => setIsOpen(true),
-    "Meta+K": () => setIsOpen(true),
-  });
-
-  const filtered = items.filter(
-    (item) =>
-      item.label.toLowerCase().includes(filter.toLowerCase()) ||
-      item.description?.toLowerCase().includes(filter.toLowerCase()),
-  );
-
-  return {
-    isOpen,
-    open: () => setIsOpen(true),
-    close: () => {
-      setIsOpen(false);
-      setFilter("");
-    },
-    filter,
-    setFilter,
-    filtered,
-  };
-}
-
 /** 屏幕阅读器友好动态内容通知 */
 export function useScreenReaderAnnouncer(): {
   announce: (message: string, priority?: "polite" | "assertive") => void;

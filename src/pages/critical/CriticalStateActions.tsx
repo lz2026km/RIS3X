@@ -54,15 +54,13 @@ export const STATE_TO_STATUS: Record<string, string> = {
   CANCELLED: "cancelled",
 };
 
-export function toCriticalState(
-  cv: Pick<CriticalValue, "state" | "status">,
-): string {
+function toCriticalState(cv: Pick<CriticalValue, "state" | "status">): string {
   const raw = String(cv.state ?? "").toUpperCase();
   if (CRITICAL_TRANSITIONS[raw]) return raw;
   return STATUS_TO_STATE[String(cv.status ?? "").toLowerCase()] ?? "FOUND";
 }
 
-export interface CriticalActionHandlers {
+interface CriticalActionHandlers {
   onNotify: () => void;
   onVoiceCall: () => void;
   onAcknowledge: () => void;

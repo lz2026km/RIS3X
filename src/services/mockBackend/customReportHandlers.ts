@@ -15,7 +15,7 @@ const API_BASE =
       : "http://localhost:5173/api/v1";
 
 // ── 字段目录 (对齐 backend custom-report FIELD_CATALOG) ─────────────────────
-export const CUSTOM_FIELD_CATALOG: Array<{
+const CUSTOM_FIELD_CATALOG: Array<{
   id: string;
   name: string;
   source: "olap" | "stats" | "bi";

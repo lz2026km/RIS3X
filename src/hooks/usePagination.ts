@@ -1,7 +1,7 @@
 // [W3-C] 受控分页 hook — 前端全量数据切片 + 受控 pagination (current/total/onChange)
 import { useEffect, useMemo, useState } from "react";
 
-export interface ControlledPagination {
+interface ControlledPagination {
   current: number;
   pageSize: number;
   total: number;

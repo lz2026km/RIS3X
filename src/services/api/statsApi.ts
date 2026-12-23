@@ -43,14 +43,14 @@ export interface QualityDto {
 }
 
 /** /stats/by-modality 值: 每模态的 90 天汇总 (后端 ModalityStats / MSW 同形) */
-export type ModalityStatsDto = {
+type ModalityStatsDto = {
   total: number;
   days: number;
   avg: number;
 };
 
 /** /stats/trend 行: 后端 TrendPoint + MSW dailyKpi 附带字段 */
-export interface StatsTrendPointDto {
+interface StatsTrendPointDto {
   date: string;
   examCount: number;
   reportCount: number;
@@ -62,7 +62,7 @@ export interface StatsTrendPointDto {
 }
 
 /** /stats/top-devices 行 */
-export interface TopDeviceDto {
+interface TopDeviceDto {
   deviceId: string;
   deviceName?: string;
   modality?: string;
@@ -70,13 +70,13 @@ export interface TopDeviceDto {
 }
 
 /** /stats/top-modalities 行 */
-export interface TopModalityDto {
+interface TopModalityDto {
   modality: string;
   count: number;
 }
 
 /** /stats/dashboard 全局汇总 (后端 StatsDashboardData, MSW 子集) */
-export interface DashboardStatsDto {
+interface DashboardStatsDto {
   today: { exams: number; reports: number; critical?: number };
   week?: { exams: number; reports: number };
   month?: { exams: number; reports: number };

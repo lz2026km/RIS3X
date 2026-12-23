@@ -59,12 +59,12 @@ export interface BenchmarkReport {
   summary: string;
 }
 
-export interface BenchmarkTimeRange {
+interface BenchmarkTimeRange {
   start: string;
   end: string;
 }
 
-export interface BenchmarkCompareDto {
+interface BenchmarkCompareDto {
   metricCode: string;
   timeRange: BenchmarkTimeRange;
   compareMode: "yoy" | "qoq";
@@ -72,7 +72,7 @@ export interface BenchmarkCompareDto {
   dimensionValues?: string[];
 }
 
-export interface BenchmarkCrossSiteDto {
+interface BenchmarkCrossSiteDto {
   metricCodes: string[];
   siteIds: string[];
   timeRange: BenchmarkTimeRange;

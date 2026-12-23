@@ -15,15 +15,15 @@ import {
   type KeywordCheckResult,
   type KeywordIssue,
   type IssueSeverity,
-} from '../data/keywordRules';
+} from "../data/keywordRules";
 
-export interface KeywordCheckInput {
+interface KeywordCheckInput {
   text: string;
-  modality?: string;          // CT / MR / DR / 乳腺钼靶 etc.
-  bodyPart?: string;          // 胸部 / 腹部 / 头颅 etc.
+  modality?: string; // CT / MR / DR / 乳腺钼靶 etc.
+  bodyPart?: string; // 胸部 / 腹部 / 头颅 etc.
   hasCriticalFinding?: boolean;
-  hasImpression?: boolean;    // 是否包含诊断意见段落
-  hasFindings?: boolean;      // 是否包含检查所见段落
+  hasImpression?: boolean; // 是否包含诊断意见段落
+  hasFindings?: boolean; // 是否包含检查所见段落
 }
 
 export interface KeywordCheckOutput {
@@ -32,8 +32,8 @@ export interface KeywordCheckOutput {
   warningCount: number;
   infoCount: number;
   issues: KeywordIssue[];
-  score: number;              // 0-100
-  passed: boolean;            // score >= 80
+  score: number; // 0-100
+  passed: boolean; // score >= 80
 }
 
 /**
@@ -59,7 +59,9 @@ export function checkKeywords(input: KeywordCheckInput): KeywordCheckOutput {
 
   // 6. 病灶关键词缺失（按 modality + bodyPart）
   if (input.hasFindings && input.modality) {
-    issues.push(...checkLesionKeywords(input.text, input.modality, input.bodyPart));
+    issues.push(
+      ...checkLesionKeywords(input.text, input.modality, input.bodyPart),
+    );
   }
 
   // 7. 危急值报告必须包含关键提示
@@ -73,12 +75,15 @@ export function checkKeywords(input: KeywordCheckInput): KeywordCheckOutput {
   }
 
   // 统计
-  const errorCount = issues.filter(i => i.severity === 'error').length;
-  const warningCount = issues.filter(i => i.severity === 'warning').length;
-  const infoCount = issues.filter(i => i.severity === 'info').length;
+  const errorCount = issues.filter((i) => i.severity === "error").length;
+  const warningCount = issues.filter((i) => i.severity === "warning").length;
+  const infoCount = issues.filter((i) => i.severity === "info").length;
 
   // 计算得分（错误扣 20，警告扣 8，提示扣 2）
-  const score = Math.max(0, 100 - errorCount * 20 - warningCount * 8 - infoCount * 2);
+  const score = Math.max(
+    0,
+    100 - errorCount * 20 - warningCount * 8 - infoCount * 2,
+  );
 
   return {
     totalIssues: issues.length,
@@ -99,15 +104,15 @@ function checkAnatomyPair(text: string): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
   for (const rule of ANATOMY_PAIR_RULES) {
-    const leftCount = (text.match(new RegExp(rule.left, 'g')) || []).length;
-    const rightCount = (text.match(new RegExp(rule.right, 'g')) || []).length;
+    const leftCount = (text.match(new RegExp(rule.left, "g")) || []).length;
+    const rightCount = (text.match(new RegExp(rule.right, "g")) || []).length;
 
     if (leftCount > 0 && rightCount > 0) {
       issues.push({
         id: `anatomy-${rule.id}`,
         ruleId: rule.id,
         severity: rule.severity,
-        category: 'anatomy',
+        category: "anatomy",
         message: rule.message,
         suggestion: rule.suggestion,
         matched: `${rule.leftLabel} × ${leftCount} / ${rule.rightLabel} × ${rightCount}`,
@@ -127,15 +132,15 @@ function checkPositiveNegative(text: string): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
   for (const rule of POS_NEG_WORD_RULES) {
-    const negCount = (text.match(new RegExp(rule.negative, 'g')) || []).length;
-    const posCount = (text.match(new RegExp(rule.positive, 'g')) || []).length;
+    const negCount = (text.match(new RegExp(rule.negative, "g")) || []).length;
+    const posCount = (text.match(new RegExp(rule.positive, "g")) || []).length;
 
     if (negCount > 0 && posCount > 0) {
       issues.push({
         id: `posneg-${rule.id}`,
         ruleId: rule.id,
         severity: rule.severity,
-        category: 'logic',
+        category: "logic",
         message: rule.message,
         suggestion: rule.suggestion,
         matched: `"${rule.negativeLabel}" × ${negCount} 与 "${rule.positiveLabel}" × ${posCount} 同时出现`,
@@ -155,14 +160,17 @@ function checkNegationWords(text: string): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
   for (const word of NEGATION_WORDS) {
-    const regex = new RegExp(`(?<![\\u4e00-\\u9fa5])${word}(?![\\u4e00-\\u9fa5]{0,3}(?:明显|明确|异常|占位))`, 'g');
+    const regex = new RegExp(
+      `(?<![\\u4e00-\\u9fa5])${word}(?![\\u4e00-\\u9fa5]{0,3}(?:明显|明确|异常|占位))`,
+      "g",
+    );
     const matches = text.match(regex);
     if (matches && matches.length > 0) {
       issues.push({
         id: `negation-${word}`,
         ruleId: `negation-${word}`,
-        severity: 'info',
-        category: 'logic',
+        severity: "info",
+        category: "logic",
         message: `"${word}" 用法欠精确，建议改为"${word}明显..."等修饰词`,
         suggestion: `建议改为"${word}明显异常"或"${word}明确异常"`,
         matched: `${word} × ${matches.length}`,
@@ -187,10 +195,10 @@ function checkPunctuation(text: string): KeywordIssue[] {
         id: `punct-${rule.id}`,
         ruleId: rule.id,
         severity: rule.severity,
-        category: 'punctuation',
+        category: "punctuation",
         message: rule.message,
         suggestion: rule.suggestion,
-        matched: matches.slice(0, 3).join('、'),
+        matched: matches.slice(0, 3).join("、"),
         position: text.indexOf(matches[0]),
       });
     }
@@ -215,11 +223,13 @@ function checkStandardFormat(text: string): KeywordIssue[] {
         issues.push({
           id: `format-${rule.id}`,
           ruleId: rule.id,
-          severity: 'info',
-          category: 'format',
+          severity: "info",
+          category: "format",
           message: rule.message,
-          suggestion: rule.standardForm ? `推荐写法：${rule.standardForm}` : rule.suggestion,
-          matched: matches.slice(0, 3).join('、'),
+          suggestion: rule.standardForm
+            ? `推荐写法：${rule.standardForm}`
+            : rule.suggestion,
+          matched: matches.slice(0, 3).join("、"),
           position: text.indexOf(matches[0]),
         });
       }
@@ -233,13 +243,21 @@ function checkStandardFormat(text: string): KeywordIssue[] {
  * 6. 病灶关键词缺失检测
  * 例：CT 胸部报告应至少包含"肺"、"纵隔"等关键结构
  */
-function checkLesionKeywords(text: string, modality: string, bodyPart?: string): KeywordIssue[] {
+function checkLesionKeywords(
+  text: string,
+  modality: string,
+  bodyPart?: string,
+): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
   // 按 modality 查找应包含的关键词
   const expectedKeywords = LESION_KEYWORDS_BY_MODALITY[modality] || [];
   for (const kw of expectedKeywords) {
-    if (bodyPart && !kw.bodyParts.includes(bodyPart) && kw.bodyParts.length > 0) {
+    if (
+      bodyPart &&
+      !kw.bodyParts.includes(bodyPart) &&
+      kw.bodyParts.length > 0
+    ) {
       continue;
     }
     if (!text.includes(kw.keyword)) {
@@ -247,10 +265,10 @@ function checkLesionKeywords(text: string, modality: string, bodyPart?: string):
         id: `lesion-${modality}-${kw.keyword}`,
         ruleId: `lesion-${modality}-${kw.keyword}`,
         severity: kw.severity,
-        category: 'completeness',
+        category: "completeness",
         message: kw.message,
         suggestion: kw.suggestion,
-        matched: '未找到',
+        matched: "未找到",
         position: -1,
       });
     }
@@ -265,18 +283,19 @@ function checkLesionKeywords(text: string, modality: string, bodyPart?: string):
 function checkCriticalValueFlags(text: string): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
-  const requiredFlags = ['危急值', '紧急', '立即', '尽快'];
-  const hasFlag = requiredFlags.some(flag => text.includes(flag));
+  const requiredFlags = ["危急值", "紧急", "立即", "尽快"];
+  const hasFlag = requiredFlags.some((flag) => text.includes(flag));
 
   if (!hasFlag) {
     issues.push({
-      id: 'critical-no-flag',
-      ruleId: 'critical-no-flag',
-      severity: 'warning',
-      category: 'critical',
-      message: '危急值报告应在报告中明确标注"危急值"、"紧急"、"立即"或"尽快"等提示',
+      id: "critical-no-flag",
+      ruleId: "critical-no-flag",
+      severity: "warning",
+      category: "critical",
+      message:
+        '危急值报告应在报告中明确标注"危急值"、"紧急"、"立即"或"尽快"等提示',
       suggestion: '在报告开头添加"危急值"标识',
-      matched: '未找到',
+      matched: "未找到",
       position: -1,
     });
   }
@@ -291,18 +310,26 @@ function checkImpressionCompleteness(text: string): KeywordIssue[] {
   const issues: KeywordIssue[] = [];
 
   // 意见段应至少包含"考虑"、"提示"、"建议"或"诊断"
-  const opinionKeywords = ['考虑', '提示', '建议', '诊断', '符合', '不除外', '可能为'];
-  const hasOpinion = opinionKeywords.some(kw => text.includes(kw));
+  const opinionKeywords = [
+    "考虑",
+    "提示",
+    "建议",
+    "诊断",
+    "符合",
+    "不除外",
+    "可能为",
+  ];
+  const hasOpinion = opinionKeywords.some((kw) => text.includes(kw));
 
   if (!hasOpinion) {
     issues.push({
-      id: 'impression-incomplete',
-      ruleId: 'impression-incomplete',
-      severity: 'warning',
-      category: 'completeness',
-      message: '诊断意见段落缺少关键判断词',
+      id: "impression-incomplete",
+      ruleId: "impression-incomplete",
+      severity: "warning",
+      category: "completeness",
+      message: "诊断意见段落缺少关键判断词",
       suggestion: `请使用"考虑"、"提示"、"建议"或"诊断"等判断词。当前文本似乎只描述了所见。`,
-      matched: '未找到',
+      matched: "未找到",
       position: -1,
     });
   }
@@ -313,51 +340,34 @@ function checkImpressionCompleteness(text: string): KeywordIssue[] {
 /**
  * 严重程度排序
  */
-export function sortIssuesBySeverity(issues: KeywordIssue[]): KeywordIssue[] {
-  const order: Record<IssueSeverity, number> = { error: 0, warning: 1, info: 2 };
+function sortIssuesBySeverity(issues: KeywordIssue[]): KeywordIssue[] {
+  const order: Record<IssueSeverity, number> = {
+    error: 0,
+    warning: 1,
+    info: 2,
+  };
   return [...issues].sort((a, b) => order[a.severity] - order[b.severity]);
 }
 
 /**
  * 按类别分组
  */
-export function groupIssuesByCategory(issues: KeywordIssue[]): Record<string, KeywordIssue[]> {
-  return issues.reduce((acc, issue) => {
-    if (!acc[issue.category]) acc[issue.category] = [];
-    acc[issue.category]!.push(issue);
-    return acc;
-  }, {} as Record<string, KeywordIssue[]>);
-}
-
-/**
- * 高亮关键字问题（返回包含高亮标记的 React 节点数组）
- */
-export function highlightIssues(text: string, issues: KeywordIssue[]): Array<{ text: string; hasIssue: boolean }> {
-  // 简化版本：按 position 排序，标记有问题位置
-  const sortedIssues = issues.filter(i => i.position >= 0).sort((a, b) => a.position - b.position);
-  if (sortedIssues.length === 0) {
-    return [{ text, hasIssue: false }];
-  }
-
-  const result: Array<{ text: string; hasIssue: boolean }> = [];
-  let cursor = 0;
-
-  for (const issue of sortedIssues) {
-    if (issue.position > cursor) {
-      result.push({ text: text.substring(cursor, issue.position), hasIssue: false });
-    }
-    const nextPos = sortedIssues[sortedIssues.indexOf(issue) + 1]?.position ?? text.length;
-    result.push({ text: text.substring(issue.position, Math.min(nextPos, issue.position + issue.matched.length)), hasIssue: true });
-    cursor = Math.min(nextPos, issue.position + issue.matched.length);
-  }
-
-  if (cursor < text.length) {
-    result.push({ text: text.substring(cursor), hasIssue: false });
-  }
-
-  return result;
+function groupIssuesByCategory(
+  issues: KeywordIssue[],
+): Record<string, KeywordIssue[]> {
+  return issues.reduce(
+    (acc, issue) => {
+      if (!acc[issue.category]) acc[issue.category] = [];
+      acc[issue.category]!.push(issue);
+      return acc;
+    },
+    {} as Record<string, KeywordIssue[]>,
+  );
 }
 
 // 命名导出兼容
-export { sortIssuesBySeverity as _sortIssuesBySeverity, groupIssuesByCategory as _groupIssuesByCategory };
+export {
+  sortIssuesBySeverity as _sortIssuesBySeverity,
+  groupIssuesByCategory as _groupIssuesByCategory,
+};
 export type { KeywordRule, KeywordCheckResult, KeywordIssue, IssueSeverity };

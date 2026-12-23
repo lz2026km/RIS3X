@@ -422,7 +422,7 @@ const isClosedExam = (exam: RadiologyExam): boolean =>
 // ============================================================
 // [v3.0.6.18-5A] 单行合法动作判定: 行内图标 / 右键菜单 / 批量栏 / 卡片视图共用
 // ============================================================
-export type WorklistRowActionKey =
+type WorklistRowActionKey =
   | "checkin"
   | "start"
   | "pause"

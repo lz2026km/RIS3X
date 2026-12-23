@@ -624,9 +624,7 @@ let initPromise: Promise<void> | null = null;
 //   P000001-P049700 (resolvePatientId)。先收集差异再落盘; 键本身是旧 patientId 的
 //   集合 (如 dental_charts) 同步换键, 保持集合内部自洽。
 // [v3.0.6.25-1] 可选 collections 参数: 分组懒加载后只归一该分组的集合, 避免全量重扫。
-export function sanitizePatientIds(
-  collections?: readonly Collection[],
-): number {
+function sanitizePatientIds(collections?: readonly Collection[]): number {
   const patches: Array<{
     col: Map<string, unknown>;
     oldKey: string;
@@ -1360,7 +1358,7 @@ export async function initStore(): Promise<void> {
 }
 
 // ==================== 同步初始化 (用于同步代码路径) ====================
-export function ensureInitialized(): void {
+function ensureInitialized(): void {
   if (initialized) return;
   seedCoreCollections();
   const sanitized = sanitizePatientIds();
@@ -1476,28 +1474,6 @@ export function list<T = unknown>(collection: Collection): T[] {
   const col = getCollection(collection);
   return Array.from(col.values()) as T[];
 }
-
-export function listPaginated<T = unknown>(
-  collection: Collection,
-  page: number = 1,
-  pageSize: number = 50,
-): {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-} {
-  ensureInitialized();
-  const col = getCollection(collection);
-  const all = Array.from(col.values()) as T[];
-  const total = all.length;
-  const totalPages = Math.ceil(total / pageSize);
-  const start = (page - 1) * pageSize;
-  const items = all.slice(start, start + pageSize);
-  return { items, total, page, pageSize, totalPages };
-}
-
 export function get<T = unknown>(
   collection: Collection,
   id: string,
@@ -1670,11 +1646,6 @@ export function stats() {
   result["auditLog"] = memoryStore.get("auditLog")?.size || 0;
   return result;
 }
-
-export function isUsingIndexedDB(): boolean {
-  return USE_IDB && db !== null;
-}
-
 // ==================== 重置 (测试用) ====================
 export async function resetStore(): Promise<void> {
   if (db) {

@@ -335,7 +335,7 @@ export interface CampusDto {
 }
 
 // [G005 8C] 医联体转诊 (RegionalReferral 表; 空表时后端回退 seed 并标注 source)
-export interface AllianceReferralDto {
+interface AllianceReferralDto {
   id: string;
   patientName: string;
   patientId: string;
@@ -353,7 +353,7 @@ export interface AllianceReferralDto {
   source?: "database" | "seed";
 }
 
-export interface CreateAllianceReferralDto {
+interface CreateAllianceReferralDto {
   patientName: string;
   patientId: string;
   fromMemberId?: string;

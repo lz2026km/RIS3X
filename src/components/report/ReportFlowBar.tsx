@@ -30,7 +30,7 @@ import { t } from "@i18n/appI18n";
 import CosignApproveModal from "@components/report/v3/R3.REVIEW/CosignApproveModal";
 import { describeReportError } from "@components/report/v3/R3.REVIEW/reportErrorText";
 
-export interface ReportFlowBarProps {
+interface ReportFlowBarProps {
   /** 当前报告状态 (原始值: 后端英文 / MSW 中文 / 机器态均可) */
   status?: string | null;
   reportId?: string | null;
@@ -39,13 +39,13 @@ export interface ReportFlowBarProps {
   compact?: boolean;
 }
 
-export interface FlowStepMeta {
+interface FlowStepMeta {
   key: string;
   labelKey: string;
   icon: React.ComponentType<{ className?: string; size?: number | string }>;
 }
 
-export const REPORT_FLOW_STEPS: FlowStepMeta[] = [
+const REPORT_FLOW_STEPS: FlowStepMeta[] = [
   { key: "todo", labelKey: "w12.reportFlow.stepTodo", icon: FileEdit },
   { key: "writing", labelKey: "w12.reportFlow.stepWriting", icon: PencilLine },
   { key: "submitted", labelKey: "w12.reportFlow.stepSubmitted", icon: Send },
@@ -60,7 +60,7 @@ export const REPORT_FLOW_STEPS: FlowStepMeta[] = [
 ];
 
 /** 原始状态 → 7 态索引 (0=待写 … 6=已归档) */
-export function reportFlowIndex(status?: string | null): number {
+function reportFlowIndex(status?: string | null): number {
   const en = toEnState(status);
   switch (en) {
     case "PENDING_ASSIGNMENT":
@@ -98,7 +98,7 @@ export function reportFlowIndex(status?: string | null): number {
   }
 }
 
-export interface FlowActionResult {
+interface FlowActionResult {
   ok: boolean;
   error?: string;
 }

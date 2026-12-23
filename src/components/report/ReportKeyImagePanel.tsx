@@ -21,7 +21,7 @@ import { dicomWebApi } from "../../services/api/dicomApi";
 import { UidCopyField } from "../common/UidCopyField";
 import { t } from "../../i18n/appI18n";
 
-export interface ReportKeyImagePanelProps {
+interface ReportKeyImagePanelProps {
   reportId: string;
   studyUid?: string;
   seriesUid?: string;

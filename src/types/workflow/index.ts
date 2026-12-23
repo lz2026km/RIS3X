@@ -3,18 +3,18 @@
  * 支持: 工作流图模型、路由规则、SLA 策略、值守、负载均衡
  */
 
-export type WorkflowNodeKind =
-  | 'start'
-  | 'end'
-  | 'task'
-  | 'gateway'
-  | 'subprocess'
-  | 'timer'
-  | 'notify'
-  | 'assign'
-  | 'service';
+type WorkflowNodeKind =
+  | "start"
+  | "end"
+  | "task"
+  | "gateway"
+  | "subprocess"
+  | "timer"
+  | "notify"
+  | "assign"
+  | "service";
 
-export interface WorkflowNode {
+interface WorkflowNode {
   id: string;
   name: string;
   kind: WorkflowNodeKind;
@@ -25,9 +25,9 @@ export interface WorkflowNode {
   slaMinutes?: number;
 }
 
-export type WorkflowEdgeKind = 'sequence' | 'conditional' | 'default' | 'error';
+type WorkflowEdgeKind = "sequence" | "conditional" | "default" | "error";
 
-export interface WorkflowEdge {
+interface WorkflowEdge {
   id: string;
   source: string;
   target: string;
@@ -37,11 +37,21 @@ export interface WorkflowEdge {
   priority?: number;
 }
 
-export interface WorkflowCondition {
+interface WorkflowCondition {
   field: string;
-  operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'nin' | 'contains' | 'regex';
+  operator:
+    | "eq"
+    | "neq"
+    | "gt"
+    | "gte"
+    | "lt"
+    | "lte"
+    | "in"
+    | "nin"
+    | "contains"
+    | "regex";
   value: string | number | boolean | string[];
-  combinator?: 'AND' | 'OR';
+  combinator?: "AND" | "OR";
 }
 
 export interface WorkflowGraph {
@@ -63,30 +73,30 @@ export interface WorkflowExecutionContext {
   currentNodeId: string;
   variables: Record<string, unknown>;
   history: WorkflowExecutionStep[];
-  status: 'running' | 'completed' | 'failed' | 'paused';
+  status: "running" | "completed" | "failed" | "paused";
   startedAt: string;
   completedAt?: string;
 }
 
-export interface WorkflowExecutionStep {
+interface WorkflowExecutionStep {
   nodeId: string;
   enteredAt: string;
   exitedAt?: string;
-  outcome?: 'success' | 'failure' | 'skipped';
+  outcome?: "success" | "failure" | "skipped";
   note?: string;
 }
 
 export type RuleOperator =
-  | 'equal'
-  | 'notEqual'
-  | 'lessThan'
-  | 'lessThanInclusive'
-  | 'greaterThan'
-  | 'greaterThanInclusive'
-  | 'in'
-  | 'notIn'
-  | 'contains'
-  | 'doesNotContain';
+  | "equal"
+  | "notEqual"
+  | "lessThan"
+  | "lessThanInclusive"
+  | "greaterThan"
+  | "greaterThanInclusive"
+  | "in"
+  | "notIn"
+  | "contains"
+  | "doesNotContain";
 
 export interface RuleCondition {
   fact: string;
@@ -103,7 +113,8 @@ export interface RuleAnyCondition {
   any: RuleCondition[];
 }
 
-export type RuleConditionGroup = RuleAllCondition | RuleAnyCondition | RuleCondition;
+export type RuleConditionGroup =
+  RuleAllCondition | RuleAnyCondition | RuleCondition;
 
 export interface RoutingRule {
   id: string;
@@ -126,46 +137,12 @@ export interface RoutingRule {
 }
 
 export interface RoutingDecision {
-  matchedRules: Array<{ rule: RoutingRule; ruleResult: Record<string, unknown> }>;
-  finalTarget?: RoutingRule['target'];
+  matchedRules: Array<{
+    rule: RoutingRule;
+    ruleResult: Record<string, unknown>;
+  }>;
+  finalTarget?: RoutingRule["target"];
   triggeredEvents: Array<{ type: string; params?: Record<string, unknown> }>;
-}
-
-export type SLASeverity = 'normal' | 'warning' | 'critical' | 'breached';
-
-export interface SLAPolicyConfig {
-  modality: string;
-  priority: 'normal' | 'urgent' | 'critical';
-  minutesToReport: number;
-  minutesToReview: number;
-  minutesToPublish: number;
-  escalationMinutes?: number;
-}
-
-export interface SLACheckResult {
-  studyId: string;
-  modality: string;
-  priority: string;
-  elapsedMinutes: number;
-  remainingMinutes: number;
-  severity: SLASeverity;
-  configuredLimit: number;
-  breachedStages: string[];
-}
-
-export type OnCallSpecialty = 'CT' | 'MR' | 'DR' | 'DSA' | 'MG' | 'US' | 'PET-CT' | 'GENERAL';
-
-export interface OnCallEntry {
-  id: string;
-  doctorId: string;
-  doctorName: string;
-  specialty: OnCallSpecialty;
-  shiftStart: string;
-  shiftEnd: string;
-  contact: string;
-  backupId?: string;
-  backupName?: string;
-  priority: number;
 }
 
 export interface WorkloadSite {
@@ -197,7 +174,7 @@ export interface WorkloadHeatmapCell {
   intensity: number;
 }
 
-export type PriorityScoreLevel = 'low' | 'normal' | 'urgent' | 'critical';
+export type PriorityScoreLevel = "low" | "normal" | "urgent" | "critical";
 
 export interface PriorityFeatureVector {
   modalityScore: number;

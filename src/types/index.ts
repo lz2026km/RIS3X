@@ -273,23 +273,6 @@ export function hasPermission(user: User, permission: Permission): boolean {
   }
   return user.permissions.includes(permission);
 }
-
-// 【S6 RBAC】检查用户是否有任意一个权限
-export function hasAnyPermission(
-  user: User,
-  permissions: Permission[],
-): boolean {
-  return permissions.some((p) => hasPermission(user, p));
-}
-
-// 【S6 RBAC】检查用户是否有所有权限
-export function hasAllPermissions(
-  user: User,
-  permissions: Permission[],
-): boolean {
-  return permissions.every((p) => hasPermission(user, p));
-}
-
 // 【S8 审计日志】操作类型枚举
 export type AuditAction =
   | "create"
@@ -312,7 +295,7 @@ export type AuditAction =
   | "permission_change";
 
 // 【S8 审计日志】实体类型
-export type AuditEntityType =
+type AuditEntityType =
   | "patient"
   | "exam"
   | "report"
@@ -339,18 +322,6 @@ export interface AuditLog {
   success: boolean;
   errorMessage?: string;
 }
-
-// 【S7 会话管理】会话信息
-export interface SessionInfo {
-  userId: string;
-  userName: string;
-  role: UserRole;
-  loginTime: string;
-  lastActivity: string;
-  tokenExpiry: string;
-  ipAddress?: string;
-}
-
 // 【S9 打印水印】水印配置
 export interface WatermarkConfig {
   enabled: boolean;

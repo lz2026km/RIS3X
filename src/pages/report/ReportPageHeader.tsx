@@ -7,7 +7,7 @@ import { PRIMARY, WHITE } from "./reportUtils";
 import { t } from "../../i18n/appI18n";
 import type { RadiologyReport } from "../../types";
 
-export interface ReportPageHeaderProps {
+interface ReportPageHeaderProps {
   selectedIds: Set<string>;
   allReports: RadiologyReport[];
   setReviewReport: (r: RadiologyReport | null) => void;

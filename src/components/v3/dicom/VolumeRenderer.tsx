@@ -15,9 +15,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { t } from "../../../i18n/appI18n";
 
-export type RenderMode = "MIP" | "MPR" | "VR";
+type RenderMode = "MIP" | "MPR" | "VR";
 
-export interface VolumeRendererProps {
+interface VolumeRendererProps {
   imageIds?: string[];
   seriesUid?: string;
   volumeData?: { x: number; y: number; z: number };

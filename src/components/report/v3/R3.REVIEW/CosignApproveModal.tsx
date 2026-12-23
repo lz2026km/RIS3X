@@ -3,7 +3,7 @@ import { Modal } from "antd";
 import { t } from "@i18n/appI18n";
 import CosignApproveForm from "./CosignApproveForm";
 
-export interface CosignApproveModalProps {
+interface CosignApproveModalProps {
   open: boolean;
   reportId: string | null;
   onCancel: () => void;

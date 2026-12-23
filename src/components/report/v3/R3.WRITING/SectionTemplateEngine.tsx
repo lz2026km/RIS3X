@@ -5,14 +5,8 @@
  * 书写页工具栏「模板段落树」按钮打开, 预览后插入 (ReportWritePage 集成)。
  */
 import { useMemo, useState, useEffect } from "react";
-import { Modal, Button, Tag, Spin, Empty, Tooltip, Alert } from "antd";
-import {
-  TreePine,
-  FileText,
-  Sparkles,
-  CheckCircle2,
-  History,
-} from "lucide-react";
+import { Modal, Button, Tag, Spin, Empty, Alert } from "antd";
+import { TreePine, FileText, CheckCircle2, History } from "lucide-react";
 import {
   templatesApi,
   type TemplateDto,
@@ -21,7 +15,6 @@ import {
 import {
   resolveTemplateVariables,
   describeTemplateVariables,
-  collectTemplateVariables,
 } from "@utils/templateVariables";
 import { t } from "../../../../i18n/appI18n";
 
@@ -37,7 +30,7 @@ const SECTION_TITLE_SET = new Set([
   "检查技术",
 ]);
 
-export interface SectionTreeNode {
+interface SectionTreeNode {
   id: string;
   title: string;
   type: "text" | "field" | "variable" | "structured";
@@ -55,7 +48,7 @@ function normalizeTitle(text: string): string {
 }
 
 /** 模板 structure/body -> 段落树 */
-export function buildSectionTree(
+function buildSectionTree(
   structure: TemplateStructure | null | undefined,
   body: string,
 ): SectionTreeNode[] {
@@ -112,7 +105,7 @@ export function buildSectionTree(
   return nodes;
 }
 
-export interface SectionTemplateEngineProps {
+interface SectionTemplateEngineProps {
   open: boolean;
   modality: string;
   bodyPart: string;
@@ -457,20 +450,5 @@ export default function SectionTemplateEngine({
         )}
       </div>
     </Modal>
-  );
-}
-
-/** 变量提示: 模板含变量时展示 tooltip */
-export function SectionVariableHint({ text }: { text: string }) {
-  const vars = useMemo(() => collectTemplateVariables(text), [text]);
-  if (vars.length === 0) return null;
-  return (
-    <Tooltip
-      title={t("w9e.sectionTemplateEngine.varHint", {
-        vars: vars.map((v) => `{{${v}}}`).join(" "),
-      })}
-    >
-      <Sparkles className="w-3 h-3 text-purple-500 cursor-help" />
-    </Tooltip>
   );
 }

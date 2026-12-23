@@ -173,6 +173,15 @@ const CORE_ROUTES = [
   { name: "医生移动端", path: "/mobile/doctor" },
   { name: "护士移动端", path: "/mobile/nurse" },
   { name: "随访管理", path: "/follow-up" },
+  // [v3.0.6.38-1] Round B 新增 8 页
+  { name: "数据上报中心", path: "/data-report-center" },
+  { name: "运营中心", path: "/operations-center" },
+  { name: "模板设计器", path: "/template-designer" },
+  { name: "模板继承", path: "/template-inheritance" },
+  { name: "模板分类", path: "/template-category" },
+  { name: "关键词检查", path: "/keyword-check" },
+  { name: "AI 报告草稿", path: "/ai-report-draft" },
+  { name: "危急值统计", path: "/critical-value-stats" },
 ] as const;
 
 // [v3.0.6.26-1] 浅色 + 深色双主题回归: 此前仅扫浅色, 深色对比度从未被守卫覆盖

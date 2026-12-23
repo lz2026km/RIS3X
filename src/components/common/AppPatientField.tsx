@@ -3,10 +3,10 @@
  *
  * 供预约/登记等表单替换写死的患者姓名数组。value 为真实 patientId。
  */
-import { AppSelectField } from './AppSelectField';
-import { usePatients, type PatientOption } from '../../hooks/usePatients';
+import { AppSelectField } from "./AppSelectField";
+import { usePatients, type PatientOption } from "../../hooks/usePatients";
 
-export interface AppPatientFieldProps {
+interface AppPatientFieldProps {
   value?: string;
   onChange?: (value: string | undefined) => void;
   placeholder?: string;
@@ -14,7 +14,7 @@ export interface AppPatientFieldProps {
   style?: React.CSSProperties;
   className?: string;
   id?: string;
-  'data-testid'?: string;
+  "data-testid"?: string;
   /** 是否启用远程加载 (Modal 打开时再启用可省一次请求) */
   enabled?: boolean;
 }
@@ -27,7 +27,7 @@ export function AppPatientField({
   style,
   className,
   id,
-  'data-testid': testId,
+  "data-testid": testId,
   enabled = true,
 }: AppPatientFieldProps) {
   const { options, loading, error, search } = usePatients(enabled);
@@ -44,15 +44,17 @@ export function AppPatientField({
       onSearch={search}
       filterOption={false}
       value={value}
-      placeholder={placeholder ?? (error ? '患者检索失败' : '搜索患者姓名 / 病历号')}
+      placeholder={
+        placeholder ?? (error ? "患者检索失败" : "搜索患者姓名 / 病历号")
+      }
       loading={loading}
       notFoundContent={
         error && options.length === 0
-          ? '患者检索失败，请检查患者服务后重试'
+          ? "患者检索失败，请检查患者服务后重试"
           : options.length === 0
             ? loading
               ? undefined
-              : '未匹配到患者（可尝试病历号）'
+              : "未匹配到患者（可尝试病历号）"
             : undefined
       }
       onChange={(v) => onChange?.(v as string | undefined)}

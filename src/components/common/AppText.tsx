@@ -12,7 +12,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 export type AppTextSize = "xs" | "sm" | "md" | "lg" | "xl";
 export type AppTextWeight = 400 | 500 | 600 | 700;
-export type AppTextColor = "primary" | "secondary" | "muted" | "success" | "error" | "warning";
+export type AppTextColor =
+  "primary" | "secondary" | "muted" | "success" | "error" | "warning";
 
 export interface AppTextProps {
   size?: AppTextSize;
@@ -27,7 +28,7 @@ export interface AppTextProps {
   as?: "span" | "div" | "p";
 }
 
-export const TEXT_SIZE: Record<AppTextSize, number> = {
+const TEXT_SIZE: Record<AppTextSize, number> = {
   xs: 12,
   sm: 13,
   md: 14,
@@ -35,7 +36,7 @@ export const TEXT_SIZE: Record<AppTextSize, number> = {
   xl: 20,
 };
 
-export const TEXT_COLOR: Record<AppTextColor, string> = {
+const TEXT_COLOR: Record<AppTextColor, string> = {
   primary: "var(--text-primary, #1e293b)",
   secondary: "var(--text-secondary, #475569)",
   muted: "var(--text-muted, #94a3b8)",

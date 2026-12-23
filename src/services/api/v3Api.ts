@@ -34,7 +34,7 @@ function mockOk<T>(data: T): Promise<ApiResponse<T>> {
 
 // ============= v3 写作 (12 方法) =============
 /** 兼容旧版 aiDraft 返回字段 (页面读取 id/findings/diagnosis/impression/confidence/sources) */
-export interface V3AiDraftData {
+interface V3AiDraftData {
   id: string;
   findings: string;
   diagnosis: string;

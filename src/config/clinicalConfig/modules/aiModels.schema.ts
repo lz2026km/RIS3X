@@ -2,7 +2,7 @@ import { z } from "zod";
 import { idSchema, probabilitySchema, eyeModalitySchema } from "../primitives";
 
 /** AI 诊断结果分类 */
-export const aiClassificationCardSchema = z.object({
+const aiClassificationCardSchema = z.object({
   condition: z.string().min(1).max(128),
   probability: probabilitySchema,
   grade: z.string().min(1).max(32),
@@ -20,7 +20,7 @@ export const approvalFlagsSchema = z.object({
 });
 
 /** AI 模型注册 */
-export const aiModelSchema = z.object({
+const aiModelSchema = z.object({
   id: idSchema,
   name: z.string().min(1).max(64),
   version: z.string().min(1).max(32),
@@ -38,7 +38,7 @@ export const aiModelSchema = z.object({
 });
 
 /** AI 诊断结果 */
-export const aiDiagnosisSchema = z.object({
+const aiDiagnosisSchema = z.object({
   id: idSchema,
   studyId: idSchema,
   modelName: z.string().min(1).max(64),
@@ -68,7 +68,4 @@ export const aiModelsModuleSchema = z.object({
   models: z.array(aiModelSchema).min(1).max(64),
   diagnoses: z.array(aiDiagnosisSchema).max(256).default([]),
 });
-
-export type AiModelConfig = z.infer<typeof aiModelSchema>;
-export type AiDiagnosisConfig = z.infer<typeof aiDiagnosisSchema>;
 export type AiModelsModule = z.infer<typeof aiModelsModuleSchema>;

@@ -1,3 +1,34 @@
+## v3.0.6.38-1 (2026-12-23) — lint 归零 · 死导出清理 · 首屏复盘 · 后端索引 · 无障碍 128 页
+
+> **背景**: 按 A→E 执行：any/a11y 次要规则归零、axe 守卫 120→128 页（浅/深双主题）、死导出清理、首屏体积复盘、后端 Prisma 索引审计。
+> **验证**: 前端 tsc 0 / vitest 70 文件 1043 用例 / 后端 tsc 0 / jest 382 套件 4176 用例 / 守卫 15 套全绿（a11y-config 12 项）/ axe 128 页 × 浅深双主题 256/256 / E2E chromium 416/416 / 跨浏览器抽样 60/60 / ESLint **0 errors 0 warnings**。
+
+### 本轮 4 项指标（基线 `v3.0.6.37-1` / bfe73546）
+
+| 指标         | 数据                                                |
+| ------------ | --------------------------------------------------- |
+| ① 增加行数   | **+1,705 / -13,816**（500 个文件；语义 diff）       |
+| ② 增加功能   | **5 项**（A→E）                                     |
+| ③ 增加文件数 | **+1 新增 / -3 删除**                               |
+| ④ 总代码行数 | **1,127,894 行**（代码 1,077,761；演示数据 50,133） |
+
+### 说明
+
+- **A any 与 a11y 次要规则归零**: `no-explicit-any` **42 → 0**、`no-unused-vars` 目标项 → 0、jsx-a11y 的 `aria-role` / `interactive-supports-focus` / `media-has-caption` / `no-redundant-roles` 全部 → 0。生成文件中的 any 来自生成器写死的类型，因此修改了 `scripts/seed/compress-data-modules.mjs` 并重新生成（这是本轮唯一越出「不动 scripts」约定的文件，为让 `generated-data-guard` 不漂移所必需）。
+- **B axe 扩页 120→128**: 新增 8 页（数据上报中心 / 运营中心 / 模板设计器 / 模板继承 / 模板分类 / 关键词检查 / AI 报告草稿 / 危急值统计），128 页 × 双主题 **256/256**、豁免为空。修复：success-400 文字、`.ant-table-body` 可滚动区不可聚焦（运行期自动补 `tabindex/role/名称`）、模板继承树内嵌按钮（改方向键展开）、若干下拉可访问名等。
+- **C 死导出清理**: 基于 AST 分批删除/去导出 **1,540 段**（457 个文件，-13,770 行），`audit-exports` **3,616 → 1,954**。注意：构建产物体积几乎不变（25.69 → 25.63MB），因为 Rollup 本就 tree-shake 掉了未引用导出；本项收益是维护面与编译/检索速度，而不是运行体积（如实记录）。
+- **D 首屏体积复盘**: 首屏实测 **8.36MB / 70 块**：演示后端 worker 1.77MB（MSW + DICOM 解码胶水）、antd 1.20MB、i18n-app 0.98MB、react 0.59MB、入口 0.53MB、recharts 0.47MB、finance mock 0.43MB、utils 0.41MB、kpiHistory 0.28MB。尝试将 MSW 单独分包（`msw-vendor` 273KB）但净体积无收益（原 worker 块即演示后端本身）。结论与数据已记录，未强行拆分。
+- **E 后端索引审计**: 新增 **9 个复合索引**（AuditLog / Report / CriticalValue / Patient / Exam / WorklistOp），迁移 `44_perf_indexes_v30638`，并产出 `docs/BACKEND-PERF-AUDIT.md`：966 个查询点中 434 个 `findMany`、254 个无分页、21 处 `take ≥ 10000`、28 处循环内串行 await（含 4 处真实 N+1）、部分队列查询缺 tenantId。
+
+### 如实登记
+
+- 本机无可用 PostgreSQL，索引迁移未在真实库执行（`prisma validate/generate` 通过，SQL 为手写；生产建议 `CREATE INDEX CONCURRENTLY`）。
+- 死导出清理对运行体积几乎无影响（tree-shaking 已生效）。
+- `audit-exports` 剩余 1,954 项多为脚本粗扫的误报（被测试/入口引用），已保留。
+- WebKit 首次启动仍会崩溃（环境资源问题），重跑后串行 15/15 通过。
+- axe 以 8 分片执行（每片 32 用例）以适配环境重启。
+- ④ 为「非空行」口径的当前快照。
+
 ## v3.0.6.37-1 (2026-12-22) — 随访页达标 · any 42 · 无障碍 120 页 · store 收尾 · 全栈体检
 
 > **背景**: 按 A→E 执行：随访页 AA 重构、`no-explicit-any` 第七轮、axe 守卫 112→120 页（浅/深双主题）、store 审计收尾、全栈体检。

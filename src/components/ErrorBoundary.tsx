@@ -1,14 +1,4 @@
-import {
-  Component,
-  ErrorInfo,
-  ReactNode,
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  useEffect,
-  useRef,
-} from "react";
+import { Component, ErrorInfo, ReactNode, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { AlertCircle, RefreshCw, Home } from "lucide-react";
 
@@ -276,39 +266,4 @@ export function RouteAwareErrorBoundary(props: ErrorBoundaryProps) {
     }
   }, [location.pathname]);
   return <ErrorBoundary ref={ref} {...props} />;
-}
-
-interface ErrorBoundaryProviderProps {
-  children: ReactNode;
-}
-
-interface ErrorBoundaryContextValue {
-  captureError: (error: Error, errorInfo?: ErrorInfo) => void;
-}
-
-const ErrorBoundaryContext = createContext<ErrorBoundaryContextValue>({
-  captureError: () => {},
-});
-
-export function useErrorCapture(): ErrorBoundaryContextValue {
-  return useContext(ErrorBoundaryContext);
-}
-
-export function ErrorBoundaryProvider({
-  children,
-}: ErrorBoundaryProviderProps) {
-  const [, setErrors] = useState<Array<{ error: Error; timestamp: number }>>(
-    [],
-  );
-
-  const captureError = useCallback((error: Error, _errorInfo?: ErrorInfo) => {
-    console.error("[ErrorBoundaryProvider]", error.message);
-    setErrors((prev) => [...prev.slice(-9), { error, timestamp: Date.now() }]);
-  }, []);
-
-  return (
-    <ErrorBoundaryContext.Provider value={{ captureError }}>
-      <ErrorBoundary onError={captureError}>{children}</ErrorBoundary>
-    </ErrorBoundaryContext.Provider>
-  );
 }

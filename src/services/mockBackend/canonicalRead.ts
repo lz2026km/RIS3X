@@ -54,7 +54,7 @@ export function findCanonicalOrSeed(
 }
 
 /** 未知 id 时生成 404 响应 (由调用方决定响应体, 通常用 msw 的 HttpResponse.json) */
-export type NotFoundFactory = (id: string) => Response;
+type NotFoundFactory = (id: string) => Response;
 
 /**
  * canonical 优先、seed 兜底; 传入 `notFound` 时未知 id 直接返回 404 响应。

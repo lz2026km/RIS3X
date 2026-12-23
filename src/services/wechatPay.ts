@@ -11,7 +11,7 @@
 
 // [v3.0.6.21-2] demo 数据确定性化: Math.random 改为 seededUnit
 import { seededUnit } from "../utils/deterministicSeed";
-export type WechatTradeState =
+type WechatTradeState =
   | "NOTPAY" // 未支付
   | "SUCCESS" // 已支付
   | "REFUND" // 转入退款
@@ -20,7 +20,7 @@ export type WechatTradeState =
   | "USERPAYING" // 用户支付中
   | "PAYERROR"; // 支付失败
 
-export interface UnifiedOrderRequest {
+interface UnifiedOrderRequest {
   /** 商户订单号(医院系统订单 ID) */
   outTradeNo: string;
   /** 金额(分) */
@@ -41,7 +41,7 @@ export interface UnifiedOrderRequest {
   attach?: string;
 }
 
-export interface UnifiedOrderResult {
+interface UnifiedOrderResult {
   /** 微信支付订单号 */
   transactionId?: string;
   /** 商户订单号 */
@@ -58,7 +58,7 @@ export interface UnifiedOrderResult {
   expireAt: string;
 }
 
-export interface JsapiPayParams {
+interface JsapiPayParams {
   appId: string;
   timeStamp: string;
   nonceStr: string;
@@ -67,14 +67,14 @@ export interface JsapiPayParams {
   paySign: string;
 }
 
-export interface OrderQueryRequest {
+interface OrderQueryRequest {
   /** 商户订单号(优先) */
   outTradeNo?: string;
   /** 微信支付订单号 */
   transactionId?: string;
 }
 
-export interface OrderQueryResult {
+interface OrderQueryResult {
   outTradeNo: string;
   transactionId: string;
   tradeState: WechatTradeState;
@@ -86,7 +86,7 @@ export interface OrderQueryResult {
   bankType?: string;
 }
 
-export interface RefundRequest {
+interface RefundRequest {
   /** 商户订单号 */
   outTradeNo: string;
   /** 商户退款单号 */
@@ -101,7 +101,7 @@ export interface RefundRequest {
   notifyUrl?: string;
 }
 
-export interface RefundResult {
+interface RefundResult {
   outTradeNo: string;
   outRefundNo: string;
   refundId: string;
@@ -110,7 +110,7 @@ export interface RefundResult {
   refundedAt: string;
 }
 
-export interface WechatPayConfig {
+interface WechatPayConfig {
   appId: string;
   mchId: string;
   apiKey: string;
@@ -196,7 +196,7 @@ async function sha256Hex(input: string): Promise<string> {
 /**
  * 统一下单 - 商户系统先调用本接口生成预支付交易单
  */
-export async function unifiedOrder(
+async function unifiedOrder(
   req: UnifiedOrderRequest,
 ): Promise<ApiEnvelope<UnifiedOrderResult>> {
   await delay(80);
@@ -251,7 +251,7 @@ export async function unifiedOrder(
 /**
  * 查询订单 - 轮询订单支付状态
  */
-export async function orderQuery(
+async function orderQuery(
   req: OrderQueryRequest,
 ): Promise<ApiEnvelope<OrderQueryResult>> {
   await delay(40);
@@ -365,7 +365,7 @@ export async function jsapiPay(params: {
 /**
  * 关闭订单 - 撤销未支付订单
  */
-export async function closeOrder(
+async function closeOrder(
   outTradeNo: string,
 ): Promise<ApiEnvelope<{ closed: boolean }>> {
   await delay(40);
@@ -381,7 +381,7 @@ export async function closeOrder(
 /**
  * 获取当前生效的支付配置(仅供前端展示用途,密钥永远不要下发到客户端)
  */
-export function getWechatPayPublicConfig(): Omit<WechatPayConfig, "apiKey"> {
+function getWechatPayPublicConfig(): Omit<WechatPayConfig, "apiKey"> {
   const { appId, mchId, notifyUrl, sandbox } = MOCK_CONFIG;
   return { appId, mchId, notifyUrl, sandbox };
 }

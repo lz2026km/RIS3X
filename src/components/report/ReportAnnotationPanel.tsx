@@ -25,7 +25,7 @@ import type {
 } from "../../services/api/reportAnnotationApi";
 import { t } from "../../i18n/appI18n";
 
-export interface ReportAnnotationPanelProps {
+interface ReportAnnotationPanelProps {
   reportId: string;
   currentUser: { id: string; name: string };
   compact?: boolean;

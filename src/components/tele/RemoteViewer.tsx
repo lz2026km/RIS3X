@@ -40,6 +40,8 @@ export interface RemoteViewerProps {
   userName: string;
   apiUrl?: string;
   onSessionStatusChange?: (status: SessionStatus) => void;
+  /** 远端字幕轨地址 (WebVTT); 由调用方在提供字幕时传入, 无字幕则省略。 */
+  captionsUrl?: string;
 }
 
 export const RemoteViewer: React.FC<RemoteViewerProps> = ({
@@ -47,6 +49,7 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
   userId,
   userName,
   onSessionStatusChange,
+  captionsUrl,
 }) => {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -522,12 +525,21 @@ export const RemoteViewer: React.FC<RemoteViewerProps> = ({
                   : "Waiting for peer to share screen..."}
               </div>
             )}
+            {/* 远端画面由 WebRTC 直接写入 srcObject, 元素本身 display:none;
+                字幕由调用方提供 captionsUrl 时挂载, 无字幕时不虚构内容。 */}
             <video
               ref={remoteVideoRef}
               autoPlay
               playsInline
               style={{ display: "none" }}
-            />
+            >
+              <track
+                kind="captions"
+                srcLang="zh"
+                label="中文字幕"
+                src={captionsUrl ?? undefined}
+              />
+            </video>
             {cursors.map((c) => (
               <div
                 key={c.userId}

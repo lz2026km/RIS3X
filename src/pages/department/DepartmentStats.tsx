@@ -37,7 +37,7 @@ export const StatCard = ({
   />
 );
 
-export const STAT_CARDS = [
+const STAT_CARDS = [
   {
     label: "科室总人数",
     value: "15",

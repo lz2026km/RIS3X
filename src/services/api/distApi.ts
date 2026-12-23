@@ -21,7 +21,7 @@ export interface DistTaskDto {
   updatedAt?: string;
 }
 
-export interface DistChannelDto {
+interface DistChannelDto {
   id: string;
   name: string;
   type: string;
@@ -54,7 +54,7 @@ export interface DistReceiptDto {
 }
 
 // [v3.0.6.16-7] 手动处理队列结果 (POST /dist/process)
-export interface DistProcessResult {
+interface DistProcessResult {
   processed: number;
   sent: number;
   failed: number;

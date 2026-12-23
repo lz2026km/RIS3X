@@ -3,18 +3,15 @@
  * 根据当前时间/角色/部门解析出当班医生
  */
 
-import {
-  ONCALL_TODAY,
-  ONCALL_WEEKLY,
-} from '../../../data/oncallMock';
+import { ONCALL_TODAY, ONCALL_WEEKLY } from "../../../data/oncallMock";
 import type {
   OnCallDoctor,
   OnCallRole,
   OnCallShift,
   OnCallSnapshot,
-} from '../../../data/oncallMock';
+} from "../../../data/oncallMock";
 
-export interface OnCallResolverOptions {
+interface OnCallResolverOptions {
   /** 查询时间(默认 now) */
   at?: Date;
   /** 部门过滤 */
@@ -44,7 +41,10 @@ class OnCallResolverImpl {
   }
 
   /** 解析某一角色的当班医生 */
-  resolve(role: OnCallRole, opts: OnCallResolverOptions = {}): OnCallDoctor | null {
+  resolve(
+    role: OnCallRole,
+    opts: OnCallResolverOptions = {},
+  ): OnCallDoctor | null {
     const shifts = this.currentShifts(opts).filter((s) => s.role === role);
     if (shifts.length === 0) return null;
     const shift = shifts[0]!;
@@ -56,7 +56,10 @@ class OnCallResolverImpl {
   }
 
   /** 解析多个角色 */
-  resolveMany(roles: OnCallRole[], opts: OnCallResolverOptions = {}): Partial<Record<OnCallRole, OnCallDoctor>> {
+  resolveMany(
+    roles: OnCallRole[],
+    opts: OnCallResolverOptions = {},
+  ): Partial<Record<OnCallRole, OnCallDoctor>> {
     const out: Partial<Record<OnCallRole, OnCallDoctor>> = {};
     for (const r of roles) {
       const d = this.resolve(r, opts);
@@ -82,14 +85,18 @@ class OnCallResolverImpl {
   }
 
   /** 给定危急值等级,按升级链解析第一/第二/第三医生 */
-  resolveEscalationChain(level: 'critical' | 'urgent' | 'warning' | 'info', opts: OnCallResolverOptions = {}): OnCallDoctor[] {
-    const chain: OnCallRole[] = level === 'critical'
-      ? ['attending', 'associateChief', 'chief', 'director']
-      : level === 'urgent'
-        ? ['attending', 'associateChief', 'chief']
-        : level === 'warning'
-          ? ['attending', 'associateChief']
-          : ['attending'];
+  resolveEscalationChain(
+    level: "critical" | "urgent" | "warning" | "info",
+    opts: OnCallResolverOptions = {},
+  ): OnCallDoctor[] {
+    const chain: OnCallRole[] =
+      level === "critical"
+        ? ["attending", "associateChief", "chief", "director"]
+        : level === "urgent"
+          ? ["attending", "associateChief", "chief"]
+          : level === "warning"
+            ? ["attending", "associateChief"]
+            : ["attending"];
     const out: OnCallDoctor[] = [];
     for (const r of chain) {
       const d = this.resolve(r, opts);

@@ -16,12 +16,12 @@ const API_BASE =
 
 const API = `${API_BASE}/lesion-tracking`;
 
-export type MockLesionStatus = "稳定" | "增大" | "缩小" | "消失" | "新发";
-export type MockLesionType = "肺结节" | "肝占位" | "淋巴结" | "其他";
-export type MockResponseClass = "CR" | "PR" | "SD" | "PD" | "NE";
-export type MockLesionSource = "manual" | "ai" | "from-report";
+type MockLesionStatus = "稳定" | "增大" | "缩小" | "消失" | "新发";
+type MockLesionType = "肺结节" | "肝占位" | "淋巴结" | "其他";
+type MockResponseClass = "CR" | "PR" | "SD" | "PD" | "NE";
+type MockLesionSource = "manual" | "ai" | "from-report";
 
-export interface MockLesionMeasurement {
+interface MockLesionMeasurement {
   id: string;
   studyId: string;
   date: string;
@@ -30,7 +30,7 @@ export interface MockLesionMeasurement {
   notes?: string;
 }
 
-export interface MockTrackedLesion {
+interface MockTrackedLesion {
   id: string;
   lesionId: string;
   patientId: string;

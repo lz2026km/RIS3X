@@ -58,14 +58,6 @@ const inConfigs: FinalCheckWorkflowConfig[] = clone(
   FINAL_CHECK_WORKFLOW_CONFIGS,
 );
 const inEvents: FinalCheckEvent[] = clone(FINAL_CHECK_EVENTS);
-
-// [v3.0.6.17] 数据来源登记
-export type FinalCheckDataSource = "api" | "demo";
-let lastSource: FinalCheckDataSource = "demo";
-export function getFinalCheckDataSource(): FinalCheckDataSource {
-  return lastSource;
-}
-
 const logEvent = (
   taskId: string,
   reportId: string,
@@ -172,18 +164,15 @@ async function signOffReport(
 export const finalCheckService = {
   // ─── 终核模板 (15+ 标准项) ───
   async listTemplates(): Promise<FinalCheckItem[]> {
-    lastSource = "demo";
     return clone(FINAL_CHECK_TEMPLATES);
   },
 
   async getTemplateByCode(code: string): Promise<FinalCheckItem | null> {
-    lastSource = "demo";
     return clone(FINAL_CHECK_TEMPLATES.find((t) => t.code === code) ?? null);
   },
 
   // ─── 终核清单 ───
   async listLists(filter?: FinalCheckFilter): Promise<FinalCheckList[]> {
-    lastSource = "demo";
     let list = inMemoryLists.slice();
     if (filter?.reviewerId)
       list = list.filter((l) => l.reviewerId === filter.reviewerId);
@@ -208,7 +197,6 @@ export const finalCheckService = {
   },
 
   async getListByTask(taskId: string): Promise<FinalCheckList | null> {
-    lastSource = "demo";
     return clone(inMemoryLists.find((l) => l.taskId === taskId) ?? null);
   },
 
@@ -328,7 +316,6 @@ export const finalCheckService = {
 
   // ─── 临床一致性 ───
   async checkConsistency(reportId: string): Promise<ClinicalConsistencyCheck> {
-    lastSource = "demo";
     const found =
       CLINICAL_CONSISTENCY_RESULTS.find((c) => c.reportId === reportId) ??
       CLINICAL_CONSISTENCY_RESULTS[0];
@@ -337,18 +324,15 @@ export const finalCheckService = {
   },
 
   async listConsistencyReports(): Promise<ClinicalConsistencyCheck[]> {
-    lastSource = "demo";
     return clone(CLINICAL_CONSISTENCY_RESULTS);
   },
 
   // ─── 终评 ───
   async listRubrics(): Promise<FinalScoringRubric[]> {
-    lastSource = "demo";
     return clone(FINAL_SCORING_RUBRICS);
   },
 
   async getDefaultRubric(): Promise<FinalScoringRubric> {
-    lastSource = "demo";
     const found =
       FINAL_SCORING_RUBRICS.find((r) => r.isDefault) ??
       FINAL_SCORING_RUBRICS[0];
@@ -418,7 +402,6 @@ export const finalCheckService = {
   },
 
   async listScoringResults(taskId?: string): Promise<FinalScoringResult[]> {
-    lastSource = "demo";
     return clone(
       FINAL_SCORING_RESULTS.filter((r) => !taskId || r.taskId === taskId),
     );
@@ -473,7 +456,6 @@ export const finalCheckService = {
 
   // ─── 终审笔记 ───
   async listNotes(taskId: string): Promise<FinalReviewNote[]> {
-    lastSource = "demo";
     return clone(inMemoryNotes.filter((n) => n.taskId === taskId));
   },
 
@@ -521,7 +503,6 @@ export const finalCheckService = {
     reviewerId?: string,
     date?: string,
   ): Promise<FinalCheckWorkload[]> {
-    lastSource = "demo";
     return clone(
       FINAL_CHECK_WORKLOAD.filter(
         (w) => !reviewerId || w.reviewerId === reviewerId,
@@ -562,7 +543,6 @@ export const finalCheckService = {
   async compareWithPrior(
     reportId: string,
   ): Promise<PriorReportComparison | null> {
-    lastSource = "demo";
     return clone(
       PRIOR_REPORT_COMPARISONS.find((p) => p.currentReportId === reportId) ??
         null,
@@ -570,7 +550,6 @@ export const finalCheckService = {
   },
 
   async listPriorComparisons(): Promise<PriorReportComparison[]> {
-    lastSource = "demo";
     return clone(PRIOR_REPORT_COMPARISONS);
   },
 
@@ -584,7 +563,6 @@ export const finalCheckService = {
         throw new Error(res.error?.message ?? "加载签署请求失败");
       const items = res.data.data ?? [];
       if (items.length > 0) {
-        lastSource = "api";
         return items
           .map(mapSignToMultiSig)
           .filter((m) => !taskId || m.taskId === taskId);
@@ -592,7 +570,6 @@ export const finalCheckService = {
     } catch {
       // 降级演示数据
     }
-    lastSource = "demo";
     return clone(inMultiSigs.filter((m) => !taskId || m.taskId === taskId));
   },
 
@@ -678,7 +655,6 @@ export const finalCheckService = {
   async listEmergencyRequests(
     status?: string,
   ): Promise<EmergencyReviewRequest[]> {
-    lastSource = "demo";
     return clone(
       inEmergency.filter(
         (e) => !status || status === "all" || e.status === status,
@@ -763,12 +739,10 @@ export const finalCheckService = {
 
   // ─── 工作流配置 ───
   async listConfigs(): Promise<FinalCheckWorkflowConfig[]> {
-    lastSource = "demo";
     return clone(inConfigs);
   },
 
   async getDefaultConfig(): Promise<FinalCheckWorkflowConfig> {
-    lastSource = "demo";
     const found = inConfigs.find((c) => c.isDefault) ?? inConfigs[0];
     if (!found) throw new Error("No workflow config available");
     return clone(found);
@@ -790,7 +764,6 @@ export const finalCheckService = {
 
   // ─── 事件流 ───
   async listEvents(taskId?: string, limit = 50): Promise<FinalCheckEvent[]> {
-    lastSource = "demo";
     return clone(
       inEvents.filter((e) => !taskId || e.taskId === taskId).slice(0, limit),
     );
@@ -812,7 +785,6 @@ export const finalCheckService = {
     }[];
     recentEvents: FinalCheckEvent[];
   }> {
-    lastSource = "demo";
     const lists = inMemoryLists;
     const completed = lists.filter((l) => l.status === "completed");
     const blocked = lists.filter((l) => l.summary.blockers > 0);
@@ -863,6 +835,4 @@ export const finalCheckService = {
     };
   },
 };
-
-export type FinalCheckService = typeof finalCheckService;
 export default finalCheckService;

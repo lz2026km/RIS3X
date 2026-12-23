@@ -10,7 +10,7 @@
  *   - getMemoryUsage(内存监控)
  */
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useState } from "react";
 
 /** 性能标记集合 - 用于 PerformanceObserver 追踪 */
 export const performanceMarks = {
@@ -50,91 +50,6 @@ export function useDebounce<T>(value: T, delay = 300): T {
   }, [value, delay]);
   return debounced;
 }
-
-/** 节流 hook(用于高频事件) */
-export function useThrottle<T>(value: T, interval = 100): T {
-  const [throttled, setThrottled] = useState(value);
-  const lastUpdate = useRef(Date.now());
-  useEffect(() => {
-    const now = Date.now();
-    if (now - lastUpdate.current >= interval) {
-      lastUpdate.current = now;
-      setThrottled(value);
-      return;
-    }
-    const timer = setTimeout(
-      () => {
-        lastUpdate.current = Date.now();
-        setThrottled(value);
-      },
-      interval - (now - lastUpdate.current),
-    );
-    return () => clearTimeout(timer);
-  }, [value, interval]);
-  return throttled;
-}
-
-/** IntersectionObserver hook(用于懒加载 / 无限滚动) */
-export function useIntersection(
-  options: IntersectionObserverInit = { threshold: 0.1 },
-): [RefObject<HTMLElement | null>, boolean] {
-  const ref = useRef<HTMLElement | null>(null);
-  const [isIntersecting, setIntersecting] = useState(false);
-
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setIntersecting(entry?.isIntersecting ?? false);
-    }, options);
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [options]);
-
-  return [ref, isIntersecting];
-}
-
-/** 预加载下一页(路由 prefetch) */
-export function prefetchRoute(path: string): void {
-  const link = document.createElement("link");
-  link.rel = "prefetch";
-  link.href = path;
-  link.as = "document";
-  document.head.appendChild(link);
-}
-
-/** 预加载图片 */
-export function preloadImage(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve();
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-/** 批量 DOM 更新(requestAnimationFrame) */
-export function batchUpdates(callback: () => void): void {
-  requestAnimationFrame(() => {
-    callback();
-  });
-}
-
-/** 空闲时执行 */
-export function runWhenIdle(callback: () => void, timeout = 5000): void {
-  if (typeof window === "undefined" || !("requestIdleCallback" in window)) {
-    setTimeout(callback, 1);
-    return;
-  }
-  (
-    window as unknown as {
-      requestIdleCallback: (
-        cb: () => void,
-        opts?: { timeout?: number },
-      ) => void;
-    }
-  ).requestIdleCallback(callback, { timeout });
-}
-
 /** 内存使用估算 */
 export function getMemoryUsage(): { used: number; limit: number } | null {
   if (typeof performance === "undefined") return null;

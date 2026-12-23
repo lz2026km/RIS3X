@@ -101,7 +101,7 @@ function downloadContent(
   URL.revokeObjectURL(url);
 }
 
-export interface ReportExportCenterPanelV2Props {
+interface ReportExportCenterPanelV2Props {
   compact?: boolean;
   defaultTab?: string;
 }

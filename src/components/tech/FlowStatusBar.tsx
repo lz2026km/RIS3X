@@ -16,7 +16,7 @@ import { t } from "../../i18n/appI18n";
 // ============================================================
 // 7 态流程 (与后端 WORKLIST_STATES + 报告终态对齐)
 // ============================================================
-export const FLOW_STEPS = [
+const FLOW_STEPS = [
   { key: "SCHEDULED", labelKey: "flowStatus.stepScheduled" },
   { key: "ARRIVED", labelKey: "flowStatus.stepArrived" },
   { key: "IN_PROGRESS", labelKey: "flowStatus.stepInProgress" },
@@ -55,7 +55,7 @@ export function examStatusToStep(status: string): number {
 
 export type FlowAction = "checkin" | "start" | "complete" | "resume" | "retake";
 
-export interface FlowStatusBarProps {
+interface FlowStatusBarProps {
   /** 归一化前的 exam 状态 (兼容中英文) */
   status: string;
   /** 一键流转回调 (由宿主页触发确认/强制检查) */

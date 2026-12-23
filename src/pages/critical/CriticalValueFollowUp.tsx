@@ -21,7 +21,7 @@ import { uniqueId } from "../../utils/uniqueId";
 import { useFocusTrap } from "../../a11y/SkipLink";
 import type { CriticalValue, FollowUpRecord, DocumentItem } from "./types";
 
-export interface TransferToFollowUpModalProps {
+interface TransferToFollowUpModalProps {
   cv: CriticalValue;
   onClose: () => void;
   onConfirm: (followUpDate: string) => void;

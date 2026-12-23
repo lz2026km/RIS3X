@@ -28,7 +28,7 @@ export type ScoringDimensionKey =
 
 export type ScoringGrade = "A" | "B" | "C" | "D";
 
-export type BonusLinkageType =
+type BonusLinkageType =
   | "priority-distribution"
   | "template-promotion"
   | "kpi-bonus"
@@ -52,7 +52,7 @@ export interface ScoringDimension {
   source?: "demo" | "database";
 }
 
-export interface ScoringRule {
+interface ScoringRule {
   key: string;
   name: string;
   nameEn: string;
@@ -113,7 +113,7 @@ export interface ScoreHistoryEntry {
   source?: "demo" | "database";
 }
 
-export interface QualityScoreReportItem {
+interface QualityScoreReportItem {
   dimension: ScoringDimensionKey;
   category: ScoringDimensionCategory;
   name: string;

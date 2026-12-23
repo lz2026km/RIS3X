@@ -10,9 +10,9 @@ import type {
   ExportResult,
 } from "../../../types/export";
 
-export type EmailSendStatus = "queued" | "sent" | "failed";
+type EmailSendStatus = "queued" | "sent" | "failed";
 
-export interface EmailSendResult {
+interface EmailSendResult {
   messageId: string;
   status: EmailSendStatus;
   to: string[];

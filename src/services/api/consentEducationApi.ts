@@ -46,7 +46,7 @@ export interface CreateConsentInput {
   witnessName?: string;
 }
 
-export interface SignConsentInput {
+interface SignConsentInput {
   signer?: string;
   witnessName?: string;
 }

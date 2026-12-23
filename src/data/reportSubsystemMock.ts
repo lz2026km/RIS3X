@@ -6,7 +6,20 @@
 
 import type { RadiologyReport, ReportStatus } from "../types";
 import { REPORT_SUBSYSTEM_DATA } from "./reportSubsystemMock.generated";
-const data = REPORT_SUBSYSTEM_DATA as Record<string, any>;
+
+/**
+ * 生成块载荷形状: 每个键对应同名导出, 类型直接复用导出声明的类型,
+ * 避免在这里重抄一遍内联对象类型。
+ */
+type ReportSubsystemData = {
+  REPORT_STATUS_GROUPS: typeof REPORT_STATUS_GROUPS;
+  REPORT_STATUS_ORDER: typeof REPORT_STATUS_ORDER;
+  REPORT_DOCTORS: typeof REPORT_DOCTORS;
+  extendedReportMock: typeof extendedReportMock;
+  statusTransitionLog: typeof statusTransitionLog;
+};
+
+const data = REPORT_SUBSYSTEM_DATA as ReportSubsystemData;
 
 // ---------- 20 态分组（v3.0.3.31 扩 5 态）----------
 

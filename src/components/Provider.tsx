@@ -37,18 +37,18 @@ import {
 } from "@/theme/radiologyTheme";
 
 export type ThemeMode = "light" | "dark" | "high-contrast";
-export const THEME_STORAGE_KEY = "g005-ris-theme";
-export const THEME_MODES: readonly ThemeMode[] = [
+const THEME_STORAGE_KEY = "g005-ris-theme";
+const THEME_MODES: readonly ThemeMode[] = [
   "light",
   "dark",
   "high-contrast",
 ] as const;
 
-export function isThemeMode(v: unknown): v is ThemeMode {
+function isThemeMode(v: unknown): v is ThemeMode {
   return v === "light" || v === "dark" || v === "high-contrast";
 }
 
-export interface AppThemeContextValue {
+interface AppThemeContextValue {
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
   cycleTheme: () => void;
@@ -434,7 +434,7 @@ function useAntLocale(): typeof zhCN {
   return lang === "en_US" ? enUS : zhCN;
 }
 
-export interface ProviderProps {
+interface ProviderProps {
   children: ReactNode;
 }
 

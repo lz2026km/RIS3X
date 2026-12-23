@@ -10,7 +10,7 @@ import { t } from "../../i18n/appI18n";
 import { hashString, sequentialId } from "../../utils/deterministicSeed";
 
 // ===== Types =====
-export interface PushTemplate {
+interface PushTemplate {
   id: string;
   name: string;
   channel: "短信" | "微信" | "邮件";
@@ -18,7 +18,7 @@ export interface PushTemplate {
   enabled: boolean;
 }
 
-export interface ServicePreference {
+interface ServicePreference {
   smsNotify: boolean;
   wechatNotify: boolean;
   emailNotify: boolean;
@@ -27,16 +27,7 @@ export interface ServicePreference {
   marketingAllowed: boolean;
   language: "zh-CN" | "en";
 }
-
-export interface AppointmentSlot {
-  id: string;
-  date: string;
-  timeSlot: string;
-  department: string;
-  available: boolean;
-}
-
-export interface BookingForm {
+interface BookingForm {
   department: string;
   date: string;
   timeSlot: string;

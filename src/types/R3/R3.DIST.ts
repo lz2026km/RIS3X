@@ -295,29 +295,3 @@ export interface DeliveryError {
   suggestion: string;
   suggestionEn: string;
 }
-
-// ---------- 8. 单元测试桩 ----------
-export type DeliveryTestId = "D001" | "D015" | "D025" | "D035" | "D050";
-
-export const DELIVERY_CHANNELS: DeliveryChannel[] = [
-  "wechat",
-  "sms",
-  "dingtalk",
-  "email",
-  "inApp",
-  "dicom",
-  "paper",
-  "cloud",
-  "film",
-];
-export const DELIVERY_STATUSES: DeliveryStatus[] = [
-  "pending",
-  "queued",
-  "sending",
-  "sent",
-  "delivered",
-  "read",
-  "failed",
-  "cancelled",
-  "expired",
-];
